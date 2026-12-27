@@ -31,6 +31,15 @@ Every Lens and the Gateway resolve the database the same way. An explicit connec
 
 Name secrets as labels for people (`<Service>:<Environment>:<Field>`, or `<Service>:<Instance>:<Environment>:<Field>`); configuration refers to them by ID. When a script searches by name, it expects the setting key without `GuardianEye:` and the trailing `Id`.
 
+## Services menu checks
+
+The web app's Services menu can mark a service "Not responding". It needs a reverse proxy in front of the Gateway that serves two things on the web app's own address:
+
+- `/_ge/services.json`: a list of apps, each with a `health` name and either the `path` it is served under or the `port` it has to itself.
+- `/_ge/health/<name>`: a route that asks the app's own health address and passes on only up (204) or down (503), without the visitor's cookies or sign-in.
+
+A service is checked when its address matches a listed `path` (on the web app's address) or `port` (on the same host name). Without these, nothing is checked.
+
 ## Gateway secrets access
 
 The Gateway is the only internet-facing part, so it gets its own machine account limited to its own project. Review this against your own Secrets Manager setup.

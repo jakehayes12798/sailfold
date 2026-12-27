@@ -1,8 +1,9 @@
 import { connectedServices, serviceLink, type ConnectedService } from '@sailfold/shared/services';
 import { Grip } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Failed, Icon, Mark, followLink } from './components.tsx';
 import { servicesPath } from './routes.ts';
+import { checkServices } from './services/health.ts';
 import { iconFor } from './services/icons.ts';
 import { useToolQuery, type Caller } from './useToolQuery.ts';
 
@@ -10,6 +11,7 @@ import { useToolQuery, type Caller } from './useToolQuery.ts';
 export function ServicesMenu({ gateway, navigate }: { gateway?: Caller; navigate: (path: string) => void }) {
   // The list is read when the menu opens, so it shows what was just saved here or by another member.
   const [opened, setOpened] = useState(0);
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="services-button" popoverTarget="services" aria-label="Services">
@@ -21,7 +23,10 @@ export function ServicesMenu({ gateway, navigate }: { gateway?: Caller; navigate
         className="account-menu services-menu"
         popover="auto"
         aria-label="Services"
-        onToggle={(event: { newState: string }) => event.newState === 'open' && setOpened((count) => count + 1)}
+        onToggle={(event: { newState: string }) => {
+          setOpen(event.newState === 'open');
+          if (event.newState === 'open') setOpened((count) => count + 1);
+        }}
       >
         <ul>
           <li>
@@ -33,7 +38,7 @@ export function ServicesMenu({ gateway, navigate }: { gateway?: Caller; navigate
               </span>
             </span>
           </li>
-          {gateway && opened > 0 && <Services gateway={gateway} opened={opened} />}
+          {gateway && opened > 0 && <Services gateway={gateway} opened={opened} open={open} />}
         </ul>
         {opened > 0 && !gateway && <p className="muted small">Still connecting to your home server.</p>}
         <a
@@ -51,8 +56,9 @@ export function ServicesMenu({ gateway, navigate }: { gateway?: Caller; navigate
   );
 }
 
-function Services({ gateway, opened }: { gateway: Caller; opened: number }) {
+function Services({ gateway, opened, open }: { gateway: Caller; opened: number; open: boolean }) {
   const list = useToolQuery<ConnectedService>(gateway, 'list_connected_services', undefined, connectedServices, opened);
+  const down = useDown(list.items, opened, open);
   if (list.error)
     return (
       <li>
@@ -66,14 +72,35 @@ function Services({ gateway, opened }: { gateway: Caller; opened: number }) {
         .filter((service) => service.enabled)
         .map((service) => (
           <li key={service.id}>
-            <Service service={service} />
+            <Service service={service} down={down[service.url]} />
           </li>
         ))}
     </>
   );
 }
 
-function Service({ service }: { service: ConnectedService }) {
+/** Which addresses are not answering. They are checked only while the menu is open. */
+function useDown(services: ConnectedService[] | undefined, opened: number, open: boolean) {
+  const [down, setDown] = useState<Record<string, boolean>>({});
+  const addresses = JSON.stringify((services ?? []).filter((service) => service.enabled).map((service) => service.url));
+  useEffect(() => {
+    if (!open || addresses === '[]') return;
+    let current = true;
+    setDown({});
+    void checkServices(
+      JSON.parse(addresses) as string[],
+      window.location,
+      (url, options) => fetch(url, options),
+      (address, isDown) => current && setDown((marks) => ({ ...marks, [address]: isDown })),
+    );
+    return () => {
+      current = false;
+    };
+  }, [addresses, opened, open]);
+  return down;
+}
+
+function Service({ service, down }: { service: ConnectedService; down?: boolean }) {
   const href = serviceLink(service.url);
   const Glyph = iconFor[service.icon];
   const body = (
@@ -83,6 +110,7 @@ function Service({ service }: { service: ConnectedService }) {
         <strong>{service.name}</strong>
         {service.subtitle && <span className="muted small">{service.subtitle}</span>}
         {!href && <span className="muted small">No address yet</span>}
+        {down && <span className="service-down small">Not responding</span>}
       </span>
     </>
   );
