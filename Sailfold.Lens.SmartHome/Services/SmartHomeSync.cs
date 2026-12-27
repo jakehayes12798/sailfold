@@ -102,7 +102,10 @@ public sealed class SmartHomeSync(
             when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             if (ex is HomeAssistantException { Failure: HomeAssistantFailure.Unauthorized })
+            {
                 connection.Status = SmartHomeConnection.NeedsReconnect;
+                gate.NotifyChanged();
+            }
             if (ex is ToolException or ArgumentException or InvalidOperationException)
                 errors.Add(ex.Message);
             else
@@ -248,7 +251,18 @@ public sealed class SmartHomeSync(
         }
     }
 
-    private async Task StoreAsync(
+    /// <summary>
+    /// Stores the states of one entity that are newer than its audience and not stored yet, and saves the context. Polling and
+    /// the live subscription both come through here, so a change seen by both is stored once.
+    /// </summary>
+    /// <param name="db">The context tracking <paramref name="entity">entity</paramref> and <paramref name="run">run</paramref>.</param>
+    /// <param name="entity">The allowlisted entity.</param>
+    /// <param name="run">The run the new records belong to.</param>
+    /// <param name="states">The states read.</param>
+    /// <param name="historyReadThrough">How far the hub's history was read, or null when these states are not from its history.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>A task that completes when saved.</returns>
+    internal async Task StoreAsync(
         SmartHomeDbContext db,
         SmartHomeEntity entity,
         SmartHomeSyncRun run,

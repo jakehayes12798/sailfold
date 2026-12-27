@@ -97,6 +97,41 @@ public static class HomeAssistantAddress
         return isPrivate || scheme == Uri.UriSchemeHttps;
     }
 
+    /// <summary>
+    /// The one way a connection to the hub is made, for reading and for the live subscription: no redirects, proxies or cookies,
+    /// and every new connection checks the address the name resolves to.
+    /// </summary>
+    /// <param name="resolve">Overrides name resolution, for tests.</param>
+    /// <returns>The handler.</returns>
+    internal static SocketsHttpHandler CreateHandler(
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolve
+    )
+    {
+        var sockets = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseProxy = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+            // A fresh connection now and then makes a changed address be resolved and checked again.
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        };
+        sockets.ConnectCallback = async (context, ct) =>
+            await ConnectAsync(
+                context.DnsEndPoint,
+                // A WebSocket is held to the same rule as the http or https origin it was made from.
+                context.InitialRequestMessage.RequestUri!.Scheme switch
+                {
+                    "ws" => Uri.UriSchemeHttp,
+                    "wss" => Uri.UriSchemeHttps,
+                    var other => other,
+                },
+                resolve,
+                ct
+            );
+        return sockets;
+    }
+
     /// <summary>Resolves the host and opens a socket to the first allowed address.</summary>
     /// <param name="endpoint">The host and port being connected to.</param>
     /// <param name="scheme">The request scheme.</param>

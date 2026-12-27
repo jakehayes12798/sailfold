@@ -11,10 +11,23 @@ namespace Sailfold.Lens.SmartHome.Services;
 /// <summary>
 /// Serializes everything that changes what may be read or stored (connect, disconnect, allowlist changes and sync), so a sync that
 /// is already running cannot store a reading for an entity or audience the owner has just removed. The gateway is one process.
+/// It also tells the live subscription when any of that changed.
 /// </summary>
 public sealed class SmartHomeGate
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private CancellationTokenSource _changed = new();
+
+    /// <summary>
+    /// Cancelled at the next <see cref="NotifyChanged">NotifyChanged</see>. Read it while holding the gate, so that no change is
+    /// missed between loading what to read and watching for changes.
+    /// </summary>
+    public CancellationToken Changed => Volatile.Read(ref _changed).Token;
+
+    /// <summary>Says that the connection or the allowlist changed, so that a live subscription is closed and reopened.</summary>
+    public void NotifyChanged() =>
+        // Asynchronously, so that nothing waiting on the change runs on the thread that still holds the gate.
+        _ = Interlocked.Exchange(ref _changed, new CancellationTokenSource()).CancelAsync();
 
     /// <summary>Waits for the gate.</summary>
     /// <param name="ct">Request cancellation.</param>
@@ -185,6 +198,7 @@ public sealed class SmartHomeConnections(
             }
             using var held = await gate.EnterAsync(ct);
             await SaveAsync(pending.Origin, token, info, pending.Login, ct);
+            gate.NotifyChanged();
             await access.LogAsync(viewer.Caller, null, "connect_home_assistant", "allowed", 0);
             return new(
                 true,
@@ -230,6 +244,7 @@ public sealed class SmartHomeConnections(
         foreach (var connection in connections)
             await DeactivateAsync(db, connection, ct);
         await db.SaveChangesAsync(ct);
+        gate.NotifyChanged();
         var deleted = await DeleteTokensAsync(db, connections, ct);
         await access.LogAsync(viewer.Caller, null, tool, "allowed", 0);
         const string revoke =
@@ -337,6 +352,7 @@ public sealed class SmartHomeConnections(
         entity.HistorySyncedThrough = null;
         SmartHomeSync.Apply(entity, state, now);
         await db.SaveChangesAsync(ct);
+        gate.NotifyChanged();
         await access.LogAsync(viewer.Caller, subject, tool, "allowed", 1);
         return $"{entityId} is now read for {(subject is null ? "the whole household" : "that person (and their guardians)")}. History starts from the next change.";
     }
@@ -361,6 +377,7 @@ public sealed class SmartHomeConnections(
             );
         entities.ForEach(Clear);
         await db.SaveChangesAsync(ct);
+        gate.NotifyChanged();
         await access.LogAsync(
             viewer.Caller,
             entities[0].SubjectId,

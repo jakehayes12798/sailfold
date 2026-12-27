@@ -30,6 +30,8 @@ Allowed domains: sensor, binary_sensor, light, switch, climate, cover, fan, lock
 
 ## Storage, outages and disconnecting
 
+Changes to chosen entities arrive within seconds over a live connection that GuardianEye opens to the hub's WebSocket API (`/api/websocket`), on the same approved address and with the same token. The only messages it sends are signing in and subscribing to state changes. The hub pushes every state change to it; anything about an entity you have not chosen is dropped without being stored or logged. The connection closes when you disconnect, and is not opened while nothing is chosen. If it drops, it is reopened (pausing up to a minute between tries) and the gap is filled from the hub's history. Polling every `SyncMinutes` carries on as the fallback.
+
 Each chosen entity keeps its last reading and changes since it was chosen, with limited attributes. A person-scoped record is visible to that person and their guardians. Changing the audience does not change who can see earlier records, and removing an entity or disconnecting keeps history; there is no retention or deletion tool.
 
 If the hub is down the status shows the error, and the next read fills the gap from the hub's history (up to 30 days, as long as its recorder keeps it). A rejected token marks the connection `needs_reconnect`. `disconnect_home_assistant` deletes GuardianEye's copy of the token; also delete it in Home Assistant, which GuardianEye cannot do. A different hub address needs entities chosen again.
@@ -38,4 +40,4 @@ Keep the hub on the home network: it needs no port forwarding or public name, on
 
 ## Check against your hub
 
-Connect and confirm the link fails on reuse; confirm no states before allowing anything; allow a sensor, a contact sensor and a light and compare values and times; stop the hub and confirm old readings are marked stale and history has no gap afterwards; delete the token and see `needs_reconnect`; confirm Home Assistant's logbook shows no GuardianEye actions; and check a second household login cannot see a person-scoped entity. Record results without real names or readings.
+Connect and confirm the link fails on reuse; confirm no states before allowing anything; allow a sensor, a contact sensor and a light and compare values and times; toggle one and confirm the new state appears within seconds, also after restarting Home Assistant; stop the hub and confirm old readings are marked stale and history has no gap afterwards; delete the token and see `needs_reconnect`; confirm Home Assistant's logbook shows no GuardianEye actions; and check a second household login cannot see a person-scoped entity. Record results without real names or readings.

@@ -97,22 +97,7 @@ public sealed partial class HomeAssistantClient : IDisposable
     /// <param name="resolve">Overrides name resolution, for tests.</param>
     public HomeAssistantClient(Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
     {
-        var sockets = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseProxy = false,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
-            // A fresh connection now and then makes a changed address be resolved and checked again.
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        };
-        sockets.ConnectCallback = async (context, ct) =>
-            await HomeAssistantAddress.ConnectAsync(
-                context.DnsEndPoint,
-                context.InitialRequestMessage.RequestUri!.Scheme,
-                resolve,
-                ct
-            );
+        var sockets = HomeAssistantAddress.CreateHandler(resolve);
         _http = new HttpClient(new ReadOnlyHandler { InnerHandler = sockets })
         {
             Timeout = TimeSpan.FromSeconds(30),
@@ -329,7 +314,7 @@ public sealed partial class HomeAssistantClient : IDisposable
             $"Home Assistant sent an incomplete record for '{entityId}' (a state or a timestamp with a UTC offset is missing), so nothing from that reply was stored. Check the hub version."
         );
 
-    private static HomeAssistantState? Parse(JsonElement e, string? fallbackEntityId)
+    internal static HomeAssistantState? Parse(JsonElement e, string? fallbackEntityId)
     {
         if (e.ValueKind != JsonValueKind.Object)
             return null;
