@@ -17,7 +17,7 @@ using ModelContextProtocol;
 namespace Sailfold.Tests;
 
 /// <summary>The Smart Home Lens end to end against a fake hub and the scratch database, with synthetic people and devices.</summary>
-public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAsyncLifetime
+public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAsyncLifetime
 {
     private sealed class MemorySecrets : ISecretStore
     {

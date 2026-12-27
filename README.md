@@ -49,7 +49,7 @@ flowchart TD
     BillHistory --> PostgreSQL
     SmartHome --> PostgreSQL
     Lenses --> External["Bank, health system, mail and weather services"]
-    SmartHome -->|"read-only"| HomeAssistant["Home Assistant"]
+    SmartHome -->|"read-only REST and WebSocket"| HomeAssistant["Home Assistant"]
     BillsClient["Local MCP client"] -->|"stdio"| Bills["Standalone Bills Lens"]
     Bills --> BillHistory
     Bills --> Providers["Bill provider websites"]

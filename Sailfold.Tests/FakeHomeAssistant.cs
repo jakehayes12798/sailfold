@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net.WebSockets;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -7,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Sailfold.Tests;
 
-/// <summary>A synthetic Home Assistant REST API on loopback. No test ever contacts a real hub.</summary>
+/// <summary>A synthetic Home Assistant REST and WebSocket API on loopback. No test ever contacts a real hub.</summary>
 internal sealed class FakeHomeAssistant : IAsyncDisposable
 {
     /// <summary>The only token the fake accepts.</summary>
@@ -30,6 +32,46 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
     public ConcurrentQueue<(string Method, string PathAndQuery)> Requests { get; } = new();
     private readonly ConcurrentDictionary<string, List<Record>> _records = new();
 
+    /// <summary>The type of every message a client sent over a WebSocket.</summary>
+    public ConcurrentQueue<string> Messages { get; } = new();
+
+    // Each subscribed socket with the lock that keeps its sends one at a time.
+    private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> _subscribers = new();
+
+    /// <summary>
+    /// Sent as written in place of the reply at a handshake step (<c>hello</c>, <c>auth</c> or <c>subscribe</c>), so a test can
+    /// answer with something the client must refuse.
+    /// </summary>
+    public Func<string, string?>? Handshake { get; set; }
+
+    private int _sockets;
+
+    /// <summary>How many WebSocket connections are open now, subscribed or not.</summary>
+    public int Sockets => Volatile.Read(ref _sockets);
+
+    /// <summary>Sends a text as written to every subscriber.</summary>
+    public async Task SendRawAsync(string text)
+    {
+        foreach (var (socket, sending) in _subscribers)
+        {
+            await sending.WaitAsync();
+            try
+            {
+                await SendTextAsync(socket, text);
+            }
+            // The client is expected to hang up on what it refuses, possibly before all of it is sent.
+            catch (Exception ex)
+                when (ex is WebSocketException or ObjectDisposedException or IOException) { }
+            finally
+            {
+                sending.Release();
+            }
+        }
+    }
+
+    /// <summary>How many live subscriptions are open now.</summary>
+    public int Subscribers => _subscribers.Count;
+
     private sealed record Record(
         string State,
         string Updated,
@@ -43,6 +85,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         hub._app = builder.Build();
+        hub._app.UseWebSockets();
         hub._app.Run(hub.HandleAsync);
         await hub._app.StartAsync();
         hub.Origin = hub._app.Urls.First().TrimEnd('/');
@@ -58,14 +101,14 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
     )
     {
         var list = _records.GetOrAdd(entityId, _ => []);
+        var record = new Record(
+            state,
+            updated,
+            attributes ?? new() { ["friendly_name"] = "Synthetic " + entityId }
+        );
         lock (list)
-            list.Add(
-                new(
-                    state,
-                    updated,
-                    attributes ?? new() { ["friendly_name"] = "Synthetic " + entityId }
-                )
-            );
+            list.Add(record);
+        Push(entityId, Json(entityId, record));
     }
 
     public void Set(string entityId, string state, DateTimeOffset updated) =>
@@ -75,7 +118,143 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             updated.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffzzz", CultureInfo.InvariantCulture)
         );
 
-    public void Delete(string entityId) => _records.TryRemove(entityId, out _);
+    public void Delete(string entityId)
+    {
+        _records.TryRemove(entityId, out _);
+        Push(entityId, null);
+    }
+
+    /// <summary>Pushes the newest recorded state again, as a hub that repeats itself would.</summary>
+    public void Repeat(string entityId) => Push(entityId, Json(entityId, _records[entityId][^1]));
+
+    /// <summary>Cuts every live subscription without a closing handshake, as a lost network does.</summary>
+    public void DropSubscriptions()
+    {
+        foreach (var socket in _subscribers.Keys)
+        {
+            _subscribers.TryRemove(socket, out _);
+            socket.Abort();
+        }
+    }
+
+    // Like the real hub, a state change goes to every subscriber, whichever entity it is about.
+    private void Push(string entityId, object? state)
+    {
+        var message = new
+        {
+            id = 1,
+            type = "event",
+            @event = new
+            {
+                event_type = "state_changed",
+                data = new { entity_id = entityId, new_state = state },
+            },
+        };
+        foreach (var (socket, sending) in _subscribers)
+        {
+            sending.Wait();
+            try
+            {
+                SendAsync(socket, message).GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException)
+            {
+                _subscribers.TryRemove(socket, out _);
+            }
+            finally
+            {
+                sending.Release();
+            }
+        }
+    }
+
+    private static Task SendAsync(WebSocket socket, object message) =>
+        socket.SendAsync(
+            JsonSerializer.SerializeToUtf8Bytes(message),
+            WebSocketMessageType.Text,
+            true,
+            CancellationToken.None
+        );
+
+    private static Task SendTextAsync(WebSocket socket, string text) =>
+        socket.SendAsync(
+            System.Text.Encoding.UTF8.GetBytes(text),
+            WebSocketMessageType.Text,
+            true,
+            CancellationToken.None
+        );
+
+    // Sends the step's usual reply, or what the test put in its place.
+    private async Task<bool> ReplyAsync(WebSocket socket, string step, object usual)
+    {
+        if (Handshake?.Invoke(step) is not { } text)
+        {
+            await SendAsync(socket, usual);
+            return true;
+        }
+        await SendTextAsync(socket, text);
+        return false;
+    }
+
+    // Reads until the client goes away.
+    private async Task DrainAsync(WebSocket socket, CancellationToken ct)
+    {
+        while (await ReceiveAsync(socket, ct) is not null) { }
+    }
+
+    private async Task<JsonElement?> ReceiveAsync(WebSocket socket, CancellationToken ct)
+    {
+        var buffer = new byte[16 * 1024];
+        var received = await socket.ReceiveAsync(buffer, ct);
+        if (received.MessageType == WebSocketMessageType.Close)
+            return null;
+        var message = JsonDocument.Parse(buffer.AsMemory(0, received.Count)).RootElement.Clone();
+        Messages.Enqueue(message.GetProperty("type").GetString()!);
+        return message;
+    }
+
+    private async Task WebSocketAsync(HttpContext c)
+    {
+        using var socket = await c.WebSockets.AcceptWebSocketAsync();
+        Interlocked.Increment(ref _sockets);
+        try
+        {
+            if (!await ReplyAsync(socket, "hello", new { type = "auth_required" }))
+            {
+                await DrainAsync(socket, c.RequestAborted);
+                return;
+            }
+            if (await ReceiveAsync(socket, c.RequestAborted) is not { } auth)
+                return;
+            var accepted = auth.GetProperty("access_token").GetString() == AcceptedToken;
+            object verdict = accepted
+                ? new { type = "auth_ok" }
+                : new { type = "auth_invalid", message = "synthetic" };
+            if (!await ReplyAsync(socket, "auth", verdict) || !accepted)
+            {
+                await DrainAsync(socket, c.RequestAborted);
+                return;
+            }
+            if (await ReceiveAsync(socket, c.RequestAborted) is not { } subscribe)
+                return;
+            var result = new
+            {
+                id = subscribe.GetProperty("id").GetInt32(),
+                type = "result",
+                success = true,
+            };
+            if (await ReplyAsync(socket, "subscribe", result))
+                _subscribers[socket] = new SemaphoreSlim(1, 1);
+            await DrainAsync(socket, c.RequestAborted);
+        }
+        catch (Exception ex)
+            when (ex is WebSocketException or OperationCanceledException or IOException) { }
+        finally
+        {
+            _subscribers.TryRemove(socket, out _);
+            Interlocked.Decrement(ref _sockets);
+        }
+    }
 
     private static object Json(string entityId, Record r) =>
         new
@@ -101,6 +280,12 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
         {
             c.Response.StatusCode = status;
             await c.Response.WriteAsync("synthetic private hub error body");
+            return;
+        }
+        // A WebSocket signs in with its first message, not a header.
+        if (path == "/api/websocket" && c.WebSockets.IsWebSocketRequest)
+        {
+            await WebSocketAsync(c);
             return;
         }
         if (c.Request.Headers.Authorization != "Bearer " + AcceptedToken)
@@ -167,5 +352,9 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             c.Response.StatusCode = 404;
     }
 
-    public async ValueTask DisposeAsync() => await _app.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        DropSubscriptions();
+        await _app.DisposeAsync();
+    }
 }
