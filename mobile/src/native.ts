@@ -8,6 +8,7 @@ import Auth0, {
 } from "react-native-auth0";
 import Constants from "expo-constants";
 import { fetch } from "expo/fetch";
+import { File, Paths } from "expo-file-system";
 import { Gateway, SessionError, UnlockError } from "./gateway";
 import {
   hasUnlock,
@@ -15,18 +16,19 @@ import {
   storeUnlock,
   unlockSupported,
 } from "./preferences";
-import { session } from "./session";
+import { safeErrorCode, session } from "./session";
+import {
+  type AddressStore,
+  type Connection,
+  savedConnection,
+  switchServer,
+} from "./serverAddress";
+import { pushDevice } from "./push";
+import { disablePush } from "./pushState";
 
-type Config = {
-  domain: string;
-  clientId: string;
-  audience: string;
-  origin: string;
-  customScheme: string;
-};
-function isConfig(value: unknown): value is Config {
+function isConfig(value: unknown): value is Connection {
   if (!value || typeof value !== "object") return false;
-  const config = value as Partial<Config>;
+  const config = value as Partial<Connection>;
   return [
     config.domain,
     config.clientId,
@@ -36,7 +38,7 @@ function isConfig(value: unknown): value is Config {
   ].every((field) => typeof field === "string" && field.trim().length > 0);
 }
 
-function createClient(config: Config) {
+function createClient(config: Connection) {
   const auth = new Auth0({ domain: config.domain, clientId: config.clientId });
   const appLinks =
     Platform.OS === "android" &&
@@ -121,4 +123,51 @@ function createClient(config: Config) {
 }
 // Expo's public manifest can represent the unset gateway entry as an empty object.
 const config: unknown = Constants.expoConfig?.extra?.gateway;
-export const client = isConfig(config) ? createClient(config) : null;
+const built = isConfig(config) ? config : null;
+
+const addressFile = () => new File(Paths.document, "server-address.txt");
+const store: AddressStore = {
+  read: () => {
+    const file = addressFile();
+    return file.exists ? file.textSync() : null;
+  },
+  write: async (address) => {
+    await addressFile().write(address);
+  },
+};
+function diagnose(operation: string) {
+  return (error: unknown) =>
+    console.warn("Sailfold server address diagnostic", {
+      operation,
+      code: safeErrorCode(error),
+    });
+}
+
+// Only Android lets a member move the app to another address without a new build.
+const movable = Platform.OS === "android" && !!built;
+let current =
+  built && movable ? savedConnection(built, store, diagnose("load")) : built;
+export let client = current ? createClient(current) : null;
+
+/** The server address in use, and how to change it. `null` where the address is fixed by the build. */
+export const server = movable
+  ? {
+      address: () => current!.origin,
+      async change(input: string) {
+        const account = client!;
+        current = await switchServer({
+          built: built!,
+          current: current!,
+          input,
+          store,
+          fetcher: fetch,
+          signOut: async () => {
+            await disablePush(undefined, pushDevice, diagnose("push"));
+            await account.disableUnlock();
+            await account.clear();
+          },
+        });
+        client = createClient(current);
+      },
+    }
+  : null;

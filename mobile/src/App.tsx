@@ -16,7 +16,8 @@ import { createCapturePreference, enforcePrivacy } from "./privacy";
 import { AccessError, type Gateway, message, SessionError, UnlockError } from "./gateway";
 import { useUnlockSettings } from "./unlockSettings";
 import { safeErrorCode, SignInCancelled } from "./session";
-import { client } from "./native";
+import { client, server } from "./native";
+import { ServerAddressForm } from "./ServerAddressForm";
 import { chrome } from "./chrome";
 import { AppearanceContext, darkAppearance, type Appearance } from "./appearance";
 import { loadAppearance, storeAppearance } from "./preferences";
@@ -259,6 +260,29 @@ export default function App() {
     discard();
     setDiagnostic(reason);
     setStage("locked");
+  }
+
+  // A new address starts from the sign-in screen: nothing from the old one stays on screen.
+  async function changeServer(input: string) {
+    if (!server || running.current) return;
+    running.current = true;
+    try {
+      await server.change(input);
+      if (!mounted.current) return;
+      authenticated.current = false;
+      needsValidation.current = false;
+      leaving.current = false;
+      revocation.current = undefined;
+      clearNotification();
+      setRestore(false);
+      discard();
+      setDiagnostic("");
+      setDetails(false);
+      setNotice("Server address changed. Sign in to your household.");
+      setStage("signed-out");
+    } finally {
+      running.current = false;
+    }
   }
 
   async function run(operation: Operation) {
@@ -589,6 +613,9 @@ export default function App() {
                   ))}
                 {!busy && authenticated.current && (
                   <Action title="Sign out" onPress={() => run("logout")} />
+                )}
+                {!busy && !offline && server && (
+                  <ServerAddressForm address={server.address()} change={changeServer} />
                 )}
                 {!!diagnostic && (
                   <Action

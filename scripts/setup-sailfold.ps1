@@ -17,6 +17,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'user-secrets.ps1')
 
 function Invoke-SetupStep {
     param([string]$Name, [scriptblock]$Check, [scriptblock]$Apply, [string]$Recovery)
@@ -30,13 +31,7 @@ function Invoke-SetupStep {
 }
 
 function Get-SetupUserSettings([string]$Project) {
-    $setting = @{}
-    $lines = & dotnet user-secrets list --project $Project 2>$null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not read .NET User Secrets. Verify the SDK and run as the Windows user who owns the installation.' }
-    foreach ($line in $lines) {
-        if ($line -match '^(?<key>.+?) = (?<value>.*)$') { $setting[$Matches.key] = $Matches.value }
-    }
-    return $setting
+    return Read-SailfoldUserSecrets -Project $Project -NextStep 'verify the .NET SDK, run as the Windows user who owns the installation, then rerun setup.'
 }
 
 function Test-SetupHttpsOrigin([string]$Value) {

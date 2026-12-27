@@ -34,6 +34,11 @@ export function mobileModule(file, dependencies = {}) {
     "./PictureCard": { PictureCard: "PictureCard" },
     "./FeatureCard": { FeatureCard: "FeatureCard" },
     "./Mark": { Mark: "Mark", Lockup: "Lockup" },
+    "./ServerAddressForm": { ServerAddressForm: "ServerAddressForm" },
+    // What native.ts needs to keep and switch the server address.
+    "expo-file-system": { Paths: {}, File: class { exists = false; } },
+    "./push": { pushDevice: null },
+    "./pushState": { disablePush: async () => {} },
     "./AppEvents": { AppEvents: "AppEvents" },
     "./AppEventSetup": { AppEventSetup: "AppEventSetup" },
     "./icons": Object.fromEntries(

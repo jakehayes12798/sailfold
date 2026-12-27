@@ -31,6 +31,10 @@ Build profiles in `mobile/eas.json`: `development` (development client), `previe
 
 Install, open the app, confirm the environment, and sign in with the Auth0 account linked to your person. A new member's first attempt is refused until they are [added](configuration.md#add-a-household-member). Verify with their own account that they see only what was granted.
 
+## Change the server address
+
+On Android, after the home server's address changes, open **Server address** on the sign-in or "Home server unavailable" screen and enter the new one. The app checks that the server there names that address and uses this app's Auth0 tenant, then signs you out, removes the stored session, and keeps the new address. Sign in again. No new build is needed. The audience follows the address when the build used `<origin>/mcp`, and otherwise stays as built. iOS and the web app have no such setting: iOS needs a rebuild, and the web app uses the address it is served from.
+
 ## Lost or retired phones
 
 Sign out in the app to switch accounts. For a lost phone, revoke its Auth0 refresh token and session and revoke it on the Household screen or remove the member's access; uninstalling is not enough. Revoked native sessions stay rejected even with a renewed token. Signing out does not remove the server registration.

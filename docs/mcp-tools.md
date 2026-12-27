@@ -57,6 +57,8 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 
 Adding an attached photo or video (`POST /api/v1/attachments` and `/api/v1/attachments/videos`, [media decision](adr/0012-attached-media-is-picked-and-copied.md)) has no tool and is open to phone and web app sessions only: the file is on the member's device, where they pick it, and an assistant would have to carry it through the conversation to upload it. Playing a video has no tool either: assistants get its details and a link, never its content.
 
+Changing the server address the Android app connects to has no tool: it is a setting stored on the phone itself. An MCP client is repointed by adding its connector again.
+
 The web app's local chat (`/api/v1/web/chat`) has no tool: an assistant connected over MCP already asks questions with the read tools, so a tool would only duplicate it.
 
 Browser notification enrollment (`/api/v1/web/push`) has no tool: it needs the browser itself, which holds the subscription and asks for permission.

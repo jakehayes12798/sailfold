@@ -319,6 +319,11 @@ jobs:
         shell: pwsh
         run: ./Sailfold.Tests/AdminFunnelCheck.Tests.ps1
 
+      - name: Test changing the gateway address
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/SetGatewayAddress.Tests.ps1
+
       - name: Test Linux host scripts and units
         if: matrix.shard == 1
         shell: pwsh
