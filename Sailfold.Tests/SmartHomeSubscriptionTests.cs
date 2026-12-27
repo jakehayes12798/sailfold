@@ -94,6 +94,132 @@ public sealed class SmartHomeSubscriptionTests
         Assert.DoesNotContain(wrong, rejected.Message + down.Message);
     }
 
+    /// <summary>A text that stands for hub content no message or log may repeat.</summary>
+    private const string Private = "synthetic-private-content";
+
+    private static string Oversized() =>
+        "{\"type\":\"" + new string('x', HomeAssistantClient.MaxResponseBytes) + "\"}";
+
+    private static async Task ClosedAsync(FakeHomeAssistant hub)
+    {
+        var limit = Soon();
+        while (hub.Sockets > 0)
+            await Task.Delay(10, limit);
+    }
+
+    [Theory]
+    [InlineData("hello", "{\"type\":\"synthetic-private-content\"}", "did not ask for a token")]
+    [InlineData("hello", "[\"synthetic-private-content\"]", "did not ask for a token")]
+    [InlineData("hello", "<html>synthetic-private-content</html>", "not JSON")]
+    [InlineData("auth", "{\"type\":\"synthetic-private-content\"}", "did not confirm the sign-in")]
+    [InlineData("auth", "{\"type\":\"synthetic-private-content", "not JSON")]
+    [InlineData(
+        "subscribe",
+        "{\"type\":\"result\",\"success\":false,\"error\":{\"message\":\"synthetic-private-content\"}}",
+        "refused the subscription"
+    )]
+    [InlineData("subscribe", "{\"type\":\"result\"}", "refused the subscription")]
+    [InlineData("subscribe", "{\"type\":\"synthetic-private-content\"}", "refused the subscription")]
+    public async Task An_unusable_handshake_reply_is_refused_without_quoting_it_and_the_socket_is_closed(
+        string step,
+        string reply,
+        string expected
+    )
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        hub.Handshake = at => at == step ? reply : null;
+
+        var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            new HomeAssistantLiveClient().OpenAsync(
+                hub.Origin,
+                FakeHomeAssistant.Token,
+                Set,
+                Soon()
+            )
+        );
+
+        Assert.Equal(HomeAssistantFailure.BadResponse, refused.Failure);
+        Assert.Contains(expected, refused.Message);
+        Assert.Contains("Check", refused.Message);
+        Assert.DoesNotContain(Private, refused.ToString());
+        await ClosedAsync(hub);
+    }
+
+    [Theory]
+    [InlineData("hello")]
+    [InlineData("auth")]
+    [InlineData("subscribe")]
+    public async Task An_oversized_handshake_reply_is_refused_and_the_socket_is_closed(string step)
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        var oversized = Oversized();
+        hub.Handshake = at => at == step ? oversized : null;
+
+        var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            new HomeAssistantLiveClient().OpenAsync(
+                hub.Origin,
+                FakeHomeAssistant.Token,
+                Set,
+                Soon()
+            )
+        );
+
+        Assert.Equal(HomeAssistantFailure.TooLarge, refused.Failure);
+        Assert.Contains("larger than 10 MB", refused.Message);
+        await ClosedAsync(hub);
+    }
+
+    [Theory]
+    [InlineData(false, HomeAssistantFailure.BadResponse, "not JSON")]
+    [InlineData(true, HomeAssistantFailure.TooLarge, "larger than 10 MB")]
+    public async Task An_unusable_pushed_message_ends_the_subscription_without_quoting_it(
+        bool oversized,
+        HomeAssistantFailure failure,
+        string expected
+    )
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        using (var subscription = await OpenAsync(hub))
+        {
+            var reading = subscription.ReadAsync(Soon());
+            var sending = hub.SendRawAsync(oversized ? Oversized() : "{" + Private);
+
+            var refused = await Assert.ThrowsAsync<HomeAssistantException>(() => reading);
+
+            Assert.Equal(failure, refused.Failure);
+            Assert.Contains(expected, refused.Message);
+            Assert.DoesNotContain(Private, refused.ToString());
+            subscription.Dispose();
+            await sending;
+        }
+        await ClosedAsync(hub);
+    }
+
+    [Fact]
+    public async Task Events_with_unusable_content_are_skipped_and_the_next_good_one_is_reported()
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        using var subscription = await OpenAsync(hub);
+        string[] unusable =
+        [
+            "[]",
+            "{\"type\":\"event\"}",
+            "{\"type\":\"event\",\"event\":1}",
+            "{\"type\":\"event\",\"event\":{\"data\":1}}",
+            "{\"type\":\"event\",\"event\":{\"data\":{\"entity_id\":1}}}",
+            $"{{\"type\":\"event\",\"event\":{{\"data\":{{\"entity_id\":\"{Wanted}\"}}}}}}",
+            // A wanted entity's event that carries another entity's state, or a state with no usable time.
+            $"{{\"type\":\"event\",\"event\":{{\"data\":{{\"entity_id\":\"{Wanted}\",\"new_state\":{{\"entity_id\":\"sensor.synthetic_other\",\"state\":\"7\",\"last_updated\":\"2026-01-01T00:00:00Z\"}}}}}}}}",
+            $"{{\"type\":\"event\",\"event\":{{\"data\":{{\"entity_id\":\"{Wanted}\",\"new_state\":{{\"entity_id\":\"{Wanted}\",\"state\":\"8\",\"last_updated\":\"yesterday\"}}}}}}}}",
+        ];
+
+        foreach (var message in unusable)
+            await hub.SendRawAsync(message);
+        hub.Set(Wanted, "9", DateTimeOffset.UtcNow);
+
+        Assert.Equal("9", (await subscription.ReadAsync(Soon())).State!.State);
+    }
+
     [Fact]
     public async Task The_address_rules_apply_to_the_subscription_too()
     {

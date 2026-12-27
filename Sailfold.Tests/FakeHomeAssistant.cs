@@ -38,6 +38,37 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
     // Each subscribed socket with the lock that keeps its sends one at a time.
     private readonly ConcurrentDictionary<WebSocket, SemaphoreSlim> _subscribers = new();
 
+    /// <summary>
+    /// Sent as written in place of the reply at a handshake step (<c>hello</c>, <c>auth</c> or <c>subscribe</c>), so a test can
+    /// answer with something the client must refuse.
+    /// </summary>
+    public Func<string, string?>? Handshake { get; set; }
+
+    private int _sockets;
+
+    /// <summary>How many WebSocket connections are open now, subscribed or not.</summary>
+    public int Sockets => Volatile.Read(ref _sockets);
+
+    /// <summary>Sends a text as written to every subscriber.</summary>
+    public async Task SendRawAsync(string text)
+    {
+        foreach (var (socket, sending) in _subscribers)
+        {
+            await sending.WaitAsync();
+            try
+            {
+                await SendTextAsync(socket, text);
+            }
+            // The client is expected to hang up on what it refuses, possibly before all of it is sent.
+            catch (Exception ex)
+                when (ex is WebSocketException or ObjectDisposedException or IOException) { }
+            finally
+            {
+                sending.Release();
+            }
+        }
+    }
+
     /// <summary>How many live subscriptions are open now.</summary>
     public int Subscribers => _subscribers.Count;
 
@@ -145,6 +176,32 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             CancellationToken.None
         );
 
+    private static Task SendTextAsync(WebSocket socket, string text) =>
+        socket.SendAsync(
+            System.Text.Encoding.UTF8.GetBytes(text),
+            WebSocketMessageType.Text,
+            true,
+            CancellationToken.None
+        );
+
+    // Sends the step's usual reply, or what the test put in its place.
+    private async Task<bool> ReplyAsync(WebSocket socket, string step, object usual)
+    {
+        if (Handshake?.Invoke(step) is not { } text)
+        {
+            await SendAsync(socket, usual);
+            return true;
+        }
+        await SendTextAsync(socket, text);
+        return false;
+    }
+
+    // Reads until the client goes away.
+    private async Task DrainAsync(WebSocket socket, CancellationToken ct)
+    {
+        while (await ReceiveAsync(socket, ct) is not null) { }
+    }
+
     private async Task<JsonElement?> ReceiveAsync(WebSocket socket, CancellationToken ct)
     {
         var buffer = new byte[16 * 1024];
@@ -159,35 +216,43 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
     private async Task WebSocketAsync(HttpContext c)
     {
         using var socket = await c.WebSockets.AcceptWebSocketAsync();
+        Interlocked.Increment(ref _sockets);
         try
         {
-            await SendAsync(socket, new { type = "auth_required" });
-            if (await ReceiveAsync(socket, c.RequestAborted) is not { } auth)
-                return;
-            if (auth.GetProperty("access_token").GetString() != AcceptedToken)
+            if (!await ReplyAsync(socket, "hello", new { type = "auth_required" }))
             {
-                await SendAsync(socket, new { type = "auth_invalid", message = "synthetic" });
+                await DrainAsync(socket, c.RequestAborted);
                 return;
             }
-            await SendAsync(socket, new { type = "auth_ok" });
+            if (await ReceiveAsync(socket, c.RequestAborted) is not { } auth)
+                return;
+            var accepted = auth.GetProperty("access_token").GetString() == AcceptedToken;
+            object verdict = accepted
+                ? new { type = "auth_ok" }
+                : new { type = "auth_invalid", message = "synthetic" };
+            if (!await ReplyAsync(socket, "auth", verdict) || !accepted)
+            {
+                await DrainAsync(socket, c.RequestAborted);
+                return;
+            }
             if (await ReceiveAsync(socket, c.RequestAborted) is not { } subscribe)
                 return;
-            await SendAsync(
-                socket,
-                new
-                {
-                    id = subscribe.GetProperty("id").GetInt32(),
-                    type = "result",
-                    success = true,
-                }
-            );
-            _subscribers[socket] = new SemaphoreSlim(1, 1);
-            while (await ReceiveAsync(socket, c.RequestAborted) is not null) { }
+            var result = new
+            {
+                id = subscribe.GetProperty("id").GetInt32(),
+                type = "result",
+                success = true,
+            };
+            if (await ReplyAsync(socket, "subscribe", result))
+                _subscribers[socket] = new SemaphoreSlim(1, 1);
+            await DrainAsync(socket, c.RequestAborted);
         }
-        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
+        catch (Exception ex)
+            when (ex is WebSocketException or OperationCanceledException or IOException) { }
         finally
         {
             _subscribers.TryRemove(socket, out _);
+            Interlocked.Decrement(ref _sockets);
         }
     }
 

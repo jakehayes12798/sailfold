@@ -203,6 +203,32 @@ public sealed partial class SmartHomeTests
     }
 
     [DbFact]
+    public async Task After_unusable_input_the_subscription_is_closed_and_reopened()
+    {
+        var entity = Id("garbled");
+        _hub.Set(entity, "1", Ago(60));
+        await ConnectAsync();
+        await AllowAsync(entity, "household");
+        var worker = await StartLiveAsync();
+        try
+        {
+            await SubscribedAsync();
+            await _hub.SendRawAsync("{synthetic-garbage");
+            _hub.Set(entity, "2", DateTimeOffset.UtcNow);
+
+            await StoredAsync(entity, "2");
+            await EventuallyAsync(
+                () => Task.FromResult(_hub.Subscribers == 1 && _hub.Sockets == 1),
+                "the refused connection to close and one new subscription to open"
+            );
+        }
+        finally
+        {
+            await StopAsync(worker);
+        }
+    }
+
+    [DbFact]
     public async Task A_token_the_hub_rejects_marks_the_connection_for_a_new_one()
     {
         var entity = Id("rejected");
