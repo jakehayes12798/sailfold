@@ -16,6 +16,17 @@ Day-to-day running and recovery of a Windows host. Settings, secrets, sign-in an
 
 Logs are `guardianeye-gateway.log` and `guardianeye-backup.log` in the log folder. For temporary debugging set `GuardianEye:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
 
+## Operating cost and CI budget
+
+Current owner-reported operating-cost estimate (December 2026):
+
+- Domain registration: approximately $9/year.
+- VPN: approximately $3/month.
+- Combined baseline: approximately $45/year; budget roughly $50/year to allow for small variations.
+- The owner considers this cost worthwhile for Sailfold's utility and security.
+
+GitHub Actions: the included monthly Actions minutes were exhausted in December 2026. No additional paid usage was enabled; CI was intentionally allowed to fail rather than incur extra usage. Before re-enabling workflows or increasing minutes, review the repository's included quota and billing limits. This is a current operating note, not a guarantee of future pricing or quota.
+
 ## Scripts
 
 Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.ps1`) lists its options.
