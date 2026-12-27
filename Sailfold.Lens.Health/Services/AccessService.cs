@@ -23,7 +23,11 @@ public sealed record Caller(string Login, Guid? PersonId, string? Name);
 /// <param name="Active">Whether the share is still unrevoked.</param>
 public sealed record RevocableShare(Guid Id, string Records, string With, bool Active);
 
-public sealed record AccessibleSubject(Guid Id, string Name, string Relationship, Reach Reach);
+public sealed record AccessibleSubject(Guid Id, string Name, string Relationship, Reach Reach)
+{
+    /// <summary>True for the caller themself and a child they are guardian of; false for someone who only shared with them.</summary>
+    public bool CanManage => Relationship != "shared with you";
+}
 
 /// <summary>Restricts health record queries to what a caller's reach over one person allows.</summary>
 public static class HealthVisibility
