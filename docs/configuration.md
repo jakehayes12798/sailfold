@@ -8,7 +8,7 @@ Secrets, sign-in and integrations. Settings live in .NET User Secrets on the hos
 |---|---|
 | `Gateway:Authority` | OIDC issuer URL |
 | `Gateway:Audience` | API identifier tokens must carry, normally `<PublicUrl>/mcp` |
-| `Gateway:PublicUrl` | Public HTTPS address |
+| `Gateway:PublicUrl` | Public HTTPS address ([changing it](operations.md#change-the-gateways-address)) |
 | `Gateway:Users:N:Subject` / `Name` / `Access` | Allow-list entry: `issuer\|sub`, and `read` or `write` |
 | `Gateway:EnforceConnectorScopes` | Hold AI connectors to token scopes. Default `false` |
 | `Gateway:MobileClientIds`, `Gateway:MobileSessionClaim` | [Mobile app](mobile-setup.md) |

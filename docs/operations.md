@@ -25,6 +25,7 @@ Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.p
 | `setup-sailfold.ps1` | Guided first setup |
 | `setup-pets-database.ps1` | Once: creates the database and app role |
 | `install-gateway-service.ps1` | After Gateway code, settings or migration changes. `-SkipPublish` for settings only, `-DryRun` to preview, `-Uninstall` removes the service |
+| `set-gateway-address.ps1` | [Change the gateway's address](#change-the-gateways-address) |
 | `republish-all.ps1` | Full release: build, stop, migrate every schema, publish Gateway and local Lenses, restart |
 | `publish-pets-lens.ps1`, `publish-health-lens.ps1` | Republish one local Lens (stop it first) |
 | `verify-gateway-secrets-access.ps1` | Proves the Gateway token reads only its own project |
@@ -45,6 +46,36 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 - Check an installation without changing it: ask a write-level account to run `verify_guardianeye_setup`, or run `dotnet run --project Sailfold.Gateway -- --verify-setup` on the host.
 - Version: ask `get_guardianeye_version` or read the `GuardianEye starting:` log line. `vYYYY.MM.DD-3-g<sha>` means three changes after that release; `-dirty` means uncommitted changes.
 - Delete a person's health data: `delete_health_data` shows counts first and needs confirmation; only the person or their active guardian can do it. Local backups rotate out (14 local, 30 days off-site by default), but document files already copied off-site are not pruned, so remove them by hand. After restoring an older backup, delete again.
+
+## Change the gateway's address
+
+Use this after renaming the machine or the tailnet. Rename it in Tailscale first. Then, on the host, as the user who set up the gateway (on Windows in an elevated PowerShell):
+
+```powershell
+.\scripts\set-gateway-address.ps1 -DryRun
+.\scripts\set-gateway-address.ps1
+```
+
+`-DryRun` shows the plan and changes nothing. The new address is the name Tailscale reports, or `-Address https://host.example.ts.net`. The script:
+
+1. Rewrites every User Secret of this repository's projects that is a URL on the old host, `Gateway:PublicUrl` last, so an interrupted run can be run again.
+2. Re-runs the service installer with `-SkipPublish`. It asks for the same things as any install: on Windows the `postgres` password, and the gateway's Secrets Manager token when an integration needs one. Pass other install folders as `-InstallArguments @{ LogDir = 'D:\logs' }`, or use `-SkipInstall`.
+3. Adds the Funnel and `serve` mappings under the new name. The admin explorer's port is never made public.
+4. Lists what no script can change. Running it again prints the list again.
+
+The list, which covers only the integrations you have set up:
+
+| Outside the script | What to do |
+|---|---|
+| Auth0 API | Create a new API whose identifier is `<new address>/mcp`, then authorize the applications again. An identifier cannot be edited, and MCP clients name the server's own URL when they sign in. |
+| Auth0 web application | New callback URL (`/web/signin-callback`) and logout URL |
+| Google, health systems, Plaid | New redirect URIs at each provider. Linked banks keep the old webhook address until linked again. |
+| MCP clients | Remove the connector and add the new `/mcp` URL |
+| Android app | **Server address** on the sign-in screen ([mobile setup](mobile-setup.md#change-the-server-address)) |
+| Web notifications, webhook senders, links already sent | Turn notifications on again, update sender URLs, create links again |
+| Anything else naming the old address | Bookmarks, scheduled health checks, other apps' `.env` files, domain redirects |
+
+The Auth0 domain and client IDs do not change.
 
 ## Backups
 
