@@ -1,0 +1,41 @@
+"""Checks which jobs each kind of change runs, with made-up file lists."""
+
+import unittest
+
+from changed_areas import areas
+
+EVERYTHING = {"code": True, "dotnet": True}
+JAVASCRIPT = {"code": True, "dotnet": False}
+NOTHING = {"code": False, "dotnet": False}
+
+
+class AreaTests(unittest.TestCase):
+    def test_documents_alone_skip_the_builds(self):
+        paths = ["README.md", "docs/adr/0001-example.md", "mobile/README.md", "LICENSE", ".github/ISSUE_TEMPLATE/bug.yml"]
+        self.assertEqual(NOTHING, areas(paths))
+
+    def test_documents_a_test_reads_run_the_builds(self):
+        for path in ("docs/brand/sailfold/tokens.json", "docs/capability-matrix.md",
+                     "docs/standards/http-api-guidelines.md"):
+            with self.subTest(path=path):
+                self.assertEqual(EVERYTHING, areas([path]))
+
+    def test_javascript_changes_skip_the_dotnet_jobs(self):
+        for path in ("web/src/app.ts", "mobile/package.json", "packages/shared/src/tokens.ts",
+                     "Sailfold.Tests/Mobile/push.test.mjs", "Sailfold.Tests/Shared/client.test.mjs"):
+            with self.subTest(path=path):
+                self.assertEqual(JAVASCRIPT, areas([path]))
+
+    def test_other_code_and_unknown_paths_run_everything(self):
+        for path in ("Sailfold.Gateway/Program.cs", "scripts/sql/gateway-role.sql", "global.json",
+                     ".github/workflows/ci.yml", ".github/scripts/shard_filter.py", "new-folder/file.txt"):
+            with self.subTest(path=path):
+                self.assertEqual(EVERYTHING, areas(["README.md", path]))
+
+    def test_an_unknown_difference_runs_everything(self):
+        self.assertEqual(EVERYTHING, areas([]))
+        self.assertEqual(EVERYTHING, areas(["", "  "]))
+
+
+if __name__ == "__main__":
+    unittest.main()

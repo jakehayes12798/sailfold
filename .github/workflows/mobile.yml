@@ -1,19 +1,15 @@
 name: Mobile
+
+# The Android build is the slowest job, so it runs only for changes that can alter the native build. A debug build
+# holds no JavaScript, and the mobile job in ci.yml already type checks, tests and bundles it. Run this workflow by hand
+# to build and keep the release APK.
 on:
   pull_request:
     paths:
       - "mobile/**"
-      - "packages/shared/**"
-      - "Sailfold.Tests/Mobile/**"
-      - "docs/brand/sailfold/**"
-      - ".github/workflows/mobile.yml"
-  push:
-    branches: [main]
-    paths:
-      - "mobile/**"
-      - "packages/shared/**"
-      - "Sailfold.Tests/Mobile/**"
-      - "docs/brand/sailfold/**"
+      - "!mobile/src/**"
+      - "!mobile/**/*.md"
+      - "packages/shared/package.json"
       - ".github/workflows/mobile.yml"
   workflow_dispatch:
 
@@ -108,7 +104,7 @@ jobs:
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 --no-daemon
           test -s app/build/outputs/apk/debug/app-debug.apk
       - name: Build standalone arm64 release APK without production credentials
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           cd android
           bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
@@ -117,10 +113,10 @@ jobs:
           test -s "$apk"
           unzip -t "$apk" assets/index.android.bundle
       - name: Upload Android smoke test APK
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: guardianeye-arm64-smoke
+          name: sailfold-arm64-smoke
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7

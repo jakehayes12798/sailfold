@@ -54,9 +54,9 @@ Use synthetic data. Database-backed tests use `[DbFact]`; `scripts/create-test-d
 
 Make every error message detailed. It must say what failed, the specific cause (the exception message, setting, file, identifier or bad value involved), and what to do next. Never surface a generic message such as "an error occurred" or "something went wrong". Do not include secrets or personal data. When the text shown to a caller has to stay limited for safety, log the full detail where the operator can read it and point to it in the message.
 
-## GuardianEye roadmap
+## Sailfold roadmap
 
-Issues are tracked in the GitHub Project named GuardianEye roadmap. Keep its Status current as work moves through Todo, Ready, In Progress, Automatable Testing, Human-Assisted Testing, Multiple-Account Testing, and Done. See the [staged testing workflow](CONTRIBUTING.md#staged-testing) for checklist syntax.
+Issues are tracked in the GitHub Project named Sailfold roadmap (Project 4). Keep its Status current as work moves through Todo, Ready, In Progress, Automatable Testing, Human-Assisted Testing, Multiple-Account Testing, and Done. See the [staged testing workflow](CONTRIBUTING.md#staged-testing) for checklist syntax.
 
 - Each Issue lists its **Criteria to move to Ready** and its **Acceptance criteria** (the criteria to move to Done), as checklists. Check an item off when it becomes true and say what satisfied it in a comment. Move a Todo issue to Ready when every Ready criterion is met and its next action is clear enough to pick up now; for an Issue without that section, use its prerequisites and scope. Move it to In Progress when implementation starts.
 - Every Issue that moves past `Ready` (In Progress, any testing stage, or Done) needs an assignee. Check for one when you move the Issue, and if it is missing, assign whoever is moving the Issue forward. For an agent, that is the person it is working for, never an agent or bot account.

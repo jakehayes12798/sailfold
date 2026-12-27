@@ -1,4 +1,4 @@
-"""Reconcile GuardianEye's staged testing statuses against current GitHub issue bodies."""
+"""Reconcile Sailfold's staged testing statuses against current GitHub issue bodies."""
 
 import argparse
 import json
@@ -11,7 +11,8 @@ from staged_testing import DONE, STAGES, STATUS_ORDER, next_status
 
 OWNER = "jakehayes12798"
 REPOSITORY = f"{OWNER}/sailfold"
-PROJECT_NUMBER = 1
+PROJECT_NUMBER = 4
+PROJECT_TITLE = "Sailfold roadmap"
 MANAGED = (*STAGES, DONE)
 PROJECT_PAGE = """
 query($owner: String!, $number: Int!, $cursor: String) {
@@ -114,12 +115,13 @@ class Roadmap:
         items = {}
         roadmap = None
         while True:
-            data = graphql(PROJECT_PAGE, "Read GuardianEye roadmap", owner=OWNER, number=PROJECT_NUMBER, cursor=cursor)
+            data = graphql(PROJECT_PAGE, "Read Sailfold roadmap", owner=OWNER, number=PROJECT_NUMBER, cursor=cursor)
             project = (data.get("user") or {}).get("projectV2") or {}
-            if project.get("title") != "GuardianEye roadmap" or not project.get("id"):
-                raise ProjectError("GuardianEye roadmap #1 could not be resolved. Verify the project and token access.")
+            if project.get("title") != PROJECT_TITLE or not project.get("id"):
+                raise ProjectError(f"Project #{PROJECT_NUMBER} owned by {OWNER} is not readable as '{PROJECT_TITLE}'. "
+                    "Check that the project exists under that title and that the token can read it.")
             if apply and not project.get("viewerCanUpdate"):
-                raise ProjectError("The token cannot update the GuardianEye roadmap. Configure a Project-write token.")
+                raise ProjectError(f"The token cannot update {PROJECT_TITLE}. Configure a Project-write token.")
             field = project.get("field") or {}
             options = {option["name"]: option["id"] for option in field.get("options", [])}
             if (

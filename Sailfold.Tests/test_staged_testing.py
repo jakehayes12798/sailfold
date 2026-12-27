@@ -200,7 +200,7 @@ class ReconcileTests(unittest.TestCase):
     def test_project_options_are_required_and_item_query_is_scoped(self):
         ids = {name: f"status-{index}" for index, name in enumerate(STATUS_ORDER)}
         project = {
-            "id": "project", "title": "GuardianEye roadmap", "viewerCanUpdate": True,
+            "id": "project", "title": "Sailfold roadmap", "viewerCanUpdate": True,
             "field": {"id": "field", "options": [{"name": name, "id": id_} for name, id_ in ids.items()]},
         }
 
@@ -227,6 +227,12 @@ class ReconcileTests(unittest.TestCase):
             self.assertEqual("field", roadmap.field_id)
             self.assertEqual({"correct": 123}, items)
             self.assertEqual("page-2", api.call_args.kwargs["cursor"])
+            self.assertEqual(4, api.call_args.kwargs["number"])
+        with patch("reconcile_staged_testing.graphql", return_value={"user": {"projectV2": {
+            **project, "title": "GuardianEye roadmap",
+        }}}):
+            with self.assertRaisesRegex(ProjectError, "Sailfold roadmap"):
+                Roadmap.load()
         project["field"]["options"].pop()
         with patch("reconcile_staged_testing.graphql", return_value=page([])):
             with self.assertRaisesRegex(ProjectError, "Status field"):

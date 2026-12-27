@@ -9,9 +9,58 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Runs on main are never cancelled or replaced, because each one
+# tests only what its own push changed.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  # The quick checks share one job, because each job is billed at least one minute. It also decides which other jobs
+  # this change needs.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      code: ${{ steps.areas.outputs.code }}
+      dotnet: ${{ steps.areas.outputs.dotnet }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Find what changed
+        id: areas
+        env:
+          # A pull request is checked out as a merge commit, whose first parent is the base branch.
+          BASE_SHA: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] \
+            && git -c core.quotepath=false diff --name-only --no-renames "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed"; then
+            python3 .github/scripts/changed_areas.py < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "Running every job: this is a manual run, or the previous commit is not available to compare with."
+            python3 .github/scripts/changed_areas.py --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the YAML and checklist parsers
+        run: python3 -m pip install --user pyyaml==6.0.3 -r .github/scripts/requirements-staged-testing.txt
+
+      - name: Test the CI helper scripts
+        run: python3 -m unittest discover -s .github/scripts
+
+      - name: Check discussion and issue form templates
+        run: python3 .github/scripts/check_github_forms.py
+
+      - name: Test staged testing transitions
+        run: python3 -m unittest discover -s Sailfold.Tests -p test_staged_testing.py
+
   mobile:
+    needs: checks
+    if: needs.checks.outputs.code == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: mobile
@@ -39,7 +88,10 @@ jobs:
         run: pnpm bundle
 
   shared:
+    needs: checks
+    if: needs.checks.outputs.code == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/shared
@@ -67,7 +119,10 @@ jobs:
         run: pnpm build
 
   web:
+    needs: checks
+    if: needs.checks.outputs.code == 'true'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -89,36 +144,12 @@ jobs:
       - name: Type check and build web app
         run: npm run build
 
-  github-forms:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install the YAML parser
-        run: python3 -m pip install --user pyyaml==6.0.3
-
-      - name: Test the form checker
-        run: python3 -m unittest discover -s .github/scripts
-
-      - name: Check discussion and issue form templates
-        run: python3 .github/scripts/check_github_forms.py
-
-  staged-testing:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install the checklist parser
-        run: python3 -m pip install --user -r .github/scripts/requirements-staged-testing.txt
-
-      - name: Test staged testing transitions
-        run: python3 -m unittest discover -s Sailfold.Tests -p test_staged_testing.py
-
   # The JSON API's OpenAPI document: generated, validated, complete, compatible, and kept with the commit that made it.
   openapi:
+    needs: checks
+    if: needs.checks.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       OASDIFF_VERSION: 1.46.0
       OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
@@ -212,7 +243,10 @@ jobs:
 
   test-shard:
     name: .NET tests, part ${{ matrix.shard }} of ${{ strategy.job-total }}${{ matrix.shard == 1 && ' + script tests' || '' }}
+    needs: checks
+    if: needs.checks.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -362,27 +396,29 @@ jobs:
           path: "**/TestResults/*.trx"
           if-no-files-found: ignore
 
-  # The required status check on main is named build-and-test, so this job reports the result of all the shards
-  # and of the OpenAPI checks.
+  # The one check to require on main is named build-and-test, so this job reports the result of the quick checks, all
+  # the shards and the OpenAPI checks. Those last two may be skipped only when the change cannot affect them.
   build-and-test:
-    needs: [test-shard, openapi]
+    needs: [checks, test-shard, openapi]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Require the OpenAPI checks to pass
+      - name: Require the checks this change needs to pass
         env:
-          RESULT: ${{ needs.openapi.result }}
+          CHECKS: ${{ needs.checks.result }}
+          DOTNET: ${{ needs.checks.outputs.dotnet }}
+          OPENAPI: ${{ needs.openapi.result }}
+          SHARDS: ${{ needs.test-shard.result }}
         run: |
-          if [[ "$RESULT" != success ]]; then
-            echo "::error::The openapi job finished as '$RESULT'. Open it in this run, fix what it names and rerun."
-            exit 1
-          fi
-
-      - name: Require every test shard to pass
-        env:
-          RESULT: ${{ needs.test-shard.result }}
-        run: |
-          if [[ "$RESULT" != success ]]; then
-            echo "::error::The test shards finished as '$RESULT'. Open the failed test-shard job in this run, fix it and rerun."
-            exit 1
-          fi
+          failed=0
+          require() {
+            if [[ "$2" != success && ! ( "$2" == skipped && "$DOTNET" == false ) ]]; then
+              echo "::error::The $1 job finished as '$2'. Open it in this run, fix what it names and rerun."
+              failed=1
+            fi
+          }
+          require checks "$CHECKS"
+          require openapi "$OPENAPI"
+          require test-shard "$SHARDS"
+          exit "$failed"
