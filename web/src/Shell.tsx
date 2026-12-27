@@ -1,6 +1,6 @@
 import { Activity, Database, House, LayoutGrid, LogOut, MessageCircle, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
-import { Button, ButtonLink, Icon, Lockup, PrivacyFooter, followLink } from './components.tsx';
+import { Button, ButtonLink, Icon, Lockup, Offline, PrivacyFooter, followLink } from './components.tsx';
 import { sections, type SectionId } from './routes.ts';
 import { ServicesMenu } from './ServicesMenu.tsx';
 import type { Caller } from './useToolQuery.ts';
@@ -65,7 +65,7 @@ export function Shell({
         <div className="topbar-actions">
           {menu && <ServicesMenu gateway={gateway} navigate={navigate} />}
           <button type="button" className="account-button" popoverTarget="account" aria-label={`Account: ${name}`}>
-            <span className="tile">{name.trim().charAt(0).toUpperCase()}</span>
+            <span className="tile" aria-hidden="true" data-initial={name.trim().charAt(0).toUpperCase()} />
             <span className="account-name">{name}</span>
           </button>
         </div>
@@ -87,6 +87,7 @@ export function Shell({
         </div>
       </header>
       <main id="main" className="page" tabIndex={-1} ref={mainRef}>
+        <Offline />
         {children}
       </main>
       <PrivacyFooter />

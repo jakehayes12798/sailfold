@@ -52,12 +52,18 @@ export function App() {
     const recheck = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
-    const moved = () => setPath(location.pathname);
+    // Back and Forward start the keyboard and a screen reader at the page, as the menu does.
+    const moved = () => {
+      setPath(location.pathname);
+      main.current?.focus({ preventScroll: true });
+    };
     addEventListener('pageshow', recheck);
+    addEventListener('online', recheck);
     addEventListener('popstate', moved);
     document.addEventListener('visibilitychange', recheck);
     return () => {
       removeEventListener('pageshow', recheck);
+      removeEventListener('online', recheck);
       removeEventListener('popstate', moved);
       document.removeEventListener('visibilitychange', recheck);
     };

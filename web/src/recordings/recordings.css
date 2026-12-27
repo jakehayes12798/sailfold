@@ -79,9 +79,14 @@
   background: var(--ge-canvas);
 }
 
+/* Two lines at most, so a long title does not push the player over the page. The list holds it whole. */
 .player-title {
+  display: -webkit-box;
   margin: 0 0 8px;
+  overflow: hidden;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .player-controls {
@@ -105,6 +110,27 @@
   /* A row of its own, so the seek bar stays usable. */
   .player-controls audio {
     flex-basis: 100%;
+  }
+}
+
+/* Focus scrolls a control clear of the player that stays at the bottom. */
+html:has(.player) {
+  scroll-padding-bottom: 18rem;
+}
+
+/* With a failure to read, the player is too tall to stay over the page. */
+.player:has(.note) {
+  position: static;
+}
+
+/* A short window, such as a phone held sideways, has no room to keep the player on screen. */
+@media (max-height: 600px) {
+  .player {
+    position: static;
+  }
+
+  html:has(.player) {
+    scroll-padding-bottom: 5rem;
   }
 }
 
