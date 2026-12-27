@@ -348,6 +348,7 @@ public static class GatewayPolicy
         "list_home_assistant_entities",
         "get_guardianeye_version",
         HostStatusTools.ToolName,
+        HostStatusTools.FileCheckToolName,
         SignedInPersonTools.ToolName,
         "list_mobile_devices",
         ActivityTools.ListTool,

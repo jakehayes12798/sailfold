@@ -657,6 +657,14 @@ if (options.HasHostAdministrators)
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<HostWatchWorker>>()
     ));
+    builder.Services.AddHostedService(sp => new FileCheckWorker(
+        new FileCheck(documentFiles, documentRoot, attachmentRoot),
+        sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
+        FileCheck.ReportPath(builder.Configuration),
+        sp.GetRequiredService<HostAlerts>(),
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<FileCheckWorker>>()
+    ));
 }
 
 if (openApiTarget is not null)

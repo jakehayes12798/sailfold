@@ -164,8 +164,8 @@ internal static partial class ChatToolSelector
         ),
         // The home server
         new(
-            ["storage", "disk", "drive space", "free space", "server", "backup", "drive health"],
-            ["get_storage_status"],
+            ["storage", "disk", "drive space", "free space", "server", "backup", "drive health", "damaged file", "missing file", "file check"],
+            ["get_storage_status", "get_file_check"],
             []
         ),
         // About GuardianEye and the person asking
