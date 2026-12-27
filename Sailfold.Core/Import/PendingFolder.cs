@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Sailfold.Core.Tools;
+using Serilog;
 
 namespace Sailfold.Core.Import;
 
@@ -134,8 +135,12 @@ public static class PendingFolder
             (info.Attributes & FileAttributes.ReparsePoint) != 0
             || info.ResolveLinkTarget(returnFinalTarget: true) is not null
         )
-            throw new InvalidOperationException(
-                $"Import directory '{path}' must not be a symbolic link or reparse point."
+        {
+            // The caller is not shown the host path; the operator finds it here.
+            Log.Warning("Import directory {Path} is a symbolic link or reparse point.", path);
+            throw new ToolException(
+                $"The {info.Name} folder is a symbolic link or reparse point, which is not accepted. Next step: ask the household administrator to replace it with an ordinary folder; the server log has its path."
             );
+        }
     }
 }

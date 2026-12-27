@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
 using ModelContextProtocol;
@@ -19,6 +20,43 @@ public sealed class PendingFolderTests : IDisposable
 
     /// <inheritdoc />
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    /// <summary>A linked Pending or Processed folder is refused with a readable cause that does not show the host path.</summary>
+    [Theory]
+    [InlineData("Pending")]
+    [InlineData("Processed")]
+    public async Task A_linked_import_folder_reaches_the_caller_with_the_cause_and_next_step(string folder)
+    {
+        var target = Directory.CreateDirectory(Path.Combine(_root, "target")).FullName;
+        Link(Path.Combine(_root, folder), target);
+
+        var error = await Assert.ThrowsAsync<McpException>(() =>
+            ToolErrors.RunAsync("import_call_recording", () =>
+                PendingFolder.ReadAsync(_root, "synthetic.json", Allowed)
+            )
+        );
+
+        Assert.Contains($"The {folder} folder is a symbolic link or reparse point", error.Message);
+        Assert.Contains("Next step:", error.Message);
+        Assert.DoesNotContain(_root, error.Message);
+        Assert.DoesNotContain("unexpected server error", error.Message);
+    }
+
+    // A junction needs no special rights on Windows, where creating a symbolic link does.
+    private static void Link(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        using var process = Process.Start(
+            new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target]) { RedirectStandardOutput = true }
+        )!;
+        process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+    }
 
     /// <summary>Each rejection names its cause and a next step.</summary>
     [Theory]
