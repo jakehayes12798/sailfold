@@ -342,3 +342,21 @@ test('one record takes photos without asking which record, and lists only its ow
   await until(() => text().includes('Photo added.'), 'the upload');
   assert.deepEqual(gateway.uploads, [['sample.jpg', { kind: 'health_record', recordId: id(6), caption: undefined }]]);
 });
+
+test('the Household page offers a photo for each visible person, and no controls on someone who only shared', async () => {
+  const gateway = fake({ list: [photo(4, { kind: 'profile' })] });
+  const people = [
+    { id: id(6), name: 'Sample Parent', relationship: 'you', canManage: true },
+    { id: id(7), name: 'Sample Relative', relationship: 'shared with you', canManage: false },
+  ];
+  const call = gateway.call;
+  gateway.call = async (tool, args) => (tool === 'list_health_people' ? ({ people } as never) : call(tool, args));
+  gateway.has = () => true;
+  refusal = (await load('@sailfold/shared/client')).GatewayError;
+  await mount('photos/People.tsx', 'People', { gateway });
+  await until(() => images().length === 2, 'both photos');
+  const section = (name: string) => window.document.querySelector(`section[aria-label="Profile photo of ${name}"]`)!;
+  assert.ok(section('Sample Parent').querySelector('input[type=file]'));
+  assert.equal(section('Sample Relative').querySelector('input[type=file], button'), null);
+  assert.equal(section('Sample Relative').querySelector('img')!.getAttribute('alt'), 'Profile photo of Sample Relative');
+});

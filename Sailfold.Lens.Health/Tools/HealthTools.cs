@@ -853,7 +853,9 @@ public partial class HealthTools(
                     linkedToPerson = caller.PersonId is not null,
                     people = people.Select(p => new
                     {
+                        id = p.Id,
                         name = p.Name,
+                        canManage = p.CanManage,
                         relationship = p.Relationship,
                         includesSensitive = p.Reach == Reach.All,
                     }),

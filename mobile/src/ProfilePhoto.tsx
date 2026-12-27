@@ -29,13 +29,20 @@ const cause = (reason: unknown) =>
 
 const size = 128;
 
-/** Shows, sets, replaces and removes a pet's profile photo. A refused replacement keeps the previous photo. */
+/**
+ * Shows, sets, replaces and removes the profile photo of a pet or person. A refused replacement keeps the previous photo.
+ * `name` says whose photo it is where a screen shows more than one; `canManage` is false when the member may only look.
+ */
 export function ProfilePhoto({
   gateway,
   subjectId,
+  name,
+  canManage = true,
 }: {
   gateway: Gateway;
   subjectId: string;
+  name?: string;
+  canManage?: boolean;
 }) {
   const c = usePalette();
   const { ready, revision } = useScreenSession();
@@ -48,7 +55,8 @@ export function ProfilePhoto({
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState<PickedPhoto>();
   const [removing, setRemoving] = useState(false);
-  const canChange = gateway.has("set_attachment_caption");
+  const canChange = canManage && gateway.has("set_attachment_caption");
+  const of = name ? " of " + name : "";
 
   useEffect(
     () => () => {
@@ -133,7 +141,7 @@ export function ProfilePhoto({
       {photo ? (
         <Image
           source={{ uri: photo.uri }}
-          accessibilityLabel="Profile photo"
+          accessibilityLabel={"Profile photo" + of}
           resizeMode="cover"
           resizeMethod="resize"
           style={{ width: size, height: size, borderRadius: size / 2 }}
@@ -179,14 +187,16 @@ export function ProfilePhoto({
       {canChange && !!photoPicker && !chosen && (
         <Action
           title={photo ? "Replace profile photo" : "Set profile photo"}
+          accessibilityLabel={(photo ? "Replace" : "Set") + " profile photo" + of}
           secondary
           disabled={working}
           onPress={pick}
         />
       )}
-      {!!photo && gateway.has("remove_attachment") && !removing && (
+      {canManage && !!photo && gateway.has("remove_attachment") && !removing && (
         <Action
           title="Remove profile photo"
+          accessibilityLabel={"Remove profile photo" + of}
           disabled={working}
           onPress={() => setRemoving(true)}
         />

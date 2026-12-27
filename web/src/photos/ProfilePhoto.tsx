@@ -1,5 +1,5 @@
 import { message } from '@sailfold/shared/client';
-import { PawPrint } from 'lucide-react';
+import { PawPrint, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, Failed, Icon, Note } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
@@ -11,7 +11,22 @@ import './photos.css';
  * The one profile photo of a pet or person, with set, replace and remove. The Gateway checks every request; a refused
  * replacement leaves the previous photo in place.
  */
-export function ProfilePhoto({ gateway, subjectId }: { gateway: WebGateway; subjectId: string }) {
+export function ProfilePhoto({
+  gateway,
+  subjectId,
+  name,
+  icon = PawPrint,
+  canManage = true,
+}: {
+  gateway: WebGateway;
+  subjectId: string;
+  /** Whose photo it is, where a page shows more than one. */
+  name?: string;
+  /** Shown when there is no photo. */
+  icon?: LucideIcon;
+  /** False when the member may only look. */
+  canManage?: boolean;
+}) {
   const [refresh, setRefresh] = useState(0);
   const [file, setFile] = useState<File>();
   const [problem, setProblem] = useState('');
@@ -22,7 +37,8 @@ export function ProfilePhoto({ gateway, subjectId }: { gateway: WebGateway; subj
   const input = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const list = useAnswer(gateway, 'list_attachments', { subjectId }, refresh);
-  const write = gateway.has('set_attachment_caption');
+  const write = canManage && gateway.has('set_attachment_caption');
+  const label = name ? `Profile photo of ${name}` : 'Profile photo';
 
   let current: Photo | undefined;
   let error = list.error;
@@ -67,12 +83,12 @@ export function ProfilePhoto({ gateway, subjectId }: { gateway: WebGateway; subj
 
   const shown = current && current.id !== broken ? current : undefined;
   return (
-    <section className="profile-photo" aria-label="Profile photo">
+    <section className="profile-photo" aria-label={label}>
       {shown ? (
-        <img src={contentPath(shown.id)} alt="Profile photo" onError={() => setBroken(shown.id)} />
+        <img src={contentPath(shown.id)} alt={label} onError={() => setBroken(shown.id)} />
       ) : (
         <div className="profile-photo-empty">
-          <Icon of={PawPrint} />
+          <Icon of={icon} />
           <span className="small">
             {current ? 'This photo cannot be shown here' : list.items || error ? 'No profile photo' : 'Loading photo…'}
           </span>

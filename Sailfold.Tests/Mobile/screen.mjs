@@ -30,6 +30,7 @@ export function mobileModule(file, dependencies = {}) {
     "./Results": { Results: "Results" },
     "./Capture": { Capture: "Capture" },
     "./RecordPhotos": { RecordPhotos: "RecordPhotos" },
+    "./PeoplePhotos": { PeoplePhotos: "PeoplePhotos" },
     "./ProfilePhoto": { ProfilePhoto: "ProfilePhoto", loadProfilePhoto: async () => undefined },
     "./PictureCard": { PictureCard: "PictureCard" },
     "./FeatureCard": { FeatureCard: "FeatureCard" },
