@@ -64,7 +64,7 @@ public sealed record SmartHomeCandidate(
 );
 
 /// <summary>
-/// Connecting, disconnecting and choosing entities (ADR-0020). All of it is limited to the configured owner. The access token is
+/// Connecting, disconnecting and choosing entities (ADR-0023). All of it is limited to the configured owner. The access token is
 /// typed into a gateway web page, never into chat, and only its Secrets Manager id is stored in the database.
 /// </summary>
 public sealed class SmartHomeConnections(
@@ -344,6 +344,9 @@ public sealed class SmartHomeConnections(
             db.Entities.Add(entity);
         }
         var now = HomeAssistantClient.Microseconds(clock.GetUtcNow());
+        // A new choice of audience turns control off: who may switch the device has to be named again.
+        entity.ControllerIds = [];
+        entity.ControlEnabledAt = null;
         entity.SubjectId = subject;
         entity.Active = true;
         entity.AllowedAt = now;
@@ -506,6 +509,8 @@ public sealed class SmartHomeConnections(
             entity.RefreshedAt =
                 null;
         entity.HistorySyncedThrough = null;
+        entity.ControllerIds = [];
+        entity.ControlEnabledAt = null;
     }
 
     private async Task<bool> DeleteTokensAsync(

@@ -12,7 +12,7 @@ using Serilog.Events;
 namespace Sailfold.Lens.SmartHome.Services;
 
 /// <summary>
-/// Stores changes to allowlisted entities as the hub pushes them (ADR-0020). Polling stays as the catch-up path: it runs each
+/// Stores changes to allowlisted entities as the hub pushes them (ADR-0023). Polling stays as the catch-up path: it runs each
 /// time the subscription opens and on its timer, and a change seen by both is stored once. A pushed change never moves the
 /// history cursor, so polling still reads anything the subscription missed.
 /// </summary>

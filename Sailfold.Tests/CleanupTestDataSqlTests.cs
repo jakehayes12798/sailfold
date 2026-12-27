@@ -1062,6 +1062,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             "smarthome.connection",
             "smarthome.sync_run",
             // Append-only history, which stays.
+            "smarthome.control_event",
             "core.access_log",
             "core.grant_event",
             "core.monitor_event",

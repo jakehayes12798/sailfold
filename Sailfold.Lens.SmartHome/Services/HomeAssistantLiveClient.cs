@@ -10,7 +10,7 @@ namespace Sailfold.Lens.SmartHome.Services;
 public sealed record HomeAssistantChange(string EntityId, HomeAssistantState? State);
 
 /// <summary>
-/// Opens the live subscription to Home Assistant's WebSocket API (ADR-0020). Sailfold connects out to the hub, under the same
+/// Opens the live subscription to Home Assistant's WebSocket API (ADR-0023). Sailfold connects out to the hub, under the same
 /// address rules as polling. The only messages it can send are signing in and subscribing to state changes, so the connection
 /// cannot change a device.
 /// </summary>

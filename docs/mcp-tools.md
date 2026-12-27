@@ -239,17 +239,21 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 
 ## Smart Home Lens
 
-Registered only when a Home Assistant address is approved ([setup](smart-home.md)). Nothing here controls a device.
+Registered only when a Home Assistant address is approved ([setup](smart-home.md)). Control is off until the owner turns it on per light or plug, and no tool switches anything: a person confirms on a gateway page ([ADR-0023](adr/0023-smart-home-control-is-opt-in-per-device.md)). That confirmation is deliberately not a tool.
 
 | Tool | Availability | Purpose |
 | --- | --- | --- |
 | `allow_smart_home_entity` | Remote, write accounts, Smart Home owner only | Owner only. Starts reading one Home Assistant entity and sets who may see it. |
 | `disconnect_home_assistant` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading Home Assistant and deletes GuardianEye's copy of the token. |
+| `disable_smart_home_control` | Remote, write accounts | Turns control of one device off for everyone at once. For the owner or someone who may switch it. |
+| `enable_smart_home_control` | Remote, write accounts, Smart Home owner only | Owner only. Returns a link to confirm who may switch one light or plug. |
+| `get_smart_home_control` | Remote, read and write accounts | Which lights and plugs you may switch, and the recent control log. |
 | `get_smart_home_history` | Remote, read and write accounts | Recorded history and numeric trend of one smart home entity. |
 | `get_smart_home_states` | Remote, read and write accounts | Current readings of the household's selected smart home entities that you may see: temperature, humidity, doors, leak sensors, energy, lights and so on. |
 | `get_smart_home_status` | Remote, read and write accounts | Reports whether Home Assistant is connected, when it was last read successfully and why not. |
 | `list_home_assistant_entities` | Remote, Smart Home owner only | Owner only. Lists the Home Assistant entities that could be shared with GuardianEye, without their values. |
 | `remove_smart_home_entity` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading one entity. |
+| `request_smart_home_action` | Remote, write accounts, people named for the device | Returns a link to confirm turning a light or plug on or off. It switches nothing itself. |
 | `start_home_assistant_connection` | Remote, write accounts, Smart Home owner only | Connects the household's Home Assistant (owner only, or replaces its token). |
 | `sync_smart_home` | Remote, write accounts, Smart Home owner only | Owner only. Reads the allowlisted entities now instead of waiting for the next automatic read. |
 

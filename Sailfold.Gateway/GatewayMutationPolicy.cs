@@ -85,6 +85,10 @@ internal static class GatewayMutationPolicy
             ["allow_smart_home_entity"] = GatewayMutationKind.SensitiveRecord,
             ["remove_smart_home_entity"] = GatewayMutationKind.DestructiveOrRevocation,
             ["disconnect_home_assistant"] = GatewayMutationKind.DestructiveOrRevocation,
+            // These two only create a link: the change waits for a person to confirm it on a gateway page.
+            ["enable_smart_home_control"] = GatewayMutationKind.Disclosure,
+            ["request_smart_home_action"] = GatewayMutationKind.Reversible,
+            ["disable_smart_home_control"] = GatewayMutationKind.DestructiveOrRevocation,
             ["sync_finance_item"] = GatewayMutationKind.ExternalConnectionOrSync,
             ["start_mailbox_connection"] = GatewayMutationKind.ExternalConnectionOrSync,
             ["disconnect_mailbox"] = GatewayMutationKind.DestructiveOrRevocation,
@@ -110,11 +114,14 @@ internal static class GatewayMutationPolicy
         Catalog.TryGetValue(tool, out var kind) ? kind : null;
 
     // Smart Home tools are registered only on a host that enables the Lens, so other hosts must not be told about them.
-    private static readonly FrozenSet<string> SmartHomeTools = ToolNames(typeof(SmartHomeTools));
+    private static readonly FrozenSet<string> SmartHomeToolNames = ToolNames(
+        typeof(SmartHomeTools),
+        typeof(SmartHomeControlTools)
+    );
 
-    private static FrozenSet<string> ToolNames(Type tools) =>
+    private static FrozenSet<string> ToolNames(params Type[] tools) =>
         tools
-            .GetMethods()
+            .SelectMany(type => type.GetMethods())
             .Select(method => method.GetCustomAttribute<McpServerToolAttribute>()?.Name)
             .OfType<string>()
             .ToFrozenSet(StringComparer.Ordinal);
@@ -138,7 +145,7 @@ internal static class GatewayMutationPolicy
             '\n',
             Enum.GetValues<GatewayMutationKind>()
                 .Select(kind =>
-                    $"{Describe(kind)} Tools: {string.Join(", ", Catalog.Where(pair => pair.Value == kind && (smartHomeEnabled || !SmartHomeTools.Contains(pair.Key))).Select(pair => pair.Key).Order(StringComparer.Ordinal))}."
+                    $"{Describe(kind)} Tools: {string.Join(", ", Catalog.Where(pair => pair.Value == kind && (smartHomeEnabled || !SmartHomeToolNames.Contains(pair.Key))).Select(pair => pair.Key).Order(StringComparer.Ordinal))}."
                 )
         );
 

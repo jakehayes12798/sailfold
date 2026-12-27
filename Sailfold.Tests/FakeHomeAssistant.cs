@@ -30,6 +30,12 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
     /// <summary>When true for an entity and window length, the history reply is larger than the client accepts.</summary>
     public Func<string, TimeSpan, bool>? HistoryOversized { get; set; }
     public ConcurrentQueue<(string Method, string PathAndQuery)> Requests { get; } = new();
+
+    /// <summary>Every service call received: the path and the body as sent.</summary>
+    public ConcurrentQueue<(string Path, string Body)> ServiceCalls { get; } = new();
+
+    /// <summary>When set, service calls get this status; reads still work.</summary>
+    public int? ServiceStatus { get; set; }
     private readonly ConcurrentDictionary<string, List<Record>> _records = new();
 
     /// <summary>The type of every message a client sent over a WebSocket.</summary>
@@ -291,6 +297,16 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
         if (c.Request.Headers.Authorization != "Bearer " + AcceptedToken)
         {
             c.Response.StatusCode = 401;
+            return;
+        }
+        if (c.Request.Method == "POST" && path.StartsWith("/api/services/", StringComparison.Ordinal))
+        {
+            using var reader = new StreamReader(c.Request.Body);
+            ServiceCalls.Enqueue((path, await reader.ReadToEndAsync()));
+            if (ServiceStatus is { } refused)
+                c.Response.StatusCode = refused;
+            else
+                await c.Response.WriteAsJsonAsync(Array.Empty<object>());
             return;
         }
         if (path == "/api/config")

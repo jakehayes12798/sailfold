@@ -11,7 +11,7 @@ public static class SerilogSetup
     /// <summary>
     /// True for ASP.NET request lines whose query string carries a one-use credential. The portal returns its authorization
     /// code and state to <c>/health-systems/callback</c>; the Plaid link page carries a one-use state in <c>/plaid/link</c>, and
-    /// the Home Assistant page in <c>/smarthome/connect</c>.
+    /// the Home Assistant pages in <c>/smarthome/connect</c> and <c>/smarthome/confirm</c>.
     /// Drop those lines from every sink; the handlers log safe outcome details separately.
     /// </summary>
     public static bool CarriesSignInSecrets(LogEvent logEvent) =>
@@ -21,6 +21,7 @@ public static class SerilogSetup
             p.StartsWith("/health-systems/callback", StringComparison.OrdinalIgnoreCase)
             || p.StartsWith("/plaid/", StringComparison.OrdinalIgnoreCase)
             || p.StartsWith("/smarthome/connect", StringComparison.OrdinalIgnoreCase)
+            || p.StartsWith("/smarthome/confirm", StringComparison.OrdinalIgnoreCase)
         )
         && logEvent.Properties.TryGetValue("QueryString", out var query)
         && query is ScalarValue { Value: string { Length: > 0 } };

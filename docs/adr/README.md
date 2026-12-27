@@ -25,6 +25,7 @@ This baseline was consolidated once, when the public repository started.
 | 0017 | [Liabilities are read from credit reports the person has reviewed](0017-liabilities-from-reviewed-credit-reports.md) |
 | 0018 | [Call recordings are transcribed only on the household host](0018-transcribe-calls-locally.md) |
 | 0019 | [Mailboxes are read through the gateway, read-only, using Google's Gmail MCP server](0019-mailboxes-through-the-gateway.md) |
-| 0020 | [GuardianEye only reads the smart home](0020-smart-home-is-read-only-by-default.md) |
+| 0020 | [GuardianEye only reads the smart home](0020-smart-home-is-read-only-by-default.md) (superseded by 0023) |
 | 0021 | [Commitments, app usage and vehicles have explicit owners, and membership grants no access](0021-household-lenses.md) |
 | 0022 | [Canonical discoveries have recipient-specific inbox entries (proposed, not built)](0022-canonical-discoveries-and-recipient-inbox-entries.md) |
+| 0023 | [Smart home control is opt-in per device and confirmed on a gateway page](0023-smart-home-control-is-opt-in-per-device.md) |

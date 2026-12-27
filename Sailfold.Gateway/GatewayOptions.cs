@@ -346,6 +346,7 @@ public static class GatewayPolicy
         "get_smart_home_states",
         "get_smart_home_history",
         "list_home_assistant_entities",
+        "get_smart_home_control",
         "get_guardianeye_version",
         HostStatusTools.ToolName,
         SignedInPersonTools.ToolName,
@@ -381,7 +382,7 @@ public static class GatewayPolicy
     // start_credit_report_import only returns a short-lived, single-use upload URL. Credit-report deletion is allowed only for the person or an active guardian.
     // list_call_recordings returns metadata only and delete_call_recording is limited to the person, their active guardians and the household for pets; neither returns or plays audio.
     // get_vehicle_vin is remote and read-level, but the Lens returns a VIN only to the vehicle's owner or their guardian.
-    // The smart home tools only read Home Assistant; connecting and choosing entities are limited to the configured owner, and the token is typed on a gateway page (ADR-0020).
+    // The smart home tools read Home Assistant; connecting and choosing entities are limited to the configured owner, and the token is typed on a gateway page. No tool switches a device: a person confirms on a gateway page (ADR-0023).
     // Goal tools are remote: every goal is private to its owner and their guardians until shared with a named person, and there is no local Goals server.
     // export_pet_fhir is remote by design: it is a read-only view of the same pet records that get_pet_record exposes.
     // list_bill_history reads stored observations only and refuses anyone who is not an adult household member.

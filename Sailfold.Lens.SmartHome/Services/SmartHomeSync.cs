@@ -15,7 +15,7 @@ namespace Sailfold.Lens.SmartHome.Services;
 public sealed record SmartHomeSyncResult(string Outcome, int Added, string Message);
 
 /// <summary>
-/// Reads the allowlisted entities, and only them, by REST polling (ADR-0020). Each run records the current state and fills in the
+/// Reads the allowlisted entities, and only them, by REST polling (ADR-0023). Each run records the current state and fills in the
 /// changes recorded by the hub since the last run, so an outage or restart leaves no gap as long as the hub still has the history.
 /// A record is identified by entity and the hub's last-updated time, so reading it twice stores it once. All times are the hub's,
 /// converted to UTC.
