@@ -694,11 +694,14 @@ public static class CcdaConverter
 
     /// <summary>
     /// <c>Encounter.status</c>. An appointment, order or plan (any mood but EVN) is planned. As the C-CDA on FHIR guide
-    /// says, an active encounter is in progress only while its time has a start and no end.
+    /// says, an active encounter is in progress only while its time has a start and no end. An act wrapping the encounter
+    /// that was nullified, cancelled or aborted says the same of the encounter inside it.
     /// </summary>
     private static string EncounterStatus(XElement enc, XElement wrapper, bool negated)
     {
-        var status = StatusCode(enc);
+        string?[] both = [StatusCode(enc), StatusCode(wrapper)];
+        var status =
+            new[] { "nullified", "cancelled", "aborted" }.FirstOrDefault(both.Contains) ?? both[0];
         var time = enc.Element(H + "effectiveTime");
         return status == "nullified" ? "entered-in-error"
             : negated || status == "cancelled" ? "cancelled"
