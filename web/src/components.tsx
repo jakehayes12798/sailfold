@@ -1,7 +1,7 @@
 import { featureLabel, type FeatureState } from '@sailfold/shared/attention';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 
 /** A Lucide line icon at the guide's size and stroke. Decorative: the words beside it carry the meaning. */
 export function Icon({ of: Glyph }: { of: LucideIcon }) {
@@ -108,12 +108,26 @@ export function NoAccess({ action }: { action?: ReactNode }) {
   );
 }
 
-export function Row({ lead, title, detail, children }: { lead: ReactNode; title: string; detail: string; children?: ReactNode }) {
+export function Row({
+  lead,
+  title,
+  detail,
+  level = 3,
+  children,
+}: {
+  lead: ReactNode;
+  title: string;
+  detail: string;
+  /** 2 where the row sits directly under the page title, so no heading level is skipped. */
+  level?: 2 | 3;
+  children?: ReactNode;
+}) {
+  const Heading = `h${level}` as const;
   return (
     <div className="row">
       <span className="tile">{lead}</span>
       <div className="row-text">
-        <h3>{title}</h3>
+        <Heading>{title}</Heading>
         <p className="muted small">{detail}</p>
       </div>
       {children}
@@ -152,6 +166,31 @@ export function FeatureCard({
       {actions.length > 0 && <div className="actions">{actions}</div>}
     </section>
   );
+}
+
+/** Said while the browser has no network, so old rows are not taken for current ones. */
+export function Offline() {
+  const online = useSyncExternalStore(
+    onNetworkChange,
+    () => navigator.onLine !== false,
+    () => true,
+  );
+  if (online) return null;
+  return (
+    <Note tone="attention">
+      You are offline. What is on screen may be out of date and changes cannot be saved. Check this device’s connection, then use
+      Try again or reload the page.
+    </Note>
+  );
+}
+
+function onNetworkChange(changed: () => void) {
+  addEventListener('online', changed);
+  addEventListener('offline', changed);
+  return () => {
+    removeEventListener('online', changed);
+    removeEventListener('offline', changed);
+  };
 }
 
 /** Who can read what is stored. It is on every page, signed in or not. */

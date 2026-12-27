@@ -74,7 +74,7 @@ export function ServiceSettings({ gateway, canWrite }: { gateway: WebGateway; ca
               <Glyph size={20} strokeWidth={1.7} aria-hidden="true" focusable="false" />
             </span>
             <div className="row-text">
-              <h3>{service.name}</h3>
+              <h2>{service.name}</h2>
               <p className="muted small">{[service.subtitle, service.url || 'No address yet'].filter(Boolean).join(' · ')}</p>
               {!service.enabled && <p className="small">Hidden from the Services menu</p>}
             </div>

@@ -37,6 +37,28 @@ Add members with [`add-household-member.ps1`](configuration.md#add-a-household-m
 - A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Both apps show and change a person's photo under Household; a person who only shared with you is shown without change controls. MCP can list, view and remove one.
 - `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
 
+## Browsers, screen sizes and accessibility
+
+The app is built for current Chrome, Edge, Firefox and Safari, on a computer, tablet or phone. It needs JavaScript and nothing installed; the Android app is not required. Older browsers without the popover attribute cannot open the account or Services menu.
+
+| Window width | Layout |
+|---|---|
+| Up to 600 px | Menu fixed at the bottom; tables stack into blocks |
+| 601 to 1100 px | Menu on its own row under the lockup and account |
+| Wider | One top bar; Ask, Activity, Lenses and Recordings use side-by-side columns where they fit |
+
+The target is WCAG 2.2 AA: a skip link, landmarks and headings, visible focus that the fixed menu and player do not cover, focus moved to the page after navigation (including Back and Forward), reflow at 320 px (400% zoom), light and dark themes, forced-colors support and no motion when the device asks for less. The automated checks do not replace a screen reader or a real phone, so those are still manual.
+
+There are no app keyboard shortcuts and no drag and drop: every control is a standard link, button or field, so the browser's and screen reader's own keys work. Photos are added with the file chooser.
+
+Screens say when they are loading, empty, refused, failed (with Try again) or offline, and an ended session returns to sign-in. The app keeps no offline copy.
+
+Differences from the Android app, beyond [what each app offers](capability-matrix.md):
+
+- The browser keeps only a pinned card and a notification subscription, and there is no biometric lock. Sign out on a shared computer.
+- Notifications use [browser notifications](notifications.md#browser-notifications).
+- The menu moves to the top on wider windows, and lists become tables.
+
 ## Admin database explorer
 
 A read-only view of the stored database for named administrators, at `/dashboard/admin` on a second, tailnet-only address. It is off until set up. An administrator can read every member's records, so tell them first. Reads appear in each member's access log. It takes no SQL, writes nothing, hides secret columns and redacts credential-looking text, though a credential typed into a note could still show. A hosted service would never include it.
@@ -80,6 +102,8 @@ npm --prefix web ci
 npm --prefix web test
 npm --prefix web run build
 ```
+
+`npm test` includes `test/layout.test.ts`, which measures layout, keyboard focus and the axe accessibility rules in an installed Edge or Chrome against a made-up household. It is skipped, and says so, without one; set `CHROME_PATH` to point at another Chromium browser.
 
 The app imports the Gateway client from [packages/shared](../packages/shared/README.md), so keep the whole repository when building. A Gateway build copies `web/dist`. For local sign-in, a Development run may set `Gateway:Web:ClientSecret`, and `Gateway:PublicUrl` must match the browser address and be registered as a callback.
 

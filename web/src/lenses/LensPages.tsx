@@ -107,7 +107,7 @@ function PetPanel({ gateway, petId, open }: { gateway: WebGateway; petId: string
         Close pet details
       </a>
       {gateway.has('list_attachments') && gateway.has('get_pet_record') && (
-        <ProfilePhoto key={petId} gateway={gateway} subjectId={petId} />
+        <ProfilePhoto key={`profile-${petId}`} gateway={gateway} subjectId={petId} />
       )}
       {gateway.has('get_pet_record') ? (
         <Records gateway={gateway} view={petDetails(petId)} open={open} />
@@ -115,7 +115,7 @@ function PetPanel({ gateway, petId, open }: { gateway: WebGateway; petId: string
         <NoAccess />
       )}
       {gateway.has('list_attachments') && gateway.has('get_pet_record') && (
-        <PetPhotos key={petId} gateway={gateway} petId={petId} />
+        <PetPhotos key={`photos-${petId}`} gateway={gateway} petId={petId} />
       )}
     </div>
   );
