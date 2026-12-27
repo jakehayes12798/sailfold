@@ -139,6 +139,8 @@ public sealed class SmartHomeControl(
     {
         var viewer = await access.OwnerAsync(EnableTool);
         var id = entityId?.Trim() ?? "";
+        // Held until the request is waiting, so that turning control off either comes first or cancels it.
+        using var held = await gate.EnterAsync(ct);
         await using var db = await factory.CreateDbContextAsync(ct);
         var (connection, entity) = await EntityAsync(db, id, ct);
         if (entity is null)
@@ -325,15 +327,15 @@ public sealed class SmartHomeControl(
     /// <returns>What happened.</returns>
     public async Task<SmartHomeControlResult> ConfirmAsync(string? state, bool approve)
     {
+        var gone = new SmartHomeControlResult(
+            false,
+            "This link has expired, was already used or was cancelled, so nothing changed. Ask your assistant for a new one."
+        );
         Pending? pending;
         lock (_pendingLock)
-        {
             pending = Peek(state);
-            if (pending is not null)
-                _pending.Remove(state!);
-        }
         if (pending is null)
-            return new(false, "This link has expired, was already used or was cancelled, so nothing changed. Ask your assistant for a new one.");
+            return gone;
 
         using var scope = AuditContext.Begin(pending.Login, "web", Guid.NewGuid().ToString("N"));
         SmartHomeEntity? entity = null;
@@ -341,6 +343,10 @@ public sealed class SmartHomeControl(
         {
             var viewer = await access.ViewerAsync(ConfirmTool);
             using var held = await gate.EnterAsync();
+            // Used up only under the gate that turning control off holds, so one of the two always sees the other.
+            lock (_pendingLock)
+                if (!_pending.Remove(state!))
+                    return gone;
             await using var db = await factory.CreateDbContextAsync();
             (var connection, entity) = await EntityAsync(db, pending.EntityId, CancellationToken.None);
             if (

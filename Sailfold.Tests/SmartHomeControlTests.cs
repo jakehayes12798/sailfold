@@ -162,6 +162,43 @@ public sealed partial class SmartHomeTests
     }
 
     [DbFact]
+    public async Task A_confirmation_queued_behind_turning_control_off_does_nothing()
+    {
+        var light = await SharedLightAsync();
+        var link = await AsAsync(_owner.Login, () => Control.EnableAsync(light, ["me"]));
+        Task<string> disabling;
+        Task<SmartHomeControlResult> confirming;
+        using (await Get<SmartHomeGate>().EnterAsync())
+        {
+            disabling = AsAsync(_owner.Login, () => Control.DisableAsync(light));
+            await Task.Delay(500); // Lets the disable reach the gate first.
+            confirming = Control.ConfirmAsync(StateOf(link), true);
+        }
+        await disabling;
+
+        Assert.False((await confirming).Done);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => RequestAsync(_owner.Login, light));
+    }
+
+    [DbFact]
+    public async Task Turning_control_off_cancels_a_request_that_is_still_being_made()
+    {
+        var light = await SharedLightAsync();
+        Task? disabling = null;
+        _secrets.BeforeRead = () =>
+        {
+            _secrets.BeforeRead = null;
+            disabling = Control.DisableAsync(light);
+            disabling.Wait(TimeSpan.FromSeconds(2));
+        };
+
+        var link = await AsAsync(_owner.Login, () => Control.EnableAsync(light, ["me"]));
+        await disabling!;
+
+        Assert.False((await Control.ConfirmAsync(StateOf(link), true)).Done);
+    }
+
+    [DbFact]
     public async Task Only_the_people_the_owner_names_can_act()
     {
         var other = fx.NewPerson("Other");
