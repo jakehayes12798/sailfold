@@ -124,7 +124,7 @@ With Dynamic Client Registration (DCR) on, anyone can register an application on
 
 1. List the connectors in use (the Gateway log names each client). `scripts\auth0-claude-clients.ps1` lists Claude registrations; `Get-Help` describes its credentials.
 2. Under **Settings → Advanced**, enable **Client ID Metadata Document Registration** only. Do not enable Dynamic CIMD Registration.
-3. Under **Applications → Create Application → Import from URL**, import the client's metadata URL, after checking the domain is the vendor's own, and grant it API access.
+3. Under **Applications → Create Application → Import from URL**, import the client's metadata URL, after checking the domain is the vendor's own, and grant it API access. For claude.ai and the Claude apps the URL is `https://claude.ai/oauth/mcp-oauth-client-metadata` (checked 2026-12-27).
 4. Remove and re-add each connector, choosing its published identity rather than automatic registration, and confirm it works.
 5. Turn DCR off, then delete old registrations (`-Prune`), and confirm refusal with `-CheckRegistrationRefused`. That check has not been run against a tenant with DCR off, so also confirm in the dashboard. If a connector you need stops working, turn DCR back on while you fix it.
 
