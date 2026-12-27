@@ -116,3 +116,62 @@ test("a pet list card shows the loaded photo and says so to a screen reader", as
   assert.equal(view.find("Pressable")[0].accessibilityLabel, "Pixel. Cat. Has a profile photo");
   await view.close();
 });
+
+test("Android offers a photo for each visible person, and no changes on someone who only shared", async () => {
+  const people = [
+    { id: petId, name: "Sample Parent", relationship: "you", canManage: true },
+    { id: photoId, name: "Sample Relative", relationship: "shared with you", canManage: false },
+  ];
+  const client = await import("../../packages/shared/src/client.ts");
+  const shared = mobileModule("../../packages/shared/src/people.ts", {
+    "./lensViews.ts": await import("../../packages/shared/src/lensViews.ts"),
+    "./client.ts": client,
+  });
+  const PeoplePhotos = screen("PeoplePhotos", {
+    "./gateway": gatewayModule,
+    "./people": shared,
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
+  });
+  const view = await mount(PeoplePhotos, { gateway: { has: () => true, call: async () => ({ people }) } });
+  assert.deepEqual(
+    view.find("ProfilePhoto").map(({ subjectId, canManage }) => [subjectId, canManage]),
+    [[petId, true], [photoId, false]],
+  );
+  await view.press("Refresh");
+  assert.deepEqual(view.find("ProfilePhoto").map(({ refreshToken }) => refreshToken), [1, 1]);
+  await view.close();
+
+  const world = server({ stored: [{ id: photoId, kind: "profile", fileName: "old.jpg" }] });
+  const NodeFormData = globalThis.FormData;
+  const ProfilePhoto = screen("ProfilePhoto", {
+    "react-native": { Image: "Image", View: "View", Text: "Text" },
+    "./gateway": gatewayModule,
+    "./photos": photos,
+    "./photoPicker": { photoPicker: { pick: async () => [], read: async () => new Uint8Array() } },
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
+  });
+  const readOnly = await mount(ProfilePhoto, { gateway: world.gateway, subjectId: petId, name: "Sample Relative", canManage: false });
+  assert.equal(readOnly.find("Image")[0].accessibilityLabel, "Profile photo of Sample Relative");
+  assert.equal(readOnly.find("Action").length, 0);
+  await readOnly.close();
+  globalThis.FormData = NodeFormData;
+});
+
+test("Refresh reloads a photo that failed to load and keeps a picked one", async () => {
+  const world = server({ stored: [{ id: photoId, kind: "profile", fileName: "old.jpg" }] });
+  const content = world.gateway.photoContent;
+  world.gateway.photoContent = async () => {
+    throw new Error("Synthetic outage.");
+  };
+  await withProfile(world, async () => [picked], async (view) => {
+    const alerts = () => view.find("Label").filter((label) => label.kind === "alert");
+    await view.press("Set profile photo");
+    assert.equal(view.find("Image").length, 0);
+    assert.equal(alerts().length, 1);
+    world.gateway.photoContent = content;
+    await act(async () => view.update({ gateway: world.gateway, subjectId: petId, refreshToken: 1 }));
+    assert.equal(view.find("Image").length, 1);
+    assert.equal(alerts().length, 0);
+    assert.ok(view.find("Action").some((action) => action.title === "Save profile photo"));
+  });
+});

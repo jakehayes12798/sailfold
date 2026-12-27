@@ -430,6 +430,11 @@ a.service:hover {
   background: var(--ge-accent-soft);
 }
 
+.service-down {
+  color: var(--ge-danger);
+  font-weight: 600;
+}
+
 .service .service-icon,
 .service .mark {
   flex: none;

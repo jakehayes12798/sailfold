@@ -4,6 +4,7 @@ import { Devices } from "./Devices";
 import { HealthSummaries } from "./HealthSummaries";
 import { AppUsage } from "./AppUsage";
 import { Integrations } from "./Integrations";
+import { PeoplePhotos } from "./PeoplePhotos";
 import { Services } from "./Services";
 import React, { useRef, useState } from "react";
 import { RecordingInbox } from "./RecordingInbox";
@@ -19,6 +20,10 @@ import type { Screen } from "./Workspace";
 const sections = [
   { title: "Services", detail: "Open and manage your household’s other apps." },
   { title: "Connections", detail: "Check linked banks and patient portals." },
+  {
+    title: "Profile photos",
+    detail: "Set the photo that shows who is who.",
+  },
   {
     title: "Sharing",
     detail: "Review who can see your records and remove an existing share.",
@@ -65,6 +70,7 @@ export function Household(screen: Screen) {
       </>
     );
   if (detail === "Sharing") return <Sharing {...screen} />;
+  if (detail === "Profile photos") return <PeoplePhotos gateway={gateway} />;
   if (detail === "Call recordings") return <RecordingInbox gateway={gateway} />;
   return (
     <>

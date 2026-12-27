@@ -10,6 +10,7 @@ import { Home } from './dashboard/Home.tsx';
 import { Lenses } from './lenses/LensPages.tsx';
 import { Connected } from './connected.tsx';
 import { NotBuilt, type Connection } from './pages.tsx';
+import { People } from './photos/People.tsx';
 import { forgetPush, syncPush } from './push.ts';
 import { recordingsPath, sectionAt, servicesPath } from './routes.ts';
 import { Recordings } from './recordings/Recordings.tsx';
@@ -195,6 +196,10 @@ export function App() {
                 <ActivityCenter gateway={gateway} navigate={navigate} csrfToken={session.csrfToken} path={path} />
               )
             }
+          </Connected>
+        ) : section?.id === 'household' ? (
+          <Connected connection={connection} onReconnect={() => void reconnect()}>
+            {(gateway) => <People gateway={gateway} />}
           </Connected>
         ) : (
           <NotBuilt section={section} />
