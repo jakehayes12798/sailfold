@@ -531,6 +531,32 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
         AssertValidR4(result);
     }
 
+    /// <summary>An encounter inside an act that was cancelled, aborted or nullified is not stored as finished.</summary>
+    [Theory]
+    [InlineData("cancelled", null, "cancelled")]
+    [InlineData("cancelled", "completed", "cancelled")]
+    [InlineData("aborted", "completed", "unknown")]
+    [InlineData("nullified", "completed", "entered-in-error")]
+    [InlineData("cancelled", "nullified", "entered-in-error")]
+    [InlineData("completed", "completed", "finished")]
+    [InlineData("active", "completed", "finished")]
+    public void Ccda_status_of_an_act_wrapping_an_encounter_is_honored(
+        string wrapperStatus,
+        string? encounterStatus,
+        string expected
+    )
+    {
+        var (loinc, entry) = Entry("Encounter", "wrapped", null);
+        if (encounterStatus is not null)
+            entry = entry.Replace("<effectiveTime", $"<statusCode code=\"{encounterStatus}\"/><effectiveTime", StringComparison.Ordinal);
+        entry = entry
+            .Replace("<entry>", $"<entry><act moodCode=\"EVN\"><statusCode code=\"{wrapperStatus}\"/><entryRelationship>", StringComparison.Ordinal)
+            .Replace("</entry>", "</entryRelationship></act></entry>", StringComparison.Ordinal);
+        var result = CcdaConverter.Convert(Encoding.UTF8.GetBytes(Doc("wrapped", Section(loinc, entry))));
+        Assert.Equal(expected, Parsed(result, "Encounter").GetProperty("status").GetString());
+        AssertValidR4(result);
+    }
+
     /// <summary>C-CDA portals list current medications with the intent mood, so their status still follows the status code.</summary>
     [Theory]
     [InlineData("active", "active")]
