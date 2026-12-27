@@ -131,11 +131,30 @@ Folder names appear in the answer, so they reach the AI service. Defaults are 10
 | Funnel not serving | `tailscale funnel --bg 5180`; Funnel must be enabled for the tailnet |
 | Signed in but tools answer 403 | Login missing from `Gateway:Users`, or the installer was not re-run |
 | `access_denied` at sign-in | Login missing from the Auth0 allow-list Action |
+| Adding a connector shows `Couldn't start sign-in` | The tenant may be full: see [Connector sign-in blocked by the application limit](#connector-sign-in-blocked-by-the-application-limit) |
 | Gateway will not start | Gateway log: usually bad settings, PostgreSQL stopped or a port in use |
 | Database unreachable | PostgreSQL service; grants after a migration |
 | Backup log shows FAILED | Read the line. Expired token: `rclone config reconnect <remote>:` |
 
 Audit trail: record changes are written to append-only change logs with actor and origin, and the Gateway log names each remote tool call and caller without arguments.
+
+### Connector sign-in blocked by the application limit
+
+With Dynamic Client Registration (DCR) on, each time an AI connector is added or retried it can register a new application in the Auth0 tenant. Auth0's [entity limit policy](https://auth0.com/docs/troubleshoot/customer-support/operational-policies/entity-limit-policy) lists 10 applications for the Free plan (checked 2026-12-27). The policy does not say how registered clients are counted, but stale registrations have filled a tenant to that limit here.
+
+How it looks:
+
+- The Claude app shows only `Couldn't start sign-in`.
+- The underlying Auth0 error is `too_many_entities`: `You reached the limit of entities of this type for this tenant`.
+- The Gateway and ordinary sign-in stay healthy, so restarting the Gateway does not help.
+
+To clear it:
+
+1. List the applications with `scripts\auth0-claude-clients.ps1 -Domain <tenant domain>`. The list needs a Management API credential; `Get-Help` describes the options.
+2. Delete stale registrations, in the Auth0 dashboard or with `-Prune <client ids>` (`-WhatIf` previews). Auth0 does not say which device a registration belongs to. A device whose registration you delete must remove and add its connector again.
+3. Add the connector again. If Auth0 still reports the limit while the dashboard shows free slots, contact Auth0 Support. Some users report a count that did not drop after deletion (community reports, not confirmed here).
+
+To stop it recurring, [close open connector registration](configuration.md#close-open-connector-registration). A connector can also use a client you register yourself (in Claude, `Use your own OAuth client`), which creates no new registrations but changes how people sign in.
 
 ## Test data and tests
 
