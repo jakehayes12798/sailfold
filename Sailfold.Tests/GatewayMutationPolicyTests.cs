@@ -216,6 +216,8 @@ public sealed class GatewayMutationPolicyTests
     [InlineData("create_pet_care_share", "Disclosure")]
     [InlineData("resolve_conflict", "DestructiveOrRevocation")]
     [InlineData("revoke_health_share", "DestructiveOrRevocation")]
+    [InlineData("enable_smart_home_control", "Disclosure")]
+    [InlineData("disable_smart_home_control", "DestructiveOrRevocation")]
     [InlineData("disconnect_bank_connection", "DestructiveOrRevocation")]
     [InlineData("run_mobile_monitor", "VersionedConsent")]
     public void Representative_writes_are_classified(string tool, string expected) =>

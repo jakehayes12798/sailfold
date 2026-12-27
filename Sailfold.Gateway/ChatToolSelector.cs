@@ -125,7 +125,7 @@ internal static partial class ChatToolSelector
         new(
             ["smart home", "home assistant", "thermostat", "light", "lights", "lamp", "door", "garage", "lock", "locked", "unlocked", "sensor", "switch", "plug", "camera", "motion", "humidity", "basement", "furnace", "leak", "left on", "turned on", "turned off", "inside"],
             ["get_smart_home_states"],
-            ["get_smart_home_status", "get_smart_home_history", "list_home_assistant_entities"]
+            ["get_smart_home_status", "get_smart_home_history", "get_smart_home_control", "list_home_assistant_entities"]
         ),
         // Call recordings
         new(

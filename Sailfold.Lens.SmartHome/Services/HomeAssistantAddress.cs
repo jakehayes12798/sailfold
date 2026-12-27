@@ -4,7 +4,7 @@ using System.Net.Sockets;
 namespace Sailfold.Lens.SmartHome.Services;
 
 /// <summary>
-/// The trust boundary for the hub address (ADR-0020). A caller can only pick an origin the operator approved, and every
+/// The trust boundary for the hub address (ADR-0023). A caller can only pick an origin the operator approved, and every
 /// connection re-checks the address the name resolves to, so a changed or hostile DNS answer cannot redirect the token.
 /// </summary>
 public static class HomeAssistantAddress

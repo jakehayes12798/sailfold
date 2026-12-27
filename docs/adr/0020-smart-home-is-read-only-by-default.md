@@ -1,6 +1,6 @@
 # GuardianEye only reads the smart home
 
-- Status: Accepted
+- Status: Superseded by [ADR-0023](0023-smart-home-control-is-opt-in-per-device.md)
 
 ## Context
 

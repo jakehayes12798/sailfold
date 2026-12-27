@@ -979,7 +979,10 @@ app.MapPost("/finance/credit-report/confirm", async (HttpContext c, CreditReport
     .RequireRateLimiting("credit-report-import");
 
 if (smartHomeEnabled)
+{
     SmartHomeConnectPage.Map(app);
+    SmartHomeConfirmPage.Map(app);
+}
 
 app.MapGet("/pet-care", (HttpContext http) =>
         PetCareShareEndpoint.Landing(http, (string)http.Items[WebHosting.CspNonceKey]!)

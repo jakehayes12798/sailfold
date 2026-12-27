@@ -15,7 +15,7 @@ public sealed record SmartHomeViewer(HouseholdCaller Caller, IReadOnlyList<Guid>
 }
 
 /// <summary>
-/// The single place smart home authorization is decided (ADR-0020). An entity is shared with the household or scoped to one
+/// The single place smart home authorization is decided (ADR-0023). An entity is shared with the household or scoped to one
 /// person, who is seen only by themselves and their active guardians. Only the configured owner manages the hub and allowlist, and
 /// managing it does not let them read another adult's entities.
 /// </summary>
@@ -126,6 +126,20 @@ public sealed class SmartHomeAccess(
             .DataSubjects.AsNoTracking()
             .Where(s => s.Kind == DataSubjectKind.Person)
             .ToDictionaryAsync(s => s.Id, s => s.DisplayName);
+    }
+
+    /// <summary>Who may see something scoped to one person: that person and their active guardians.</summary>
+    /// <param name="subjectId">The person.</param>
+    /// <returns>Their ids.</returns>
+    public async Task<IReadOnlyList<Guid>> SeersAsync(Guid subjectId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var guardians = await HouseholdAccess
+            .ActiveGuardianships(core)
+            .Where(g => g.ChildId == subjectId)
+            .Select(g => g.GuardianId)
+            .ToListAsync();
+        return [subjectId, .. guardians];
     }
 
     /// <summary>Turns an audience argument into a person id, or null for the whole household.</summary>

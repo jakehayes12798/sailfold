@@ -67,7 +67,8 @@ pets.pet_alias Id PetId Alias AliasKey
 pets.vaccination Id PetId Vaccine AdministeredOn NextDueOn LotNumber Manufacturer VisitId SourceDocumentId
 pets.visit Id PetId Date Clinic Veterinarian Reason Summary Cost SourceDocumentId
 smarthome.connection Id HouseholdId Origin !TokenSecretId Status HubTimeZone HubVersion ConnectedBy ConnectedAt DisconnectedAt LastSyncAt LastSuccessAt LastError
-smarthome.entity Id HouseholdId ConnectionId ExternalId SubjectId Active Name Domain State Attributes SourceChangedAt SourceUpdatedAt SourceReportedAt RefreshedAt Missing BaselineUpdatedAt HistorySyncedThrough AllowedAt
+smarthome.control_event Id HouseholdId RequestId PersonId ExternalId Action Outcome Detail At
+smarthome.entity Id HouseholdId ConnectionId ExternalId SubjectId Active Name Domain State Attributes SourceChangedAt SourceUpdatedAt SourceReportedAt RefreshedAt Missing BaselineUpdatedAt HistorySyncedThrough AllowedAt ControllerIds ControlEnabledAt
 smarthome.state_change Id HouseholdId EntityId SubjectId State Attributes SourceChangedAt SourceUpdatedAt RecordedAt SyncRunId
 smarthome.sync_run Id HouseholdId ConnectionId Actor StartedAt FinishedAt Outcome Added Error
 vehicles.odometer_reading Id ReadOn Value Confidence CorrectsId CorrectionReason SupersededAt HouseholdId VehicleId Source RecordedAt RecordedByPersonId

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Sailfold.Lens.SmartHome;
 
-/// <summary>The Smart Home Lens's own schema (ADR-0002, ADR-0020). The core tables are mapped only for references.</summary>
+/// <summary>The Smart Home Lens's own schema (ADR-0002, ADR-0023). The core tables are mapped only for references.</summary>
 /// <param name="options">The context options.</param>
 public class SmartHomeDbContext(DbContextOptions<SmartHomeDbContext> options) : DbContext(options)
 {
@@ -23,6 +23,9 @@ public class SmartHomeDbContext(DbContextOptions<SmartHomeDbContext> options) : 
 
     /// <summary>Sync history.</summary>
     public DbSet<SmartHomeSyncRun> SyncRuns => Set<SmartHomeSyncRun>();
+
+    /// <summary>The control log.</summary>
+    public DbSet<SmartHomeControlEvent> ControlEvents => Set<SmartHomeControlEvent>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder b)
@@ -90,6 +93,18 @@ public class SmartHomeDbContext(DbContextOptions<SmartHomeDbContext> options) : 
                 .HasForeignKey(x => x.SyncRunId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.EntityId, x.SourceUpdatedAt }).IsUnique();
+        });
+
+        b.Entity<SmartHomeControlEvent>(e =>
+        {
+            // No foreign keys: the log outlives the entity and the person it names.
+            e.ToTable("control_event", Schema);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ExternalId).IsRequired().HasMaxLength(255);
+            e.Property(x => x.Action).IsRequired().HasMaxLength(20);
+            e.Property(x => x.Outcome).IsRequired().HasMaxLength(20);
+            e.Property(x => x.Detail).HasMaxLength(1000);
+            e.HasIndex(x => new { x.HouseholdId, x.At });
         });
 
         b.Entity<SmartHomeSyncRun>(e =>

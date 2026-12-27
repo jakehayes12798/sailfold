@@ -49,6 +49,8 @@ public static class SmartHomeServiceCollectionExtensions
         services.AddSingleton<SmartHomeAccess>();
         services.AddSingleton<SmartHomeConnections>();
         services.AddSingleton<SmartHomeSync>();
+        services.AddSingleton(_ => new HomeAssistantControlClient());
+        services.AddSingleton<SmartHomeControl>();
         services.AddSingleton<SmartHomeQueries>();
         services.AddHostedService<SmartHomeSyncWorker>();
         services.AddSingleton(_ => new HomeAssistantLiveClient());

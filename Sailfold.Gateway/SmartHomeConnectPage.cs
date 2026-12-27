@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Sailfold.Gateway;
 
 /// <summary>
-/// The page where the owner pastes the Home Assistant access token, so it never passes through chat (ADR-0020). It is opened with a
+/// The page where the owner pastes the Home Assistant access token, so it never passes through chat (ADR-0023). It is opened with a
 /// one-use link from <c>start_home_assistant_connection</c>; the page and its replies never contain the token.
 /// </summary>
 public static class SmartHomeConnectPage
@@ -71,7 +71,7 @@ public static class SmartHomeConnectPage
         <h1>Connect Home Assistant</h1>
         <p>Sailfold will connect to <strong>{WebUtility.HtmlEncode(
             origin
-        )}</strong>. It only reads, and only the entities you choose afterwards.</p>
+        )}</strong>. It reads only the entities you choose afterwards. It switches nothing unless you later turn on control for a light or plug.</p>
         <p>In Home Assistant, open your user profile, choose Security, and create a long-lived access token. Paste it here. Do not send it in chat.</p>
         <form method="post" action="{Route}">
         <input type="hidden" name="state" value="{WebUtility.HtmlEncode(state)}">

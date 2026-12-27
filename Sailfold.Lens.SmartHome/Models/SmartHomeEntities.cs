@@ -111,6 +111,58 @@ public sealed class SmartHomeEntity
 
     /// <summary>When the entity was allowlisted with its current audience (GuardianEye time, UTC).</summary>
     public DateTimeOffset AllowedAt { get; set; }
+
+    /// <summary>The people who may ask to switch the device (ADR-0023). Empty, the default, means control is off.</summary>
+    public List<Guid> ControllerIds { get; set; } = [];
+
+    /// <summary>When control was last turned on (UTC); null while it is off.</summary>
+    public DateTimeOffset? ControlEnabledAt { get; set; }
+}
+
+/// <summary>
+/// One line of the control log (ADR-0023): a request to turn control on or off, or to switch a device, and what came of it. Rows
+/// are only added. It holds no token.
+/// </summary>
+public sealed class SmartHomeControlEvent
+{
+    /// <summary>The action of turning control on.</summary>
+    public const string Enable = "enable_control";
+
+    /// <summary>The action of turning control off.</summary>
+    public const string Disable = "disable_control";
+
+    /// <summary>The action of turning a device on.</summary>
+    public const string TurnOn = "turn_on";
+
+    /// <summary>The action of turning a device off.</summary>
+    public const string TurnOff = "turn_off";
+
+    /// <summary>The row id.</summary>
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>The household that owns the row.</summary>
+    public Guid HouseholdId { get; set; }
+
+    /// <summary>Ties the lines of one request together.</summary>
+    public Guid RequestId { get; set; }
+
+    /// <summary>The person who asked.</summary>
+    public Guid PersonId { get; set; }
+
+    /// <summary>The Home Assistant entity id.</summary>
+    public string ExternalId { get; set; } = "";
+
+    /// <summary><see cref="Enable">Enable</see>, <see cref="Disable">Disable</see>, <see cref="TurnOn">TurnOn</see> or <see cref="TurnOff">TurnOff</see>.</summary>
+    public string Action { get; set; } = "";
+
+    /// <summary><c>requested</c>, <c>refused</c>, <c>cancelled</c>, <c>sending</c>, <c>done</c>, <c>failed</c> or <c>unknown</c>.</summary>
+    public string Outcome { get; set; } = "";
+
+    /// <summary>Why it did not succeed; null otherwise.</summary>
+    public string? Detail { get; set; }
+
+    /// <summary>When (UTC).</summary>
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>One state of an allowlisted entity as the hub reported it: the history, with its provenance.</summary>

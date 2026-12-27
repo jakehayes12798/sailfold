@@ -24,6 +24,7 @@ public static class GatewayRateLimit
         [InboundWebhookEndpoints.DeliveryLimit] = (120, 600),
         [InboundWebhookEndpoints.SetupLimit] = (30, 120),
         [SmartHomeConnectPage.Limit] = (20, 120),
+        [SmartHomeConfirmPage.Limit] = (20, 120),
         ["credit-report-import"] = (10, 120),
         [PetCareShareEndpoint.Limit] = (30, 120),
         ["mcp"] = (120, 600),

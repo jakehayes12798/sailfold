@@ -48,6 +48,8 @@ public sealed partial class GatewayRouteTests
         new("POST", "/finance/credit-report/confirm", HttpStatusCode.BadRequest, "Report not saved"),
         new("GET", "/smarthome/connect", HttpStatusCode.BadRequest, "expired or was already used"),
         new("POST", "/smarthome/connect", HttpStatusCode.BadRequest),
+        new("GET", "/smarthome/confirm", HttpStatusCode.BadRequest, "expired, was already used"),
+        new("POST", "/smarthome/confirm", HttpStatusCode.BadRequest),
         // With no pet care owner configured, both refuse in their own words.
         new("GET", "/pet-care", HttpStatusCode.NotFound, "pet care link is unavailable"),
         new("POST", "/pet-care/read", HttpStatusCode.NotFound, "pet care link is unavailable"),

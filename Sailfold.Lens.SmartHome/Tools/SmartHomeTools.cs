@@ -7,7 +7,8 @@ using ModelContextProtocol.Server;
 namespace Sailfold.Lens.SmartHome.Tools;
 
 /// <summary>
-/// Smart home tools. None of them controls a device: this release only reads Home Assistant. No tool accepts or returns the access
+/// Smart home reading and setup tools. None of them controls a device; opt-in control is in
+/// <see cref="SmartHomeControlTools">SmartHomeControlTools</see>. No tool accepts or returns the access
 /// token. Tool descriptions are guidance for the assistant, not a security boundary; the services enforce the rules.
 /// </summary>
 [McpServerToolType]
@@ -32,7 +33,7 @@ public class SmartHomeTools(
             Destructive = false
         ),
         Description(
-            "Connects the household's Home Assistant (owner only, or replaces its token). Returns a one-use link where the person pastes a Home Assistant long-lived access token. Never ask for, accept or repeat the token in chat. Reading only: nothing can be controlled."
+            "Connects the household's Home Assistant (owner only, or replaces its token). Returns a one-use link where the person pastes a Home Assistant long-lived access token. Never ask for, accept or repeat the token in chat. Connecting turns on reading only; control is a separate opt-in per device."
         )
     ]
     public Task<string> StartConnection(

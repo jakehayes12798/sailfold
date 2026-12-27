@@ -66,10 +66,11 @@ public sealed record HomeAssistantState(
 );
 
 /// <summary>
-/// The read client for Home Assistant (ADR-0020). Home Assistant access tokens act with all of their user's permissions, so the
+/// The read client for Home Assistant (ADR-0023). Home Assistant access tokens act with all of their user's permissions, so the
 /// first release's read-only rule is enforced here: every request passes a handler that rejects anything but a GET of the few
-/// paths below. Redirects, proxies and cookies are off, and every connection re-checks the address. If device control is added
-/// later, it belongs in a separate client with its own opt-in permission, so that reading never gains the ability to write.
+/// paths below. Redirects, proxies and cookies are off, and every connection re-checks the address. Device control is a
+/// separate client with its own opt-in (<see cref="HomeAssistantControlClient">HomeAssistantControlClient</see>, ADR-0023), so
+/// that reading never gains the ability to write.
 /// </summary>
 public sealed partial class HomeAssistantClient : IDisposable
 {
@@ -409,7 +410,7 @@ public sealed partial class HomeAssistantClient : IDisposable
             if (request.Method != HttpMethod.Get || !ReadPath().IsMatch(path))
                 throw new HomeAssistantException(
                     HomeAssistantFailure.Refused,
-                    "This Sailfold release only reads from Home Assistant, so this request was not sent. Controlling devices is not available."
+                    "Sailfold's read client only reads from Home Assistant, so this request was not sent."
                 );
             return base.SendAsync(request, cancellationToken);
         }

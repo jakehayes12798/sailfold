@@ -84,9 +84,11 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
             )
             .Build();
         var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(_clock);
         services.AddSmartHomeLens(fx.ConnectionString, config);
         services.AddSingleton<ISecretStore>(_secrets);
         services.AddSingleton<SmartHomeTools>();
+        services.AddSingleton<SmartHomeControlTools>();
         _services = services.BuildServiceProvider();
         // One hub per household: end whatever an earlier test left connected.
         await using var db = Db();
