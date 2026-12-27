@@ -61,7 +61,11 @@ test("starts with the saved address, and with the built one when it is unusable"
 test("refuses a server that is not this household's", async () => {
   const target = connectionAt(built, next);
   for (const [fetcher, reason] of [
-    [async () => { throw Error("offline"); }, /No Sailfold server answered/],
+    [async () => { throw Error("certificate expired"); }, /Could not connect.*certificate expired/],
+    [
+      async () => ({ ok: true, status: 200, json: async () => { throw SyntaxError("Unexpected token <"); } }),
+      /answered, but not with a Sailfold sign-in description.*Unexpected token </,
+    ],
     [async () => ({ ok: false, status: 404 }), /status 404/],
     [async () => description("https://other.example.test"), /does not say this is its address/],
     [async () => description(next, "https://elsewhere.example.test/"), /different sign-in provider/],
@@ -71,6 +75,18 @@ test("refuses a server that is not this household's", async () => {
     assert.equal(url, next + "/.well-known/oauth-protected-resource/mcp");
     return description(next);
   });
+});
+
+test("says when the server does not answer in time", async () => {
+  await assert.rejects(
+    checkServer(
+      connectionAt(built, next),
+      (_, { signal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(Error("aborted")))),
+      10,
+    ),
+    /did not answer within 0\.01 seconds/,
+  );
 });
 
 function switching(overrides = {}) {
@@ -112,7 +128,7 @@ test("an address that cannot be saved says the member is signed out", async () =
   const { run } = switching({
     store: { read: () => null, write: async () => { throw Error("full"); } },
   });
-  await assert.rejects(run(next), /signed out, but the new address could not be saved/);
+  await assert.rejects(run(next), /signed out, but the new address could not be saved \(full\)/);
 });
 
 test("the app clears the old sign-in and uses the new address after a switch", async () => {

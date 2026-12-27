@@ -3,6 +3,7 @@
 # the same token rules. Needs gateway-bws-token.ps1 and host-bws-token.ps1 dot-sourced first. Nothing here prints a secret.
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'user-secrets.ps1')
 
 # Which User Secrets the service receives. The health system keys let the gateway finish a sign-in started from chat (ADR-0014): ids and addresses only, never a secret's value.
 $script:GatewayHealthSystemKeys = 'GuardianEye:HealthSystems:ClientId', 'GuardianEye:HealthSystems:ClientIdSecretId', 'GuardianEye:HealthSystems:ClientSecretId', 'GuardianEye:HealthSystems:RedirectUri', 'GuardianEye:HealthSystems:TokenProjectId'
@@ -30,10 +31,7 @@ function Read-GatewayUserSecrets {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Dotnet, [Parameter(Mandatory)][string]$Project)
 
-    $secrets = @{}
-    foreach ($line in (& $Dotnet user-secrets list --project $Project)) {
-        if ($line -match '^(?<k>.+?) = (?<v>.*)$') { $secrets[$Matches.k] = $Matches.v }
-    }
+    $secrets = Read-SailfoldUserSecrets -Dotnet $Dotnet -Project $Project
     if ($secrets.Count -eq 0) { throw 'No User Secrets found. Run this as the same user that set them (not a different admin account or root).' }
 
     if ($secrets.Keys | Where-Object { $_ -like 'GuardianEye:Epic:*' }) {

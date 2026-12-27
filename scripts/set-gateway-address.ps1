@@ -34,6 +34,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'user-secrets.ps1')
 
 # The projects whose User Secrets can hold an address. The Gateway is last: its PublicUrl names the old address until the end.
 $script:AddressProjects = 'Sailfold.Lens.Pets', 'Sailfold.Lens.Health', 'Sailfold.Lens.Finance', 'Sailfold.Lens.Bills', 'Sailfold.Gateway'
@@ -69,16 +70,6 @@ function Get-TailscaleName {
     if ($name) { $name.TrimEnd('.').ToLowerInvariant() }
 }
 
-function Read-ProjectSecrets([string]$Project) {
-    $secrets = [ordered]@{}
-    $lines = & dotnet user-secrets list --project $Project
-    if ($LASTEXITCODE -ne 0) { throw "Could not read the User Secrets of '$Project'. Check that the .NET SDK is installed and that you are the user who set them." }
-    foreach ($line in $lines) {
-        if ($line -match '^(?<k>.+?) = (?<v>.*)$') { $secrets[$Matches.k] = $Matches.v }
-    }
-    $secrets
-}
-
 function Get-AddressChange {
     # Each setting that is on the old host, with its new value, plus the settings elsewhere on the old tailnet to check by hand.
     [CmdletBinding()]
@@ -88,7 +79,7 @@ function Get-AddressChange {
     $tailnet = if ($OldHost -like '*.*.ts.net') { $OldHost.Substring($OldHost.IndexOf('.')) }
     foreach ($name in $script:AddressProjects) {
         $project = Join-Path $RepoRoot $name
-        $secrets = Read-ProjectSecrets $project
+        $secrets = Read-SailfoldUserSecrets -Project $project
         foreach ($key in @($secrets.Keys | Sort-Object { $_ -eq 'Gateway:PublicUrl' }, { $_ })) {
             $value = $secrets[$key]
             if ($OldHost -ne $NewHost -and $value -match $pattern) {
@@ -210,7 +201,7 @@ function Invoke-SetGatewayAddress {
         throw "Tailscale calls this machine '$node', so it cannot serve '$newHost'. Rename the machine or tailnet first, or pass the matching address."
     }
 
-    $settings = Read-ProjectSecrets $gateway
+    $settings = Read-SailfoldUserSecrets -Project $gateway
     if (-not $OldAddress) { $OldAddress = $settings['Gateway:PublicUrl'] }
     if (-not $OldAddress) { throw "Gateway:PublicUrl is not set in the Gateway's User Secrets, so there is no old address to replace. Run this as the user who set up the gateway, or finish docs/quickstart.md first." }
     $old = ConvertTo-GatewayOrigin $OldAddress

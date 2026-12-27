@@ -91,23 +91,43 @@ export async function checkServer(
 ) {
   const { origin, domain } = connection;
   const abort = new AbortController();
+  // The request is for a public page and carries no token, so its error is safe to show and log.
+  const failure = (stage: "connect" | "read", error: unknown) => {
+    const cause = (error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+      .replace(/\s+/g, " ")
+      .slice(0, 200);
+    console.warn("Sailfold server address diagnostic", { operation: stage, cause });
+    if (abort.signal.aborted)
+      return new GatewayError(
+        `${origin} did not answer within ${timeoutMs / 1000} seconds. Check your connection and that the home server is on, then try again.`,
+      );
+    return new GatewayError(
+      stage === "connect"
+        ? `Could not connect to ${origin} (${cause}). Check the spelling, your connection and the server’s certificate, then try again.`
+        : `${origin} answered, but not with a Sailfold sign-in description (${cause}). Check the address, or ask the person who manages the server to check it.`,
+    );
+  };
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   let body: unknown;
   try {
-    const response = await fetcher(
-      origin + "/.well-known/oauth-protected-resource/mcp",
-      { signal: abort.signal },
-    );
+    let response: Awaited<ReturnType<Fetcher>>;
+    try {
+      response = await fetcher(
+        origin + "/.well-known/oauth-protected-resource/mcp",
+        { signal: abort.signal },
+      );
+    } catch (error) {
+      throw failure("connect", error);
+    }
     if (!response.ok)
       throw new GatewayError(
         `${origin} answered with status ${response.status}, so it is not a Sailfold server. Check the address.`,
       );
-    body = await response.json();
-  } catch (error) {
-    if (error instanceof GatewayError) throw error;
-    throw new GatewayError(
-      `No Sailfold server answered at ${origin}. Check the spelling and your connection, then try again.`,
-    );
+    try {
+      body = await response.json();
+    } catch (error) {
+      throw failure("read", error);
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -154,9 +174,11 @@ export async function switchServer(options: {
   await signOut();
   try {
     await store.write(origin);
-  } catch {
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    console.warn("Sailfold server address diagnostic", { operation: "save", cause });
     throw new GatewayError(
-      "You are signed out, but the new address could not be saved. Check device storage, then enter it again.",
+      `You are signed out, but the new address could not be saved (${cause}). Check device storage, then enter it again.`,
     );
   }
   return next;
