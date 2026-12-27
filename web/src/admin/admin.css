@@ -1,0 +1,115 @@
+/* The dense view of the data explorer, with the Sailfold colors of docs/brand/sailfold/tokens.json. Instrument Sans only. */
+main:has(.explorer) {
+  max-width: 90rem;
+}
+
+.explorer {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.explorer h2,
+.explorer h3 {
+  margin: 1rem 0 0.5rem;
+  font-family: var(--ge-font-sans);
+  font-weight: 600;
+}
+
+@media (max-width: 45rem) {
+  .explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.explorer ul {
+  padding-left: 1rem;
+}
+
+.explorer form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin: 0.5rem 0;
+}
+
+.explorer label {
+  display: flex;
+  flex-direction: column;
+}
+
+.explorer input,
+.explorer select {
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--ge-control);
+  border-radius: 8px;
+  background: var(--ge-surface);
+  color: var(--ge-ink);
+  font-family: inherit;
+}
+
+.explorer button {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--ge-line);
+  border-radius: var(--ge-radius-control);
+  background: var(--ge-surface);
+  color: var(--ge-ink);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.explorer button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.explorer button.link {
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ge-accent);
+  text-align: left;
+  white-space: normal;
+}
+
+.scroll {
+  overflow: auto;
+}
+
+.explorer table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.explorer caption {
+  text-align: left;
+}
+
+.explorer th,
+.explorer td {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  border-bottom: 1px solid var(--ge-line);
+  text-align: left;
+  vertical-align: top;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}
+
+.explorer dt {
+  font-weight: 600;
+}
+
+.explorer dd {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.explorer pre {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}

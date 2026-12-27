@@ -1,0 +1,203 @@
+/* The Lens explorer is data-heavy, so it may use the guide's wider page. */
+.page:has(.lenses) {
+  max-width: 1440px;
+}
+
+.lenses .back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 32px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ge-line);
+}
+
+.lens-split {
+  display: grid;
+  gap: 32px;
+  margin-top: 32px;
+}
+
+.lens-split > * {
+  min-width: 0;
+}
+
+.records-section {
+  margin-bottom: 40px;
+}
+
+.records-section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.records-section > header h2 {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.records-empty {
+  padding: 16px 0;
+  border-top: 1px solid var(--ge-line);
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 12px;
+}
+
+.filter label {
+  flex-basis: 100%;
+  color: var(--ge-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.filter input {
+  width: min(22rem, 100%);
+  min-height: 2.75rem;
+  padding: 8px 14px;
+  border: 1px solid var(--ge-control);
+  border-radius: var(--ge-radius-surface);
+  background: var(--ge-surface);
+  color: var(--ge-ink);
+  font: inherit;
+}
+
+.records {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.records th,
+.records td {
+  padding: 8px 12px 8px 0;
+  border-top: 1px solid var(--ge-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.records thead th {
+  border-top: 0;
+  color: var(--ge-muted);
+  font-size: 0.75rem;
+}
+
+.records tbody th {
+  font-weight: 600;
+}
+
+.records tr:has([aria-current='page']) {
+  background: var(--ge-accent-soft);
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries li {
+  padding: 12px 0;
+  border-top: 1px solid var(--ge-line);
+}
+
+.detail {
+  align-self: start;
+  padding: 20px;
+  border: 1px solid var(--ge-line);
+  border-radius: var(--ge-radius-surface);
+  background: var(--ge-surface);
+}
+
+.detail .records-section {
+  margin-bottom: 0;
+}
+
+.not-here ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+@media (min-width: 1000px) {
+  .lens-split-open {
+    grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+  }
+}
+
+/* Narrow screens: a pet's page replaces the list, and each table row stacks. */
+@media (max-width: 999px) {
+  .lens-split-open .overview {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .records tr {
+    display: block;
+    padding: 12px 0;
+    border-top: 1px solid var(--ge-line);
+  }
+
+  .records th,
+  .records td {
+    display: block;
+    padding: 0;
+    border-top: 0;
+  }
+}
+
+.records-section h3 {
+  margin-top: 16px;
+}
+
+.records-section > .actions,
+.records-section > .review {
+  margin-top: 12px;
+}
+
+/* Words a screen reader needs and the row already shows. */
+.lenses .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A record that is not a fact: not done, cancelled, refuted or entered in error. The words carry the meaning. */
+.lenses .flagged {
+  color: var(--ge-danger);
+  font-weight: 600;
+}

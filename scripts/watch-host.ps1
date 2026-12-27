@@ -1,0 +1,180 @@
+<#
+.SYNOPSIS
+  Records the home server's storage and service status for the gateway to report and alert on. Windows only.
+.DESCRIPTION
+  Writes host-status.json under -LogDir: free space per fixed drive, drive health as Windows reports it, usage by top-level
+  folder and the last successful off-site backup. Low space and backup age are judged by
+  check-host-health.ps1, so both agree. It runs as the owner, not as the gateway service, because the service cannot read
+  most folders or drive health. The gateway only reads the file (docs/operations.md, "Watch storage and services").
+  Folder sizes are slow to add up, so they are refreshed every -FolderScanHours and reused in between. Folders the account
+  cannot read are marked incomplete. File names are never recorded.
+.PARAMETER MinimumFreeGiB
+  A drive with less free space than this is low.
+.PARAMETER MaximumBackupAgeHours
+  The off-site backup is stale when its last success is older than this.
+.PARAMETER BackupLogPath
+  The backup log. Defaults to guardianeye-backup.log under -LogDir. -NoBackup skips the backup.
+.PARAMETER Register
+  Registers a task that runs this check every five minutes as the current user, whether or not they are signed in, and exit.
+  Needs an elevated prompt.
+.PARAMETER Unregister
+  Removes that task and exits.
+#>
+[CmdletBinding()]
+param(
+    [ValidateNotNullOrEmpty()][string]$LogDir = 'C:\Dev\logs',
+    [ValidateRange(1, 1048576)][int]$MinimumFreeGiB = 10,
+    [ValidateRange(1, 8760)][int]$MaximumBackupAgeHours = 36,
+    [string]$BackupLogPath,
+    [switch]$NoBackup,
+    [ValidateRange(1, 720)][int]$FolderScanHours = 24,
+    [switch]$Register,
+    [switch]$Unregister
+)
+
+. (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'host-backup-log.ps1')
+$ErrorActionPreference = 'Stop'
+$taskName = 'GuardianEye host watch'
+if (-not $BackupLogPath) { $BackupLogPath = Join-Path $LogDir 'guardianeye-backup.log' }
+
+if ($Unregister) {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    Write-SailfoldHost "Removed scheduled task '$taskName'."
+    return
+}
+
+if ($Register) {
+    $self = (Resolve-Path $PSCommandPath).Path
+    $taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$self`" -LogDir `"$LogDir`" -MinimumFreeGiB $MinimumFreeGiB -MaximumBackupAgeHours $MaximumBackupAgeHours -BackupLogPath `"$BackupLogPath`" -FolderScanHours $FolderScanHours"
+    if ($NoBackup) { $taskArgs += ' -NoBackup' }
+    $exe = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+    if (-not $exe) { $exe = (Get-Command powershell).Source }
+    $action = New-ScheduledTaskAction -Execute $exe -Argument $taskArgs
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    # S4U runs without a stored password and without a console window flashing every five minutes.
+    $principal = New-ScheduledTaskPrincipal -UserId "$([Environment]::UserDomainName)\$([Environment]::UserName)" -LogonType S4U -RunLevel Limited
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
+        -Description 'Storage and service status for GuardianEye alerts' -Force | Out-Null
+    Write-SailfoldHost "Registered '$taskName' (every 5 minutes, runs as the current user)."
+    return
+}
+
+$statusPath = Join-Path $LogDir 'host-status.json'
+
+function Save-Status($Status) {
+    # Written beside the target and then moved, so the gateway never reads half a file.
+    $temporary = "$statusPath.tmp"
+    [IO.File]::WriteAllText($temporary, ($Status | ConvertTo-Json -Depth 6))
+    Move-Item -LiteralPath $temporary -Destination $statusPath -Force
+}
+
+function Get-TopFolderUsage([string]$Drive) {
+    $root = New-Object IO.DirectoryInfo (Join-Path $Drive ([IO.Path]::DirectorySeparatorChar))
+    foreach ($top in $root.GetDirectories()) {
+        # A link or mount point belongs to whatever it points at, which may be another drive.
+        if ($top.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        $bytes = [long]0
+        $complete = $true
+        $pending = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
+        $pending.Push($top)
+        while ($pending.Count) {
+            try {
+                foreach ($entry in $pending.Pop().EnumerateFileSystemInfos()) {
+                    if ($entry -is [IO.FileInfo]) { $bytes += $entry.Length }
+                    elseif (-not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $pending.Push($entry) }
+                }
+            } catch [UnauthorizedAccessException], [IO.IOException], [Security.SecurityException] {
+                # One unreadable folder must not hide the rest; the total is reported as a minimum.
+                $complete = $false
+            }
+        }
+        [pscustomobject]@{ drive = $Drive; name = $top.Name; bytes = $bytes; complete = $complete }
+    }
+}
+
+New-Item -ItemType Directory -Force $LogDir | Out-Null
+$problems = @()
+
+$disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object { $_.Size })
+if (-not $disks.Count) { throw 'Windows reported no fixed drives (Win32_LogicalDisk, DriveType=3). Check the Windows Management Instrumentation service, then run watch-host.ps1 again.' }
+
+$probe = @{
+    StoragePath       = @($disks | ForEach-Object { Join-Path $_.DeviceID ([IO.Path]::DirectorySeparatorChar) })
+    MinimumFreeGiB    = $MinimumFreeGiB
+    DiagnosticLogPath = Join-Path $LogDir 'host-watch.log'
+}
+if (-not $NoBackup) { $probe.BackupLogPath = $BackupLogPath; $probe.MaximumBackupAgeHours = $MaximumBackupAgeHours }
+$results = @(& (Join-Path $PSScriptRoot 'check-host-health.ps1') @probe)
+function Test-Failed([string]$Name) { [bool]@($results | Where-Object { $_.Check -eq $Name -and $_.Status -eq 'Failed' }).Count }
+
+$drives = for ($index = 0; $index -lt $disks.Count; $index++) {
+    [pscustomobject]@{
+        name       = $disks[$index].DeviceID
+        totalBytes = [long]$disks[$index].Size
+        freeBytes  = [long]$disks[$index].FreeSpace
+        low        = Test-Failed "Storage path $($index + 1)"
+    }
+}
+
+$health = $null
+try {
+    $health = @(Get-PhysicalDisk | ForEach-Object { [pscustomobject]@{ name = "$($_.FriendlyName)"; type = "$($_.MediaType)"; status = "$($_.HealthStatus)" } })
+} catch {
+    $problems += "Drive health could not be read ($($_.Exception.GetType().Name)). Run Get-PhysicalDisk as the watch task's account."
+}
+
+$backup = $null
+if (-not $NoBackup) {
+    $lastSuccess = $null
+    try {
+        if (Test-Path -LiteralPath $BackupLogPath -PathType Leaf) { $lastSuccess = Get-SailfoldLastOffsiteBackup $BackupLogPath }
+    } catch {
+        $problems += "The backup log could not be read ($($_.Exception.GetType().Name)). Check -BackupLogPath and the watch task account's permissions."
+    }
+    # Assigned this way because Windows PowerShell writes an empty "if" result to JSON as {}, not null.
+    $at = $null
+    if ($lastSuccess) { $at = ([DateTimeOffset]$lastSuccess).ToString('o') }
+    $backup = [pscustomobject]@{ lastSuccess = $at; stale = Test-Failed 'Off-site backup' }
+}
+
+$previous = $null
+if (Test-Path -LiteralPath $statusPath) {
+    try { $previous = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json } catch {
+        Write-SailfoldWarning "The previous $statusPath could not be read, so folder sizes are added up again."
+    }
+}
+
+$foldersCheckedAt = $null
+$folders = @()
+if ($previous) { $foldersCheckedAt = $previous.foldersCheckedAt; $folders = @($previous.folders) }
+
+$status = [ordered]@{
+    checkedAt        = [DateTimeOffset]::Now.ToString('o')
+    drives           = @($drives)
+    driveHealth      = $health
+    backup           = $backup
+    foldersCheckedAt = $foldersCheckedAt
+    folders          = $folders
+    problems         = @($problems)
+}
+# Saved before the folder scan, which can take many minutes, so alerts are not held up by it.
+Save-Status $status
+
+# PowerShell 7 reads the timestamp back as a date, Windows PowerShell as text; the cast accepts both.
+if (-not $status.foldersCheckedAt -or ([DateTimeOffset]::Now - [DateTimeOffset]$status.foldersCheckedAt).TotalHours -ge $FolderScanHours) {
+    $status.folders = @(foreach ($disk in $disks) {
+            try { Get-TopFolderUsage $disk.DeviceID } catch {
+                $status.problems += "Folder sizes on $($disk.DeviceID) could not be read ($($_.Exception.GetType().Name)). Check the drive and the watch task account's permissions."
+            }
+        })
+    $status.foldersCheckedAt = [DateTimeOffset]::Now.ToString('o')
+    $status.checkedAt = [DateTimeOffset]::Now.ToString('o')
+    Save-Status $status
+}
+
+foreach ($problem in $status.problems) { Write-SailfoldWarning $problem }
+Write-SailfoldHost "Wrote $statusPath."
+# check-host-health.ps1 sets exit code 1 for a low drive; recording it is success here.
+exit 0

@@ -1,0 +1,985 @@
+[
+ {
+  "id": "pets-who",
+  "question": "wait how many animals do we have on file now",
+  "needed": [
+   [
+    "list_pets"
+   ]
+  ]
+ },
+ {
+  "id": "pets-oldest",
+  "question": "whos the oldest out of the furry ones",
+  "needed": [
+   [
+    "list_pets"
+   ]
+  ]
+ },
+ {
+  "id": "pets-past",
+  "question": "can you name every cat weve ever had, even the ones that passed",
+  "needed": [
+   [
+    "list_pets"
+   ]
+  ]
+ },
+ {
+  "id": "pet-meds",
+  "question": "is Biscuit still on that ear stuff",
+  "needed": [
+   [
+    "get_pet_record"
+   ]
+  ]
+ },
+ {
+  "id": "pet-last-visit",
+  "question": "when did we last take Waffles in",
+  "needed": [
+   [
+    "get_pet_record",
+    "list_timeline_events"
+   ]
+  ]
+ },
+ {
+  "id": "pet-shots",
+  "question": "is Mochi up to date on her shots?",
+  "needed": [
+   [
+    "get_pet_record",
+    "get_upcoming_due"
+   ]
+  ]
+ },
+ {
+  "id": "pet-weight-now",
+  "question": "how heavy is pickle these days",
+  "needed": [
+   [
+    "get_pet_record",
+    "get_measurement_history"
+   ]
+  ]
+ },
+ {
+  "id": "pet-weight-trend",
+  "question": "has Biscuit been gaining or losing over the past year",
+  "needed": [
+   [
+    "get_measurement_history"
+   ]
+  ]
+ },
+ {
+  "id": "pet-kidney-trend",
+  "question": "are Mochis kidney numbres getting worse",
+  "needed": [
+   [
+    "get_measurement_history"
+   ]
+  ]
+ },
+ {
+  "id": "pet-fhir",
+  "question": "the new vet wants Waffles history as one of those FHIR files, can you make it",
+  "needed": [
+   [
+    "export_pet_fhir"
+   ]
+  ]
+ },
+ {
+  "id": "pets-due",
+  "question": "anything the cats need in the next couple months?",
+  "needed": [
+   [
+    "get_upcoming_due"
+   ]
+  ]
+ },
+ {
+  "id": "pets-overdue",
+  "question": "did we miss any of the dogs boosters",
+  "needed": [
+   [
+    "get_upcoming_due",
+    "get_pet_record"
+   ]
+  ]
+ },
+ {
+  "id": "pet-vet-pdf",
+  "question": "do we still have the paperwork the vet emaled about Pickle saved in here",
+  "needed": [
+   [
+    "list_documents"
+   ]
+  ]
+ },
+ {
+  "id": "pet-photos",
+  "question": "are there any pics saved of Waffles rash",
+  "needed": [
+   [
+    "list_attachments"
+   ]
+  ]
+ },
+ {
+  "id": "pet-photo-view",
+  "question": "show me that picture of the lump on Mochi",
+  "needed": [
+   [
+    "list_attachments"
+   ],
+   [
+    "get_attachment"
+   ]
+  ]
+ },
+ {
+  "id": "person-reminders",
+  "question": "am i due for any shots soon",
+  "needed": [
+   [
+    "get_health_reminders"
+   ]
+  ]
+ },
+ {
+  "id": "kid-reminders",
+  "question": "when does Juniper need her next booster",
+  "needed": [
+   [
+    "get_health_reminders"
+   ]
+  ]
+ },
+ {
+  "id": "labs-waiting",
+  "question": "did the doctor order bloodwork i havent done yet",
+  "needed": [
+   [
+    "get_lab_orders"
+   ]
+  ]
+ },
+ {
+  "id": "labs-fasting",
+  "question": "do i have to skip breakfast before that test",
+  "needed": [
+   [
+    "get_lab_orders"
+   ]
+  ]
+ },
+ {
+  "id": "labs-results-kid",
+  "question": "did Rowans strep test ever come back",
+  "needed": [
+   [
+    "search_health_records",
+    "get_lab_orders"
+   ]
+  ]
+ },
+ {
+  "id": "health-cholesterol",
+  "question": "what was my cholestrol last time",
+  "needed": [
+   [
+    "search_health_records"
+   ]
+  ]
+ },
+ {
+  "id": "health-tetanus",
+  "question": "when did I last get a tetanus shot",
+  "needed": [
+   [
+    "search_health_records"
+   ]
+  ]
+ },
+ {
+  "id": "health-visit-detail",
+  "question": "pull up everything from the note on my knee surgery",
+  "needed": [
+   [
+    "search_health_records"
+   ],
+   [
+    "get_health_record"
+   ]
+  ]
+ },
+ {
+  "id": "health-meds-now",
+  "question": "what pills am i supposed to be taking right now",
+  "needed": [
+   [
+    "get_current_health_list"
+   ]
+  ]
+ },
+ {
+  "id": "health-allergy",
+  "question": "the dentist is asking, is Juniper allergic to anything",
+  "needed": [
+   [
+    "get_current_health_list",
+    "search_health_records"
+   ]
+  ]
+ },
+ {
+  "id": "health-who",
+  "question": "whose medical stuff can I actually look at",
+  "needed": [
+   [
+    "list_health_people",
+    "list_health_shares"
+   ]
+  ]
+ },
+ {
+  "id": "health-docs",
+  "question": "where are the discharge papers from my er trip",
+  "needed": [
+   [
+    "list_health_documents",
+    "search_health_records"
+   ]
+  ]
+ },
+ {
+  "id": "health-providers",
+  "question": "is the hospital portal still syncing or did it log us out again",
+  "needed": [
+   [
+    "list_health_providers"
+   ]
+  ]
+ },
+ {
+  "id": "health-shares",
+  "question": "does anybody else get to see my medical info?",
+  "needed": [
+   [
+    "list_health_shares"
+   ]
+  ]
+ },
+ {
+  "id": "health-snoop",
+  "question": "has someone been peeking at my chart",
+  "needed": [
+   [
+    "get_health_access_log"
+   ]
+  ]
+ },
+ {
+  "id": "health-conflicts",
+  "question": "does any of my medical info contradict itself",
+  "needed": [
+   [
+    "get_conflicts"
+   ]
+  ]
+ },
+ {
+  "id": "health-connectable",
+  "question": "could we hook up the clinic over in the next town, is it even an option",
+  "needed": [
+   [
+    "list_connectable_health_systems"
+   ]
+  ]
+ },
+ {
+  "id": "bank-connections",
+  "question": "is our bank login still working or do we need to redo it",
+  "needed": [
+   [
+    "list_plaid_connections"
+   ]
+  ]
+ },
+ {
+  "id": "finance-accounts",
+  "question": "which cards do i have hooked in here",
+  "needed": [
+   [
+    "list_finance_accounts",
+    "get_account_balances"
+   ]
+  ]
+ },
+ {
+  "id": "finance-balance",
+  "question": "how much is in checking",
+  "needed": [
+   [
+    "get_account_balances"
+   ]
+  ]
+ },
+ {
+  "id": "finance-can-afford",
+  "question": "do we have enough sitting around to cover a 900 dollar repair",
+  "needed": [
+   [
+    "get_account_balances"
+   ]
+  ]
+ },
+ {
+  "id": "finance-shares",
+  "question": "whose money stuff am i able to see",
+  "needed": [
+   [
+    "list_finance_shares"
+   ]
+  ]
+ },
+ {
+  "id": "invest-worth",
+  "question": "whats the retirement account at now",
+  "needed": [
+   [
+    "list_investment_holdings"
+   ]
+  ]
+ },
+ {
+  "id": "invest-holdings",
+  "question": "do we own any of that index fund",
+  "needed": [
+   [
+    "list_investment_holdings"
+   ]
+  ]
+ },
+ {
+  "id": "txn-water",
+  "question": "did we pay the water company more this month than last?",
+  "needed": [
+   [
+    "get_transactions",
+    "list_bill_history",
+    "get_spending_summary"
+   ]
+  ]
+ },
+ {
+  "id": "txn-charge",
+  "question": "whats this 42.17 from BLUEFIN on the 3rd",
+  "needed": [
+   [
+    "get_transactions"
+   ]
+  ]
+ },
+ {
+  "id": "txn-paycheck",
+  "question": "did my paycheck hit yet",
+  "needed": [
+   [
+    "get_transactions"
+   ]
+  ]
+ },
+ {
+  "id": "spend-month",
+  "question": "where did all our money go in november",
+  "needed": [
+   [
+    "get_spending_summary"
+   ]
+  ]
+ },
+ {
+  "id": "spend-food",
+  "question": "are we eating out more then we used to",
+  "needed": [
+   [
+    "get_spending_summary"
+   ]
+  ]
+ },
+ {
+  "id": "credit-have",
+  "question": "whens the last time i pulled my credit",
+  "needed": [
+   [
+    "list_credit_reports"
+   ]
+  ]
+ },
+ {
+  "id": "credit-read",
+  "question": "read me the first page of my credit report",
+  "needed": [
+   [
+    "list_credit_reports"
+   ],
+   [
+    "get_credit_report_data"
+   ]
+  ]
+ },
+ {
+  "id": "credit-search",
+  "question": "is there anything about a collections agency on my credit thing",
+  "needed": [
+   [
+    "list_credit_reports"
+   ],
+   [
+    "search_credit_report_data"
+   ]
+  ]
+ },
+ {
+  "id": "vehicles-list",
+  "question": "what cars do we have in here and whos driving them",
+  "needed": [
+   [
+    "list_vehicles"
+   ]
+  ]
+ },
+ {
+  "id": "vehicle-miles",
+  "question": "how many miles are on the van",
+  "needed": [
+   [
+    "list_vehicles"
+   ]
+  ]
+ },
+ {
+  "id": "vehicle-oil",
+  "question": "when did Big Bertha last get an oil change",
+  "needed": [
+   [
+    "get_vehicle_history"
+   ]
+  ]
+ },
+ {
+  "id": "vehicle-cost",
+  "question": "how much have we sunk into repairs on the old truck this year",
+  "needed": [
+   [
+    "list_vehicles"
+   ],
+   [
+    "get_vehicle_history"
+   ]
+  ]
+ },
+ {
+  "id": "vehicle-due",
+  "question": "is anything coming up for the cars, tags or whatever",
+  "needed": [
+   [
+    "get_vehicle_due"
+   ]
+  ]
+ },
+ {
+  "id": "vehicle-tires",
+  "question": "is Big Bertha due for a tire rotation",
+  "needed": [
+   [
+    "get_vehicle_due"
+   ]
+  ]
+ },
+ {
+  "id": "vehicle-vin",
+  "question": "insurance lady needs the vin for the Blueberry",
+  "needed": [
+   [
+    "get_vehicle_vin"
+   ]
+  ]
+ },
+ {
+  "id": "debt-owe",
+  "question": "how much do we still owe on everything",
+  "needed": [
+   [
+    "list_liabilities"
+   ]
+  ]
+ },
+ {
+  "id": "debt-trend",
+  "question": "has the car loan balance actually been going down",
+  "needed": [
+   [
+    "list_liabilities"
+   ],
+   [
+    "get_liability_history"
+   ]
+  ]
+ },
+ {
+  "id": "bills-electric",
+  "question": "whats the electric bill at",
+  "needed": [
+   [
+    "list_bill_history"
+   ]
+  ]
+ },
+ {
+  "id": "bills-history",
+  "question": "has internet gotten pricier since summer",
+  "needed": [
+   [
+    "list_bill_history",
+    "get_transactions"
+   ]
+  ]
+ },
+ {
+  "id": "subs-list",
+  "question": "what are we subscribed to that we forgot about",
+  "needed": [
+   [
+    "list_recurring_charges"
+   ]
+  ]
+ },
+ {
+  "id": "subs-renew",
+  "question": "anything going to auto renew in the next two weeks",
+  "needed": [
+   [
+    "list_recurring_charges"
+   ]
+  ]
+ },
+ {
+  "id": "subs-hike",
+  "question": "did the streaming thing raise its price on us",
+  "needed": [
+   [
+    "list_recurring_charges"
+   ]
+  ]
+ },
+ {
+  "id": "subs-evidence",
+  "question": "show me every time the gym has charged us",
+  "needed": [
+   [
+    "list_recurring_charges"
+   ],
+   [
+    "get_recurring_charge_history",
+    "get_transactions"
+   ]
+  ]
+ },
+ {
+  "id": "screen-time",
+  "question": "how long was i on my phone yesterday",
+  "needed": [
+   [
+    "get_screen_time"
+   ]
+  ]
+ },
+ {
+  "id": "screen-kid",
+  "question": "is Rowan staring at that screen more on weekends",
+  "needed": [
+   [
+    "get_screen_time"
+   ]
+  ]
+ },
+ {
+  "id": "app-top",
+  "question": "what apps eat most of my day",
+  "needed": [
+   [
+    "get_app_usage"
+   ]
+  ]
+ },
+ {
+  "id": "app-one",
+  "question": "how much time did juniper spend in that block game this week",
+  "needed": [
+   [
+    "get_app_usage"
+   ]
+  ]
+ },
+ {
+  "id": "phone-reporting",
+  "question": "is my phone even still sending usage stuff, numbers look empty",
+  "needed": [
+   [
+    "list_usage_devices"
+   ]
+  ]
+ },
+ {
+  "id": "media-have",
+  "question": "is that penguin movie on our watch list",
+  "needed": [
+   [
+    "list_watch_list"
+   ]
+  ]
+ },
+ {
+  "id": "media-watch",
+  "question": "what movie should we put on tonight",
+  "needed": [
+   [
+    "list_watch_list"
+   ]
+  ]
+ },
+ {
+  "id": "home-connected",
+  "question": "is the house sensor hookup even working rn",
+  "needed": [
+   [
+    "get_smart_home_status"
+   ]
+  ]
+ },
+ {
+  "id": "home-door",
+  "question": "did we leave the garage open",
+  "needed": [
+   [
+    "get_smart_home_states"
+   ]
+  ]
+ },
+ {
+  "id": "home-temp",
+  "question": "how cold is it in the basement",
+  "needed": [
+   [
+    "get_smart_home_states"
+   ]
+  ]
+ },
+ {
+  "id": "home-leak",
+  "question": "any water under the sink??",
+  "needed": [
+   [
+    "get_smart_home_states"
+   ]
+  ]
+ },
+ {
+  "id": "home-history",
+  "question": "how humid has the attic been this past week",
+  "needed": [
+   [
+    "get_smart_home_states"
+   ],
+   [
+    "get_smart_home_history"
+   ]
+  ]
+ },
+ {
+  "id": "home-entities",
+  "question": "what other gadgets could we add to the dashboard that arent in there yet",
+  "needed": [
+   [
+    "list_home_assistant_entities"
+   ]
+  ]
+ },
+ {
+  "id": "version",
+  "question": "somethings acting weird, which version are we running",
+  "needed": [
+   [
+    "get_guardianeye_version"
+   ]
+  ]
+ },
+ {
+  "id": "my-name",
+  "question": "do you know what my name is",
+  "needed": [
+   [
+    "get_my_first_name"
+   ]
+  ]
+ },
+ {
+  "id": "activity-recent",
+  "question": "what reminders popped up lately that i might have swiped away",
+  "needed": [
+   [
+    "list_activity_events"
+   ]
+  ]
+ },
+ {
+  "id": "notify-quiet",
+  "question": "why didnt my phone buzz last night, do i have quiet time set",
+  "needed": [
+   [
+    "get_activity_notification_preferences"
+   ]
+  ]
+ },
+ {
+  "id": "timeline-around",
+  "question": "what all was going on the week Rowan had that fever",
+  "needed": [
+   [
+    "list_timeline_events"
+   ]
+  ]
+ },
+ {
+  "id": "timeline-month",
+  "question": "recap everything that happened with the family and pets in october",
+  "needed": [
+   [
+    "list_timeline_events"
+   ]
+  ]
+ },
+ {
+  "id": "monitor-pending",
+  "question": "is there anything waiting on me to say yes to for the reminder watcher",
+  "needed": [
+   [
+    "get_mobile_authority",
+    "list_guardianeye_action_history"
+   ]
+  ]
+ },
+ {
+  "id": "actions-supported",
+  "question": "what stuff are you able to do if i give the ok",
+  "needed": [
+   [
+    "list_guardianeye_actions"
+   ]
+  ]
+ },
+ {
+  "id": "actions-history",
+  "question": "did that change i approved the other day actually go through",
+  "needed": [
+   [
+    "list_guardianeye_action_history"
+   ]
+  ]
+ },
+ {
+  "id": "calls-list",
+  "question": "do we have the recording from when i called the insurance people",
+  "needed": [
+   [
+    "list_call_recordings"
+   ]
+  ]
+ },
+ {
+  "id": "calls-when",
+  "question": "how long was i on with the plumber last tuesday",
+  "needed": [
+   [
+    "list_call_recordings"
+   ]
+  ]
+ },
+ {
+  "id": "mail-boxes",
+  "question": "which email accounts can you look through",
+  "needed": [
+   [
+    "list_mailboxes"
+   ]
+  ]
+ },
+ {
+  "id": "mail-package",
+  "question": "did the shipping notice for the birthday present come yet",
+  "needed": [
+   [
+    "list_mailboxes"
+   ],
+   [
+    "search_email"
+   ]
+  ]
+ },
+ {
+  "id": "mail-read",
+  "question": "what exactly did the school say in that message about pickup",
+  "needed": [
+   [
+    "list_mailboxes"
+   ],
+   [
+    "search_email"
+   ],
+   [
+    "get_email_message"
+   ]
+  ]
+ },
+ {
+  "id": "goals-list",
+  "question": "what were we all trying to do better at again",
+  "needed": [
+   [
+    "list_goals"
+   ]
+  ]
+ },
+ {
+  "id": "goals-progress",
+  "question": "am i keeping up with the walking thing",
+  "needed": [
+   [
+    "list_goals"
+   ],
+   [
+    "get_goal_progress"
+   ]
+  ]
+ },
+ {
+  "id": "goals-streak",
+  "question": "whats Junipers reading streak",
+  "needed": [
+   [
+    "list_goals"
+   ],
+   [
+    "get_goal_progress"
+   ]
+  ]
+ },
+ {
+  "id": "goals-checkins",
+  "question": "what days did i mark off practicing guitar",
+  "needed": [
+   [
+    "list_goals"
+   ],
+   [
+    "list_goal_check_ins"
+   ]
+  ]
+ },
+ {
+  "id": "goals-suggest",
+  "question": "use my language app time to fill in my spanish goal, what would it count",
+  "needed": [
+   [
+    "list_goals"
+   ],
+   [
+    "get_app_usage"
+   ],
+   [
+    "suggest_goal_check_ins"
+   ]
+  ]
+ },
+ {
+  "id": "chores-due",
+  "question": "whats on our plate this week",
+  "needed": [
+   [
+    "list_commitments"
+   ]
+  ]
+ },
+ {
+  "id": "chores-overdue",
+  "question": "anything i said id do and havent",
+  "needed": [
+   [
+    "list_commitments"
+   ]
+  ]
+ },
+ {
+  "id": "chores-who",
+  "question": "who marked the gutter cleaning done and when",
+  "needed": [
+   [
+    "list_commitments"
+   ],
+   [
+    "get_commitment"
+   ]
+  ]
+ },
+ {
+  "id": "weather-places",
+  "question": "what places do we have set up for weather",
+  "needed": [
+   [
+    "list_weather_locations"
+   ]
+  ]
+ },
+ {
+  "id": "weather-forecast",
+  "question": "gonna rain saturday at the cabin?",
+  "needed": [
+   [
+    "list_weather_locations"
+   ],
+   [
+    "get_weather_forecast"
+   ]
+  ]
+ },
+ {
+  "id": "weather-alerts",
+  "question": "any storm warnings for home right now",
+  "needed": [
+   [
+    "list_weather_locations"
+   ],
+   [
+    "get_weather_alerts"
+   ]
+  ]
+ },
+ {
+  "id": "weather-coat",
+  "question": "does Rowan need a heavy coat tmrw",
+  "needed": [
+   [
+    "list_weather_locations"
+   ],
+   [
+    "get_weather_forecast"
+   ]
+  ]
+ }
+]

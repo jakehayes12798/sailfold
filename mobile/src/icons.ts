@@ -1,0 +1,21 @@
+// The Lucide line icons the app draws, imported one by one so the bundle holds only these.
+export { default as Activity } from "lucide-react-native/icons/activity";
+export { default as CircleAlert } from "lucide-react-native/icons/circle-alert";
+export { default as CircleCheck } from "lucide-react-native/icons/circle-check";
+export { default as Heart } from "lucide-react-native/icons/heart";
+export { default as House } from "lucide-react-native/icons/house";
+export { default as LayoutGrid } from "lucide-react-native/icons/layout-grid";
+export { default as MessageCircle } from "lucide-react-native/icons/message-circle";
+export { default as PawPrint } from "lucide-react-native/icons/paw-print";
+export { default as Users } from "lucide-react-native/icons/users";
+export { default as Wallet } from "lucide-react-native/icons/wallet";
+export { default as AppWindow } from "lucide-react-native/icons/app-window";
+export { default as BookOpen } from "lucide-react-native/icons/book-open";
+export { default as ChefHat } from "lucide-react-native/icons/chef-hat";
+export { default as Film } from "lucide-react-native/icons/film";
+export { default as Folder } from "lucide-react-native/icons/folder";
+export { default as Gamepad2 } from "lucide-react-native/icons/gamepad-2";
+export { default as Image } from "lucide-react-native/icons/image";
+export { default as Inbox } from "lucide-react-native/icons/inbox";
+export { default as Music } from "lucide-react-native/icons/music";
+export { default as Search } from "lucide-react-native/icons/search";

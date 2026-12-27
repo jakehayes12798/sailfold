@@ -1,0 +1,269 @@
+# MCP tool surface
+
+Every MCP tool in the repository and where it can be called. The descriptions are the first sentence of each tool's own `[Description]`; the full text is what a client receives. When you add, remove or move a tool, update this file.
+
+- **Remote** tools are served by the gateway over HTTPS. A read account sees only read tools; a write account also sees write tools. A native mobile token, and any other token when `Gateway:EnforceConnectorScopes` is on, also needs `guardianeye:read` for read tools and `guardianeye:write` for write tools ([setup](configuration.md#require-oauth-scopes-from-connectors)). The rules are `GatewayPolicy` in `Sailfold.Gateway/GatewayOptions.cs`, and the registered types are listed in `Sailfold.Gateway/GatewayToolSurface.cs`.
+- **Mobile sessions only** tools are hidden from other remote clients, such as AI connectors.
+- **Phone and web app sessions only** tools are offered to a member signed in to a GuardianEye app and hidden from AI connectors. For the reminder monitor (`get_mobile_authority`, `change_mobile_monitor`, `run_mobile_monitor`) the reason is consent the assistant must not give itself ([parity decision](adr/0007-web-mobile-and-mcp-parity.md)).
+- **Host only** tools are served over stdio on the household PC and are never remote. The Pets and Health stdio servers also serve their Lens's remote tools.
+- `get_guardianeye_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Bills (stored history only), and Smart Home when enabled.
+
+## Gateway
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_connected_service` | Remote, write accounts | Adds one app to the household's launcher, at the end. |
+| `ask_hosted_about_pet` | Remote, read and write accounts, mobile sessions only, when hosted pet Ask is configured | Answer one selected-pet question with the configured external AI provider. |
+| `change_mobile_monitor` | Remote, write accounts, phone and web app sessions only | Prepare a daily or weekly reminder check, approve or deny that pending version, pause, revoke, or emergency-stop all foreground monitors on your own login. |
+| `confirm_guardianeye_action` | Remote, write accounts, phone and web app sessions only | Confirm the exact prepared proposal only after the member explicitly approves its displayed effect. |
+| `create_pet_care_share` | Remote, write accounts, pet care share owner only | Create a private, read-only care link for selected pets. |
+| `deny_guardianeye_action` | Remote, write accounts, phone and web app sessions only | Deny a prepared proposal. |
+| `disconnect_bank_connection` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `disconnect_bank_connection`, then `confirm_guardianeye_action`) | Disconnects one linked bank and keeps its saved history. Without `confirm=true` it only returns the effect and a `previewCode`; disconnecting needs `confirm=true` and that code. |
+| `disconnect_mailbox` | Remote, write accounts | Disconnects a mailbox: revokes GuardianEye's Google sign-in and deletes the stored token. |
+| `get_activity_notification_preferences` | Remote, read and write accounts, phone and web app sessions only | Read your own care reminder notification choices and quiet hours. |
+| `get_attachment` | Remote, read and write accounts | Returns ONE attached photo's details, link and image, or a video's details and link only. The image is a re-encoded copy without the embedded location. |
+| `get_email_message` | Remote, read and write accounts | Reads one message, as plain text, from a connected mailbox. |
+| `get_storage_status` | Remote, read and write accounts, home server administrators only | Administrators only. |
+| `get_my_first_name` | Remote, read and write accounts | Get the signed-in person's own first name, for greeting them. |
+| `get_guardianeye_version` | Remote, read and write accounts | Reports which build of GuardianEye is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. |
+| `get_mobile_authority` | Remote, read and write accounts, phone and web app sessions only | Show your personal reminder monitor, pending consent and action history. |
+| `get_push_device_status` | Remote, read and write accounts, mobile sessions only | Read whether this phone session is enrolled for push and whether notification permission is on. |
+| `get_webhook_setup` | Remote, read and write accounts | Says how another app sends events to the household: whether an address is issued, the address shape, header names, accepted types and sample payloads. |
+| `list_activity_events` | Remote, read and write accounts, phone and web app sessions only | List recent care reminder activity for your own Health Lens and your household's Pets Lens in the signed-in phone or web app. |
+| `list_attachments` | Remote, read and write accounts | Lists the photos and videos attached to a pet, a pet record, a health record or a call recording, and the profile photo of a pet or person: file name, media type, caption, what each is attached to and a link to view or play it. |
+| `list_connected_services` | Remote, read and write accounts | Lists the other apps the household opens from GuardianEye's launcher, in launcher order: id, name, subtitle, address (null when none is entered), icon and whether it is enabled. |
+| `list_guardianeye_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, denied, expired or resource-changed) and whose authority was used. |
+| `list_guardianeye_actions` | Remote, read and write accounts, phone and web app sessions only | List supported actions and their approval rules. |
+| `list_mailboxes` | Remote, read and write accounts | Lists the connected Google mailboxes you may search: your own, and shared ones if you are an adult. |
+| `list_mobile_devices` | Remote, read and write accounts, mobile sessions only | List the current member's active mobile sessions and last contact times. |
+| `list_timeline_events` | Remote, read and write accounts | Use this for 'what happened, when and to whom' questions that span Lenses, such as what happened around an appointment (set from and to). |
+| `list_webhook_events` | Remote, read and write accounts | Lists the newest events the household's own apps sent in: media added or watched, recipes planned and system alerts. |
+| `mark_activity_event_read` | Remote, write accounts, phone and web app sessions only | Mark an event as read for your own account. |
+| `prepare_guardianeye_action` | Remote, write accounts, phone and web app sessions only | Prepare a supported action for review. |
+| `register_push_device` | Remote, write accounts, mobile sessions only | Enroll this phone session for push notifications. |
+| `remove_attachment` | Remote, write accounts | Removes one attached photo or video and GuardianEye's copy of it. |
+| `rename_mobile_device` | Remote, write accounts, mobile sessions only | Rename a mobile session identified by list_mobile_devices. |
+| `reorder_connected_services` | Remote, write accounts | Sets the order of the household's launcher. |
+| `revoke_mobile_device` | Remote, write accounts, mobile sessions only | Disconnect one of your active mobile sessions. |
+| `revoke_pet_care_share` | Remote, write accounts, pet care share owner only | Revokes a pet care share by the share ID from create_pet_care_share. |
+| `run_mobile_monitor` | Remote, write accounts, phone and web app sessions only | Run the foreground reminder monitor only if the signed-in member has approved it and the interval elapsed. |
+| `search_email` | Remote, read and write accounts | Searches one connected mailbox using Gmail search syntax. |
+| `set_activity_notification_preferences` | Remote, write accounts, phone and web app sessions only | Save your own care reminder notification choices; quiet hours are two distinct local minutes of day or both null. dailyLimit caps notifications per 24 hours (1 to 100, 0 for no limit, omit to keep the saved value). |
+| `set_attachment_caption` | Remote, write accounts | Sets or clears the caption of one attached photo or video (at most 500 characters). |
+| `snooze_activity_event` | Remote, write accounts, phone and web app sessions only | Snooze one activity event's notifications for your own account for 1 to 720 hours, or send 0 to end the snooze. |
+| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. |
+| `update_connected_service` | Remote, write accounts | Changes one app in the household's launcher, or disables or enables it. |
+| `verify_guardianeye_setup` | Remote, write accounts | Reports pass or fail and next steps for the GuardianEye installation, without including credentials or household records. |
+
+Adding an attached photo or video (`POST /api/v1/attachments` and `/api/v1/attachments/videos`, [media decision](adr/0012-attached-media-is-picked-and-copied.md)) has no tool and is open to phone and web app sessions only: the file is on the member's device, where they pick it, and an assistant would have to carry it through the conversation to upload it. Playing a video has no tool either: assistants get its details and a link, never its content.
+
+The web app's local chat (`/api/v1/web/chat`) has no tool: an assistant connected over MCP already asks questions with the read tools, so a tool would only duplicate it.
+
+Browser notification enrollment (`/api/v1/web/push`) has no tool: it needs the browser itself, which holds the subscription and asks for permission.
+
+Issuing or replacing the webhook address and secrets has no tool: the assistant must not hold a secret that lets a sender add events. A member does it on the web or phone screen, through `POST /api/v1/webhooks/inbound` ([webhooks](webhooks.md)).
+
+## Pets Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_pet` | Remote, write accounts | Adds a pet to the household. |
+| `add_pet_clinic` | Host only (Pets stdio server) | Saves a veterinary clinic and the https address of its online pet portal. |
+| `approve_pet_extraction_candidate` | Host only (Pets stdio server) | Saves ONE reviewed candidate as a pet record, linked to its source PDF. |
+| `complete_pet_care_reminder` | Remote, write accounts | Marks a pet care reminder completed without changing its vaccination or medication record. |
+| `delete_record` | Host only (Pets stdio server) | Deletes ONE record by id: kind is visit, vaccination, medication, condition or measurement. |
+| `dismiss_pet_care_reminder` | Remote, write accounts | Dismisses a pet care reminder without changing its vaccination or medication record. |
+| `export_pet_fhir` | Remote, read and write accounts | Exports one pet's recorded profile and structured medical history as a FHIR R4 collection Bundle JSON. |
+| `extract_pet_pdf_records` | Host only (Pets stdio server) | Reads a clinic-record PDF for one pet and stages candidate vaccinations, weights, visits, medications and conditions for the user to review. |
+| `get_change_log` | Host only (Pets stdio server) | Shows recent creates, updates, imports and deletions (newest first) with actor, origin and request id. |
+| `get_measurement_history` | Remote, read and write accounts | Pets-only: returns every recorded value of one measurement kind (for example, weight or creatinine) for the named pet, oldest first, for trend questions. |
+| `get_pet_record` | Remote, read and write accounts | Use this for any question about one pet's health, vet visits, vaccines, medications, weight or labs. |
+| `get_upcoming_due` | Remote, read and write accounts | Pets-only: lists scheduled vaccine and medication reminders that are overdue or due within the next N days (default 60) across this household's living pets. |
+| `import_document` | Host only (Pets stdio server) | Imports a PDF, image, or text file (up to 50 MB) from the configured Pending folder. |
+| `import_pet_portal_records` | Host only (Pets stdio server) | Imports visits, weights, and vaccinations copied from one pet's user-visible clinic portal into the local Pets record. |
+| `list_documents` | Remote, read and write accounts | Pets-only: lists source documents attached to pet records (for example, vet PDFs) and the pet each belongs to. |
+| `list_pet_clinics` | Host only (Pets stdio server) | Lists the household's veterinary clinics with the address of each online pet portal. |
+| `list_pet_extraction_candidates` | Host only (Pets stdio server) | Lists candidates staged from PDFs, each beside its source page and excerpt. |
+| `list_pets` | Remote, read and write accounts | Use this for any question about the user's pets (cats, dogs, anything): who they have, ages, breeds. |
+| `record_condition` | Remote, write accounts | Pets-only: records a diagnosis or ongoing condition for the named pet. |
+| `record_measurement` | Remote, write accounts | Pets-only: records one measured value for the named pet, such as weight, a lab result, or temperature. |
+| `record_medication` | Remote, write accounts | Records a medication a pet is or was on, including an optional explicit review or renewal due date. |
+| `record_vaccination` | Remote, write accounts | Records a vaccination, with the next due date if the record gives one. |
+| `record_visit` | Remote, write accounts | Records a vet visit. |
+| `reject_pet_extraction_candidate` | Host only (Pets stdio server) | Rejects ONE staged candidate: no pet record is created, and the candidate is kept only as a record of the decision. |
+| `set_pet_care_reminder_opt_in` | Remote, write accounts | Opts in or out of reminders for a scheduled pet care item. |
+| `update_condition` | Host only (Pets stdio server) | Corrects a condition by id; also use it to mark one Resolved (status plus resolvedOn). |
+| `update_measurement` | Host only (Pets stdio server) | Corrects a measurement by id. |
+| `update_medication` | Host only (Pets stdio server) | Corrects a medication by id; also use it to set endedOn when a course finishes and nextDueOn when a review or renewal is due. |
+| `update_pet` | Remote, write accounts | Updates fields on an existing pet. |
+| `update_pet_clinic` | Host only (Pets stdio server) | Changes a saved clinic's name, portal address or portal kind. |
+| `update_vaccination` | Host only (Pets stdio server) | Corrects a vaccination by id. |
+| `update_visit` | Host only (Pets stdio server) | Corrects a vet visit by id (from get_pet_record). |
+
+`get_pet_record` replies compactly by default: lab values, long visit text, empty fields and internal link ids are left out, and record ids stay. Pass `full=true` for everything, or use `get_measurement_history` for one lab test.
+
+## Health Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_health_provider` | Host only (Health stdio server) | Registers an organization that produces health records. defaultSensitivity is standard or sensitive; everything imported from a 'sensitive' provider is treated as sensitive (for example a psychiatry practice). |
+| `add_self_reported_health_fact` | Remote, write accounts | Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. |
+| `complete_health_reminder` | Remote, write accounts | Marks a Health Lens reminder completed without changing the imported health record. |
+| `correct_self_reported_health_fact` | Remote, write accounts | Corrects a self-reported health record by id from get_health_record or search_health_records. |
+| `delete_call_recording` | Remote, write accounts | Permanently deletes one call recording: its encrypted audio file, metadata and any derived transcript. |
+| `delete_health_data` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `delete_health_data`, then `confirm_guardianeye_action`) | Permanently deletes everything the Health Lens stores about one person (the caller, or their ward). Without `confirm=true` it only returns counts, what is kept and a `previewCode`; deleting needs `confirm=true` and that code. |
+| `delete_health_provider` | Host only (Health stdio server) | Removes a provider that has no records, sync history or connections, such as a leftover test entry. provider is an exact name or id. |
+| `dismiss_health_reminder` | Remote, write accounts | Dismisses a Health Lens reminder without changing the imported health record. |
+| `get_call_recording_transcript` | Host only (Health stdio server) | Read a machine-generated call transcript only when the user explicitly requests its text. |
+| `get_conflicts` | Remote, read and write accounts | Lists unresolved health fact disagreements, showing both claim values, their source kinds, sources and assertion times. person is a name or 'me'. |
+| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. |
+| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first. |
+| `get_health_record` | Remote, read and write accounts | Returns one health record in full (the FHIR resource as the source sent it, plus where it came from) by id from search_health_records. |
+| `get_health_reminders` | Remote, read and write accounts | Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. |
+| `get_lab_orders` | Remote, read and write accounts | Lists laboratory and other test orders with preparation, status history, linked results and local follow-up state. |
+| `import_call_recording` | Host only (Health stdio server) | Imports a phone call recording from the host's Pending folder and links it to a person or a pet. |
+| `import_health_file` | Host only (Health stdio server) | Imports a file from the host PC's health import Pending folder (give the file name only, not a path) for a person: a FHIR R4 Bundle (.json) becomes records; PDFs, XML and other files are kept as documents. |
+| `list_call_recording_shares` | Host only (Health stdio server) | Lists active call recording shares you created or received. |
+| `list_call_recordings` | Remote, read and write accounts | Lists phone call recordings the caller may see, newest call first: subject, counterparty, call time, direction, duration, how it was captured, consent note, notes and any expiry date. |
+| `import_lab_results` | Remote, write accounts | Previews, then saves on confirmation, lab results a person read from their own report. |
+| `list_connectable_health_systems` | Remote, read and write accounts | Use this before start_health_connection, and to answer 'which health systems can I connect?'. |
+| `list_health_documents` | Remote, read and write accounts | Lists imported health document records (FHIR DocumentReference entries, such as clinical PDFs and health-system exports) for a person the signed-in person may see. |
+| `list_health_people` | Remote, read and write accounts | Use this to find out whose health records the signed-in person may see: themself, their children, and anyone who has shared with them. |
+| `list_health_providers` | Remote, read and write accounts | Use this to find out which health systems the household has records from (for example 'which health systems do I have?') and which records refresh on their own: for each connected person and system it gives the status, when it last synced, whether it needs a new sign-in, and any last error with a next step. |
+| `list_health_shares` | Remote, read and write accounts | Shows who the signed-in person shares their health records with, who shares with them, and any guardian relationships, with each share's id so it can be revoked. |
+| `merge_health_providers` | Host only (Health stdio server) | Folds a duplicate or leftover provider (from) into the one to keep (into): its records, sync history and connections move to the kept provider and the duplicate is removed. from and into are exact names or ids (see list_health_providers with includeTestEntries to find leftovers). |
+| `resolve_conflict` | Remote, write accounts | Resolves an open health conflict by choosing one claimId returned by get_conflicts, or by supplying newValueJson as a FHIR R4 resource. |
+| `revoke_call_recording_share` | Host only (Health stdio server) | Revokes read access granted to another person for your own recordings. |
+| `revoke_health_share` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `revoke_health_share`, then `confirm_guardianeye_action`) | Withdraws a share by id (from list_health_shares). |
+| `search_call_recording_transcripts` | Host only (Health stdio server) | Search literal words or phrases in the generated text of recordings the caller may read. |
+| `search_health_records` | Remote, read and write accounts | Use this for any question about a person's health: conditions, medications, allergies, immunizations, lab results and vitals, visits, procedures. person is a name or 'me' (default). |
+| `set_health_reminder_due_date` | Remote, write accounts | Sets a date for a vaccine or medication reminder when the source record has no explicit due date. |
+| `set_health_reminder_opt_in` | Remote, write accounts | Opts in or out of a scheduled Health Lens reminder. |
+| `share_call_recordings` | Host only (Health stdio server) | Gives another adult in the household read access to your own call recordings. |
+| `share_health_data` | Host only (Health stdio server) | Lets another person see a person's health records. |
+| `start_health_connection` | Remote, write accounts | Use this to connect a person's patient-portal health record so it refreshes on its own. person is a name or 'me'; provider is a provider already known to GuardianEye, given by its exact name or its id from list_health_providers (a near-miss name is not guessed: the error lists close matches to confirm with the person); systemSlug is that system's slug, taken from list_connectable_health_systems (it must be one the server is set up for; its display name also works). |
+| `stop_self_reported_health_fact` | Remote, write accounts | Stops a current self-reported health record by id from get_health_record or search_health_records. |
+| `transcribe_call_recording` | Host only (Health stdio server) | Run local-only speech-to-text on an authorized call recording. |
+
+## Finance Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `delete_credit_report` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `delete_credit_report`, then `confirm_guardianeye_action`) | Use this to permanently delete one imported credit report and all of its extracted text (reportId comes from list_credit_reports; person is a name or 'me'). |
+| `get_account_balances` | Remote, read and write accounts | Use this for how much is in a person's accounts (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person). |
+| `get_credit_report_data` | Remote, read and write accounts | Use this to retrieve one page of a person's reviewed credit-report text and its best-effort structured section fields (person is a name or 'me'; reportId comes from list_credit_reports; page is 1-based). |
+| `get_liability_history` | Remote, read and write accounts | Show one liability's dated history using a liability ID from list_liabilities. |
+| `get_recurring_charge_history` | Remote, read and write accounts | Show the stored charges behind one recurring charge. |
+| `get_spending_summary` | Remote, read and write accounts | Summarizes stored gross spending by calendar month, Plaid category, and top merchants. |
+| `get_transactions` | Remote, read and write accounts | Use this for any question about a person's spending or deposits (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person). |
+| `list_credit_reports` | Remote, read and write accounts | Use this to list a person's imported credit-report snapshots and check whether an in-context refresh reminder is due (person is a name or 'me'). |
+| `list_finance_accounts` | Remote, read and write accounts | Use this to list a person's bank and card accounts (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person), with each account's id, institution, type, last four digits and latest balance. |
+| `list_finance_shares` | Remote, read and write accounts | Lists the people whose Finance records you can access, including yourself, children you are a guardian for, and people who shared Finance access with you. |
+| `list_investment_holdings` | Remote, read and write accounts | Use this for what investment accounts a person has, what they are worth and what they hold (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person). |
+| `list_liabilities` | Remote, read and write accounts | List a person's liabilities from reviewed credit reports and any observations requiring a match decision. |
+| `list_plaid_connections` | Remote, read and write accounts | Use this to see which banks are linked for a person (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person): each connection's institution, status, when it last synced and any error. |
+| `list_recurring_charges` | Remote, read and write accounts | Subscriptions and other recurring charges found in stored transactions, with cadence, confidence, predicted next date and price or cadence changes. |
+| `resolve_liability_match` | Remote, write accounts | Record an explicit liability match decision from the person or an active guardian. |
+| `search_credit_report_data` | Remote, read and write accounts | Use this to find text within a person's reviewed credit report (person is a name or 'me'; reportId comes from list_credit_reports; query is a phrase such as a creditor or account status). |
+| `start_credit_report_import` | Remote, write accounts | Use this to import a manually obtained credit report for a person (person is a name or 'me'). |
+| `start_plaid_link` | Remote, write accounts | Use this to link a person's bank so their accounts and transactions refresh on their own, or to reconnect one that list_plaid_connections shows as needs-reconnect (pass that connection's itemId as reconnectItemId). person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person. |
+| `sync_finance_item` | Remote, write accounts | Use this to pull the latest transactions and balances now for a person's linked banks (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person; institution optionally limits it to one bank). |
+| `update_recurring_charge` | Remote, write accounts | Confirm, dismiss, edit, merge, mark cancelled or reset a recurring charge. Only the person or their guardian. It never cancels a service or pays. |
+
+## Coordination Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_commitment` | Remote, write accounts | Adds a household commitment with an owner (you, or a child you are guardian of). |
+| `get_commitment` | Remote, read and write accounts | Reads one commitment and its history: who created, changed, completed, reopened or cancelled it, and when. |
+| `list_commitments` | Remote, read and write accounts | Lists household commitments you may see (yours, your children's, and ones shared with you), soonest due first, with overdue ones marked. |
+| `set_commitment_status` | Remote, write accounts | Marks a commitment you own, or your child's, done or cancelled, or open to reopen it. |
+| `set_commitment_visibility` | Remote, write accounts | Shares or unshares a commitment you own, or your child's: private, selected (sharedWith replaces the whole list) or household. |
+| `update_commitment` | Remote, write accounts | Changes the title or due date of a commitment you own, or your child's. |
+
+## Goals Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `accept_goal_suggestion` | Remote, write accounts | Records one suggested day as a check-in, keeping its source, after the person accepts it. |
+| `correct_goal_check_in` | Remote, write accounts | Corrects the amount, date or note of a check-in, or withdraws it with remove=true. |
+| `create_goal` | Remote, write accounts | Creates a private goal or habit with a measurable target per day, week (Monday to Sunday) or month. |
+| `get_goal_progress` | Remote, read and write accounts | Progress of one goal: each recent period with its status and explanation, plus counts and streaks over its whole history. |
+| `list_goal_check_ins` | Remote, read and write accounts | Lists a goal's check-ins, newest first, at most 200. |
+| `list_goals` | Remote, read and write accounts | Lists your goals, your children's goals and goals others shared with you. |
+| `record_goal_check_in` | Remote, write accounts | Records what the person says they did, in the goal's unit; 0 records that nothing was done. |
+| `revoke_goal_share` | Remote, write accounts | Ends a person's access to one shared goal. |
+| `set_goal_state` | Remote, write accounts | pause, resume, archive or restore a goal. |
+| `share_goal` | Remote, write accounts | Lets one household person read one goal: its definition, progress and check-in amounts, never its notes. |
+| `suggest_goal_check_ins` | Remote, read and write accounts | Suggests check-ins from the stored phone usage of one app; records nothing. |
+
+## Vehicles Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_vehicle` | Remote, write accounts | Add a vehicle. |
+| `add_vehicle_driver` | Remote, write accounts | Add a household person as a driver of a vehicle: they can see its history and renewals and record odometer readings and service. |
+| `add_vehicle_renewal` | Remote, write accounts | Add a renewal date. |
+| `close_vehicle_renewal` | Remote, write accounts | Close a renewal (renewalId from get_vehicle_history): outcome completed when it was renewed, or cancelled when the date was entered in error or no longer applies. |
+| `correct_vehicle_odometer` | Remote, write accounts | Correct a wrong odometer reading (readingId from get_vehicle_history). |
+| `get_vehicle_due` | Remote, read and write accounts | List vehicle renewals and scheduled service that are overdue or due within the next days (default 30) or distance units (default 500), for one vehicle or all. |
+| `get_vehicle_history` | Remote, read and write accounts | Get one vehicle's odometer readings (including corrected ones), service and repair records, renewal dates and total recorded service cost per year and currency. |
+| `get_vehicle_vin` | Remote, read and write accounts | Reveal one vehicle's VIN to its owner or the owner's guardian. |
+| `list_vehicles` | Remote, read and write accounts | List the household vehicles the signed-in person owns, manages for a child, or drives, with owner, drivers and latest odometer. |
+| `record_vehicle_odometer` | Remote, write accounts | Record an odometer reading. |
+| `record_vehicle_service` | Remote, write accounts | Record vehicle service. |
+| `remove_vehicle_driver` | Remote, write accounts | Remove a driver from a vehicle, ending their access to it. |
+| `set_vehicle_vin` | Remote, write accounts | Save a vehicle's VIN, encrypted, or remove it by leaving vin blank. |
+| `void_vehicle_service` | Remote, write accounts | Void a mistaken service record (serviceId from get_vehicle_history). |
+
+## Digital Wellness Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `delete_usage_device` | Remote, write accounts | Permanently delete all stored app usage from one phone and disconnect it. |
+| `get_app_usage` | Remote, read and write accounts | Foreground time per app or Android category over a period, largest first. |
+| `get_screen_time` | Remote, read and write accounts | Screen time by day and for the period, from an Android phone's usage statistics. |
+| `list_usage_devices` | Remote, read and write accounts | The Android phones reporting app usage for a person, with Usage Access state and last sync. |
+
+## Weather Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_weather_location` | Remote, write accounts | Saves a named place (such as home, work or a trip) for weather, using decimal coordinates the person chose; they are rounded to about 100 metres. |
+| `get_weather_alerts` | Remote, read and write accounts | Gets active official National Weather Service alerts for a saved location, with source, last-updated time and a stale flag. |
+| `get_weather_forecast` | Remote, read and write accounts | Gets the National Weather Service forecast (about seven days) for a saved location, in that location's time zone, with source, last-updated time and a stale flag. |
+| `list_weather_locations` | Remote, read and write accounts | Lists the named weather locations you may use: your own and the household's shared ones. |
+| `remove_weather_location` | Remote, write accounts | Removes a saved weather location by name: your own, or a shared one if you are an adult. |
+
+## Smart Home Lens
+
+Registered only when a Home Assistant address is approved ([setup](smart-home.md)). Nothing here controls a device.
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `allow_smart_home_entity` | Remote, write accounts, Smart Home owner only | Owner only. Starts reading one Home Assistant entity and sets who may see it. |
+| `disconnect_home_assistant` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading Home Assistant and deletes GuardianEye's copy of the token. |
+| `get_smart_home_history` | Remote, read and write accounts | Recorded history and numeric trend of one smart home entity. |
+| `get_smart_home_states` | Remote, read and write accounts | Current readings of the household's selected smart home entities that you may see: temperature, humidity, doors, leak sensors, energy, lights and so on. |
+| `get_smart_home_status` | Remote, read and write accounts | Reports whether Home Assistant is connected, when it was last read successfully and why not. |
+| `list_home_assistant_entities` | Remote, Smart Home owner only | Owner only. Lists the Home Assistant entities that could be shared with GuardianEye, without their values. |
+| `remove_smart_home_entity` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading one entity. |
+| `start_home_assistant_connection` | Remote, write accounts, Smart Home owner only | Connects the household's Home Assistant (owner only, or replaces its token). |
+| `sync_smart_home` | Remote, write accounts, Smart Home owner only | Owner only. Reads the allowlisted entities now instead of waiting for the next automatic read. |
+
+## Bills Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `get_all_bills` | Host only (Bills stdio server) | Runs every configured bill source and returns a consolidated, JSON-encoded list of bills: name, amount due, due date, payment URL, and success/error status for each. |
+| `list_bill_history` | Remote, read and write accounts of adult household members; also on the Bills stdio server | Lists up to 250 recent stored household bill observations without contacting bill providers. Children and sign-ins not linked to a person are refused. |
+
+## Household timeline
+
+`list_timeline_events` (Gateway only, read only) lists dated Health and Pets events in one chronological list. Events are built from the source records at query time and nothing extra is stored, so a correction shows at once, deleting a person's Health data removes their Health events, and each source record gives one event with a stable ID.
+
+- Listed: Health encounters, appointments, immunizations, conditions, medication requests and statements, procedures, diagnostic reports, documents and allergies; Pets visits, vaccinations, medication start and end, and condition onset and resolution.
+- Not listed: observations and pet measurements, undated records, superseded or refuted or entered-in-error records, and things that did not happen (cancelled or missed appointments, procedures not done, medications not taken).
+- Access follows the source Lens: your own Health events, a child's as guardian, or a person's who shared them (sensitive records only if the share includes them); Pets events are visible to the household. Reading another person's events is logged.
+- Filters: `person` (name, `me` or a pet's name), `domain`, `eventTypes`, `source`, `from`, `to`, `limit`, `oldestFirst`. Each event carries its provenance and the tool call that opens the source record. `truncated` says more matched. `relatedGroups` lists same-subject, same-day events and does not imply cause.
+- Not covered: other Lenses, manually created events and grouping across days.

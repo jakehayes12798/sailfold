@@ -1,0 +1,86 @@
+# Web app
+
+The Gateway serves the web app at `Gateway:PublicUrl`. Design and security decisions are in [sign-in](adr/0005-oidc-sign-in.md) and [access](adr/0006-access-is-per-person.md).
+
+## Owner setup (once)
+
+Until these are done the app says web sign-in is not set up.
+
+1. In Auth0, create a **Regular Web Application** (not the mobile app's). Callback URL `https://<host>/web/signin-callback`, logout URL `https://<host>/`, grant type Authorization Code, client secret (Post), ID tokens signed RS256.
+2. Enable only the Google connection, so there is no password sign-in or self-service sign-up. The Gateway refuses other sign-in methods.
+3. Before adding a member, confirm 2-step verification or a passkey is on for their Google account. Neither Auth0 nor the Gateway checks this.
+4. Allow the application the Gateway API with `guardianeye:read` and `guardianeye:write`, and apply any allow-list Action to it.
+5. Store the client secret in the Gateway's Secrets Manager project, then:
+
+```powershell
+dotnet user-secrets set "Gateway:Web:ClientId" "<client id>" --project Sailfold.Gateway
+dotnet user-secrets set "Gateway:Web:ClientSecretSecretId" "<secret id>" --project Sailfold.Gateway
+.\scripts\republish-all.ps1
+```
+
+Add members with [`add-household-member.ps1`](configuration.md#add-a-household-member). Signing out of GuardianEye does not sign out of Google, so do both on a shared computer.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Gateway:Web:ClientId` | none | Web application client ID |
+| `Gateway:Web:ClientSecretSecretId` | none | Secrets Manager ID of its secret |
+| `Gateway:Web:IdleMinutes` | 30 | Sign out after this long idle |
+| `Gateway:Web:AbsoluteHours` | 8 | Sign out this long after sign-in |
+| `Gateway:Web:StaticRoot` | `webapp` beside the Gateway | Built app folder |
+
+## What is in it
+
+- Home shows your open reminders and account balances. Household shows whose Health and Finance records you can read, and pet care. One card per view can be pinned in that browser.
+- Ask offers curated questions that each call one read tool. With [local chat](configuration.md#local-chat) set up it also takes free text. Nothing you ask is saved.
+- Activity shows reminders, Health access history, approval history, active Health shares, [browser notifications](notifications.md#browser-notifications) and reminder checks. Stopping a share shows its exact effect and waits for Approve or Deny; an approval lasts 5 minutes and only the sign-in that prepared it can use it. AI connectors cannot see reminder checks.
+- A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `GuardianEye:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
+- A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Neither app has a screen for a person's photo yet; MCP can list, view and remove one.
+- `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
+
+## Admin database explorer
+
+A read-only view of the stored database for named administrators, at `/dashboard/admin` on a second, tailnet-only address. It is off until set up. An administrator can read every member's records, so tell them first. Reads appear in each member's access log. It takes no SQL, writes nothing, hides secret columns and redacts credential-looking text, though a credential typed into a note could still show. A hosted service would never include it.
+
+1. Set the address and administrators (the `Subject` from `Gateway:Users`):
+
+```powershell
+dotnet user-secrets set "Gateway:Admin:ListenUrl" "http://127.0.0.1:5181" --project Sailfold.Gateway
+dotnet user-secrets set "Gateway:Admin:PublicUrl" "https://<host>:8443" --project Sailfold.Gateway
+dotnet user-secrets set "Gateway:Admin:Users:0" "<issuer>|google-oauth2|<id>" --project Sailfold.Gateway
+.\scripts\republish-all.ps1
+```
+
+2. Serve it to the tailnet only. Use `serve`, never `funnel`:
+
+```powershell
+tailscale serve --bg --https=8443 5181
+.\scripts\check-admin-funnel.ps1 -AdminPort 5181
+```
+
+3. Sign in on the public site, then open `https://<host>:8443/dashboard/admin`.
+
+## When something fails
+
+| What you see | Cause and next step |
+|---|---|
+| Brand landing page at `/` | Published without a web build; rerun the installer and read its build step |
+| "Web sign-in is not set up" | A setting is missing or the secret unreadable; the Gateway log says which |
+| "accepts only Google sign-in" | Turn off the other connections |
+| "not allowed to use this GuardianEye" | Not in `Gateway:Users`, or lacks `guardianeye:read` |
+| Activity is empty of care activity | The sign-in is linked to no person; run `add-household-member.ps1` |
+| "Sign-in did not finish" | Check callback URL, client secret and API audience |
+| 404 on admin pages | You are on the public address; use port 8443 |
+| "This recording could not be played" | Access or sign-in ended, or a storage or encryption fault in the log |
+| "rate limit" | 120 audio requests a minute per member; wait and retry |
+
+## Develop
+
+```powershell
+npm --prefix web ci
+npm --prefix web test
+npm --prefix web run build
+```
+
+The app imports the Gateway client from [packages/shared](../packages/shared/README.md), so keep the whole repository when building. A Gateway build copies `web/dist`. For local sign-in, a Development run may set `Gateway:Web:ClientSecret`, and `Gateway:PublicUrl` must match the browser address and be registered as a callback.
+
+Design follows the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.

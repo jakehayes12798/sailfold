@@ -1,0 +1,7 @@
+{
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": ["app.sailfold.capabilities.DeviceCapabilitiesModule"]
+  },
+  "apple": { "modules": ["SailfoldPreferencesModule"] }
+}

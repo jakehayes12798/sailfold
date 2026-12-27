@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Stored bill history only. The Gateway references this project, so it must hold no bill source, provider login or browser
+    automation: those stay in Sailfold.Lens.Bills, which references this one.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sailfold.Core\Sailfold.Core.csproj" />
+    <ProjectReference Include="..\Sailfold.Data\Sailfold.Data.csproj" />
+  </ItemGroup>
+</Project>

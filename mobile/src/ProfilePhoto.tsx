@@ -1,0 +1,215 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Image, Text, View } from "react-native";
+import { message, type Gateway } from "./gateway";
+import { photoPicker } from "./photoPicker";
+import {
+  dataUri,
+  isVideo,
+  maxPhotoBytes,
+  photoForm,
+  photoList,
+  photoReceipt,
+  type PickedPhoto,
+} from "./photos";
+import { Action, Label, usePalette } from "./ui";
+import { useScreenSession } from "./workspaceState";
+
+/** The profile photo of one pet, or nothing when it has none. The image is held only in memory. */
+export async function loadProfilePhoto(gateway: Gateway, subjectId: string) {
+  const found = photoList(
+    await gateway.call("list_attachments", { subjectId }),
+  ).find((photo) => photo.kind === "profile");
+  return found
+    ? { id: found.id, uri: dataUri(await gateway.photoContent(found.id)) }
+    : undefined;
+}
+
+const cause = (reason: unknown) =>
+  reason instanceof Error && reason.message ? reason.message : message(reason);
+
+const size = 128;
+
+/** Shows, sets, replaces and removes a pet's profile photo. A refused replacement keeps the previous photo. */
+export function ProfilePhoto({
+  gateway,
+  subjectId,
+}: {
+  gateway: Gateway;
+  subjectId: string;
+}) {
+  const c = usePalette();
+  const { ready, revision } = useScreenSession();
+  const alive = useRef(true);
+  const busy = useRef(false);
+  const [working, setWorking] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [photo, setPhoto] = useState<{ id: string; uri: string }>();
+  const [status, setStatus] = useState("Loading photo…");
+  const [error, setError] = useState("");
+  const [chosen, setChosen] = useState<PickedPhoto>();
+  const [removing, setRemoving] = useState(false);
+  const canChange = gateway.has("set_attachment_caption");
+
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!ready) return;
+    let current = true;
+    loadProfilePhoto(gateway, subjectId)
+      .then((found) => {
+        if (!current) return;
+        setPhoto(found);
+        setStatus("No profile photo");
+      })
+      .catch((reason) => {
+        if (!current) return;
+        setStatus("Photo unavailable");
+        setError("The profile photo could not load. " + cause(reason));
+      });
+    return () => {
+      current = false;
+    };
+  }, [gateway, subjectId, ready, revision, refresh]);
+
+  // Reloads after a write even when it failed, because a timed-out write may still have happened.
+  async function run(work: () => Promise<void>, reload = true) {
+    if (busy.current) return;
+    busy.current = true;
+    setWorking(true);
+    setError("");
+    try {
+      await work();
+    } catch (reason) {
+      if (alive.current) setError(cause(reason));
+    } finally {
+      busy.current = false;
+      if (alive.current) {
+        setWorking(false);
+        if (reload) setRefresh((value) => value + 1);
+      }
+    }
+  }
+
+  const pick = () =>
+    run(async () => {
+      const picked = await photoPicker!.pick(true);
+      if (!alive.current || !picked.length) return;
+      if (picked.length > 1)
+        throw new Error("A profile has one photo. Choose just one and retry.");
+      if (isVideo(picked[0]!.type))
+        throw new Error("A profile takes a photo, not a video. Choose a photo.");
+      setChosen(picked[0]);
+    }, false);
+
+  const save = () =>
+    run(async () => {
+      if (!chosen) return;
+      if (chosen.size !== null && chosen.size > maxPhotoBytes)
+        throw new Error(
+          "This photo exceeds the 50 MB upload limit. Choose a smaller copy.",
+        );
+      const bytes = await photoPicker!.read(chosen.uri);
+      photoReceipt(
+        await gateway.uploadPhoto(
+          photoForm(chosen, bytes, { kind: "profile", recordId: subjectId }, ""),
+        ),
+      );
+      if (alive.current) setChosen(undefined);
+    });
+
+  const remove = () =>
+    run(async () => {
+      await gateway.call("remove_attachment", { attachmentId: photo!.id });
+      if (alive.current) setRemoving(false);
+    });
+
+  return (
+    <View style={{ gap: 8, alignItems: "flex-start" }}>
+      {photo ? (
+        <Image
+          source={{ uri: photo.uri }}
+          accessibilityLabel="Profile photo"
+          resizeMode="cover"
+          resizeMethod="resize"
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+          onError={() => {
+            setPhoto(undefined);
+            setStatus("Photo unavailable");
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: c.accentSoft,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ fontFamily: "Instrument Sans", color: c.accent, textAlign: "center" }}>
+            {status}
+          </Text>
+        </View>
+      )}
+      {!!error && <Label kind="alert">{error}</Label>}
+      {working && <Label kind="status">Working…</Label>}
+      {!!chosen && (
+        <>
+          <Label>{chosen.name}</Label>
+          <Action
+            title="Save profile photo"
+            primary
+            disabled={working || !ready}
+            onPress={save}
+          />
+          <Action
+            title="Don’t use it"
+            disabled={working}
+            onPress={() => setChosen(undefined)}
+          />
+        </>
+      )}
+      {canChange && !!photoPicker && !chosen && (
+        <Action
+          title={photo ? "Replace profile photo" : "Set profile photo"}
+          secondary
+          disabled={working}
+          onPress={pick}
+        />
+      )}
+      {!!photo && gateway.has("remove_attachment") && !removing && (
+        <Action
+          title="Remove profile photo"
+          disabled={working}
+          onPress={() => setRemoving(true)}
+        />
+      )}
+      {removing && !!photo && (
+        <>
+          <Label>
+            This removes Sailfold’s copy. The photo in your own library is not
+            touched.
+          </Label>
+          <Action
+            title="Confirm remove"
+            destructive
+            disabled={working}
+            onPress={remove}
+          />
+          <Action
+            title="Keep photo"
+            disabled={working}
+            onPress={() => setRemoving(false)}
+          />
+        </>
+      )}
+    </View>
+  );
+}

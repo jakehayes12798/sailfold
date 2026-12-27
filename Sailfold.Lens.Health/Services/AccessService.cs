@@ -1,0 +1,322 @@
+using Sailfold.Core.Auditing;
+using Sailfold.Core.Tools;
+using Sailfold.Data;
+using Sailfold.Lens.Health.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Sailfold.Lens.Health.Services;
+
+/// <summary>How much of a person's records a caller may see (ADR-0006).</summary>
+public enum Reach
+{
+    None = 0,
+    Standard = 1,
+    All = 2,
+}
+
+public sealed record Caller(string Login, Guid? PersonId, string? Name);
+
+/// <summary>A health share a caller may revoke, described for review before revocation.</summary>
+/// <param name="Id">The share id.</param>
+/// <param name="Records">Whose records the share covers.</param>
+/// <param name="With">Who receives them.</param>
+/// <param name="Active">Whether the share is still unrevoked.</param>
+public sealed record RevocableShare(Guid Id, string Records, string With, bool Active);
+
+public sealed record AccessibleSubject(Guid Id, string Name, string Relationship, Reach Reach);
+
+/// <summary>Restricts health record queries to what a caller's reach over one person allows.</summary>
+public static class HealthVisibility
+{
+    /// <summary>Keeps one person's records, without sensitive ones unless the caller's reach includes them.</summary>
+    /// <param name="records">The record query.</param>
+    /// <param name="subject">The person, as resolved by <see cref="AccessService">AccessService</see>.</param>
+    /// <returns>The restricted query.</returns>
+    public static IQueryable<HealthResource> VisibleTo(
+        this IQueryable<HealthResource> records,
+        AccessibleSubject subject
+    )
+    {
+        var id = subject.Id;
+        var rows = records.Where(r => r.SubjectId == id);
+        return subject.Reach switch
+        {
+            Reach.All => rows,
+            Reach.Standard => rows.Where(r => r.Sensitivity == Sensitivity.Standard),
+            _ => rows.Where(r => false),
+        };
+    }
+}
+
+/// <summary>
+/// The single place health authorization is decided: self, active guardian, or an active grant. Never reversed,
+/// never transitive, never implied by household membership. Reads of someone else's data and every denial are
+/// written to the append-only <c>core.access_log</c>.
+/// </summary>
+public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
+{
+    public const string Domain = "health";
+    private const string NoAccess = "You do not have access to that person's health records.";
+
+    public async Task<Caller> GetCallerAsync()
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var caller = await HouseholdAccess.ResolveCallerAsync(core);
+        return new Caller(caller.Login, caller.PersonId, caller.Name);
+    }
+
+    public async Task<Guid> HouseholdIdAsync()
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        return await core.Households.Select(h => h.Id).FirstAsync();
+    }
+
+    /// <summary>Whether a reach covers a record of this sensitivity.</summary>
+    /// <param name="reach">The caller's reach over the record's person.</param>
+    /// <param name="sensitivity">The record's <see cref="Models.Sensitivity">sensitivity</see>.</param>
+    /// <returns>True when the caller may see the record.</returns>
+    public static bool Allows(Reach reach, string sensitivity) =>
+        reach == Reach.All || (reach == Reach.Standard && sensitivity == Sensitivity.Standard);
+
+    public static async Task<Reach> ReachAsync(CoreDbContext core, Guid caller, Guid subject)
+    {
+        if (await CanManageAsync(core, caller, subject))
+            return Reach.All;
+        var now = DateTimeOffset.UtcNow;
+        var grants = await core
+            .AccessGrants.AsNoTracking()
+            .Where(g => g.SubjectId == subject && g.GranteeId == caller && g.Domain == Domain)
+            .ToListAsync();
+        var active = grants.Where(g => g.IsActive(now)).ToList();
+        if (active.Count == 0)
+            return Reach.None;
+        return active.Any(g => g.IncludesSensitive) ? Reach.All : Reach.Standard;
+    }
+
+    public async Task<List<AccessibleSubject>> SubjectsAsync(Caller caller)
+    {
+        if (caller.PersonId is not { } me)
+            return [];
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var people = await core
+            .DataSubjects.AsNoTracking()
+            .Where(s => s.Kind == DataSubjectKind.Person)
+            .OrderBy(s => s.DisplayName)
+            .ToListAsync();
+        var result = new List<AccessibleSubject>();
+        foreach (var p in people)
+        {
+            var reach = await ReachAsync(core, me, p.Id);
+            if (reach == Reach.None)
+                continue;
+            var relationship =
+                p.Id == me ? "you"
+                : await CanManageAsync(core, me, p.Id) ? "your child (guardian)"
+                : "shared with you";
+            result.Add(new AccessibleSubject(p.Id, p.DisplayName, relationship, reach));
+        }
+        return result;
+    }
+
+    /// <summary>Resolves "me", null, or a person's name to a subject the caller may read. Denials are logged.</summary>
+    public async Task<(AccessibleSubject Subject, Caller Caller)> ResolveAsync(
+        string? person,
+        string tool
+    )
+    {
+        var caller = await GetCallerAsync();
+        var wanted =
+            string.IsNullOrWhiteSpace(person)
+            || person.Trim().Equals("me", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : person.Trim();
+        var visible = await SubjectsAsync(caller);
+        AccessibleSubject? match = wanted is null
+            ? visible.FirstOrDefault(s => s.Id == caller.PersonId)
+            : HouseholdAccess.MatchByName(visible, s => s.Name, wanted);
+        if (match is null)
+        {
+            // Record the refused attempt against the person who was named (if there is one), so they can see it in their
+            // own access log. The caller is told nothing about whether that person exists.
+            Guid? target = null;
+            if (wanted is not null)
+            {
+                await using var core = await coreFactory.CreateDbContextAsync();
+                var people = await core
+                    .DataSubjects.AsNoTracking()
+                    .Where(s => s.Kind == DataSubjectKind.Person)
+                    .ToListAsync();
+                target = (
+                    people.FirstOrDefault(s =>
+                        s.DisplayName.Equals(wanted, StringComparison.OrdinalIgnoreCase)
+                    )
+                    ?? people.FirstOrDefault(s =>
+                        s.DisplayName.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)
+                    )
+                )?.Id;
+            }
+            await LogAsync(caller, target, tool, "denied", 0);
+            throw new UnauthorizedAccessException(
+                wanted is null
+                    ? "This login is not linked to a person, so it has no health records."
+                    : NoAccess
+            );
+        }
+        return (match, caller);
+    }
+
+    /// <summary>Records a read of someone else's data. Reading your own data is not logged.</summary>
+    public async Task LogReadAsync(Caller caller, Guid subjectId, string tool, int count)
+    {
+        if (caller.PersonId == subjectId)
+            return;
+        await LogAsync(caller, subjectId, tool, "allowed", count);
+    }
+
+    public async Task LogAsync(
+        Caller caller,
+        Guid? subjectId,
+        string tool,
+        string outcome,
+        int count
+    )
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        await HouseholdAccess.WriteAccessLogAsync(
+            core,
+            new HouseholdCaller(caller.Login, caller.PersonId, caller.Name),
+            subjectId,
+            Domain,
+            tool,
+            outcome,
+            count
+        );
+    }
+
+    // --== Grants ==-- //
+
+    public async Task<AccessGrant> CreateGrantAsync(
+        Caller caller,
+        Guid subjectId,
+        Guid granteeId,
+        bool includeSensitive,
+        DateTimeOffset? expiresAt,
+        string? note
+    )
+    {
+        if (caller.PersonId is not { } me)
+            throw new UnauthorizedAccessException("This login is not linked to a person.");
+        if (granteeId == subjectId)
+            throw new ArgumentException("A person already has access to their own records.");
+        await using var core = await coreFactory.CreateDbContextAsync();
+        if (!await CanManageAsync(core, me, subjectId))
+            throw new UnauthorizedAccessException(
+                "Only a person, or their guardian, can share that person's records."
+            );
+        var grant = new AccessGrant
+        {
+            HouseholdId = await core.Households.Select(h => h.Id).FirstAsync(),
+            SubjectId = subjectId,
+            GranteeId = granteeId,
+            Domain = Domain,
+            IncludesSensitive = includeSensitive,
+            CreatedBy = me,
+            ExpiresAt = expiresAt,
+            Note = note,
+        };
+        core.AccessGrants.Add(grant);
+        RecordGrantEvent(core, grant, "created", me);
+        await core.SaveChangesAsync();
+        return grant;
+    }
+
+    /// <summary>Revokes a grant. Allowed to the subject, an active guardian of the subject, or the grantee.</summary>
+    /// <summary>Describes a health share the caller may revoke, without changing it.</summary>
+    /// <param name="caller">The signed-in caller.</param>
+    /// <param name="grantId">The share id from <c>list_health_shares</c>.</param>
+    /// <returns>Whose records the share covers, who receives them, and whether it is still unrevoked.</returns>
+    /// <exception cref="UnauthorizedAccessException">The caller has no linked person or may not change the share.</exception>
+    /// <exception cref="ToolException">No health share has that id.</exception>
+    public async Task<RevocableShare> DescribeRevocableGrantAsync(Caller caller, Guid grantId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var grant = await FindRevocableGrantAsync(core, caller, grantId);
+        var names = await core
+            .DataSubjects.AsNoTracking()
+            .Where(s => s.Id == grant.SubjectId || s.Id == grant.GranteeId)
+            .ToDictionaryAsync(s => s.Id, s => s.DisplayName);
+        return new RevocableShare(
+            grant.Id,
+            names.GetValueOrDefault(grant.SubjectId, "a household member"),
+            names.GetValueOrDefault(grant.GranteeId, "a household member"),
+            grant.RevokedAt is null
+        );
+    }
+
+    private static async Task<AccessGrant> FindRevocableGrantAsync(
+        CoreDbContext core,
+        Caller caller,
+        Guid grantId
+    )
+    {
+        if (caller.PersonId is not { } me)
+            throw new UnauthorizedAccessException("This login is not linked to a person.");
+        var grant = await core.AccessGrants.FirstOrDefaultAsync(g =>
+            g.Id == grantId && g.Domain == Domain
+        )
+            ?? throw new ToolException(
+                "No health share with that id exists. Call list_health_shares for the current share ids and retry."
+            );
+        if (grant.GranteeId != me && !await CanManageAsync(core, me, grant.SubjectId))
+            throw new UnauthorizedAccessException("You cannot change that share.");
+        return grant;
+    }
+
+    public async Task<AccessGrant> RevokeGrantAsync(Caller caller, Guid grantId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var grant = await FindRevocableGrantAsync(core, caller, grantId);
+        if (grant.RevokedAt is not null)
+            return grant;
+        var me = caller.PersonId!.Value;
+        grant.RevokedAt = DateTimeOffset.UtcNow;
+        grant.RevokedBy = me;
+        RecordGrantEvent(core, grant, "revoked", me);
+        await core.SaveChangesAsync();
+        return grant;
+    }
+
+    public static async Task<bool> CanManageAsync(CoreDbContext core, Guid caller, Guid subject)
+    {
+        return await HouseholdAccess.CanManageAsync(core, caller, subject);
+    }
+
+    internal static IQueryable<Guardianship> ActiveGuardianships(CoreDbContext core) =>
+        HouseholdAccess.ActiveGuardianships(core);
+
+    internal static void RecordGrantEvent(
+        CoreDbContext core,
+        AccessGrant g,
+        string action,
+        Guid actor
+    )
+    {
+        var id = AuditContext.Current;
+        core.GrantEvents.Add(
+            new GrantEvent
+            {
+                GrantId = g.Id,
+                Action = action,
+                SubjectId = g.SubjectId,
+                GranteeId = g.GranteeId,
+                Domain = g.Domain,
+                IncludesSensitive = g.IncludesSensitive,
+                ActorPersonId = actor,
+                Actor = id.Actor,
+                Origin = id.Origin,
+                RequestId = id.RequestId,
+                Note = g.Note,
+            }
+        );
+    }
+}

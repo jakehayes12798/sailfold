@@ -1,0 +1,4 @@
+# Keeps pnpm from looking above this folder. esbuild's platform binary arrives as a dependency,
+# so its install script is not needed.
+allowBuilds:
+  esbuild: false

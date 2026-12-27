@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/Solution Items/" />
+  <Project Path="Sailfold.Core/Sailfold.Core.csproj" />
+  <Project Path="Sailfold.Data/Sailfold.Data.csproj" />
+  <Project Path="Sailfold.Gateway/Sailfold.Gateway.csproj" />
+  <Project Path="Sailfold.Lens.Bills/Sailfold.Lens.Bills.csproj" />
+  <Project Path="Sailfold.Lens.Bills.History/Sailfold.Lens.Bills.History.csproj" />
+  <Project Path="Sailfold.Lens.Coordination/Sailfold.Lens.Coordination.csproj" />
+  <Project Path="Sailfold.Lens.Finance/Sailfold.Lens.Finance.csproj" />
+  <Project Path="Sailfold.Lens.Goals/Sailfold.Lens.Goals.csproj" />
+  <Project Path="Sailfold.Lens.Health/Sailfold.Lens.Health.csproj" />
+  <Project Path="Sailfold.Lens.Mail/Sailfold.Lens.Mail.csproj" />
+  <Project Path="Sailfold.Lens.Media/Sailfold.Lens.Media.csproj" />
+  <Project Path="Sailfold.Lens.Pets/Sailfold.Lens.Pets.csproj" />
+  <Project Path="Sailfold.Lens.SmartHome/Sailfold.Lens.SmartHome.csproj" />
+  <Project Path="Sailfold.Lens.Vehicles/Sailfold.Lens.Vehicles.csproj" />
+  <Project Path="Sailfold.Lens.Wellness/Sailfold.Lens.Wellness.csproj" />
+  <Project Path="Sailfold.Lens.Weather/Sailfold.Lens.Weather.csproj" />
+  <Project Path="Sailfold.Tests/Sailfold.Tests.csproj" />
+</Solution>

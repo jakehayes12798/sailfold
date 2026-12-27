@@ -1,0 +1,58 @@
+/* Sailfold tokens: the colors of docs/brand/sailfold/tokens.json. A test keeps the two equal.
+   packages/shared/src/tokens.ts holds the same colors for the mobile app. */
+:root {
+  color-scheme: light;
+  --ge-canvas: #F7F6F2;
+  --ge-surface: #FFFFFF;
+  --ge-sunk: #ECEBE5;
+  --ge-ink: #161A33;
+  --ge-muted: #54597A;
+  --ge-line: #DDDBD2;
+  --ge-control: #767A94;
+  --ge-accent: #3D4475;
+  --ge-on-accent: #FFFFFF;
+  --ge-accent-soft: #E6E7F4;
+  --ge-attention: #93390F;
+  --ge-attention-soft: #FDE8DC;
+  --ge-success: #1D6E4B;
+  --ge-success-soft: #E0F0E8;
+  --ge-danger: #A3303A;
+  --ge-danger-soft: #FBE6E8;
+  --ge-info: #245C85;
+  --ge-info-soft: #E2EFF8;
+  --ge-feature: #161A33;
+  --ge-on-feature: #F7F6F2;
+  --ge-on-feature-muted: #BBC0DD;
+  --ge-highlight: #E8643A;
+  --ge-radius-control: 999px;
+  --ge-radius-surface: 14px;
+  --ge-space-unit: 4px;
+  --ge-font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --ge-font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ge-canvas: #0F1022;
+  --ge-surface: #191B34;
+  --ge-sunk: #0A0B18;
+  --ge-ink: #F1F0EA;
+  --ge-muted: #B3B7D0;
+  --ge-line: #2C2F4E;
+  --ge-control: #777CA4;
+  --ge-accent: #AAB4F2;
+  --ge-on-accent: #161A33;
+  --ge-accent-soft: #262B52;
+  --ge-attention: #FFAE8A;
+  --ge-attention-soft: #3D2318;
+  --ge-success: #6CCB9C;
+  --ge-success-soft: #12352A;
+  --ge-danger: #F2929A;
+  --ge-danger-soft: #3C1D26;
+  --ge-info: #8CC3EC;
+  --ge-info-soft: #152F45;
+  --ge-feature: #262B52;
+  --ge-on-feature: #F1F0EA;
+  --ge-on-feature-muted: #C3C7E2;
+  --ge-highlight: #FF8A5C;
+}

@@ -1,0 +1,5 @@
+Breaking API changes that were reviewed and approved (oasdiff --err-ignore).
+
+Each entry is one line holding the method, path and message oasdiff printed, preceded by lines giving the reason, the
+major-version strategy and the consumer migration plan (docs/standards/http-api-guidelines.md, "Change process").
+Remove an entry once a release holds the change, since the release is then the baseline.

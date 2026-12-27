@@ -1,0 +1,358 @@
+using System.Net;
+using Sailfold.Core.Configuration;
+using Sailfold.Gateway;
+using Sailfold.Lens.SmartHome.Services;
+using Sailfold.Lens.SmartHome.Tools;
+using Microsoft.Extensions.Configuration;
+
+namespace Sailfold.Tests;
+
+/// <summary>The hub address boundary, the read-only client and the settings. No database.</summary>
+public sealed class SmartHomeClientTests
+{
+    private static readonly CancellationToken None = CancellationToken.None;
+
+    [Theory]
+    [InlineData("homeassistant.local:8123")]
+    [InlineData("file:///c:/secrets")]
+    [InlineData("http://user:pass@homeassistant.local:8123")]
+    [InlineData("http://homeassistant.local:8123/api")]
+    [InlineData("http://homeassistant.local:8123/?next=x")]
+    [InlineData("http://homeassistant.local:8123/#x")]
+    public void Addresses_that_are_not_a_plain_origin_are_refused(string value)
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            HomeAssistantAddress.NormalizeOrigin(value)
+        );
+
+        Assert.Contains("http://homeassistant.local:8123", ex.Message);
+    }
+
+    [Fact]
+    public void Only_an_operator_approved_origin_can_be_chosen()
+    {
+        string[] approved = ["http://homeassistant.local:8123"];
+
+        Assert.Equal(approved[0], HomeAssistantAddress.Approve(null, approved));
+        Assert.Equal(
+            approved[0],
+            HomeAssistantAddress.Approve("HTTP://HomeAssistant.local:8123/", approved)
+        );
+        foreach (
+            var other in new[]
+            {
+                "http://homeassistant.local",
+                "https://homeassistant.local:8123",
+                "http://192.168.1.1",
+                "http://localhost:5432",
+            }
+        )
+        {
+            var ex = Assert.Throws<ArgumentException>(() =>
+                HomeAssistantAddress.Approve(other, approved)
+            );
+            Assert.Contains("not an approved", ex.Message);
+            Assert.Contains("GuardianEye:SmartHome:AllowedOrigins", ex.Message);
+        }
+        Assert.Throws<ArgumentException>(() =>
+            HomeAssistantAddress.Approve(null, ["http://a.test", "http://b.test"])
+        );
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "http", true)]
+    [InlineData("192.168.56.10", "http", true)]
+    [InlineData("10.1.2.3", "http", true)]
+    [InlineData("172.31.0.5", "http", true)]
+    [InlineData("100.100.1.1", "http", true)]
+    [InlineData("::1", "http", true)]
+    [InlineData("fe80::1", "http", true)]
+    [InlineData("fd12:3456::1", "http", true)]
+    [InlineData("203.0.113.7", "http", false)]
+    [InlineData("172.32.0.1", "http", false)]
+    [InlineData("203.0.113.7", "https", true)]
+    [InlineData("2001:db8::1", "http", false)]
+    [InlineData("169.254.169.254", "http", false)]
+    [InlineData("169.254.169.254", "https", false)]
+    [InlineData("::ffff:169.254.169.254", "https", false)]
+    [InlineData("fd00:ec2::254", "http", false)]
+    [InlineData("0.0.0.0", "https", false)]
+    [InlineData("::", "https", false)]
+    [InlineData("224.0.0.1", "https", false)]
+    public void Resolved_addresses_are_checked(string address, string scheme, bool allowed) =>
+        Assert.Equal(allowed, HomeAssistantAddress.IsAllowed(IPAddress.Parse(address), scheme));
+
+    [Theory]
+    [InlineData("203.0.113.7")]
+    [InlineData("169.254.169.254")]
+    public async Task A_name_that_resolves_somewhere_forbidden_gets_no_request(string resolved)
+    {
+        using var client = new HomeAssistantClient(
+            (_, _) => Task.FromResult(new[] { IPAddress.Parse(resolved) })
+        );
+
+        var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            client.GetInfoAsync("http://homeassistant.local:8123", FakeHomeAssistant.Token, None)
+        );
+
+        Assert.Equal(HomeAssistantFailure.Refused, ex.Failure);
+        Assert.Contains("homeassistant.local", ex.Message);
+        Assert.DoesNotContain(FakeHomeAssistant.Token, ex.ToString());
+    }
+
+    [Fact]
+    public async Task Redirects_are_not_followed_so_the_token_goes_nowhere_else()
+    {
+        await using var other = await FakeHomeAssistant.StartAsync();
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        hub.RedirectTo = other.Origin;
+        using var client = new HomeAssistantClient();
+
+        var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            client.GetInfoAsync(hub.Origin, FakeHomeAssistant.Token, None)
+        );
+
+        Assert.Equal(HomeAssistantFailure.Refused, ex.Failure);
+        Assert.Contains("redirect", ex.Message);
+        Assert.Empty(other.Requests);
+    }
+
+    [Theory]
+    [InlineData(401, HomeAssistantFailure.Unauthorized)]
+    [InlineData(500, HomeAssistantFailure.Unreachable)]
+    public async Task Hub_errors_name_the_status_without_the_token_or_body(
+        int status,
+        HomeAssistantFailure failure
+    )
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        hub.Status = status;
+        using var client = new HomeAssistantClient();
+
+        var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            client.GetStatesAsync(hub.Origin, FakeHomeAssistant.Token, None)
+        );
+
+        Assert.Equal(failure, ex.Failure);
+        Assert.Contains(status.ToString(), ex.Message);
+        Assert.DoesNotContain(FakeHomeAssistant.Token, ex.ToString());
+        Assert.DoesNotContain("private hub error body", ex.ToString());
+    }
+
+    [Fact]
+    public async Task Times_become_utc_and_only_listed_attributes_are_kept()
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        hub.Set(
+            "sensor.synthetic_temperature",
+            "21.5",
+            "2026-01-10T08:00:00.123456-05:00",
+            new()
+            {
+                ["unit_of_measurement"] = "°C",
+                ["latitude"] = 1.5,
+                ["access_code"] = "synthetic",
+            }
+        );
+        using var client = new HomeAssistantClient();
+
+        var state = await client.GetStateAsync(
+            hub.Origin,
+            FakeHomeAssistant.Token,
+            "sensor.synthetic_temperature",
+            None
+        );
+
+        Assert.Equal(
+            new DateTimeOffset(2026, 1, 10, 13, 0, 0, TimeSpan.Zero).AddTicks(1_234_560),
+            state!.UpdatedAt
+        );
+        Assert.Equal(TimeSpan.Zero, state.UpdatedAt.Offset);
+        Assert.True(state.HasLocation);
+        Assert.Contains("unit_of_measurement", state.Attributes);
+        Assert.DoesNotContain("latitude", state.Attributes);
+        Assert.DoesNotContain("access_code", state.Attributes);
+    }
+
+    [Fact]
+    public async Task A_timestamp_without_an_offset_is_rejected_not_guessed()
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        hub.Set("sensor.synthetic_naive", "1", "2026-01-10T08:00:00");
+        using var client = new HomeAssistantClient();
+
+        var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            client.GetStateAsync(
+                hub.Origin,
+                FakeHomeAssistant.Token,
+                "sensor.synthetic_naive",
+                None
+            )
+        );
+
+        Assert.Contains("UTC offset", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("sensor.a/../../services/lock/unlock")]
+    [InlineData("sensor.a?x=1")]
+    [InlineData("Sensor.A")]
+    [InlineData("sensor")]
+    public async Task A_malformed_entity_id_never_reaches_the_hub(string entityId)
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        using var client = new HomeAssistantClient();
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.GetStateAsync(hub.Origin, FakeHomeAssistant.Token, entityId, None)
+        );
+
+        Assert.Empty(hub.Requests);
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/services/lock/unlock")]
+    [InlineData("POST", "/api/states/switch.synthetic")]
+    [InlineData("DELETE", "/api/states/switch.synthetic")]
+    [InlineData("GET", "/api/services")]
+    [InlineData("GET", "/api/camera_proxy/camera.synthetic")]
+    public async Task The_client_pipeline_refuses_anything_but_the_known_reads(
+        string method,
+        string path
+    )
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        using var invoker = new HttpMessageInvoker(
+            new HomeAssistantClient.ReadOnlyHandler { InnerHandler = new HttpClientHandler() }
+        );
+        using var request = new HttpRequestMessage(new HttpMethod(method), hub.Origin + path);
+
+        var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            invoker.SendAsync(request, None)
+        );
+
+        Assert.Equal(HomeAssistantFailure.Refused, ex.Failure);
+        Assert.Empty(hub.Requests);
+    }
+
+    [Fact]
+    public void The_lens_is_off_without_an_approved_address_and_incomplete_settings_name_the_fix()
+    {
+        static IConfiguration Config(params (string, string)[] values) =>
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(values.ToDictionary(v => v.Item1, v => (string?)v.Item2))
+                .Build();
+
+        Assert.False(SmartHomeOptions.From(Config()).Enabled);
+        var origin = ("GuardianEye:SmartHome:AllowedOrigins:0", "http://homeassistant.local:8123");
+        var owner = Assert.Throws<InvalidOperationException>(() =>
+            SmartHomeOptions.From(Config(origin))
+        );
+        Assert.Contains("GuardianEye:SmartHome:Owner", owner.Message);
+        var project = Assert.Throws<InvalidOperationException>(() =>
+            SmartHomeOptions.From(
+                Config(origin, ("GuardianEye:SmartHome:Owner", "synthetic-login"))
+            )
+        );
+        Assert.Contains("TokenProjectId", project.Message);
+        var bad = Assert.Throws<InvalidOperationException>(() =>
+            SmartHomeOptions.From(Config(("GuardianEye:SmartHome:AllowedOrigins:0", "ftp://hub")))
+        );
+        Assert.Contains("AllowedOrigins", bad.Message);
+    }
+
+    [Fact]
+    public void Smart_home_tools_are_registered_only_when_enabled_and_reads_alone_are_open_to_read_accounts()
+    {
+        Assert.DoesNotContain(
+            typeof(SmartHomeTools),
+            GatewayToolSurface.ToolTypes()
+        );
+        Assert.Contains(
+            typeof(SmartHomeTools),
+            GatewayToolSurface.ToolTypes(smartHomeEnabled: true)
+        );
+        Assert.True(GatewayPolicy.Allows("read", "get_smart_home_states"));
+        foreach (
+            var write in new[]
+            {
+                "allow_smart_home_entity",
+                "start_home_assistant_connection",
+                "disconnect_home_assistant",
+                "sync_smart_home",
+            }
+        )
+            Assert.False(GatewayPolicy.Allows("read", write));
+    }
+
+    [Fact]
+    public void No_smart_home_tool_takes_a_token()
+    {
+        var parameters = typeof(SmartHomeTools)
+            .GetMethods()
+            .SelectMany(m => m.GetParameters())
+            .Select(p => p.Name!);
+
+        Assert.DoesNotContain(parameters, p =>
+            p.Contains("token", StringComparison.OrdinalIgnoreCase)
+        );
+    }
+
+    [Fact]
+    public void The_connect_page_encodes_values_and_uses_a_password_field()
+    {
+        var html = SmartHomeConnectPage.Form("\"><script>", "http://hub.test");
+
+        Assert.DoesNotContain("<script>", html);
+        Assert.Contains("type=\"password\"", html);
+    }
+
+    [Fact]
+    public async Task A_secrets_manager_failure_never_repeats_the_token()
+    {
+        var store = new BwsSecretStore(
+            "synthetic-project",
+            "Home Assistant access token",
+            (args, _) => Task.FromResult((1, "", "rejected value " + args[3]))
+        );
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.CreateAsync("synthetic-name", FakeHomeAssistant.Token, None)
+        );
+
+        Assert.DoesNotContain(FakeHomeAssistant.Token, ex.Message);
+        Assert.Contains("[redacted]", ex.Message);
+        Assert.Contains("BWS_ACCESS_TOKEN", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_secrets_manager_timeout_is_an_error_but_caller_cancellation_stays_cancellation()
+    {
+        var store = new BwsSecretStore(
+            "synthetic-project",
+            "Home Assistant access token",
+            async (_, ct) =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return (0, "", "");
+            },
+            TimeSpan.FromMilliseconds(50)
+        );
+
+        var timedOut = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.ReadAsync("synthetic-id", None)
+        );
+        using var caller = new CancellationTokenSource();
+        caller.Cancel();
+
+        Assert.IsType<TimeoutException>(timedOut.InnerException);
+        Assert.Contains("did not finish", timedOut.Message);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.ReadAsync("synthetic-id", caller.Token)
+        );
+        // A timed-out delete must not be mistaken for "already gone".
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.DeleteAsync("synthetic-id", None)
+        );
+    }
+}

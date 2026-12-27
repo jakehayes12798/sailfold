@@ -1,0 +1,10 @@
+nodeLinker: hoisted
+overrides:
+  "@expo/fingerprint>minimatch": 11.0.13
+  # css-select 7 is the first release that supports css-what 8.
+  "react-native-svg>css-select": 7.0.0
+  "css-select@7.0.0>css-what": "^8.1.0"
+  # plist before 5.0.1 recurses without bound on crafted binary input (GHSA-rwwr-mcmf-whxp).
+  "simple-plist>plist": ^5.2.2
+allowBuilds:
+  browser-tabs-lock: false

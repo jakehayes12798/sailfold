@@ -1,0 +1,23 @@
+def requireSigningValue = { String name ->
+    def value = providers.environmentVariable(name).orNull
+    if (!value) {
+        throw new GradleException("Verified Sailfold Dev callbacks require " + name + ". Set all four GUARDIANEYE_ANDROID_KEYSTORE and key settings in the build session, then rebuild.")
+    }
+    value
+}
+
+def keystorePath = new File(requireSigningValue("GUARDIANEYE_ANDROID_KEYSTORE"))
+def templateKeystore = file("debug.keystore")
+if (!keystorePath.isAbsolute() || !keystorePath.isFile()) {
+    throw new GradleException("GUARDIANEYE_ANDROID_KEYSTORE must point to an existing absolute keystore path. Set it to the private Dev signing keystore and rebuild.")
+}
+if (templateKeystore.isFile() && java.nio.file.Files.mismatch(keystorePath.toPath(), templateKeystore.toPath()) == -1) {
+    throw new GradleException("GUARDIANEYE_ANDROID_KEYSTORE points to the template debug signing key. Use a privately managed Dev signing key for verified Sailfold callbacks and rebuild.")
+}
+
+android.signingConfigs.debug {
+    storeFile = keystorePath
+    storePassword = requireSigningValue("GUARDIANEYE_ANDROID_KEYSTORE_PASSWORD")
+    keyAlias = requireSigningValue("GUARDIANEYE_ANDROID_KEY_ALIAS")
+    keyPassword = requireSigningValue("GUARDIANEYE_ANDROID_KEY_PASSWORD")
+}

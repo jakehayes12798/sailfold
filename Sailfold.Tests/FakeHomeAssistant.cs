@@ -1,0 +1,171 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace Sailfold.Tests;
+
+/// <summary>A synthetic Home Assistant REST API on loopback. No test ever contacts a real hub.</summary>
+internal sealed class FakeHomeAssistant : IAsyncDisposable
+{
+    /// <summary>The only token the fake accepts.</summary>
+    public const string Token = "synthetic-long-lived-token-0123456789abcdef";
+
+    private WebApplication _app = null!;
+
+    public string Origin { get; private set; } = "";
+    public string AcceptedToken { get; set; } = Token;
+
+    /// <summary>When set, every request gets this status.</summary>
+    public int? Status { get; set; }
+    public string? RedirectTo { get; set; }
+
+    /// <summary>When it answers a status for an entity, its history requests get that status; state reads still work.</summary>
+    public Func<string, int?>? HistoryStatus { get; set; }
+
+    /// <summary>When true for an entity and window length, the history reply is larger than the client accepts.</summary>
+    public Func<string, TimeSpan, bool>? HistoryOversized { get; set; }
+    public ConcurrentQueue<(string Method, string PathAndQuery)> Requests { get; } = new();
+    private readonly ConcurrentDictionary<string, List<Record>> _records = new();
+
+    private sealed record Record(
+        string State,
+        string Updated,
+        Dictionary<string, object> Attributes
+    );
+
+    public static async Task<FakeHomeAssistant> StartAsync()
+    {
+        var hub = new FakeHomeAssistant();
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        hub._app = builder.Build();
+        hub._app.Run(hub.HandleAsync);
+        await hub._app.StartAsync();
+        hub.Origin = hub._app.Urls.First().TrimEnd('/');
+        return hub;
+    }
+
+    /// <summary>Records a state. <paramref name="updated">updated</paramref> is sent as written, so tests can use any UTC offset.</summary>
+    public void Set(
+        string entityId,
+        string state,
+        string updated,
+        Dictionary<string, object>? attributes = null
+    )
+    {
+        var list = _records.GetOrAdd(entityId, _ => []);
+        lock (list)
+            list.Add(
+                new(
+                    state,
+                    updated,
+                    attributes ?? new() { ["friendly_name"] = "Synthetic " + entityId }
+                )
+            );
+    }
+
+    public void Set(string entityId, string state, DateTimeOffset updated) =>
+        Set(
+            entityId,
+            state,
+            updated.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffzzz", CultureInfo.InvariantCulture)
+        );
+
+    public void Delete(string entityId) => _records.TryRemove(entityId, out _);
+
+    private static object Json(string entityId, Record r) =>
+        new
+        {
+            entity_id = entityId,
+            state = r.State,
+            attributes = r.Attributes,
+            last_changed = r.Updated,
+            last_updated = r.Updated,
+            last_reported = r.Updated,
+        };
+
+    private async Task HandleAsync(HttpContext c)
+    {
+        var path = c.Request.Path.Value ?? "";
+        Requests.Enqueue((c.Request.Method, path + c.Request.QueryString));
+        if (RedirectTo is not null)
+        {
+            c.Response.Redirect(RedirectTo + path);
+            return;
+        }
+        if (Status is { } status)
+        {
+            c.Response.StatusCode = status;
+            await c.Response.WriteAsync("synthetic private hub error body");
+            return;
+        }
+        if (c.Request.Headers.Authorization != "Bearer " + AcceptedToken)
+        {
+            c.Response.StatusCode = 401;
+            return;
+        }
+        if (path == "/api/config")
+            await c.Response.WriteAsJsonAsync(
+                new { version = "2026.12.0", time_zone = "America/New_York" }
+            );
+        else if (path == "/api/states")
+            await c.Response.WriteAsJsonAsync(
+                _records.Select(p => Json(p.Key, p.Value[^1])).ToList()
+            );
+        else if (path.StartsWith("/api/states/", StringComparison.Ordinal))
+        {
+            var id = path["/api/states/".Length..];
+            if (_records.TryGetValue(id, out var list))
+                await c.Response.WriteAsJsonAsync(Json(id, list[^1]));
+            else
+                c.Response.StatusCode = 404;
+        }
+        else if (path.StartsWith("/api/history/period/", StringComparison.Ordinal))
+        {
+            var start = DateTimeOffset.Parse(
+                path["/api/history/period/".Length..],
+                CultureInfo.InvariantCulture
+            );
+            var end = DateTimeOffset.Parse(
+                c.Request.Query["end_time"]!,
+                CultureInfo.InvariantCulture
+            );
+            var id = c.Request.Query["filter_entity_id"].ToString();
+            if (HistoryStatus?.Invoke(id) is { } failure)
+            {
+                c.Response.StatusCode = failure;
+                return;
+            }
+            if (HistoryOversized?.Invoke(id, end - start) == true)
+            {
+                await c.Response.WriteAsync(
+                    new string(
+                        ' ',
+                        Sailfold.Lens.SmartHome.Services.HomeAssistantClient.MaxResponseBytes + 1
+                    )
+                );
+                return;
+            }
+            var items = _records.TryGetValue(id, out var list)
+                ? list.Where(r =>
+                    {
+                        var at = DateTimeOffset.Parse(r.Updated, CultureInfo.InvariantCulture);
+                        return at > start && at <= end;
+                    })
+                    .Select(r => Json(id, r))
+                    .ToList()
+                : [];
+            await c.Response.WriteAsJsonAsync(
+                items.Count == 0 ? Array.Empty<object>() : new object[] { items }
+            );
+        }
+        else
+            c.Response.StatusCode = 404;
+    }
+
+    public async ValueTask DisposeAsync() => await _app.DisposeAsync();
+}

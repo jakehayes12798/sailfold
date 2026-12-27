@@ -1,0 +1,21 @@
+{
+  "source": "shepherd-pet-portal",
+  "version": 1,
+  "pets": [
+    {
+      "name": "Synthetic Biscuit",
+      "visits": [
+        { "date": "2026-02-03", "clinic": "Synthetic Clinic", "summary": "Exam; Nail trim" },
+        { "date": "2025-01-15", "clinic": "Synthetic Clinic", "summary": "Exam" }
+      ],
+      "weights": [
+        { "date": "2026-02-03", "value": 55, "unit": "lbs" },
+        { "date": "2025-01-15", "value": 52.5, "unit": "lbs" }
+      ],
+      "vaccinations": [
+        { "vaccine": "Rabies", "date": "2026-02-03", "nextDueOn": "2027-02-03" }
+      ]
+    },
+    { "name": "Synthetic Waffle", "visits": [], "weights": [], "vaccinations": [] }
+  ]
+}

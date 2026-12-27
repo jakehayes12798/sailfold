@@ -1,0 +1,55 @@
+-- Least-privilege grants for the installed gateway's PostgreSQL role (Issue #146). Used by scripts/install-gateway-service.ps1 and
+-- scripts/linux/install-gateway-service.ps1, which replace __ROLE__, __PASSWORD__ and __DB__. Run as a PostgreSQL superuser; safe to re-run.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '__ROLE__') THEN
+    CREATE ROLE __ROLE__ LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  END IF;
+END $$;
+ALTER ROLE __ROLE__ LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '__PASSWORD__';
+GRANT CONNECT ON DATABASE "__DB__" TO __ROLE__;
+GRANT USAGE ON SCHEMA core, pets, health, finance, smarthome, vehicles, wellness TO __ROLE__;
+DO $$ DECLARE t record; BEGIN
+  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'pets', 'health', 'finance', 'smarthome', 'vehicles', 'wellness') LOOP
+    EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
+    IF t.tablename LIKE '\_\_ef\_migrations%' THEN
+      EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
+      CONTINUE;
+    END IF;
+    IF t.tablename IN ('change_log', 'grant_event', 'access_log', 'monitor_event', 'commitment_event', 'attachment_audit', 'call_recording_audit') THEN
+      EXECUTE format('GRANT SELECT, INSERT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
+    ELSE
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
+    END IF;
+  END LOOP;
+END $$;
+-- Bill history is read-only for the gateway: list_bill_history reads it, and only the host's Bills Lens writes it. The schema
+-- exists only once the gateway or the Bills Lens has run --migrate, so this is skipped until then.
+DO $$ DECLARE t record; BEGIN
+  IF EXISTS (SELECT FROM pg_namespace WHERE nspname = 'bills') THEN
+    GRANT USAGE ON SCHEMA bills TO __ROLE__;
+    FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'bills' LOOP
+      EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
+      EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
+    END LOOP;
+  END IF;
+END $$;
+GRANT DELETE ON pets.pet_alias TO __ROLE__;
+GRANT DELETE ON finance.credit_report TO __ROLE__;
+GRANT DELETE ON finance.liability TO __ROLE__;
+GRANT DELETE ON vehicles.vehicle_driver TO __ROLE__;
+GRANT DELETE ON core.call_recording TO __ROLE__;
+-- Removing an attached photo (ADR-0012).
+GRANT DELETE ON core.attachment TO __ROLE__;
+GRANT DELETE ON core.connected_mailbox TO __ROLE__;
+GRANT DELETE ON core.watch_list_entry TO __ROLE__;
+GRANT DELETE ON core.named_location TO __ROLE__;
+GRANT DELETE ON core.push_registration TO __ROLE__;
+GRANT DELETE ON core.push_delivery TO __ROLE__;
+-- Releasing a host alert's claim when the provider could not take it.
+GRANT DELETE ON core.host_alert_delivery TO __ROLE__;
+-- Deleting one phone's app usage (ADR-0021).
+GRANT DELETE ON wellness.usage_day, wellness.usage_app TO __ROLE__;
+-- Deleting a person's Health Lens data (ADR-0011).
+GRANT DELETE ON health.resource, health.ingest_run, health.health_connection, health.provider TO __ROLE__;
+GRANT DELETE ON core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant TO __ROLE__;
+GRANT EXECUTE ON FUNCTION health.blank_deleted_person_log_content(uuid) TO __ROLE__;

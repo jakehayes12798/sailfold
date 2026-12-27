@@ -1,0 +1,8 @@
+/* Reminder checks stacks several small blocks in the narrow Activity column, so they need room between them. */
+.reminders > * + * {
+  margin-top: 12px;
+}
+
+.reminders h3 {
+  margin-top: 24px;
+}

@@ -1,0 +1,145 @@
+# Operations guide
+
+Day-to-day running and recovery of a Windows host. Settings, secrets, sign-in and integrations are in [configuration](configuration.md). Check environment-specific values against your own host before changing anything.
+
+## What runs where
+
+| Piece | Role |
+|---|---|
+| PostgreSQL 17 | All records, local only, one database per household |
+| `GuardianEyeGateway` service | The remote entry point, listening on `127.0.0.1:5180` |
+| Tailscale Funnel | Publishes the Gateway over HTTPS |
+| Auth0 | Signs people in |
+| Local Lens servers (stdio) | Host-only tools such as file import and sharing |
+| Document and attachment folders | Original files, call recordings, photos and videos |
+| Backups | Nightly dump and encrypted off-site copy |
+
+Logs are `guardianeye-gateway.log` and `guardianeye-backup.log` in the log folder. For temporary debugging set `GuardianEye:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
+
+## Scripts
+
+Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.ps1`) lists its options.
+
+| Script | Use |
+|---|---|
+| `setup-sailfold.ps1` | Guided first setup |
+| `setup-pets-database.ps1` | Once: creates the database and app role |
+| `install-gateway-service.ps1` | After Gateway code, settings or migration changes. `-SkipPublish` for settings only, `-DryRun` to preview, `-Uninstall` removes the service |
+| `republish-all.ps1` | Full release: build, stop, migrate every schema, publish Gateway and local Lenses, restart |
+| `publish-pets-lens.ps1`, `publish-health-lens.ps1` | Republish one local Lens (stop it first) |
+| `verify-gateway-secrets-access.ps1` | Proves the Gateway token reads only its own project |
+| `add-household-member.ps1` | Add a person |
+| `setup-backup-role.ps1`, `backup-guardianeye.ps1`, `restore-test.ps1` | Backups |
+| `check-host-health.ps1`, `watch-host.ps1`, `check-admin-funnel.ps1` | Monitoring |
+| `cleanup-test-data.ps1`, `create-test-database.ps1` | Test data and tests |
+
+`republish-all.ps1` needs an elevated terminal. Before it stops anything it checks that the Secrets Manager IDs the Gateway needs are set, searching Bitwarden by name for missing ones; `-RepromptAllSecrets` re-enters them. It interrupts the Gateway while it runs. Take a backup before a migration that changes existing data. If a migration fails, leave the Gateway stopped until the schema and recovery plan are checked, because earlier schemas may already have migrated. `-SkipGateway` and `-SkipLenses` skip migrations.
+
+Lens publishing swaps a fresh build into place. If Windows blocks the swap, close connected MCP clients and retry. Reconnect with `/mcp` afterwards.
+
+## Common jobs
+
+- After a new migration: run `republish-all.ps1`, or `dotnet run --project Sailfold.Gateway -- --migrate` followed by `install-gateway-service.ps1 -SkipPublish` so the service role gets grants on new tables.
+- After adding or renaming a tool: start a new chat or toggle the connector, because clients cache the tool list.
+- After a reboot: check `Get-Service GuardianEyeGateway` and the public `/healthz`.
+- Check an installation without changing it: ask a write-level account to run `verify_guardianeye_setup`, or run `dotnet run --project Sailfold.Gateway -- --verify-setup` on the host.
+- Version: ask `get_guardianeye_version` or read the `GuardianEye starting:` log line. `vYYYY.MM.DD-3-g<sha>` means three changes after that release; `-dirty` means uncommitted changes.
+- Delete a person's health data: `delete_health_data` shows counts first and needs confirmation; only the person or their active guardian can do it. Local backups rotate out (14 local, 30 days off-site by default), but document files already copied off-site are not pruned, so remove them by hand. After restoring an older backup, delete again.
+
+## Backups
+
+The dump runs as `guardianeye_backup`, a read-only role that bypasses row-level security (the application role cannot dump the household tables). Create it once with `.\scripts\setup-backup-role.ps1` and keep its connection string in the host secrets project, never the Gateway's.
+
+One-time rclone setup: install rclone, create a `drive` remote and a `crypt` remote on top of it, and save the crypt password and salt in Bitwarden. Without them the backups cannot be read. Then:
+
+```powershell
+.\scripts\backup-guardianeye.ps1 -Register   # nightly at 03:00; pass your folder options too
+.\scripts\restore-test.ps1                   # expect RESTORE TEST PASSED
+```
+
+Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days. A good run ends with `Off-site OK` in the log; a line with `FAILED:` says why.
+
+Attached videos are copied last and only while `-VideoReserveGB` (default 10) stays free on the target, so they cannot block the database backup. When they do not fit the run is reported failed. Partial video uploads are not backed up.
+
+The registered task runs under its Windows account while that account is signed in; a missed run starts later. Run `restore-test.ps1` monthly and after big changes. To keep source files protected at rest, see [document encryption](document-encryption.md). To recover, see [restore and migrate](restore-and-migrate.md).
+
+## Monitoring
+
+`check-host-health.ps1` checks PostgreSQL, the Gateway, the Lenses, free space, the public URL and backup age. Run it as the account that runs the local Lenses:
+
+```powershell
+.\scripts\check-host-health.ps1 -StoragePath C:\GuardianEye\documents,D:\GuardianEye\backups `
+  -MinimumFreeGiB 10 -PetsLensDll <PetsLensDir>\GuardianEye.Lens.Pets.dll `
+  -HealthLensDll <HealthLensDir>\GuardianEye.Lens.Health.dll `
+  -PublicHealthUrl https://host.example.ts.net/healthz -BackupLogPath <LogDir>\guardianeye-backup.log
+```
+
+For unattended checks, register the event source once (`New-EventLog -LogName Application -Source GuardianEyeHealth`, elevated Windows PowerShell), then schedule the script with `-EventLog` every five minutes. Failures raise event 4601. Also point an external HTTPS monitor at `/healthz`, which catches outages the host cannot report.
+
+### Watch storage and services
+
+Administrators can ask `get_storage_status` for free space, top-level folder sizes, drive health and the last successful backup, and get a push when a drive runs low or the backup goes stale, and again when it recovers. Windows only.
+
+1. Name the administrators (logins already in `Gateway:Users`; without this, `Gateway:Admin:Users` is used):
+
+   ```powershell
+   dotnet user-secrets set "Gateway:HostWatch:Administrators:0" "<issuer|subject>" --project Sailfold.Gateway
+   ```
+
+2. Run `.\scripts\republish-all.ps1` elevated. It registers the `GuardianEye host watch` task (`watch-host.ps1`), which runs every five minutes as you and writes `host-status.json` beside the Gateway log.
+3. Turn on [notifications](notifications.md) as an administrator.
+
+Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Assistant says the connection does not respond | `Get-Service GuardianEyeGateway`, then `/healthz` locally and publicly. Local good and public bad means Funnel: `tailscale funnel status` |
+| Tailscale reports `NoState` | Confirm the Tailscale service is running and launch its Windows client, then check Funnel again |
+| Funnel not serving | `tailscale funnel --bg 5180`; Funnel must be enabled for the tailnet |
+| Signed in but tools answer 403 | Login missing from `Gateway:Users`, or the installer was not re-run |
+| `access_denied` at sign-in | Login missing from the Auth0 allow-list Action |
+| Gateway will not start | Gateway log: usually bad settings, PostgreSQL stopped or a port in use |
+| Database unreachable | PostgreSQL service; grants after a migration |
+| Backup log shows FAILED | Read the line. Expired token: `rclone config reconnect <remote>:` |
+
+Audit trail: record changes are written to append-only change logs with actor and origin, and the Gateway log names each remote tool call and caller without arguments.
+
+## Test data and tests
+
+`cleanup-test-data.ps1` removes machine-named test people, pets and providers left in a real database. The default run is a dry run that reports what would be removed and kept. Then run `backup-guardianeye.ps1 -SkipUpload` and `cleanup-test-data.ps1 -Apply`, which requires a dump from the last 24 hours and asks you to type the database name. People with append-only reminder history are kept unless you add `-IncludeMonitorHistory`, which permanently deletes that history.
+
+`.\scripts\create-test-database.ps1 -Run` recreates the scratch database `guardianeye_test` and runs the tests with a test-only role. It refuses a database name without `test` and never touches real data.
+
+## Setup topics named by error messages
+
+Some messages point here by name. Each is documented in the configuration guide.
+
+### Gateway secrets access
+
+See [Gateway secrets access](configuration.md#gateway-secrets-access).
+
+### Add a household member
+
+See [Add a household member](configuration.md#add-a-household-member).
+
+### Opt in to a health system
+
+See [Opt in to a health system](configuration.md#opt-in-to-a-health-system).
+
+### Connect Google mailboxes
+
+See [Connect Google mailboxes](configuration.md#connect-google-mailboxes).
+
+### Banks and investments
+
+See [Banks, investments and credit reports](configuration.md#banks-investments-and-credit-reports).
+
+### Call recording transcription
+
+See [Call recording transcription](call-recordings.md#call-recording-transcription).
+
+### Close open connector registration
+
+See [Close open connector registration](configuration.md#close-open-connector-registration).

@@ -1,0 +1,127 @@
+/* The list and details sit side by side on a wide window, so the page may use the guide's wider width. */
+.page:has(.recordings) {
+  max-width: 1440px;
+}
+
+.recording-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+
+.recording-filters select {
+  min-height: 2.75rem;
+  padding: 8px 14px;
+  border: 1px solid var(--ge-control);
+  border-radius: var(--ge-radius-control);
+  background: var(--ge-surface);
+  color: var(--ge-ink);
+  font: inherit;
+}
+
+.recording-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recording button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-top: 1px solid var(--ge-line);
+  background: none;
+  color: var(--ge-ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.recording button[aria-current='true'] {
+  background: var(--ge-accent-soft);
+}
+
+/* Narrow: the details open under the chosen row. */
+.recording-facts {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.recording-facts dl {
+  margin: 0;
+}
+
+.recording-facts dl div {
+  margin-top: 12px;
+}
+
+.recording-facts dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.player {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ge-line);
+  background: var(--ge-canvas);
+}
+
+.player-title {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.player-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-controls audio {
+  flex: 1;
+  min-width: 10rem;
+}
+
+/* Above the bottom menu of a narrow window. */
+@media (max-width: 800px) {
+  .player {
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+
+  /* A row of its own, so the seek bar stays usable. */
+  .player-controls audio {
+    flex-basis: 100%;
+  }
+}
+
+@media (min-width: 900px) {
+  .recording-list {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 32px;
+  }
+
+  .recording {
+    grid-column: 1;
+  }
+
+  .recording-facts {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    border-left: 1px solid var(--ge-line);
+  }
+}

@@ -1,0 +1,28 @@
+# Dot-sourced by the database setup, restore and secret scripts, and their tests.
+function New-SailfoldDatabasePassword {
+    $bytes = New-Object byte[] 24
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    [Convert]::ToBase64String($bytes).Replace('+', 'A').Replace('/', 'B').Replace('=', '')
+}
+
+function ConvertTo-SailfoldPlainText([System.Security.SecureString]$Value) {
+    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Value)
+    try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+}
+
+function Test-SailfoldSecretId([string]$SecretId) {
+    $SecretId -match '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
+}
+
+function Get-SailfoldVaultValue([string]$SecretId) {
+    # Windows PowerShell turns redirected native stderr into terminating errors under 'Stop', which would lose the cause.
+    $ErrorActionPreference = 'Continue'
+    $output = & bws secret get $SecretId 2>&1
+    $exit = $LASTEXITCODE
+    $errors = (@($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) | ForEach-Object { "$_" }) -join ' '
+    $response = (@($output | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] }) | ForEach-Object { "$_" }) -join "`n"
+    if ($exit -ne 0) { throw "Could not retrieve secret '$SecretId' from Bitwarden Secrets Manager (bws exit $exit): $errors Check the secret id and that BWS_ACCESS_TOKEN can read its project." }
+    try { $value = ($response | ConvertFrom-Json).value } catch { throw "Bitwarden returned an unreadable response for secret '$SecretId'. Check the installed bws version, then try again." }
+    if (-not $value) { throw "Bitwarden secret '$SecretId' has no value. Set it in Bitwarden Secrets Manager, then try again." }
+    return [string]$value
+}

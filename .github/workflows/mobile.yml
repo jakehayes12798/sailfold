@@ -1,0 +1,126 @@
+name: Mobile
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "packages/shared/**"
+      - "Sailfold.Tests/Mobile/**"
+      - "docs/brand/sailfold/**"
+      - ".github/workflows/mobile.yml"
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "packages/shared/**"
+      - "Sailfold.Tests/Mobile/**"
+      - "docs/brand/sailfold/**"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_DOTENV: "1"
+      APP_VARIANT: development
+      AUTH0_DOMAIN: ""
+      AUTH0_CLIENT_ID: ""
+      GATEWAY_ORIGIN: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mobile/.node-version
+          package-manager-cache: false
+      - name: Set up Java 17 compiler and Java 25 runtime
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+      - name: Locate the Android SDK
+        id: sdk
+        run: echo "root=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+      - name: Cache the Android NDK and CMake
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.sdk.outputs.root }}/ndk/27.1.12297006
+            ${{ steps.sdk.outputs.root }}/cmake/3.22.1
+          key: ${{ runner.os }}-android-ndk-27.1.12297006-cmake-3.22.1
+      - name: Cache Gradle dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('mobile/pnpm-lock.yaml', 'mobile/package.json', 'mobile/app.config.js', 'mobile/metro.config.js', 'mobile/plugins/**', 'packages/shared/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Install Android SDK components
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Install locked dependencies
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+      - name: Verify public smoke build configuration
+        run: |
+          pnpm exec expo config --json | node -e '
+            const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (config.android.package !== "app.sailfold.mobile.dev" ||
+                Object.keys(config.extra?.gateway ?? {}).length !== 0) {
+              throw new Error("Expected an unconfigured Android development build. Check the job environment before publishing the APK.");
+            }
+          '
+      - name: Export shared iOS application
+        run: pnpm exec expo export --platform ios
+      - name: Generate Android project
+        run: |
+          pnpm exec expo prebuild --platform android --clean --no-install
+          grep -Fx "android.minSdkVersion=26" android/gradle.properties
+      - name: Run native module unit tests
+        run: |
+          cd android
+          bash gradlew :device-capabilities:testDebugUnitTest \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 --no-daemon
+      - name: Build arm64 debug APK to verify the native modules
+        if: github.event_name == 'pull_request'
+        run: |
+          cd android
+          bash gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 --no-daemon
+          test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Build standalone arm64 release APK without production credentials
+        if: github.event_name != 'pull_request'
+        run: |
+          cd android
+          bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 --no-daemon
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          unzip -t "$apk" assets/index.android.bundle
+      - name: Upload Android smoke test APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guardianeye-arm64-smoke
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7

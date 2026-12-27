@@ -1,0 +1,126 @@
+import React, { useEffect, useRef, useState } from "react";
+import { requireOptionalNativeModule } from "expo";
+import { Action, Card, Label } from "./ui";
+import { GatewayError, type Gateway } from "./gateway";
+import { safeErrorCode } from "./session";
+import { useScreenSession } from "./workspaceState";
+import { healthSources, type HealthSource } from "./healthSources";
+import { deliverQueue, healthCollector, syncSummaries, type HealthBridge, type HealthSyncStatus } from "./healthSync";
+import { discardQueue, queuedCount } from "./uploadQueue";
+
+const bridge = requireOptionalNativeModule<HealthBridge>("SailfoldCapabilities");
+const native = bridge?.inspectHealthSync ? bridge : undefined;
+
+/** One card for each kind of summary, each with its own permission, checkpoint and saved uploads. */
+export function HealthSummaries(props: { gateway: Gateway; member: string }) {
+  return (
+    <>
+      {healthSources.map((source) => <HealthCard key={source.kind} source={source} {...props} />)}
+    </>
+  );
+}
+
+function HealthCard({ source, gateway, member }: { source: HealthSource; gateway: Gateway; member: string }) {
+  const { ready, revision } = useScreenSession();
+  const account = JSON.stringify([gateway.origin, member]);
+  const active = useRef({ ready, revision, account, gateway });
+  active.current = { ready, revision, account, gateway };
+  const working = useRef(false);
+  const collector = native && healthCollector(native, source);
+  const { noun } = source;
+  const [status, setStatus] = useState<HealthSyncStatus>();
+  const [waiting, setWaiting] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  function failure(operation: string, cause: unknown) {
+    const code = safeErrorCode(cause);
+    console.warn("Sailfold health sync diagnostic", { kind: source.kind, operation, code });
+    if (cause instanceof GatewayError) return cause.message;
+    if (code === "ERR_MISSING_HEALTH_PERMISSION")
+      return "Android " + noun + " access was revoked. Grant it in Health Connect, then retry.";
+    if (code === "ERR_TOO_MANY_RECORDS")
+      return "Health Connect holds too many " + noun + " sessions to send at once. Remove duplicate sources in Health Connect, then retry.";
+    if (code === "ERR_INVALID_CHECKPOINT")
+      return "The saved sync window expired or could not be read. Discard the pending sync, then start again.";
+    return "Sailfold couldn’t " + operation + ". Check Health Connect permissions and device storage. If it continues, check the device log for the health sync diagnostic.";
+  }
+
+  useEffect(() => {
+    if (!collector || !ready || busy) return;
+    let mounted = true;
+    setStatus(undefined);
+    void Promise.all([collector.inspect(account), queuedCount(collector.queue, source, account).catch(() => 1)]).then(([result, count]) => {
+      if (!mounted) return;
+      setStatus(result);
+      setWaiting(count);
+    }).catch((cause) => {
+      if (mounted) setError(failure("check Health Connect access", cause));
+    });
+    return () => { mounted = false; };
+  }, [ready, revision, account, busy]);
+
+  async function run(operation: "grant access" | "sync" | "send saved uploads" | "discard the pending sync") {
+    if (!collector || !ready || working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const current = () => active.current.ready && active.current.revision === revision &&
+      active.current.account === account && active.current.gateway === gateway;
+    try {
+      if (operation === "grant access") {
+        if (!await collector.request())
+          setNotice(source.noun[0]!.toUpperCase() + source.noun.slice(1) +
+            " access is still off. If Android stopped asking, grant access in Health Connect settings.");
+      } else if (operation === "discard the pending sync") {
+        await collector.finish(account, null);
+        await discardQueue(collector.queue, account);
+        setNotice("Pending " + noun + " sync and saved uploads discarded.");
+      } else if (operation === "send saved uploads") {
+        setNotice(await deliverQueue(gateway, collector, account, current));
+      } else {
+        setNotice(await syncSummaries(gateway, collector, account, current));
+      }
+    } catch (cause) {
+      setError(failure(operation === "sync" ? "sync " + noun + " summaries" : operation, cause));
+    } finally {
+      if (collector) await queuedCount(collector.queue, source, account).then(setWaiting, () => setWaiting(1));
+      working.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <Label kind="heading">{"Health Connect " + noun + (noun === "step" || noun === "workout" ? "s" : "")}</Label>
+      <Label>{source.description} Collected summaries are saved on this phone and sent when the home server is reachable; they stay until they are delivered or you discard them.</Label>
+      {!collector && <Label>{"Install the current Sailfold Android build to access Health Connect " + noun + " data."}</Label>}
+      {status?.available === false && <Label>Health Connect is unavailable. Install or update it in Android, then reopen Devices.</Label>}
+      {status?.available && !status.granted && (
+        <>
+          <Label>{"Access to " + noun + " data is off, so nothing is read or sent. Allow it to sync; if you turned it off, allow it again and then retry."}</Label>
+          <Action title={"Allow " + noun + " access"} disabled={busy} onPress={() => run("grant access")} />
+        </>
+      )}
+      {status?.granted && (
+        <Action
+          title={status.pending ? "Retry " + noun + " sync" : source.syncTitle}
+          disabled={busy}
+          onPress={() => run("sync")}
+        />
+      )}
+      {waiting > 0 && (
+        <Action title="Send saved uploads" disabled={busy} onPress={() => run("send saved uploads")} />
+      )}
+      {(status?.pending || waiting > 0) && (
+        <Action title="Discard pending sync" disabled={busy} onPress={() => run("discard the pending sync")} />
+      )}
+      {waiting > 0 && <Label kind="status">{waiting} saved {noun} upload{waiting === 1 ? "" : "s"} waiting for the home server.</Label>}
+      {busy && <Label kind="status">{"Checking " + noun + " sync…"}</Label>}
+      {!!notice && <Label kind="status">{notice}</Label>}
+      {!!error && <Label kind="alert">{error}</Label>}
+    </Card>
+  );
+}

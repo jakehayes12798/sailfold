@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.sailfold.capabilities'
+version = '0.1.0'
+
+android {
+  namespace "app.sailfold.capabilities"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  implementation 'androidx.health.connect:connect-client:1.1.0'
+  // The system photo picker's intent.
+  implementation 'androidx.activity:activity:1.9.3'
+  testImplementation 'junit:junit:4.13.2'
+  // A JVM copy of Android's org.json, which keeps key order as a device does; batch identities depend on it.
+  testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+}

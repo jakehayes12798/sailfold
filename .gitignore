@@ -1,0 +1,14 @@
+/.vs
+[Bb]in/
+[Oo]bj/
+.env
+.vs/
+*.user
+*.suo
+appsettings.Development.json
+secrets.json
+*.bundle
+
+# Web app
+web/node_modules/
+web/dist/

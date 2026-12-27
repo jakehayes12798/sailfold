@@ -1,0 +1,171 @@
+<#
+.SYNOPSIS
+  Backs up GuardianEye: a PostgreSQL dump, the document store, attached photos and videos, copied to an encrypted rclone remote.
+
+.DESCRIPTION
+  1. pg_dump (custom format) of the guardianeye database, verified with pg_restore --list.
+  2. Keeps the last N dumps locally (C:\Dev\backups by default).
+  3. Uploads the dump, the documents folder and the attached photos through an rclone remote. Use an rclone "crypt" remote layered
+     over Google Drive so the provider only ever holds ciphertext. Uploads use "copy", never "sync", so a mistaken
+     deletion here cannot erase the off-site copy. Old off-site dumps are pruned by age.
+  4. Copies attached videos last, only as far as -VideoReserveGB stays free, so they cannot stop the database backup.
+
+  The dump runs as the read-only role created by setup-backup-role.ps1, which can read rows behind row-level
+  security. Its connection string is read from Bitwarden Secrets Manager using the secret id in
+  GuardianEye__Database__BackupConnectionStringSecretId. If PGPASSWORD is set, it is used as that role's password
+  instead. The password is never written to disk or logged.
+
+.PARAMETER Remote      rclone destination, e.g. "gdrive-crypt:guardianeye-backups". Default is that value.
+.PARAMETER AttachmentRoot  The attachment folder (GuardianEye:Attachments:Root). Its photos and videos folders are copied.
+                         Default D:\GuardianEye\attachments.
+.PARAMETER VideoReserveGB  Free space, in GB, that the video copy must leave on the target. Default 10.
+.PARAMETER SkipUpload  Make the local dump only (use before rclone is configured).
+.PARAMETER Register    Register a daily scheduled task (03:00, runs when the PC is next on if a run was missed) and exit.
+.PARAMETER Unregister  Remove the scheduled task and exit.
+#>
+[CmdletBinding()]
+param(
+    [string]$Remote = 'gdrive-crypt:guardianeye-backups',
+    [string]$LocalDir = 'C:\Dev\backups',
+    [string]$DocumentRoot = 'C:\Dev\guardianeye-documents',
+    [string]$AttachmentRoot = 'D:\GuardianEye\attachments',
+    [string]$LogDir = 'C:\Dev\logs',
+    [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
+    [int]$KeepLocal = 14,
+    [int]$KeepRemoteDays = 30,
+    [int]$VideoReserveGB = 10,
+    [switch]$SkipUpload,
+    [switch]$Register,
+    [switch]$Unregister
+)
+
+. (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+
+$ErrorActionPreference = 'Stop'
+$taskName = 'GuardianEye backup'
+$logFile = Join-Path $LogDir 'guardianeye-backup.log'
+$onLinux = [bool](Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue)
+$exeSuffix = if ($onLinux) { '' } else { '.exe' }
+. (Join-Path $PSScriptRoot 'set-private-folder-acl.ps1')
+
+function Write-Log([string]$msg, [Management.Automation.ErrorRecord]$ErrorRecord) {
+    # -Depth 1 names the caller.
+    $line = '{0:u} {1}' -f (Get-Date), $msg
+    Write-SailfoldHost $line -Depth 1 -ErrorRecord $ErrorRecord
+    New-Item -ItemType Directory -Force (Split-Path $logFile) | Out-Null
+    Add-Content -Path $logFile -Value (Add-SailfoldSourceTag $line -Depth 1 -ErrorRecord $ErrorRecord)
+}
+
+if ($onLinux -and ($Register -or $Unregister)) {
+    throw 'Windows Task Scheduler is not available on Linux. Use scripts/linux/install-backup-timer.ps1 (with -Unregister to remove the systemd timer).'
+}
+
+if ($Unregister) {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    Write-SailfoldHost "Removed scheduled task '$taskName'."
+    return
+}
+
+if ($Register) {
+    $self = (Resolve-Path $PSCommandPath).Path
+    $taskArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -Remote `"$Remote`" -LocalDir `"$LocalDir`" -DocumentRoot `"$DocumentRoot`" -AttachmentRoot `"$AttachmentRoot`" -LogDir `"$LogDir`" -PgBin `"$PgBin`" -KeepLocal $KeepLocal -KeepRemoteDays $KeepRemoteDays -VideoReserveGB $VideoReserveGB"
+    $exe = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+    if (-not $exe) { $exe = (Get-Command powershell).Source }
+    $action = New-ScheduledTaskAction -Execute $exe -Argument $taskArgs
+    $trigger = New-ScheduledTaskTrigger -Daily -At 3:00AM
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
+        -Description 'Daily GuardianEye database dump and encrypted off-site copy' -Force | Out-Null
+    Write-SailfoldHost "Registered '$taskName' (daily 03:00, runs as the current user while signed in; a missed run starts when the PC is next on)."
+    return
+}
+
+# Permissions are tightened on every run on a best-effort basis. A failure here (for example a folder created by an elevated process that
+# this account may write to but cannot change permissions on) is logged below and must never stop the backup.
+$aclWarning = $null
+$aclError = $null
+try {
+    if ($onLinux) {
+        New-Item -ItemType Directory -Force $LocalDir | Out-Null
+        [IO.File]::SetUnixFileMode($LocalDir, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+    } else {
+    $interactive = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    New-Item -ItemType Directory -Force $LocalDir | Out-Null
+    New-Item -ItemType Directory -Force (Split-Path $logFile) | Out-Null
+    Set-SailfoldPrivateFolderAcl -Path $LocalDir -InteractiveAccount $interactive -InteractiveAccess M
+    if (-not (Test-Path -LiteralPath $logFile)) { New-Item -ItemType File -Path $logFile | Out-Null }
+    Set-SailfoldPrivateFileAcl -Path $logFile -InteractiveAccount $interactive -InteractiveAccess M
+    }
+} catch { $aclWarning = $_.Exception.Message; $aclError = $_ }
+
+try {
+    if ($aclWarning) {
+        Write-Log "WARNING: could not tighten permissions on the backup folder or log: $aclWarning The backup continues with the permissions already in place. To fix it, run the installer or this script once from an elevated PowerShell as the Windows user that owns GuardianEye." -ErrorRecord $aclError
+    }
+    # --== Database password (never logged) ==-- #
+    $password = $env:PGPASSWORD
+    if (-not $password) {
+        . "$PSScriptRoot\guardianeye-database-secret.ps1"
+        $cs = Get-SailfoldDatabaseConnectionString @() 'GuardianEye__Database__BackupConnectionStringSecretId'
+        $parts = @{}
+        foreach ($kv in $cs -split ';') { if ($kv -match '^\s*([^=]+)=(.*)$') { $parts[$matches[1].Trim()] = $matches[2] } }
+        $password = $parts['Password']; $dbUser = $parts['Username']; $dbName = $parts['Database']; $dbHost = $parts['Host']; $dbPort = $parts['Port']
+    }
+    if (-not $dbUser) { $dbUser = 'guardianeye_backup' }
+    if (-not $dbName) { $dbName = 'guardianeye' }
+    if (-not $dbHost) { $dbHost = 'localhost' }
+    if (-not $dbPort) { $dbPort = '5432' }
+    $env:PGPASSWORD = $password
+
+    # --== Dump ==-- #
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    New-Item -ItemType Directory -Force $LocalDir | Out-Null
+    $dump = Join-Path $LocalDir "guardianeye-$stamp.dump"
+    . "$PSScriptRoot\sailfold-backup-dump.ps1"
+    Invoke-SailfoldDump (Join-Path $PgBin "pg_dump$exeSuffix") @('-h', $dbHost, '-p', $dbPort, '-U', $dbUser, '-d', $dbName, '-Fc', '-f', $dump)
+    & (Join-Path $PgBin "pg_restore$exeSuffix") --list $dump | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The dump was written but pg_restore cannot read it.' }
+    $size = [math]::Round((Get-Item $dump).Length / 1KB)
+    Write-Log "Dump OK: $dump ($size KB)"
+
+    Get-ChildItem $LocalDir -Filter 'guardianeye-*.dump' | Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepLocal | Remove-Item -Force
+
+    # --== Off-site ==-- #
+    if ($SkipUpload) {
+        Write-Log 'Upload skipped (-SkipUpload). Local copies only.'
+        return
+    }
+
+    $rclone = (Get-Command rclone -ErrorAction SilentlyContinue).Source
+    if (-not $rclone) { throw 'rclone is not installed (Windows: winget install Rclone.Rclone; Ubuntu: sudo apt install rclone). Local dump kept; nothing was uploaded.' }
+    $remoteName = ($Remote -split ':', 2)[0] + ':'
+    if (-not (& $rclone listremotes | Where-Object { $_ -eq $remoteName })) { throw "rclone remote '$remoteName' is not configured. Local dump kept; nothing was uploaded." }
+
+    & $rclone copy $dump "$Remote/db" --retries 3
+    if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the dump.' }
+    if (Test-Path $DocumentRoot) {
+        & $rclone copy $DocumentRoot "$Remote/documents" --retries 3
+        if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the documents.' }
+    }
+    # "copy" keeps removed photos off-site. Videos are copied further down, after everything that must not be crowded out.
+    # Not Join-Path: it throws when the drive does not exist, which would stop the run before old dumps are pruned.
+    $photos = [IO.Path]::Combine($AttachmentRoot, 'photos')
+    if (Test-Path -LiteralPath $photos) {
+        & $rclone copy $photos "$Remote/attachments/photos" --retries 3
+        if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the attached photos from '$photos'." }
+    } else {
+        $reschedule = if ($IsLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
+        Write-Log "WARNING: no attached photos folder at '$photos', so no photos were copied. If photos have been attached, pass -AttachmentRoot with the folder set by GuardianEye:Attachments:Root (and $reschedule)."
+    }
+    & $rclone delete "$Remote/db" --min-age "${KeepRemoteDays}d" | Out-Null
+    $remoteDumps = (& $rclone lsf "$Remote/db" | Measure-Object).Count
+    # Before "Off-site OK", so the host health check reports a night without the videos as a failed backup.
+    . "$PSScriptRoot\sailfold-backup-videos.ps1"
+    Write-Log (Copy-SailfoldVideos $rclone ([IO.Path]::Combine($AttachmentRoot, 'videos')) "$Remote/attachments/videos" ($VideoReserveGB * 1GB))
+    Write-Log "Off-site OK: $Remote ($remoteDumps dumps held)."
+}
+catch {
+    Write-Log "FAILED: $($_.Exception.Message)" -ErrorRecord $_
+    exit 1
+}
+finally { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue }

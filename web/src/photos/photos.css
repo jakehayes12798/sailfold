@@ -1,0 +1,100 @@
+.pet-photos {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ge-line);
+}
+
+.photo-upload {
+  margin-bottom: 24px;
+}
+
+.photo-upload select,
+.photo-upload input {
+  width: 100%;
+  min-width: 0;
+}
+
+.photo-upload select {
+  min-height: 2.75rem;
+  padding: 8px 14px;
+  border: 1px solid var(--ge-control);
+  border-radius: var(--ge-radius-surface);
+  background: var(--ge-surface);
+  color: var(--ge-ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 24px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.photo img,
+.photo video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: var(--ge-radius-surface);
+  background: var(--ge-sunk);
+}
+
+.photo-caption {
+  margin-top: 8px;
+}
+
+.photo .review p + .actions,
+.photo .review .note + .actions {
+  margin-top: 12px;
+}
+
+.profile-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.profile-photo > img,
+.profile-photo-empty {
+  width: 8rem;
+  height: 8rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ge-sunk);
+}
+
+.profile-photo > img {
+  object-fit: cover;
+}
+
+.profile-photo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  color: var(--ge-ink);
+}
+
+.profile-photo-controls {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.profile-photo-controls input {
+  width: 100%;
+  min-width: 0;
+}

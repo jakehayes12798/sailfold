@@ -1,0 +1,388 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mobile/.node-version
+          package-manager-cache: false
+
+      - name: Install mobile dependencies
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+
+      - name: Type check mobile app
+        run: pnpm check
+
+      - name: Test mobile authentication and lifecycle
+        run: pnpm test
+
+      - name: Export Android bundle
+        run: pnpm bundle
+
+  shared:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: packages/shared
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mobile/.node-version
+          package-manager-cache: false
+
+      - name: Install shared package dependencies
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+
+      - name: Type check shared package and its browser consumer
+        run: pnpm check
+
+      - name: Test shared contracts and capability matrix
+        run: pnpm test
+
+      - name: Build the browser consumer
+        run: pnpm build
+
+  web:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+
+      - name: Install web dependencies
+        run: npm ci --no-fund
+
+      - name: Test web app
+        run: npm test
+
+      - name: Type check and build web app
+        run: npm run build
+
+  github-forms:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the YAML parser
+        run: python3 -m pip install --user pyyaml==6.0.3
+
+      - name: Test the form checker
+        run: python3 -m unittest discover -s .github/scripts
+
+      - name: Check discussion and issue form templates
+        run: python3 .github/scripts/check_github_forms.py
+
+  staged-testing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the checklist parser
+        run: python3 -m pip install --user -r .github/scripts/requirements-staged-testing.txt
+
+      - name: Test staged testing transitions
+        run: python3 -m unittest discover -s Sailfold.Tests -p test_staged_testing.py
+
+  # The JSON API's OpenAPI document: generated, validated, complete, compatible, and kept with the commit that made it.
+  openapi:
+    runs-on: ubuntu-latest
+    env:
+      OASDIFF_VERSION: 1.46.0
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build the Gateway and generate the OpenAPI document
+        run: |
+          dotnet build Sailfold.Gateway --configuration Release
+          dotnet run --project Sailfold.Gateway --configuration Release --no-build -- --export-openapi "$PWD/artifacts/openapi/openapi.json"
+
+      - name: Keep the document with this commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openapi-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/openapi/openapi.json
+          if-no-files-found: error
+
+      - name: Validate the document against OpenAPI 3.1
+        run: |
+          python3 -m pip install --user openapi-spec-validator==0.9.0
+          python3 -m openapi_spec_validator artifacts/openapi/openapi.json
+
+      - name: Require documentation on every operation
+        run: python3 .github/scripts/check_openapi.py completeness artifacts/openapi/openapi.json
+
+      - name: Install oasdiff
+        run: |
+          archive="$RUNNER_TEMP/oasdiff.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/oasdiff/oasdiff/releases/download/v$OASDIFF_VERSION/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "$OASDIFF_SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" oasdiff
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Show that a deliberately breaking change is refused
+        run: python3 .github/scripts/check_openapi.py self-test artifacts/openapi/openapi.json
+
+      # The baseline is the latest release's openapi.json. Until a release has one, it is the document of the commit this
+      # change builds on; a commit from before the document existed has none, and this change establishes the first.
+      - name: Find the baseline document
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          baseline="$RUNNER_TEMP/baseline/openapi.json"
+          tag="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')"
+          if [[ -n "$tag" && -n "$(gh release view "$tag" --json assets --jq '.assets[] | select(.name == "openapi.json") | .name')" ]]; then
+            gh release download "$tag" --pattern openapi.json --dir "$RUNNER_TEMP/baseline"
+            echo "Baseline: release $tag."
+          else
+            base="$BASE_SHA"
+            git cat-file -e "$base^{commit}" 2>/dev/null || base="$(git rev-parse HEAD^)"
+            # A base from before the rename (issue #613) has the project under its old folder name.
+            project=Sailfold.Gateway
+            git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null || project=GuardianEye.Gateway
+            if ! git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null; then
+              echo "::notice::No released OpenAPI document yet, and $base cannot generate one. This change establishes the first baseline."
+              exit 0
+            fi
+            git worktree add --detach "$RUNNER_TEMP/base" "$base"
+            dotnet run --project "$RUNNER_TEMP/base/$project" --configuration Release -- --export-openapi "$baseline"
+            echo "Baseline: commit $base (no release holds a document yet)."
+          fi
+          echo "file=$baseline" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse unapproved breaking changes
+        if: steps.baseline.outputs.file != ''
+        run: |
+          oasdiff changelog "${{ steps.baseline.outputs.file }}" artifacts/openapi/openapi.json --format markdown > artifacts/openapi/changes.md
+          cat artifacts/openapi/changes.md >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/check_openapi.py breaking "${{ steps.baseline.outputs.file }}" artifacts/openapi/openapi.json \
+            --accepted .github/openapi-accepted-breaking-changes.txt
+
+      - name: Keep the list of API changes
+        if: always() && steps.baseline.outputs.file != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openapi-changes-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/openapi/changes.md
+          if-no-files-found: ignore
+
+  test-shard:
+    name: .NET tests, part ${{ matrix.shard }} of ${{ strategy.job-total }}${{ matrix.shard == 1 && ' + script tests' || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: guardianeye_admin
+          POSTGRES_PASSWORD: guardianeye
+          POSTGRES_DB: guardianeye_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U guardianeye_admin -d guardianeye_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      GUARDIANEYE_TEST_DB: Host=localhost;Port=5432;Database=guardianeye_test;Username=guardianeye;Password=guardianeye
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore
+        run: dotnet restore Sailfold.slnx
+
+      - name: Build
+        run: dotnet build Sailfold.slnx --configuration Release --no-restore
+
+      - name: Create least-privilege test role
+        run: |
+          container_id="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -n 1)"
+          test -n "$container_id"
+          docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE guardianeye LOGIN PASSWORD 'guardianeye' CREATEDB NOSUPERUSER NOBYPASSRLS"
+          docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DATABASE guardianeye_test OWNER TO guardianeye"
+          # The database is thrown away after the job, so skip the disk flushes that only protect against a crash.
+          for setting in fsync synchronous_commit full_page_writes; do
+            docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET $setting = off"
+          done
+          docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_reload_conf()"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          filter="$(dotnet test Sailfold.slnx --configuration Release --no-build --list-tests | python3 .github/scripts/shard_filter.py ${{ matrix.shard }} ${{ strategy.job-total }})"
+          dotnet test Sailfold.slnx --configuration Release --no-build --filter "$filter" --logger "console;verbosity=normal" --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      - name: Test the backup role can dump past row-level security
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container (docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | Select-Object -First 1)
+
+      - name: Test script messages show where they come from
+        shell: pwsh
+        run: ./Sailfold.Tests/ScriptSourceTags.Tests.ps1
+
+      - name: Test shared secret helpers
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/SecretHelpers.Tests.ps1
+
+      - name: Test backup dump failure messages
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/BackupDump.Tests.ps1
+
+      - name: Test the attached video backup
+        if: matrix.shard == 1
+        shell: pwsh
+        run: |
+          sudo apt-get install -y rclone
+          ./Sailfold.Tests/BackupVideos.Tests.ps1
+
+      - name: Test the whole backup script
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/BackupScript.Tests.ps1
+
+      - name: Test the gateway document folder access
+        shell: pwsh
+        run: ./Sailfold.Tests/GatewayDocumentAcl.Tests.ps1
+
+      - name: Test Windows host health checks
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/HostHealthChecks.Tests.ps1
+
+      - name: Test the storage and service watch
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/WatchHost.Tests.ps1
+
+      - name: Test the admin explorer Funnel check
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/AdminFunnelCheck.Tests.ps1
+
+      - name: Test Linux host scripts and units
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/LinuxHost.Tests.ps1
+
+      - name: Test Lens publishing and rollback
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/PublishLens.Tests.ps1
+
+      - name: Test setup wizard and safe reruns
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/SetupWizard.Tests.ps1
+
+      - name: Test the test-data cleanup safety gates
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/CleanupTestData.Tests.ps1
+
+      - name: Test the local test run prints progress
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/TestRunArguments.Tests.ps1
+
+      - name: Test the local test run starts from an empty database
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/TestDatabaseReset.Tests.ps1
+
+      - name: Check the Gateway publish has no Playwright or Bills Lens
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/GatewayPublish.Tests.ps1
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: "**/TestResults/*.trx"
+          if-no-files-found: ignore
+
+  # The required status check on main is named build-and-test, so this job reports the result of all the shards
+  # and of the OpenAPI checks.
+  build-and-test:
+    needs: [test-shard, openapi]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the OpenAPI checks to pass
+        env:
+          RESULT: ${{ needs.openapi.result }}
+        run: |
+          if [[ "$RESULT" != success ]]; then
+            echo "::error::The openapi job finished as '$RESULT'. Open it in this run, fix what it names and rerun."
+            exit 1
+          fi
+
+      - name: Require every test shard to pass
+        env:
+          RESULT: ${{ needs.test-shard.result }}
+        run: |
+          if [[ "$RESULT" != success ]]; then
+            echo "::error::The test shards finished as '$RESULT'. Open the failed test-shard job in this run, fix it and rerun."
+            exit 1
+          fi
