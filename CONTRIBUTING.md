@@ -95,7 +95,7 @@ Check a task only after its condition passes. A maintainer with write access mus
 4. If a test fails, record the check, context and sanitized evidence in a comment, uncheck the affected tasks, and add `## Testing Failure` with one bullet holding the comment permalink, as `- https://github.com/OWNER/REPO/issues/NUMBER#issuecomment-ID`. The reconciler returns the Issue to In Progress.
 5. After the fix, remove the Testing Failure section, keep the evidence comment, move back to Automatable Testing and rerun the affected checks.
 
-The reconciler changes only the Project Status field. It also returns a Done item that is still open when a test fails or is unchecked. Issue edits trigger it, and a scheduled scan picks up missed events.
+The reconciler changes only the Project Status field. It also returns a Done item that is still open when a test fails or is unchecked. Issue body edits trigger it, and a daily scan picks up missed events and Status changes made in the Project.
 
 ### Automation setup
 

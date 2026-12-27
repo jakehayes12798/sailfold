@@ -3,8 +3,9 @@ name: Reconcile staged testing
 on:
   issues:
     types: [edited, reopened]
+  # Body edits are handled as they happen. The daily scan catches Status changes made in the project itself.
   schedule:
-    - cron: '23,53 * * * *'
+    - cron: '23 9 * * *'
   workflow_dispatch:
     inputs:
       issue:
@@ -28,6 +29,7 @@ jobs:
     if: >-
       github.repository == 'jakehayes12798/sailfold' &&
       github.ref == 'refs/heads/main' &&
+      (github.event.action != 'edited' || github.event.changes.body != null) &&
       (vars.GUARDIANEYE_STAGED_TESTING_ENABLED == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
