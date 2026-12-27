@@ -4,7 +4,7 @@ For losing a Windows host (disk failure, reinstall) or moving to a new PC. A cle
 
 ## Gather first
 
-- The repository at the version the backup came from, PostgreSQL 17, the .NET SDK, Git, rclone, `bws` and Tailscale.
+- The repository at the version the backup came from, PostgreSQL 18 (a dump from 17 also restores into it), the .NET SDK, Git, rclone, `bws` and Tailscale.
 - Access that does not depend on the old host: the off-site storage account and its OAuth client, the rclone crypt password and salt, Secrets Manager, Auth0, the tailnet and provider registrations. Confirm from another device that you can pass sign-in and MFA.
 - Your private inventory of settings, folder paths, schedules, callback URLs and secret IDs.
 - A staging folder on an encrypted disk, a fresh document root and a new database name.

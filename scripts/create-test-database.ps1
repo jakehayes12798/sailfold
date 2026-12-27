@@ -21,7 +21,7 @@
 [CmdletBinding()]
 param(
     [string]$PostgresAdmin = 'postgres',
-    [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
+    [string]$PgBin = (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')),
     [string]$TestDb = 'guardianeye_test',
     [switch]$Run,
     [switch]$Reuse

@@ -6,7 +6,7 @@ Day-to-day running and recovery of a Windows host. Settings, secrets, sign-in an
 
 | Piece | Role |
 |---|---|
-| PostgreSQL 17 | All records, local only, one database per household |
+| PostgreSQL 18 | All records, local only, one database per household |
 | `GuardianEyeGateway` service | The remote entry point, listening on `127.0.0.1:5180` |
 | Tailscale Funnel | Publishes the Gateway over HTTPS |
 | Auth0 | Signs people in |
@@ -104,6 +104,8 @@ Each run dumps the database, checks the dump with `pg_restore --list`, keeps the
 Attached videos are copied last and only while `-VideoReserveGB` (default 10) stays free on the target, so they cannot block the database backup. When they do not fit the run is reported failed. Partial video uploads are not backed up.
 
 The registered task runs under its Windows account while that account is signed in; a missed run starts later. Run `restore-test.ps1` monthly and after big changes. To keep source files protected at rest, see [document encryption](document-encryption.md). To recover, see [restore and migrate](restore-and-migrate.md).
+
+To move a host from PostgreSQL 17, follow [upgrade PostgreSQL](postgresql-upgrade.md).
 
 ## Monitoring
 

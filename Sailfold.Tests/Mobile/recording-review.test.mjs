@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { act, mount, mobileModule, screen } from "./screen.mjs";
+import { act, commonJs, mount, mobileModule, screen } from "./screen.mjs";
 import { Gateway } from "../../mobile/src/gateway.ts";
 
-const ts = createRequire(new URL("../../mobile/package.json", import.meta.url))(
-  "typescript",
-);
 const draftId = "10000000-0000-4000-8000-000000000001";
 const subjectId = "10000000-0000-4000-8000-000000000002";
 const storingId = "10000000-0000-4000-8000-000000000003";
@@ -192,15 +188,7 @@ function expoMultipart() {
     ),
     "utf8",
   );
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
-  const exports = {};
-  new Function("require", "exports", outputText)(() => ({}), exports);
-  return exports.convertFormDataAsync;
+  return commonJs(source, () => ({})).convertFormDataAsync;
 }
 
 test("an upload is built without a Blob from bytes and keeps the name, type and audio", async () => {

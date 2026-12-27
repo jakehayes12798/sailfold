@@ -20,7 +20,7 @@ This repository is public. Never commit secrets, connection strings, tokens, rea
 
 ## Build and test
 
-Requires the .NET 11 SDK and, for database tests, PostgreSQL 17.
+Requires the .NET 11 SDK and, for database tests, PostgreSQL 18.
 
 ```powershell
 dotnet build Sailfold.slnx

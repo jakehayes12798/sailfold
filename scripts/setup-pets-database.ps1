@@ -4,7 +4,7 @@
   Bitwarden Secrets Manager and its ID in .NET User Secrets, and applies the Pets Lens migrations.
 
 .DESCRIPTION
-  Prerequisite: PostgreSQL installed (winget install PostgreSQL.PostgreSQL.17) and its 'postgres' superuser
+  Prerequisite: PostgreSQL installed (winget install PostgreSQL.PostgreSQL.18) and its 'postgres' superuser
   password known. The superuser password is prompted for and used only for this run. A random password is
   generated for the 'guardianeye' app role. The connection string is placed on the clipboard for entry into
   Bitwarden Secrets Manager; it is never printed or stored in User Secrets. Safe to re-run.
@@ -28,7 +28,7 @@ if (-not $psql) {
   $psql = Get-ChildItem "C:\Program Files\PostgreSQL\*\bin\psql.exe" -ErrorAction SilentlyContinue |
           Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
-if (-not $psql) { throw "psql not found. Install PostgreSQL first: winget install PostgreSQL.PostgreSQL.17" }
+if (-not $psql) { throw "psql not found. Install PostgreSQL first: winget install PostgreSQL.PostgreSQL.18" }
 if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw "bws not found on PATH. Install the Bitwarden Secrets Manager CLI first." }
 if (-not $env:BWS_ACCESS_TOKEN) { throw "BWS_ACCESS_TOKEN is not set in this PowerShell session. Start a new terminal after configuring it." }
 

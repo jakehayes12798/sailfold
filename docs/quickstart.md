@@ -19,7 +19,7 @@ You need administrator access, full-disk encryption, and space for PostgreSQL, d
 | Git for Windows | `git --version` |
 | .NET SDK named in `global.json` (11) | `dotnet --version` |
 | Node.js 26.15.1 or later, to build the [web app](web-app.md) | `node --version` |
-| PostgreSQL 17 | `Get-Service postgresql*` shows a running service |
+| PostgreSQL 18 | `Get-Service postgresql*` shows a running service |
 | Bitwarden Secrets Manager CLI (`bws`), on the machine PATH | `bws --version` |
 | Tailscale for Windows | `tailscale version` |
 

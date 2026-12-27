@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -230,7 +231,11 @@ public sealed class WhisperFactAttribute : FactAttribute
     public const string Model = "GUARDIANEYE_TEST_WHISPER_MODEL";
 
     /// <summary>Sets the skip reason when the tools are not available.</summary>
-    public WhisperFactAttribute()
+    public WhisperFactAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1
+    )
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (
             !OperatingSystem.IsWindows()

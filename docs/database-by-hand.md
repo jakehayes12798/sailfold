@@ -9,7 +9,7 @@ This role sees every member's records, including ones the apps would hide from y
 The read-only role is `guardianeye_backup`, created by `setup-backup-role.ps1`. Its password is the `Password=` part of the Secrets Manager secret `GuardianEye:Database:BackupConnectionString` in the host project. Paste it only into the password prompt, and clear the clipboard afterwards.
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -h localhost -U guardianeye_backup -d guardianeye
+& 'C:\Program Files\PostgreSQL\18\bin\psql.exe' -h localhost -U guardianeye_backup -d guardianeye
 ```
 
 Type `\x auto` and `\pset pager off` for readable output; `\q` quits. In pgAdmin, register a server with the same values and leave **Save password** off.
