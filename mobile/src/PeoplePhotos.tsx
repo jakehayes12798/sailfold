@@ -37,14 +37,14 @@ export function PeoplePhotos({ gateway }: { gateway: Gateway }) {
   if (!gateway.has("list_health_people") || !gateway.has("list_attachments"))
     return (
       <Label>
-        Profile photos aren’t available with your current access. Ask your home
+        Profile photos arenâ€™t available with your current access. Ask your home
         server operator for help.
       </Label>
     );
   return (
     <>
       {!!error && <Label kind="alert">{error}</Label>}
-      {!error && !people && <Label kind="status">Loading your household…</Label>}
+      {!error && !people && <Label kind="status">Loading your householdâ€¦</Label>}
       {people && !people.length && (
         <Label>
           Your sign-in is not linked to a person yet. Ask your home server
@@ -60,6 +60,7 @@ export function PeoplePhotos({ gateway }: { gateway: Gateway }) {
             subjectId={person.id}
             name={person.name}
             canManage={person.canManage}
+            refreshToken={refresh}
           />
         </Card>
       ))}

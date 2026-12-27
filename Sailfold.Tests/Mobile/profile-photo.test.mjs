@@ -137,6 +137,8 @@ test("Android offers a photo for each visible person, and no changes on someone 
     view.find("ProfilePhoto").map(({ subjectId, canManage }) => [subjectId, canManage]),
     [[petId, true], [photoId, false]],
   );
+  await view.press("Refresh");
+  assert.deepEqual(view.find("ProfilePhoto").map(({ refreshToken }) => refreshToken), [1, 1]);
   await view.close();
 
   const world = server({ stored: [{ id: photoId, kind: "profile", fileName: "old.jpg" }] });
@@ -153,4 +155,23 @@ test("Android offers a photo for each visible person, and no changes on someone 
   assert.equal(readOnly.find("Action").length, 0);
   await readOnly.close();
   globalThis.FormData = NodeFormData;
+});
+
+test("Refresh reloads a photo that failed to load and keeps a picked one", async () => {
+  const world = server({ stored: [{ id: photoId, kind: "profile", fileName: "old.jpg" }] });
+  const content = world.gateway.photoContent;
+  world.gateway.photoContent = async () => {
+    throw new Error("Synthetic outage.");
+  };
+  await withProfile(world, async () => [picked], async (view) => {
+    const alerts = () => view.find("Label").filter((label) => label.kind === "alert");
+    await view.press("Set profile photo");
+    assert.equal(view.find("Image").length, 0);
+    assert.equal(alerts().length, 1);
+    world.gateway.photoContent = content;
+    await act(async () => view.update({ gateway: world.gateway, subjectId: petId, refreshToken: 1 }));
+    assert.equal(view.find("Image").length, 1);
+    assert.equal(alerts().length, 0);
+    assert.ok(view.find("Action").some((action) => action.title === "Save profile photo"));
+  });
 });
