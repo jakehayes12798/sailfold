@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Sailfold.Core.Import;
+using Sailfold.Core.Logging;
 using Sailfold.Data;
 using Sailfold.Gateway;
 using Microsoft.AspNetCore.Http;
@@ -169,6 +170,44 @@ public sealed class FileCheckTests : IDisposable
         var refusal = await Assert.ThrowsAsync<McpException>(() => Tools(Member).GetFileCheck());
         Assert.Contains("administrators", refusal.Message);
         Assert.DoesNotContain("missing.pdf", refusal.Message);
+    }
+
+    /// <summary>Every problem past the first hundred can be read, and a negative offset is refused.</summary>
+    [Fact]
+    public async Task All_problems_can_be_paged_through()
+    {
+        var problems = Enumerable
+            .Range(0, 205)
+            .Select(i => new FileProblem("missing", "document", Guid.NewGuid(), $"p/{i}", "No file."))
+            .ToList();
+        await FileCheck.WriteReportAsync(ReportFile, new(Now, 1, 205, problems), default);
+        List<Guid> seen = [];
+        int? offset = 0;
+
+        while (offset is { } from)
+        {
+            var reply = JsonDocument.Parse(await Tools(Admin).GetFileCheck(from)).RootElement;
+            seen.AddRange(reply.GetProperty("problems").EnumerateArray().Select(p => p.GetProperty("id").GetGuid()));
+            var next = reply.GetProperty("nextOffset");
+            offset = next.ValueKind == JsonValueKind.Null ? null : next.GetInt32();
+        }
+
+        Assert.Equal(problems.Select(p => p.Id), seen);
+        var refusal = await Assert.ThrowsAsync<McpException>(() => Tools(Admin).GetFileCheck(-1));
+        Assert.Contains("cannot be negative", refusal.Message);
+    }
+
+    /// <summary>The default report sits in the folder the log is really written to.</summary>
+    [Fact]
+    public void The_default_report_is_beside_the_resolved_log()
+    {
+        var path = FileCheck.ReportPath(new ConfigurationBuilder().Build());
+
+        Assert.Equal(
+            Path.GetDirectoryName(SerilogSetup.ResolveLogPath("C:/Dev/logs/guardianeye-gateway.log")),
+            Path.GetDirectoryName(path)
+        );
+        Assert.Equal("file-check.json", Path.GetFileName(path));
     }
 
     /// <summary>No report yet, or a damaged one, names the next step.</summary>

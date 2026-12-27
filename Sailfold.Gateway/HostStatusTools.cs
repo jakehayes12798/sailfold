@@ -66,20 +66,25 @@ public sealed class HostStatusTools(
         });
 
     /// <summary>Returns the latest report of the stored-file check.</summary>
+    /// <param name="offset">How many problems to skip, from the previous reply's <c>nextOffset</c>.</param>
     /// <param name="ct">A cancellation token.</param>
     /// <returns>JSON with when it ran, how many files it checked and what did not check out.</returns>
     [
         McpServerTool(Name = FileCheckToolName, ReadOnly = true),
         Description(
-            "Administrators only. The last daily check of stored documents, call recordings and attached photos and videos against their recorded fingerprints. Each problem is missing, altered (damaged or changed) or unreadable, with the record kind and id, its path in the store and the next step. No uploaded file names. outOfDate true means the check has stopped. The check only reads; it never repairs or deletes."
+            "Administrators only. The last daily check of stored documents, call recordings and attached photos and videos against their recorded fingerprints. Each problem is missing, altered (damaged or changed) or unreadable, with the record kind and id, its path in the store and the next step. No uploaded file names. outOfDate true means the check has stopped. One reply lists at most 100 problems; while nextOffset is not null, call again with it as offset, and start over if checkedAt changes. The check only reads; it never repairs or deletes."
         )
     ]
-    public Task<string> GetFileCheck(CancellationToken ct = default) =>
+    public Task<string> GetFileCheck(int offset = 0, CancellationToken ct = default) =>
         ToolErrors.RunAsync(FileCheckToolName, async () =>
         {
             if (!Available(options, http.HttpContext?.User, FileCheckToolName))
                 throw new UnauthorizedAccessException(
                     "The stored-file check is for administrators. Ask the gateway owner to add your login to Gateway:HostWatch:Administrators."
+                );
+            if (offset < 0)
+                throw new ToolException(
+                    $"offset was {offset}; it cannot be negative. Leave it out for the first problems, or pass the nextOffset of the previous reply."
                 );
             FileCheckReport? report;
             try
@@ -103,7 +108,8 @@ public sealed class HostStatusTools(
                     report.DurationSeconds,
                     report.FilesChecked,
                     problemCount = report.Problems.Count,
-                    problems = report.Problems.Take(ListedProblems).Select(p => new
+                    nextOffset = report.Problems.Count - offset > ListedProblems ? offset + ListedProblems : (int?)null,
+                    problems = report.Problems.Skip(offset).Take(ListedProblems).Select(p => new
                     {
                         p.Condition,
                         p.Kind,

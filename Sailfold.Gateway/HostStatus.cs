@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sailfold.Core.Logging;
 using Sailfold.Data;
 
 namespace Sailfold.Gateway;
@@ -60,12 +61,21 @@ internal static class HostStatus
     internal static string PathFrom(IConfiguration configuration) =>
         configuration["Gateway:HostWatch:StatusPath"] is { Length: > 0 } configured
             ? configured
-            : Path.Combine(
-                Path.GetDirectoryName(
+            : BesideLog(configuration, "host-status.json");
+
+    /// <summary>A file in the folder the Gateway log is written to.</summary>
+    /// <param name="configuration">The Gateway's configuration.</param>
+    /// <param name="fileName">The file's name.</param>
+    /// <returns>The path.</returns>
+    internal static string BesideLog(IConfiguration configuration, string fileName) =>
+        Path.Combine(
+            Path.GetDirectoryName(
+                SerilogSetup.ResolveLogPath(
                     configuration["GuardianEye:Logging:FilePath"] ?? "C:/Dev/logs/guardianeye-gateway.log"
-                ) ?? "",
-                "host-status.json"
-            );
+                )
+            ) ?? "",
+            fileName
+        );
 
     /// <summary>Reads the status file.</summary>
     /// <param name="path">The file.</param>

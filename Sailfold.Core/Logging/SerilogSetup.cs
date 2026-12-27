@@ -40,6 +40,19 @@ public static class SerilogSetup
             ? Path.Combine(localData, "GuardianEye", "Logs", path[WindowsLogFolder.Length..])
             : path;
 
+    /// <summary>Where a log file asked for at <paramref name="path">path</paramref> is really written on this machine.</summary>
+    /// <param name="path">The log file path a program asked for.</param>
+    /// <returns>The path to log to.</returns>
+    public static string ResolveLogPath(string path) =>
+        ResolveLogPath(
+            path,
+            OperatingSystem.IsWindows(),
+            Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify
+            )
+        );
+
     /// <summary>
     /// Builds and installs <see cref="Log.Logger">Log.Logger</see>.
     /// </summary>
@@ -56,14 +69,7 @@ public static class SerilogSetup
         bool quietFrameworkCategories = false
     )
     {
-        path = ResolveLogPath(
-            path,
-            OperatingSystem.IsWindows(),
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData,
-                Environment.SpecialFolderOption.DoNotVerify
-            )
-        );
+        path = ResolveLogPath(path);
         string outputTemplate =
             @"[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}";
 

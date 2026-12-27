@@ -83,12 +83,7 @@ internal sealed class FileCheck(DocumentFiles files, string documentRoot, string
     internal static string ReportPath(IConfiguration configuration) =>
         configuration["Gateway:FileCheck:ReportPath"] is { Length: > 0 } configured
             ? configured
-            : Path.Combine(
-                Path.GetDirectoryName(
-                    configuration["GuardianEye:Logging:FilePath"] ?? "C:/Dev/logs/guardianeye-gateway.log"
-                ) ?? "",
-                "file-check.json"
-            );
+            : HostStatus.BesideLog(configuration, "file-check.json");
 
     /// <summary>Reads the last report.</summary>
     /// <param name="path">The file.</param>
