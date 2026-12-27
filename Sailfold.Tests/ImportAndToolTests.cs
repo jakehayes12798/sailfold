@@ -247,7 +247,7 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
                 await Importer.ImportAsync(fx.HouseholdId, owner.Id, prov, "standard", bad, null)
             );
         Pending("x.exe", "nope");
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<ToolException>(async () =>
             await Importer.ImportAsync(fx.HouseholdId, owner.Id, prov, "standard", "x.exe", null)
         );
     }

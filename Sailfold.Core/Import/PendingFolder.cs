@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Sailfold.Core.Tools;
 
 namespace Sailfold.Core.Import;
 
@@ -21,6 +22,13 @@ public static class PendingFolder
         string ProcessedRoot
     );
 
+    /// <summary>Reads one plain file from the Pending folder under <paramref name="root">root</paramref>.</summary>
+    /// <param name="root">The import root that holds the Pending and Processed folders.</param>
+    /// <param name="fileName">The untrusted file name, without a path.</param>
+    /// <param name="allowedTypes">Accepted extensions and their content types.</param>
+    /// <returns>The file's bytes, hash and type.</returns>
+    /// <exception cref="ArgumentException">The name is not a plain file name.</exception>
+    /// <exception cref="ToolException">The file is missing, linked, outside the folder, of an unsupported type or too large.</exception>
     public static async Task<Pending> ReadAsync(
         string root,
         string fileName,
@@ -47,23 +55,25 @@ public static class PendingFolder
                 StringComparison.OrdinalIgnoreCase
             )
         )
-            throw new InvalidOperationException(
-                "The import file must be inside the Pending folder."
+            throw new ToolException(
+                "The import file is not inside the Pending folder. Next step: copy the file into the Pending folder on the host and give its name only."
             );
 
         var info = new FileInfo(sourcePath);
         if (!info.Exists)
-            throw new FileNotFoundException("No such file in the Pending folder.", fileName);
+            throw new ToolException(
+                $"No file named '{fileName}' is in the Pending folder. Next step: copy the file into the Pending folder on the host, check the name and try again."
+            );
         if (
             (info.Attributes & FileAttributes.ReparsePoint) != 0
             || info.ResolveLinkTarget(returnFinalTarget: true) is not null
         )
-            throw new InvalidOperationException(
-                "Symbolic links and reparse points are not accepted."
+            throw new ToolException(
+                "The file is a symbolic link or reparse point, which is not accepted. Next step: copy the real file into the Pending folder and try again."
             );
         if (!allowedTypes.TryGetValue(info.Extension, out var contentType))
-            throw new InvalidOperationException(
-                $"Unsupported file type '{info.Extension}'. Allowed: {string.Join(", ", allowedTypes.Keys)}"
+            throw new ToolException(
+                $"Unsupported file type '{info.Extension}'. Allowed: {string.Join(", ", allowedTypes.Keys)}. Next step: convert or export the file to an allowed type and try again."
             );
 
         byte[] bytes;
@@ -78,7 +88,9 @@ public static class PendingFolder
             )
         )
             bytes = await BoundedUpload.ReadAsync(input, MaxBytes, () =>
-                new InvalidOperationException("File is larger than 50 MB.")
+                new ToolException(
+                    "The file is larger than 50 MB. Next step: split or compress it and try again."
+                )
             );
 
         return new Pending(

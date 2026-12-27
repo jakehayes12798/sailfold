@@ -1,42 +1,24 @@
 using System.Reflection;
 using Sailfold.Core.Tools;
-using Sailfold.Gateway;
-using Sailfold.Lens.Bills.Tools;
-using Sailfold.Lens.Finance.Tools;
-using Sailfold.Lens.Health.Tools;
-using Sailfold.Lens.Media.Tools;
-using Sailfold.Lens.Pets.Tools;
-using Sailfold.Lens.Wellness.Tools;
 using ModelContextProtocol.Server;
 
 namespace Sailfold.Tests;
 
 /// <summary>
 /// The MCP library hides the message of every exception except <c>McpException</c>, so a tool that does not run its work through
-/// <see cref="ToolErrors">ToolErrors</see> gives a remote assistant only "An error occurred invoking". This guard fails when a tool in the
-/// Pets, Finance, Bills, Health or Media Lens, or in the Gateway itself, skips the wrapper, including a tool added later. Pure, no database.
+/// <see cref="ToolErrors">ToolErrors</see> gives a remote assistant only "An error occurred invoking". This guard fails when a tool in any
+/// Lens, or in the Gateway itself, skips the wrapper, including a tool added later. Pure, no database.
 /// </summary>
 public class ToolErrorCoverageTests
 {
     [Fact]
     public void Every_tool_method_runs_its_work_through_the_shared_error_wrapper()
     {
-        var tools = new[]
-        {
-            typeof(PetsTools).Assembly,
-            typeof(FinanceTools).Assembly,
-            typeof(BillsTool).Assembly,
-            typeof(BillHistoryTools).Assembly,
-            typeof(HealthTools).Assembly,
-            typeof(MediaTools).Assembly,
-            typeof(Sailfold.Lens.Vehicles.Tools.VehicleReadTools).Assembly,
-            typeof(WellnessTools).Assembly,
-            typeof(Sailfold.Lens.Mail.MailTools).Assembly,
-            typeof(Sailfold.Lens.Goals.GoalTools).Assembly,
-            typeof(Sailfold.Lens.Coordination.CommitmentTools).Assembly,
-            typeof(Sailfold.Lens.Weather.WeatherTools).Assembly,
-            typeof(VersionTools).Assembly,
-        }
+        // Every Sailfold assembly in the test output, so a new Lens is scanned without being listed here.
+        var tools = Directory
+            .GetFiles(AppContext.BaseDirectory, "Sailfold.*.dll")
+            .Where(path => Path.GetFileName(path) != "Sailfold.Tests.dll")
+            .Select(path => Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(path))))
             .SelectMany(a => a.GetTypes())
             .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() is not null)
             .SelectMany(t =>
@@ -51,7 +33,8 @@ public class ToolErrorCoverageTests
             .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() is not null)
             .ToList();
 
-        Assert.NotEmpty(tools);
+        // SmartHome was once left out of a hand-written list.
+        Assert.Contains(tools, m => m.DeclaringType!.Assembly.GetName().Name == "Sailfold.Lens.SmartHome");
         var bypassing = tools
             .Where(m => !CallsToolErrors(m))
             .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
