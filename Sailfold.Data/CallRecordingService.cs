@@ -157,7 +157,7 @@ public sealed class CallRecordingService(
             ImportTool,
             manage: true
         );
-        var file = await ReadPendingAsync(request.FileName);
+        var file = await PendingFolder.ReadAsync(documentRoot, request.FileName, AudioProbe.AllowedTypes);
         try
         {
             var audio = AudioProbe.Inspect(file.Bytes, file.Extension);
@@ -758,26 +758,6 @@ public sealed class CallRecordingService(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // The caller is already failing; the orphaned file is found by the document store verification.
-        }
-    }
-
-    private async Task<PendingFolder.Pending> ReadPendingAsync(string fileName)
-    {
-        try
-        {
-            return await PendingFolder.ReadAsync(documentRoot, fileName, AudioProbe.AllowedTypes);
-        }
-        catch (FileNotFoundException)
-        {
-            throw new ToolException(
-                $"No file named '{fileName}' is in the Pending folder. Copy the recording into the Pending folder on the host and try again."
-            );
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw new ToolException(
-                $"{ex.Message} Check the file in the Pending folder and try again."
-            );
         }
     }
 
