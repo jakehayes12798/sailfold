@@ -122,6 +122,14 @@ Administrators can ask `get_storage_status` for free space, top-level folder siz
 
 Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them.
 
+### Check stored files for damage
+
+With an administrator named (step 1 above), the Gateway compares every document, call recording and attached photo or video with the fingerprint recorded when it was stored. It runs once a day and only reads: it never repairs, moves or deletes a file. It does not look for files the database does not know about.
+
+Administrators get a push when a file is first found missing, damaged or changed, or unreadable, and another when none is left. A further file in a condition that is already alerting sends no new push. Ask `get_file_check` for the list, which gives each record's kind, id, path within its store folder and next step, never the uploaded file name.
+
+The report is `file-check.json` beside the Gateway log (`Gateway:FileCheck:ReportPath` to move it), with how long the pass took. To check again sooner than a day, for example after restoring a file, delete it; the next hourly pass writes a new one. A file being read by the check cannot be deleted for that moment, so retry a deletion that reports a file in use.
+
 ## Troubleshooting
 
 | Symptom | Check |

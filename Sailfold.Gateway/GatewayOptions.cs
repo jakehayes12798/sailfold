@@ -349,6 +349,7 @@ public static class GatewayPolicy
         "get_smart_home_control",
         "get_guardianeye_version",
         HostStatusTools.ToolName,
+        HostStatusTools.FileCheckToolName,
         SignedInPersonTools.ToolName,
         "list_mobile_devices",
         ActivityTools.ListTool,

@@ -24,6 +24,7 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 | `get_attachment` | Remote, read and write accounts | Returns ONE attached photo's details, link and image, or a video's details and link only. The image is a re-encoded copy without the embedded location. |
 | `get_email_message` | Remote, read and write accounts | Reads one message, as plain text, from a connected mailbox. |
 | `get_storage_status` | Remote, read and write accounts, home server administrators only | Administrators only. |
+| `get_file_check` | Remote, read and write accounts, home server administrators only | Administrators only. Reads the last daily check; it does not start one. |
 | `get_my_first_name` | Remote, read and write accounts | Get the signed-in person's own first name, for greeting them. |
 | `get_guardianeye_version` | Remote, read and write accounts | Reports which build of GuardianEye is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. |
 | `get_mobile_authority` | Remote, read and write accounts, phone and web app sessions only | Show your personal reminder monitor, pending consent and action history. |
