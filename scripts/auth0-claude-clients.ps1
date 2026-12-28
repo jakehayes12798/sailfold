@@ -26,7 +26,7 @@
                                                        (authorized for the Management API with read:clients and delete:clients)
   Reading from Bitwarden needs BWS_ACCESS_TOKEN and the bws CLI, as for the other scripts.
 
-.PARAMETER Domain  The tenant domain, such as your-tenant.us.auth0.com. Defaults to $env:GUARDIANEYE_AUTH0_DOMAIN.
+.PARAMETER Domain  The tenant domain, such as your-tenant.us.auth0.com. Defaults to $env:SAILFOLD_AUTH0_DOMAIN.
 .PARAMETER Prune   Client ids to delete. Each must appear in the Claude list.
 .PARAMETER Limit   The tenant's application limit (10 on the free plan).
 .PARAMETER CheckRegistrationRefused  Verify that the tenant refuses Dynamic Client Registration. Needs no credential.
@@ -36,7 +36,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
 param(
-    [string]$Domain = $env:GUARDIANEYE_AUTH0_DOMAIN,
+    [string]$Domain = $env:SAILFOLD_AUTH0_DOMAIN,
     [string]$TokenSecretId,
     [string]$ClientIdSecretId,
     [string]$ClientSecretSecretId,
@@ -119,7 +119,7 @@ if ($RegistrationResponseJsonPath) {
     return
 }
 if ($CheckRegistrationRefused) {
-    if (-not $Domain) { throw 'Give -Domain (or set GUARDIANEYE_AUTH0_DOMAIN) to check that registration is refused.' }
+    if (-not $Domain) { throw 'Give -Domain (or set SAILFOLD_AUTH0_DOMAIN) to check that registration is refused.' }
     if ($PSVersionTable.PSVersion.Major -lt 7) { throw "-CheckRegistrationRefused needs PowerShell 7 or later (this is $($PSVersionTable.PSVersion)). Run the script with pwsh." }
     if (-not $PSCmdlet.ShouldProcess('the Auth0 tenant', 'Attempt to register a throwaway application (created only if registration is still open)')) { return }
     try {
@@ -128,7 +128,7 @@ if ($CheckRegistrationRefused) {
         throw "Could not tell whether registration is refused: reading https://$Domain/.well-known/openid-configuration failed: $($_.Exception.Message) This is not a pass. Check -Domain and the network, then run the check again."
     }
     Assert-TenantIssuer $issuer
-    $request = @{ client_name = 'GuardianEye refusal check'; redirect_uris = @('https://client.example.invalid/callback'); token_endpoint_auth_method = 'none' }
+    $request = @{ client_name = 'Sailfold refusal check'; redirect_uris = @('https://client.example.invalid/callback'); token_endpoint_auth_method = 'none' }
     $response = Invoke-WebRequest -Method Post -Uri "https://$Domain/oidc/register" -ContentType 'application/json' -Body ($request | ConvertTo-Json) -SkipHttpErrorCheck
     Assert-RegistrationRefused $response.StatusCode $response.Content
     return
@@ -158,7 +158,7 @@ if ($Domain -or $ClientsJsonPath) {
         Write-MetadataReport (Invoke-RestMethod -Uri "https://$Domain/.well-known/openid-configuration")
     }
 } else {
-    throw 'Give -Domain (or set GUARDIANEYE_AUTH0_DOMAIN).'
+    throw 'Give -Domain (or set SAILFOLD_AUTH0_DOMAIN).'
 }
 
 # --== 2. Applications (needs a credential, or a file) ==-- #

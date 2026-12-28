@@ -139,16 +139,16 @@ internal static partial class ChatToolSelector
             [],
             ["list_attachments", "get_attachment"]
         ),
-        // What happened across GuardianEye
+        // What happened across Sailfold
         new(
             ["activity", "happened", "happening", "recently", "lately", "today", "yesterday", "timeline", "history", "notification", "notifications", "alert", "alerts", "new since", "catch me up", "changed"],
             ["list_timeline_events"],
-            ["list_activity_events", "get_activity_notification_preferences", "list_guardianeye_action_history", "get_weather_alerts"]
+            ["list_activity_events", "get_activity_notification_preferences", "list_sailfold_action_history", "get_weather_alerts"]
         ),
         new(
             ["approval", "approve", "approved", "denied", "pending", "confirm", "confirmed", "action", "actions", "monitor", "permission", "consent"],
             [],
-            ["list_guardianeye_actions", "list_guardianeye_action_history", "get_mobile_authority"]
+            ["list_sailfold_actions", "list_sailfold_action_history", "get_mobile_authority"]
         ),
         // The launcher of the household's other apps
         new(
@@ -168,11 +168,11 @@ internal static partial class ChatToolSelector
             ["get_storage_status", "get_file_check"],
             []
         ),
-        // About GuardianEye and the person asking
+        // About Sailfold and the person asking
         new(
-            ["guardianeye", "guardian eye", "version", "build", "update", "my name", "who am i", "signed in", "logged in"],
+            ["sailfold", "version", "build", "update", "my name", "who am i", "signed in", "logged in"],
             [],
-            ["get_guardianeye_version", "get_my_first_name", "list_mobile_devices", "get_push_device_status"]
+            ["get_sailfold_version", "get_my_first_name", "list_mobile_devices", "get_push_device_status"]
         ),
     ];
 

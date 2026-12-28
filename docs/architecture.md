@@ -1,6 +1,6 @@
 # Architecture
 
-GuardianEye is a household record keeper: Lenses (one per area of records) behind one Gateway, with a web app, a mobile app and MCP tools. Each household runs its own instance with its own database. See [the decisions](adr/README.md).
+Sailfold is a household record keeper: Lenses (one per area of records) behind one Gateway, with a web app, a mobile app and MCP tools. Each household runs its own instance with its own database. See [the decisions](adr/README.md).
 
 ## Parts
 

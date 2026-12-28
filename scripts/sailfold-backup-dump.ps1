@@ -1,4 +1,12 @@
-# Dot-sourced by backup-guardianeye.ps1 and its tests.
+# Dot-sourced by backup-sailfold.ps1, restore-test.ps1 and their tests.
+
+# The newest database dump among file names, or nothing. Compatibility: dumps made before the rename are named
+# guardianeye-*.dump. Newest is by the time in the name, not the prefix.
+function Select-SailfoldDump([string[]]$Names) {
+    $Names | Where-Object { $_ -like 'sailfold-*.dump' -or $_ -like 'guardianeye-*.dump' } |
+        Sort-Object { $_ -replace '^[a-z]+-', '' } -Descending | Select-Object -First 1
+}
+
 function Invoke-SailfoldDump([string]$PgDump, [string[]]$Arguments) {
     # Windows PowerShell turns redirected native stderr into terminating errors under 'Stop', which would lose the exit code.
     $ErrorActionPreference = 'Continue'

@@ -1,6 +1,6 @@
 # Host quickstart (Windows)
 
-Takes a new household's Windows PC from a fresh checkout to a running, authenticated GuardianEye Gateway. Use accounts and a Tailscale tailnet controlled by that household, and copy nothing from another installation. For Ubuntu, use the [Linux quickstart](quickstart-linux.md).
+Takes a new household's Windows PC from a fresh checkout to a running, authenticated Sailfold Gateway. Use accounts and a Tailscale tailnet controlled by that household, and copy nothing from another installation. For Ubuntu, use the [Linux quickstart](quickstart-linux.md).
 
 The interactive wizard does most of this from an elevated PowerShell window under the host owner's Windows account:
 
@@ -51,7 +51,7 @@ if ($env:BWS_ACCESS_TOKEN) { 'Bitwarden token is available' } else { 'Token miss
 .\scripts\setup-pets-database.ps1 -HouseholdName "Example Household"
 ```
 
-The script creates the `guardianeye` database and app role, asks you to paste a connection string into a new Bitwarden secret named `GuardianEye:Database:ConnectionString`, asks for that secret's ID, and saves the ID in the user variable `GuardianEye__Database__ConnectionStringSecretId`. Restart PowerShell, then apply every schema:
+The script creates the `sailfold` database and app role, asks you to paste a connection string into a new Bitwarden secret named `Sailfold:Database:ConnectionString`, asks for that secret's ID, and saves the ID in the user variable `Sailfold__Database__ConnectionStringSecretId`. Restart PowerShell, then apply every schema:
 
 ```powershell
 dotnet run --project Sailfold.Gateway -- --migrate
@@ -93,7 +93,7 @@ $gatewayToken = Read-Host 'Gateway machine-account token' -AsSecureString   # sk
 .\scripts\install-gateway-service.ps1 -GatewayBwsAccessToken $gatewayToken
 ```
 
-The installer publishes the Gateway, creates the limited `guardianeye_gateway` database role, writes a protected `gateway.settings.json` and starts the `GuardianEyeGateway` service. It should report that `/healthz` answers 200. If not, read `guardianeye-gateway.log` in the log folder. Redact logs before sharing them.
+The installer publishes the Gateway, creates the limited `sailfold_gateway` database role, writes a protected `gateway.settings.json` and starts the `SailfoldGateway` service. It should report that `/healthz` answers 200. If not, read `sailfold-gateway.log` in the log folder. Redact logs before sharing them.
 
 ## 7. Turn on Funnel and verify
 
@@ -133,9 +133,9 @@ For remote tools, add a connector for `<PUBLIC_URL>/mcp` and sign in with the li
 
 ```powershell
 .\scripts\publish-pets-lens.ps1
-claude mcp add guardianeye-pets -- dotnet "<PetsLensDir>/GuardianEye.Lens.Pets.dll"
+claude mcp add sailfold-pets -- dotnet "<PetsLensDir>/Sailfold.Lens.Pets.dll"
 .\scripts\publish-health-lens.ps1
-claude mcp add guardianeye-health -- dotnet "<HealthLensDir>/GuardianEye.Lens.Health.dll"
+claude mcp add sailfold-health -- dotnet "<HealthLensDir>/Sailfold.Lens.Health.dll"
 ```
 
 | Lens | First check | Next step |

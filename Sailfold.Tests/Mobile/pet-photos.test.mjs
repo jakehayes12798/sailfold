@@ -198,7 +198,7 @@ test("a video source carries the sign-in and refuses a bad identifier", async ()
   const gateway = new Gateway("https://home.example.invalid", async () => "token", async () => new Response("{}"), () => {});
   assert.deepEqual(await gateway.videoUploadTarget(), {
     url: "https://home.example.invalid/api/v1/attachments/videos",
-    headers: { Authorization: "Bearer token", "GuardianEye-Platform": "android", "Cache-Control": "no-store" },
+    headers: { Authorization: "Bearer token", "Sailfold-Platform": "android", "Cache-Control": "no-store" },
   });
   assert.equal((await gateway.attachmentVideo(photoId)).uri, "https://home.example.invalid/api/v1/attachments/" + photoId + "/content");
   await assert.rejects(gateway.attachmentVideo("../x"), /identifier is invalid/);

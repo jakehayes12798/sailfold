@@ -1,7 +1,7 @@
-[mcp_servers.guardianeye-health]
+[mcp_servers.sailfold-health]
 command = "dotnet"
-args = ["C:/Dev/guardianeye/health-lens/GuardianEye.Lens.Health.dll"]
+args = ["C:/Dev/sailfold/health-lens/Sailfold.Lens.Health.dll"]
 
-[mcp_servers.guardianeye-pets]
+[mcp_servers.sailfold-pets]
 command = "dotnet"
-args = ["C:/Dev/guardianeye/pets-lens/GuardianEye.Lens.Pets.dll"]
+args = ["C:/Dev/sailfold/pets-lens/Sailfold.Lens.Pets.dll"]

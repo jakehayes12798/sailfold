@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <!-- Installed services and MCP client registrations start this file by name, so the output keeps the old name (issue #613). -->
-    <AssemblyName>GuardianEye.Gateway</AssemblyName>
+    <AssemblyName>Sailfold.Gateway</AssemblyName>
     <TargetFramework>net11.0</TargetFramework>
     <RuntimeFrameworkVersion>11.0.1</RuntimeFrameworkVersion>
     <ImplicitUsings>enable</ImplicitUsings>

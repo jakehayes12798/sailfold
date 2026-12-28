@@ -188,7 +188,7 @@ export class GatewayClient {
       if (this.closed) throw new SessionError();
       if (response.status === 401)
         throw new SessionError(
-          response.headers.get("GuardianEye-Session-Reference"),
+          response.headers.get("Sailfold-Session-Reference"),
         );
       if (response.status === 404 && "missing" in options)
         return options.missing;
@@ -319,7 +319,7 @@ export class GatewayClient {
           )
         : [];
       const reference = messages.find((text) =>
-        /^GuardianEye reference [a-f0-9]{32}$/.test(text),
+        /^Sailfold reference [a-f0-9]{32}$/.test(text),
       );
       const reason = messages.some(
         (text) =>

@@ -132,7 +132,7 @@ export class Gateway extends GatewayClient {
       uri,
       headers: {
         Authorization: "Bearer " + access,
-        "GuardianEye-Platform": "android",
+        "Sailfold-Platform": "android",
         "Cache-Control": "no-store",
       },
     };

@@ -90,7 +90,7 @@ public sealed class SmartHomeEntity
     /// <summary>The hub's time the entity last reported, even without a change (UTC).</summary>
     public DateTimeOffset? SourceReportedAt { get; set; }
 
-    /// <summary>When GuardianEye last read the entity from the hub (UTC).</summary>
+    /// <summary>When Sailfold last read the entity from the hub (UTC).</summary>
     public DateTimeOffset? RefreshedAt { get; set; }
 
     /// <summary>True when the hub no longer has the entity.</summary>
@@ -98,14 +98,14 @@ public sealed class SmartHomeEntity
 
     /// <summary>
     /// The hub's last-updated time of the state at the moment this audience was set. Only later changes become history, so a new
-    /// audience never receives what happened before it was chosen. It is a hub time, so GuardianEye's own clock does not matter.
+    /// audience never receives what happened before it was chosen. It is a hub time, so Sailfold's own clock does not matter.
     /// </summary>
     public DateTimeOffset BaselineUpdatedAt { get; set; }
 
     /// <summary>How far history has been read (hub time, UTC).</summary>
     public DateTimeOffset? HistorySyncedThrough { get; set; }
 
-    /// <summary>When the entity was allowlisted with its current audience (GuardianEye time, UTC).</summary>
+    /// <summary>When the entity was allowlisted with its current audience (Sailfold time, UTC).</summary>
     public DateTimeOffset AllowedAt { get; set; }
 
     /// <summary>The people who may ask to switch the device (ADR-0023). Empty, the default, means control is off.</summary>
@@ -184,7 +184,7 @@ public sealed class SmartHomeStateChange
     /// <summary>The hub's time of this record (UTC). Unique per entity, so repeats are ignored.</summary>
     public DateTimeOffset SourceUpdatedAt { get; set; }
 
-    /// <summary>When GuardianEye stored it (UTC).</summary>
+    /// <summary>When Sailfold stored it (UTC).</summary>
     public DateTimeOffset RecordedAt { get; set; }
 
     /// <summary>The sync run that stored it.</summary>

@@ -448,7 +448,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var invalid = await Assert.ThrowsAsync<McpException>(() =>
             actions.Prepare("unknown", default)
         );
-        Assert.Contains("list_guardianeye_actions", invalid.Message);
+        Assert.Contains("list_sailfold_actions", invalid.Message);
         using var preview = JsonDocument.Parse(
             await actions.Prepare("pause_personal_reminder_monitor", default)
         );
@@ -927,7 +927,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             var foreign = await Assert.ThrowsAsync<McpException>(() =>
                 actions.Deny(firstId, default)
             );
-            Assert.Contains("list_guardianeye_action_history", foreign.Message);
+            Assert.Contains("list_sailfold_action_history", foreign.Message);
             using var theirs = JsonDocument.Parse(await actions.History(default));
             Assert.Empty(theirs.RootElement.EnumerateArray());
         }
@@ -954,7 +954,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var capped = await Assert.ThrowsAsync<McpException>(() =>
             actions.Prepare("pause_personal_reminder_monitor", default)
         );
-        Assert.Contains("deny_guardianeye_action", capped.Message);
+        Assert.Contains("deny_sailfold_action", capped.Message);
         await actions.Deny(pending[0].GetProperty("proposalId").GetGuid(), default);
         await Prepare();
         clock.Now = clock.Now.AddMinutes(5);

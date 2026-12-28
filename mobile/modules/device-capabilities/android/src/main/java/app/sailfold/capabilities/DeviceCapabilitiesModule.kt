@@ -29,7 +29,7 @@ class DeviceCapabilitiesModule : Module() {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       @Suppress("DEPRECATION")
       val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
-      info.metaData?.getBoolean("app.guardianeye.AUTH0_ANDROID_APP_LINKS") == true
+      info.metaData?.getBoolean("app.sailfold.AUTH0_ANDROID_APP_LINKS") == true
     }
     Events("recordingSharesChanged")
 
@@ -66,38 +66,38 @@ class DeviceCapabilitiesModule : Module() {
     // One member per device can restore a session, matching the single credential store.
     AsyncFunction("hasSessionUnlock") {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE).contains("unlock")
+      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).contains("unlock")
     }
 
     AsyncFunction("matchesSessionUnlock") { member: String ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE)
+      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
         .getString("unlock", null) == memberKey(member)
     }
 
     AsyncFunction("setSessionUnlock") { member: String? ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      val editor = context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE).edit()
+      val editor = context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).edit()
       if (member == null) editor.remove("unlock") else editor.putString("unlock", memberKey(member))
       check(editor.commit()) { "The unlock preference could not be saved. Check device storage and try again." }
     }
 
     AsyncFunction("getCaptureAllowed") { member: String ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE)
+      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
         .getBoolean("capture:" + memberKey(member), false)
     }
 
     AsyncFunction("setCaptureAllowed") { member: String, allowed: Boolean ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      val saved = context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE)
+      val saved = context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
         .edit().putBoolean("capture:" + memberKey(member), allowed).commit()
       check(saved) { "The screenshot preference could not be saved. Check device storage and try again." }
     }
 
     AsyncFunction("getAppearance") {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE).getString("appearance", null)
+      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).getString("appearance", null)
     }
 
     AsyncFunction("setAppearance") { value: String ->
@@ -105,7 +105,7 @@ class DeviceCapabilitiesModule : Module() {
       require(value == "system" || value == "light" || value == "dark") {
         "The appearance value is invalid. Open Settings and select System, Light, or Dark."
       }
-      val saved = context.getSharedPreferences("guardianeye_ui", Context.MODE_PRIVATE)
+      val saved = context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
         .edit().putString("appearance", value).commit()
       check(saved) { "The appearance preference could not be saved. Check device storage and try again." }
     }
@@ -197,7 +197,7 @@ class DeviceCapabilitiesModule : Module() {
 
     AsyncFunction("getHomePin") { member: String, household: Boolean ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("guardianeye_dashboard", Context.MODE_PRIVATE)
+      context.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
         .getString(pinKey(member, household), null)
     }
 
@@ -206,7 +206,7 @@ class DeviceCapabilitiesModule : Module() {
       require(tool.length <= 80 && tool.matches(Regex("[a-z_]*"))) {
         "The Home card identifier is invalid. Reopen Home and choose an available card."
       }
-      val preferences = context.getSharedPreferences("guardianeye_dashboard", Context.MODE_PRIVATE)
+      val preferences = context.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
       val key = pinKey(member, household)
       val editor = preferences.edit()
       if (tool.isEmpty()) editor.remove(key) else editor.putString(key, tool)

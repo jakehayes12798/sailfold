@@ -189,7 +189,7 @@ const tones: Record<ApprovalState, Tone> = {
 
 /** What was proposed and what became of it. Screens that revoke a share can use {@link HealthShares}. */
 function ApprovalHistory({ gateway, refresh }: { gateway: GatewayClient; refresh: number }) {
-  const query = useAnswer(gateway, 'list_guardianeye_action_history', undefined, refresh);
+  const query = useAnswer(gateway, 'list_sailfold_action_history', undefined, refresh);
   let rows: ReturnType<typeof approvals> | undefined;
   let error = query.error;
   try {
@@ -371,7 +371,7 @@ export function ActivityCenter({
   const [refresh, setRefresh] = useState(0);
   const feed = gateway.has('list_activity_events');
   const log = gateway.has('get_health_access_log');
-  const actions = gateway.has('list_guardianeye_action_history');
+  const actions = gateway.has('list_sailfold_action_history');
   const apps = gateway.has('list_webhook_events');
   const shares = gateway.has('list_health_shares') && canApprove(gateway);
   const notified = notifiedReminder(path);

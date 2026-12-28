@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-  Backs up GuardianEye: a PostgreSQL dump, the document store, attached photos and videos, copied to an encrypted rclone remote.
+  Backs up Sailfold: a PostgreSQL dump, the document store, attached photos and videos, copied to an encrypted rclone remote.
 
 .DESCRIPTION
-  1. pg_dump (custom format) of the guardianeye database, verified with pg_restore --list.
+  1. pg_dump (custom format) of the sailfold database, verified with pg_restore --list.
   2. Keeps the last N dumps locally (C:\Dev\backups by default).
   3. Uploads the dump, the documents folder and the attached photos through an rclone remote. Use an rclone "crypt" remote layered
      over Google Drive so the provider only ever holds ciphertext. Uploads use "copy", never "sync", so a mistaken
@@ -13,12 +13,12 @@
 
   The dump runs as the read-only role created by setup-backup-role.ps1, which can read every table and write
   none. Its connection string is read from Bitwarden Secrets Manager using the secret id in
-  GuardianEye__Database__BackupConnectionStringSecretId. If PGPASSWORD is set, it is used as that role's password
+  Sailfold__Database__BackupConnectionStringSecretId. If PGPASSWORD is set, it is used as that role's password
   instead. The password is never written to disk or logged.
 
-.PARAMETER Remote      rclone destination, e.g. "gdrive-crypt:guardianeye-backups". Default is that value.
-.PARAMETER AttachmentRoot  The attachment folder (GuardianEye:Attachments:Root). Its photos and videos folders are copied.
-                         Default D:\GuardianEye\attachments.
+.PARAMETER Remote      rclone destination, e.g. "gdrive-crypt:sailfold-backups". Default is that value.
+.PARAMETER AttachmentRoot  The attachment folder (Sailfold:Attachments:Root). Its photos and videos folders are copied.
+                         Default D:\Sailfold\attachments.
 .PARAMETER VideoReserveGB  Free space, in GB, that the video copy must leave on the target. Default 10.
 .PARAMETER SkipUpload  Make the local dump only (use before rclone is configured).
 .PARAMETER Register    Register a daily scheduled task (03:00, runs when the PC is next on if a run was missed) and exit.
@@ -26,10 +26,10 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Remote = 'gdrive-crypt:guardianeye-backups',
+    [string]$Remote = 'gdrive-crypt:sailfold-backups',
     [string]$LocalDir = 'C:\Dev\backups',
-    [string]$DocumentRoot = 'C:\Dev\guardianeye-documents',
-    [string]$AttachmentRoot = 'D:\GuardianEye\attachments',
+    [string]$DocumentRoot = 'C:\Dev\sailfold-documents',
+    [string]$AttachmentRoot = 'D:\Sailfold\attachments',
     [string]$LogDir = 'C:\Dev\logs',
     [string]$PgBin = (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')),
     [int]$KeepLocal = 14,
@@ -43,8 +43,8 @@ param(
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 
 $ErrorActionPreference = 'Stop'
-$taskName = 'GuardianEye backup'
-$logFile = Join-Path $LogDir 'guardianeye-backup.log'
+$taskName = 'Sailfold backup'
+$logFile = Join-Path $LogDir 'sailfold-backup.log'
 $onLinux = [bool](Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue)
 $exeSuffix = if ($onLinux) { '' } else { '.exe' }
 . (Join-Path $PSScriptRoot 'set-private-folder-acl.ps1')
@@ -76,7 +76,7 @@ if ($Register) {
     $trigger = New-ScheduledTaskTrigger -Daily -At 3:00AM
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
-        -Description 'Daily GuardianEye database dump and encrypted off-site copy' -Force | Out-Null
+        -Description 'Daily Sailfold database dump and encrypted off-site copy' -Force | Out-Null
     Write-SailfoldHost "Registered '$taskName' (daily 03:00, runs as the current user while signed in; a missed run starts when the PC is next on)."
     return
 }
@@ -101,19 +101,19 @@ try {
 
 try {
     if ($aclWarning) {
-        Write-Log "WARNING: could not tighten permissions on the backup folder or log: $aclWarning The backup continues with the permissions already in place. To fix it, run the installer or this script once from an elevated PowerShell as the Windows user that owns GuardianEye." -ErrorRecord $aclError
+        Write-Log "WARNING: could not tighten permissions on the backup folder or log: $aclWarning The backup continues with the permissions already in place. To fix it, run the installer or this script once from an elevated PowerShell as the Windows user that owns Sailfold." -ErrorRecord $aclError
     }
     # --== Database password (never logged) ==-- #
     $password = $env:PGPASSWORD
     if (-not $password) {
         . "$PSScriptRoot\guardianeye-database-secret.ps1"
-        $cs = Get-SailfoldDatabaseConnectionString @() 'GuardianEye__Database__BackupConnectionStringSecretId'
+        $cs = Get-SailfoldDatabaseConnectionString @() 'Sailfold__Database__BackupConnectionStringSecretId'
         $parts = @{}
         foreach ($kv in $cs -split ';') { if ($kv -match '^\s*([^=]+)=(.*)$') { $parts[$matches[1].Trim()] = $matches[2] } }
         $password = $parts['Password']; $dbUser = $parts['Username']; $dbName = $parts['Database']; $dbHost = $parts['Host']; $dbPort = $parts['Port']
     }
-    if (-not $dbUser) { $dbUser = 'guardianeye_backup' }
-    if (-not $dbName) { $dbName = 'guardianeye' }
+    if (-not $dbUser) { $dbUser = 'sailfold_backup' }
+    if (-not $dbName) { $dbName = 'sailfold' }
     if (-not $dbHost) { $dbHost = 'localhost' }
     if (-not $dbPort) { $dbPort = '5432' }
     $env:PGPASSWORD = $password
@@ -121,7 +121,7 @@ try {
     # --== Dump ==-- #
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     New-Item -ItemType Directory -Force $LocalDir | Out-Null
-    $dump = Join-Path $LocalDir "guardianeye-$stamp.dump"
+    $dump = Join-Path $LocalDir "sailfold-$stamp.dump"
     . "$PSScriptRoot\sailfold-backup-dump.ps1"
     Invoke-SailfoldDump (Join-Path $PgBin "pg_dump$exeSuffix") @('-h', $dbHost, '-p', $dbPort, '-U', $dbUser, '-d', $dbName, '-Fc', '-f', $dump)
     & (Join-Path $PgBin "pg_restore$exeSuffix") --list $dump | Out-Null
@@ -129,7 +129,7 @@ try {
     $size = [math]::Round((Get-Item $dump).Length / 1KB)
     Write-Log "Dump OK: $dump ($size KB)"
 
-    Get-ChildItem $LocalDir -Filter 'guardianeye-*.dump' | Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepLocal | Remove-Item -Force
+    Get-ChildItem $LocalDir -Filter 'sailfold-*.dump' | Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepLocal | Remove-Item -Force
 
     # --== Off-site ==-- #
     if ($SkipUpload) {
@@ -156,7 +156,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the attached photos from '$photos'." }
     } else {
         $reschedule = if ($IsLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
-        Write-Log "WARNING: no attached photos folder at '$photos', so no photos were copied. If photos have been attached, pass -AttachmentRoot with the folder set by GuardianEye:Attachments:Root (and $reschedule)."
+        Write-Log "WARNING: no attached photos folder at '$photos', so no photos were copied. If photos have been attached, pass -AttachmentRoot with the folder set by Sailfold:Attachments:Root (and $reschedule)."
     }
     & $rclone delete "$Remote/db" --min-age "${KeepRemoteDays}d" | Out-Null
     $remoteDumps = (& $rclone lsf "$Remote/db" | Measure-Object).Count

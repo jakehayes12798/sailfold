@@ -12,7 +12,7 @@ const quick = { timeout: 200, interval: 5 };
 
 function page(html: string) {
   const dom = new JSDOM(`<body>${html}</body>`, { url: base, runScripts: 'outside-only' });
-  (dom.window as unknown as Record<string, unknown>).__GUARDIANEYE_TEST__ = true;
+  (dom.window as unknown as Record<string, unknown>).__SAILFOLD_TEST__ = true;
   dom.window.eval(code);
   return { document: dom.window.document, sync: (dom.window as unknown as { ShepherdSync: any }).ShepherdSync };
 }

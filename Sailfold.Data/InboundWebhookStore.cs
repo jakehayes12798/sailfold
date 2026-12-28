@@ -122,7 +122,7 @@ public sealed class InboundWebhookStore(
 
     private const string Domain = "services";
 
-    private const string Reissue = "Copy it from the app's setup, or issue new ones on the GuardianEye webhook setup screen.";
+    private const string Reissue = "Copy it from the app's setup, or issue new ones on the Sailfold webhook setup screen.";
 
     /// <summary>Says whether an address has been issued, for a signed-in member.</summary>
     /// <param name="ct">Cancels the call.</param>

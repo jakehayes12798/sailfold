@@ -20,7 +20,7 @@ Secrets, sign-in and integrations. Settings live in .NET User Secrets on the hos
 
 | Secret | Where it lives | If lost |
 |---|---|---|
-| Database connection string | Secrets Manager `GuardianEye:Database:ConnectionString`; the secret's ID (not a secret) is in the user variable `GuardianEye__Database__ConnectionStringSecretId` | Reset the role in PostgreSQL and update the secret |
+| Database connection string | Secrets Manager `Sailfold:Database:ConnectionString`; the secret's ID (not a secret) is in the user variable `Sailfold__Database__ConnectionStringSecretId` | Reset the role in PostgreSQL and update the secret |
 | Gateway's own Secrets Manager token | Password manager and the protected settings file | Create a new token, reinstall, revoke the old one |
 | `postgres` password | Your password manager only | Reset through PostgreSQL |
 | rclone remotes | `%APPDATA%\rclone\rclone.conf` | Recreate with the saved crypt password and salt |
@@ -29,7 +29,7 @@ Secrets, sign-in and integrations. Settings live in .NET User Secrets on the hos
 
 Every Lens and the Gateway resolve the database the same way. An explicit connection string wins over the ID, which is how the installed service uses its own limited role.
 
-Name secrets as labels for people (`<Service>:<Environment>:<Field>`, or `<Service>:<Instance>:<Environment>:<Field>`); configuration refers to them by ID. When a script searches by name, it expects the setting key without `GuardianEye:` and the trailing `Id`.
+Name secrets as labels for people (`<Service>:<Environment>:<Field>`, or `<Service>:<Instance>:<Environment>:<Field>`); configuration refers to them by ID. When a script searches by name, it expects the setting key without `Sailfold:` and the trailing `Id`.
 
 ## Services menu checks
 
@@ -62,7 +62,7 @@ The Gateway project holds what the service reads or creates: the document key, P
    .\scripts\verify-gateway-secrets-access.ps1 -IncludeConnectionSecrets -CheckWrite -OutsideProjectId '<host project id>'
    ```
 
-`GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN` works instead of the parameter. `-UseHostBwsToken` copies the broad host token instead, warns every run and is not recommended.
+`SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN` works instead of the parameter. `-UseHostBwsToken` copies the broad host token instead, warns every run and is not recommended.
 
 To rotate the Gateway token, create a new one, reinstall, verify, then revoke the old one. If the Gateway may be compromised, revoke its token first, then regenerate every client secret it could read and have people reconnect banks and health records. If the host may be compromised, treat both projects as exposed.
 
@@ -99,7 +99,7 @@ Manage people on the host with `dotnet run --project Sailfold.Lens.Health -- --a
 
 ### Require OAuth scopes from connectors
 
-GuardianEye's own apps always need `guardianeye:read` to reach anything and `guardianeye:write` to write. AI connectors are held to the same only when `Gateway:EnforceConnectorScopes` is `true`. A scope never raises access above the allow-list.
+Sailfold's own apps always need `guardianeye:read` to reach anything and `guardianeye:write` to write. AI connectors are held to the same only when `Gateway:EnforceConnectorScopes` is `true`. A scope never raises access above the allow-list.
 
 Turning it on refuses every tool to a connector whose token lacks `guardianeye:read`, and leaves one that lacks `guardianeye:write` able only to read. Grant the permissions first.
 
@@ -152,9 +152,9 @@ If the connector is refused after sign-in, check these:
 Get the patient-facing SMART on FHIR R4 endpoint and register an OAuth client with the callback `https://host.example.ts.net/health-systems/callback`. A portal login alone does not grant API access. Choose a lowercase slug per tenant:
 
 ```powershell
-$system = 'GuardianEye:HealthSystems:Systems:example-clinic'
-dotnet user-secrets set 'GuardianEye:HealthSystems:RedirectUri' 'https://host.example.ts.net/health-systems/callback' --project Sailfold.Gateway
-dotnet user-secrets set 'GuardianEye:HealthSystems:TokenProjectId' '<project id>' --project Sailfold.Gateway
+$system = 'Sailfold:HealthSystems:Systems:example-clinic'
+dotnet user-secrets set 'Sailfold:HealthSystems:RedirectUri' 'https://host.example.ts.net/health-systems/callback' --project Sailfold.Gateway
+dotnet user-secrets set 'Sailfold:HealthSystems:TokenProjectId' '<project id>' --project Sailfold.Gateway
 dotnet user-secrets set "$($system):Name" 'Example Clinic' --project Sailfold.Gateway
 dotnet user-secrets set "$($system):FhirBase" 'https://fhir.example.invalid/r4' --project Sailfold.Gateway
 dotnet user-secrets set "$($system):ClientId" '<client id>' --project Sailfold.Gateway
@@ -169,20 +169,20 @@ Read-only Gmail access through Google's Gmail MCP server. Do not enroll in a pai
 1. In a Google Cloud project, enable the Gmail API and Gmail MCP API.
 2. Under **Google Auth platform**, add scope `https://www.googleapis.com/auth/gmail.readonly`. An unverified app shows a warning and is limited to 100 users; verification of restricted scopes can cost money. The privacy page is at `https://<host>/privacy`.
 3. Create a **Web application** OAuth client with redirect URI `https://<host>/google/callback` and select **Use this client for an AI-powered agent**.
-4. Store the client ID and secret in the Gateway project, and set `GuardianEye:Google:ClientIdSecretId`, `ClientSecretId`, `RedirectUri` and `TokenProjectId`.
+4. Store the client ID and secret in the Gateway project, and set `Sailfold:Google:ClientIdSecretId`, `ClientSecretId`, `RedirectUri` and `TokenProjectId`.
 5. Run `republish-all.ps1`, then ask your assistant to connect a mailbox under a short name, not the address.
 
 A personal mailbox is visible only to whoever connected it; a shared one to every adult. Disconnecting revokes the Google sign-in.
 
 ## Banks, investments and credit reports
 
-Plaid: set `GuardianEye:Plaid:ClientId` directly, `ClientSecretSecretId` to the secret's ID and `TokenProjectId` to the Gateway project. `Environment` is `Production` by default; `Sandbox` is for test data and needs its own client ID and secret, and banks linked there must be relinked in Production. `PublicUrl` defaults to `Gateway:PublicUrl`. Check your Plaid plan's cost first.
+Plaid: set `Sailfold:Plaid:ClientId` directly, `ClientSecretSecretId` to the secret's ID and `TokenProjectId` to the Gateway project. `Environment` is `Production` by default; `Sandbox` is for test data and needs its own client ID and secret, and banks linked there must be relinked in Production. `PublicUrl` defaults to `Gateway:PublicUrl`. Check your Plaid plan's cost first.
 
 Ask your assistant to link a bank: it returns a one-use link to the Gateway's page. Only the person or a guardian can link. Transactions arrive by signed webhook, with a background sync as a safety net; `sync_finance_item` pulls on demand and `list_plaid_connections` shows errors and `needs-reconnect`.
 
-Investments are off by default (`GuardianEye:Plaid:InvestmentsEnabled`). Confirm the plan includes them at no cost before enabling, because holdings can be billed per connection; disconnecting is what ends a connection's cost.
+Investments are off by default (`Sailfold:Plaid:InvestmentsEnabled`). Confirm the plan includes them at no cost before enabling, because holdings can be billed per connection; disconnecting is what ends a connection's cost.
 
-Credit reports need no provider account. Set `Gateway:PublicUrl`, then ask to import one: you get a link to upload a text-based bureau PDF (up to 25 MB and 100 pages), review the redacted text and confirm. The PDF is processed in memory and not stored. Get reports yourself from [AnnualCreditReport.com](https://www.annualcreditreport.com/); GuardianEye never asks for bureau credentials.
+Credit reports need no provider account. Set `Gateway:PublicUrl`, then ask to import one: you get a link to upload a text-based bureau PDF (up to 25 MB and 100 pages), review the redacted text and confirm. The PDF is processed in memory and not stored. Get reports yourself from [AnnualCreditReport.com](https://www.annualcreditreport.com/); Sailfold never asks for bureau credentials.
 
 ## Bills
 
@@ -190,20 +190,20 @@ Run `dotnet run --project Sailfold.Lens.Bills -- --migrate` once. `get_all_bills
 
 ## Weather
 
-Forecasts and alerts use the US National Weather Service: free, no key, US only. Add places by name and coordinates, which are rounded to about 100 metres. `GuardianEye:Weather:UserAgent` can replace the generic client name. It does not replace official emergency warnings.
+Forecasts and alerts use the US National Weather Service: free, no key, US only. Add places by name and coordinates, which are rounded to about 100 metres. `Sailfold:Weather:UserAgent` can replace the generic client name. It does not replace official emergency warnings.
 
 ## Local chat
 
 The web app's Ask page answers free-text questions with a model on the Gateway's own computer. It is read only and stores no conversation.
 
 1. Install [Ollama](https://ollama.com), keep it listening on this computer only, disable its hosted models (`OLLAMA_NO_CLOUD=1`), and download a model that supports tools (tested choice: `qwen3.5:4b`).
-2. Set `GuardianEye:LocalChat:Endpoint` to `http://127.0.0.1:11434` and `GuardianEye:LocalChat:Model`, then reinstall.
+2. Set `Sailfold:LocalChat:Endpoint` to `http://127.0.0.1:11434` and `Sailfold:LocalChat:Model`, then reinstall.
 
 Only loopback endpoints are accepted and hosted models are refused. Optional: `ContextLength` (12288 to 262144, default 16384), `TimeoutSeconds` (5 to 600, default 120), `Think` (default `true`). The model is offered at most 40 read tools the member may call, with the normal permission checks and audit. Some questions reach the service the data comes from, such as email search or weather.
 
 ## Hosted questions about a pet
 
-Off unless configured. It sends a selected pet's question and a limited projection of its care facts to a Chat Completions compatible provider. Check the provider's data terms, then set `GuardianEye:HostedPetAsk:Endpoint` (HTTPS, ending `/chat/completions`), `Model` and `ApiKeySecretId`, and test with a synthetic pet. The member reviews each disclosure in the mobile app before sending.
+Off unless configured. It sends a selected pet's question and a limited projection of its care facts to a Chat Completions compatible provider. Check the provider's data terms, then set `Sailfold:HostedPetAsk:Endpoint` (HTTPS, ending `/chat/completions`), `Model` and `ApiKeySecretId`, and test with a synthetic pet. The member reviews each disclosure in the mobile app before sending.
 
 ## Pet care share
 

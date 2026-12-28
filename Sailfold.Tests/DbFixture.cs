@@ -21,13 +21,13 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Sailfold.Tests;
 
 /// <summary>
-/// These tests run against a SCRATCH PostgreSQL database named by GUARDIANEYE_TEST_DB (a normal connection string).
+/// These tests run against a SCRATCH PostgreSQL database named by SAILFOLD_TEST_DB (a normal connection string).
 /// Never point it at the real database: tests create people and grants, and the audit tables are append-only.
 /// Without the variable, tests are skipped.
 /// </summary>
 public sealed class DbFactAttribute : FactAttribute
 {
-    public const string Variable = "GUARDIANEYE_TEST_DB";
+    public const string Variable = "SAILFOLD_TEST_DB";
 
     public DbFactAttribute(
         [CallerFilePath] string? sourceFilePath = null,
@@ -99,10 +99,10 @@ public sealed class DbFixture : IDisposable
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:Plaid:ClientIdSecretId"] = "test-id",
-                    ["GuardianEye:Plaid:ClientSecretSecretId"] = "test-secret",
-                    ["GuardianEye:Plaid:TokenProjectId"] = "test-project",
-                    ["GuardianEye:Plaid:PublicUrl"] = "https://gateway.test.example",
+                    ["Sailfold:Plaid:ClientIdSecretId"] = "test-id",
+                    ["Sailfold:Plaid:ClientSecretSecretId"] = "test-secret",
+                    ["Sailfold:Plaid:TokenProjectId"] = "test-project",
+                    ["Sailfold:Plaid:PublicUrl"] = "https://gateway.test.example",
                     ["Gateway:PublicUrl"] = "https://gateway.test.example",
                 }
             )
@@ -179,14 +179,14 @@ public sealed class DbFixture : IDisposable
     /// Refuses a connection string whose database is not clearly a scratch one. These tests create people, providers and grants and the audit
     /// tables are append-only, so running them against the real database leaves junk behind that cannot be cleaned up.
     /// </summary>
-    /// <param name="connectionString">The connection string named by <see cref="DbFactAttribute.Variable">GUARDIANEYE_TEST_DB</see>.</param>
+    /// <param name="connectionString">The connection string named by <see cref="DbFactAttribute.Variable">SAILFOLD_TEST_DB</see>.</param>
     /// <exception cref="InvalidOperationException">The database name does not contain "test".</exception>
     internal static void EnsureScratchDatabase(string connectionString)
     {
         var database = new Npgsql.NpgsqlConnectionStringBuilder(connectionString).Database;
         if (database is null || !database.Contains("test", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                $"{DbFactAttribute.Variable} points at the database '{database ?? "(none)"}', which is not clearly a scratch database: its name must contain 'test'. Running these tests there would leave synthetic people and providers in it. Next step: run scripts/create-test-database.ps1 -Run, or point {DbFactAttribute.Variable} at a database such as 'guardianeye_test'."
+                $"{DbFactAttribute.Variable} points at the database '{database ?? "(none)"}', which is not clearly a scratch database: its name must contain 'test'. Running these tests there would leave synthetic people and providers in it. Next step: run scripts/create-test-database.ps1 -Run, or point {DbFactAttribute.Variable} at a database such as 'sailfold_test'."
             );
     }
 

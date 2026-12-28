@@ -114,7 +114,7 @@ function createClient(config: Connection) {
             ...options,
             headers: {
               ...options.headers,
-              "GuardianEye-Platform": Platform.OS,
+              "Sailfold-Platform": Platform.OS,
             },
           }),
         expired,

@@ -3,3 +3,9 @@ Breaking API changes that were reviewed and approved (oasdiff --err-ignore).
 Each entry is one line holding the method, path and message oasdiff printed, preceded by lines giving the reason, the
 major-version strategy and the consumer migration plan (docs/standards/http-api-guidelines.md, "Change process").
 Remove an entry once a release holds the change, since the release is then the baseline.
+
+Reason: the Sailfold rename (Issue #194) renames the web session cookie and the CSRF header.
+Major-version strategy: none. The web app is served by the same gateway and is its only client.
+Migration plan: update the gateway and its web app together, then sign in again in the browser (docs/rename-to-sailfold.md).
+in components/securitySchemes the component security scheme `webCsrf` API key name changed from `GuardianEye-CSRF` to `Sailfold-CSRF`
+in components/securitySchemes the component security scheme `webSession` API key name changed from `__Host-ge-session` to `__Host-sailfold-session`

@@ -26,7 +26,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       if (!windows.length) return self.clients.openWindow(path);
-      windows[0].postMessage({ type: 'guardianeye:open', path });
+      windows[0].postMessage({ type: 'sailfold:open', path });
       return windows[0].focus();
     }),
   );

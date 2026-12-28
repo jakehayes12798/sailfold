@@ -185,7 +185,7 @@ public sealed class GoogleOAuth(HttpClient http)
                 "Google no longer accepts this sign-in (invalid_grant). Next step: connect the mailbox again with start_mailbox_connection."
             );
         throw new ToolException(
-            $"Google's sign-in service refused the request (HTTP {(int)reply.StatusCode}, {error ?? "no error code"}). Next step: the household administrator should check the OAuth client id, secret and redirect address in GuardianEye:Google."
+            $"Google's sign-in service refused the request (HTTP {(int)reply.StatusCode}, {error ?? "no error code"}). Next step: the household administrator should check the OAuth client id, secret and redirect address in Sailfold:Google."
         );
     }
 

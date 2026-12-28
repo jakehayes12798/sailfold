@@ -76,11 +76,11 @@ public sealed class GatewaySecretsAccessTests
         new()
         {
             [BwsAccessToken.SharedConfigKey] = GatewayToken,
-            ["GuardianEye:Plaid:TokenProjectId"] = GatewayProject,
-            ["GuardianEye:HealthSystems:TokenProjectId"] = GatewayProject,
-            ["GuardianEye:Documents:EncryptionKeySecretId"] = "doc-key",
-            ["GuardianEye:Plaid:ClientSecretSecretId"] = "plaid-secret",
-            ["GuardianEye:HealthSystems:Systems:example-clinic:ClientSecretId"] = "clinic-secret",
+            ["Sailfold:Plaid:TokenProjectId"] = GatewayProject,
+            ["Sailfold:HealthSystems:TokenProjectId"] = GatewayProject,
+            ["Sailfold:Documents:EncryptionKeySecretId"] = "doc-key",
+            ["Sailfold:Plaid:ClientSecretSecretId"] = "plaid-secret",
+            ["Sailfold:HealthSystems:Systems:example-clinic:ClientSecretId"] = "clinic-secret",
             [DatabaseConnection.SecretIdKey] = "database-secret",
         };
 
@@ -192,12 +192,12 @@ public sealed class GatewaySecretsAccessTests
     {
         var config = Config(s =>
         {
-            s["GuardianEye:Plaid:ClientIdSecretId"] = "plaid-client-id";
-            s["GuardianEye:HealthSystems:ClientIdSecretId"] = "default-client-id";
-            s["GuardianEye:HealthSystems:ClientSecretId"] = "default-client-secret";
-            s["GuardianEye:HealthSystems:Systems:example-clinic:ClientIdSecretId"] =
+            s["Sailfold:Plaid:ClientIdSecretId"] = "plaid-client-id";
+            s["Sailfold:HealthSystems:ClientIdSecretId"] = "default-client-id";
+            s["Sailfold:HealthSystems:ClientSecretId"] = "default-client-secret";
+            s["Sailfold:HealthSystems:Systems:example-clinic:ClientIdSecretId"] =
                 "clinic-client-id";
-            s["GuardianEye:HealthSystems:Systems:second-clinic:ClientSecretId"] = "second-secret";
+            s["Sailfold:HealthSystems:Systems:second-clinic:ClientSecretId"] = "second-secret";
         });
 
         var ids = GatewaySecretsAccessVerification
@@ -268,8 +268,8 @@ public sealed class GatewaySecretsAccessTests
     {
         var config = Config(s =>
         {
-            s["GuardianEye:Plaid:TokenProjectId"] = plaid;
-            s["GuardianEye:HealthSystems:TokenProjectId"] = health;
+            s["Sailfold:Plaid:TokenProjectId"] = plaid;
+            s["Sailfold:HealthSystems:TokenProjectId"] = health;
         });
 
         var checks = await RunAsync(config, NarrowGateway(), BroadHost());
@@ -317,7 +317,7 @@ public sealed class GatewaySecretsAccessTests
 
         var plaid = Check(checks, "Secret: Plaid client secret");
         Assert.False(plaid.Passed);
-        Assert.Contains("GuardianEye:Plaid:ClientSecretSecretId", plaid.Message);
+        Assert.Contains("Sailfold:Plaid:ClientSecretSecretId", plaid.Message);
         Assert.Contains("Move the secret into the gateway project", plaid.Message);
         Assert.Contains("synthetic: access denied.", plaid.Message);
     }
@@ -436,7 +436,7 @@ public sealed class GatewaySecretsAccessTests
         Assert.True(Check(checks, "Gateway project is writable").Passed);
         Assert.True(Check(checks, "Write outside the gateway project is blocked").Passed);
         var name = Assert.Single(gateway.Created);
-        Assert.StartsWith("guardianeye-verify-", name);
+        Assert.StartsWith("sailfold-verify-", name);
         Assert.Equal(["created-1"], gateway.Deleted);
     }
 
@@ -456,7 +456,7 @@ public sealed class GatewaySecretsAccessTests
 
         var write = Check(checks, "Gateway project is writable");
         Assert.False(write.Passed);
-        Assert.Contains("guardianeye-verify-", write.Message);
+        Assert.Contains("sailfold-verify-", write.Message);
         Assert.Contains("by hand", write.Message);
     }
 

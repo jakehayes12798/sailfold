@@ -204,7 +204,7 @@ public sealed class FileCheckTests : IDisposable
         var path = FileCheck.ReportPath(new ConfigurationBuilder().Build());
 
         Assert.Equal(
-            Path.GetDirectoryName(SerilogSetup.ResolveLogPath("C:/Dev/logs/guardianeye-gateway.log")),
+            Path.GetDirectoryName(SerilogSetup.ResolveLogPath("C:/Dev/logs/sailfold-gateway.log")),
             Path.GetDirectoryName(path)
         );
         Assert.Equal("file-check.json", Path.GetFileName(path));

@@ -18,7 +18,7 @@ dotnet user-secrets set "Gateway:Web:ClientSecretSecretId" "<secret id>" --proje
 .\scripts\republish-all.ps1
 ```
 
-Add members with [`add-household-member.ps1`](configuration.md#add-a-household-member). Signing out of GuardianEye does not sign out of Google, so do both on a shared computer.
+Add members with [`add-household-member.ps1`](configuration.md#add-a-household-member). Signing out of Sailfold does not sign out of Google, so do both on a shared computer.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -33,7 +33,7 @@ Add members with [`add-household-member.ps1`](configuration.md#add-a-household-m
 - Home shows your open reminders and account balances. Household shows whose Health and Finance records you can read, and pet care. One card per view can be pinned in that browser.
 - Ask offers curated questions that each call one read tool. With [local chat](configuration.md#local-chat) set up it also takes free text. Nothing you ask is saved.
 - Activity shows reminders, Health access history, approval history, active Health shares, [browser notifications](notifications.md#browser-notifications) and reminder checks. Stopping a share shows its exact effect and waits for Approve or Deny; an approval lasts 5 minutes and only the sign-in that prepared it can use it. AI connectors cannot see reminder checks.
-- A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `GuardianEye:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
+- A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `Sailfold:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
 - A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Both apps show and change a person's photo under Household; a person who only shared with you is shown without change controls. MCP can list, view and remove one.
 - `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
 
@@ -88,7 +88,7 @@ tailscale serve --bg --https=8443 5181
 | Brand landing page at `/` | Published without a web build; rerun the installer and read its build step |
 | "Web sign-in is not set up" | A setting is missing or the secret unreadable; the Gateway log says which |
 | "accepts only Google sign-in" | Turn off the other connections |
-| "not allowed to use this GuardianEye" | Not in `Gateway:Users`, or lacks `guardianeye:read` |
+| "not allowed to use this Sailfold" | Not in `Gateway:Users`, or lacks `guardianeye:read` |
 | Activity is empty of care activity | The sign-in is linked to no person; run `add-household-member.ps1` |
 | "Sign-in did not finish" | Check callback URL, client secret and API audience |
 | 404 on admin pages | You are on the public address; use port 8443 |

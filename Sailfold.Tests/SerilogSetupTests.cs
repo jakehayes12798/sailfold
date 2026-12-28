@@ -62,9 +62,9 @@ public class SerilogSetupTests
     /// <param name="isWindows">The operating system.</param>
     /// <param name="expectedFolder">The folder the file should land in, or null when the path must not change.</param>
     [Theory]
-    [InlineData("C:/Dev/logs/guardianeye-pets.log", false, "/synthetic/data")]
-    [InlineData("C:/Dev/logs/guardianeye-pets.log", true, null)]
-    [InlineData("/var/log/guardianeye/guardianeye-gateway.log", false, null)]
+    [InlineData("C:/Dev/logs/sailfold-pets.log", false, "/synthetic/data")]
+    [InlineData("C:/Dev/logs/sailfold-pets.log", true, null)]
+    [InlineData("/var/log/sailfold/sailfold-gateway.log", false, null)]
     public void Default_windows_log_folder_is_replaced_off_windows(
         string path,
         bool isWindows,
@@ -73,7 +73,7 @@ public class SerilogSetupTests
     {
         var expected = expectedFolder is null
             ? path
-            : Path.Combine(expectedFolder, "GuardianEye", "Logs", "guardianeye-pets.log");
+            : Path.Combine(expectedFolder, "Sailfold", "Logs", "sailfold-pets.log");
 
         Assert.Equal(expected, SerilogSetup.ResolveLogPath(path, isWindows, "/synthetic/data"));
     }

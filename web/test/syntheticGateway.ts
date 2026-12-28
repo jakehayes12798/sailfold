@@ -47,9 +47,9 @@ const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
   snooze_activity_event: () => ({}),
   list_webhook_events: () => ({ events: [{ id: id(601), title: long, type: 'synthetic', detail: long, url: 'https://apps.example/synthetic', receivedAt: '2026-12-01T10:00:00Z' }] }),
   get_health_access_log: () => [{ records: long, outcome: 'denied', tool: 'search_health_records', origin: 'web', at: '2026-12-01T10:00:00Z' }],
-  list_guardianeye_action_history: () => [{ proposalId: id(701), action: 'revoke_health_share', status: 'applied', preparedAt: '2026-12-01T10:00:00Z' }],
+  list_sailfold_action_history: () => [{ proposalId: id(701), action: 'revoke_health_share', status: 'applied', preparedAt: '2026-12-01T10:00:00Z' }],
   list_health_shares: () => ({ sharedByYouOrYourChildren: [{ shareId: id(801), records: long, with: 'Sam Synthetic' }], sharedWithYou: [] }),
-  prepare_guardianeye_action: () => ({
+  prepare_sailfold_action: () => ({
     proposalId: id(1),
     idempotencyKey: id(2),
     hash: 'a'.repeat(64),
@@ -57,8 +57,8 @@ const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
     effect: `Synthetic effect: ${long}`,
     expiresAt: new Date(Date.now() + 300_000).toISOString(),
   }),
-  confirm_guardianeye_action: () => ({}),
-  deny_guardianeye_action: () => ({ outcome: 'denied' }),
+  confirm_sailfold_action: () => ({}),
+  deny_sailfold_action: () => ({ outcome: 'denied' }),
   get_activity_notification_preferences: () => ({ careReminders: true, timeZone: 'America/New_York', dailyLimit: 3 }),
   set_activity_notification_preferences: () => ({}),
   list_call_recordings: () => ({

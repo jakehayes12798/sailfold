@@ -96,7 +96,7 @@ test('without a model there is no question box, and a refused setting says why',
 });
 
 test('a refused setting is explained', async () => {
-  gateway({ enabled: false, problem: 'GuardianEye:LocalChat:Endpoint must be on this computer.' }, answered);
+  gateway({ enabled: false, problem: 'Sailfold:LocalChat:Endpoint must be on this computer.' }, answered);
   await open('/dashboard/ask');
   await until(() => text().includes('must be on this computer'), 'the problem');
   assert.equal(button('Ask'), undefined);

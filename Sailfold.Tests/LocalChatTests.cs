@@ -256,7 +256,7 @@ public sealed class LocalChatTests
         var ex = Assert.Throws<InvalidOperationException>(() =>
             LocalChatOptions.Load(Configuration(("Endpoint", "http://localhost:11434"), ("Model", name)))
         );
-        Assert.Contains("GuardianEye:LocalChat:Model", ex.Message);
+        Assert.Contains("Sailfold:LocalChat:Model", ex.Message);
     }
 
     /// <summary>A long result is cut, and both the model and the member are told.</summary>
@@ -335,7 +335,7 @@ public sealed class LocalChatTests
     [Fact]
     public void The_installer_copies_the_chat_settings() =>
         Assert.Contains(
-            "$key -like 'GuardianEye:LocalChat:*'",
+            "$key -like 'Sailfold:LocalChat:*'",
             File.ReadAllText(Path.Combine(TestRepository.Root(), "scripts", "gateway-settings.ps1"))
         );
 
@@ -361,7 +361,7 @@ public sealed class LocalChatTests
         var ex = Assert.Throws<InvalidOperationException>(() =>
             LocalChatOptions.Load(Configuration(("Endpoint", endpoint), ("Model", "synthetic-model")))
         );
-        Assert.Contains("GuardianEye:LocalChat:Endpoint", ex.Message);
+        Assert.Contains("Sailfold:LocalChat:Endpoint", ex.Message);
         Assert.Contains("http://127.0.0.1:11434", ex.Message);
     }
 
@@ -393,7 +393,7 @@ public sealed class LocalChatTests
         var ex = Assert.Throws<InvalidOperationException>(() =>
             LocalChatOptions.Load(Configuration([.. settings.Select(s => (s.Key, (string?)s.Value))]))
         );
-        Assert.Contains("GuardianEye:LocalChat:" + key, ex.Message);
+        Assert.Contains("Sailfold:LocalChat:" + key, ex.Message);
     }
 
     /// <summary>The routes accept only a browser session with its CSRF token, and say why chat cannot answer.</summary>

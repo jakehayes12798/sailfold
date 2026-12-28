@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Sailfold.Gateway;
 
 /// <summary>
-/// A signed-in member in a GuardianEye app: a registered phone (<see cref="MobileSession">MobileSession</see>) or the web app
+/// A signed-in member in a Sailfold app: a registered phone (<see cref="MobileSession">MobileSession</see>) or the web app
 /// (<see cref="BrowserSession">BrowserSession</see>). Both get the care activity tools and must prepare and confirm the actions whose
 /// approval the server owns. An AI connector has neither.
 /// </summary>

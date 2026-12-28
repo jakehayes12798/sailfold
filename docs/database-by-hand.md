@@ -6,10 +6,10 @@ This role sees every member's records, including ones the apps would hide from y
 
 ## Connect
 
-The read-only role is `guardianeye_backup`, created by `setup-backup-role.ps1`. Its password is the `Password=` part of the Secrets Manager secret `GuardianEye:Database:BackupConnectionString` in the host project. Paste it only into the password prompt, and clear the clipboard afterwards.
+The read-only role is `sailfold_backup`, created by `setup-backup-role.ps1`. Its password is the `Password=` part of the Secrets Manager secret `Sailfold:Database:BackupConnectionString` in the host project. Paste it only into the password prompt, and clear the clipboard afterwards.
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\18\bin\psql.exe' -h localhost -U guardianeye_backup -d guardianeye
+& 'C:\Program Files\PostgreSQL\18\bin\psql.exe' -h localhost -U sailfold_backup -d sailfold
 ```
 
 Type `\x auto` and `\pset pager off` for readable output; `\q` quits. In pgAdmin, register a server with the same values and leave **Save password** off.
@@ -59,8 +59,8 @@ Every role that can read a table reads all of its rows. What differs is whether 
 
 | Role | A hand query returns | Can it write |
 |---|---|---|
-| `guardianeye_backup` (use this) | Every row | No |
-| `guardianeye`, `guardianeye_gateway` | Every row of the tables they are granted | Yes |
+| `sailfold_backup` (use this) | Every row | No |
+| `sailfold`, `sailfold_gateway` | Every row of the tables they are granted | Yes |
 | `postgres` | Every row | Yes, with no safety net |
 
 The apps' sharing rules live in the application, not the database, so no hand query applies them. Never edit records by hand; it skips validation, history and audit.
@@ -70,7 +70,7 @@ The apps' sharing rules live in the application, not the database, so no hand qu
 | You see | Do this |
 |---|---|
 | `password authentication failed` | Copy only the part after `Password=`; otherwise `setup-backup-role.ps1 -ResetPassword` and update the secret |
-| `role "guardianeye_backup" does not exist` | Run `setup-backup-role.ps1` |
+| `role "sailfold_backup" does not exist` | Run `setup-backup-role.ps1` |
 | `connection refused` | Check the PostgreSQL service is running |
 | `column ... does not exist` | Check the name with `\d schema.table`; columns are `snake_case` |
 

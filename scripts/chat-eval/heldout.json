@@ -716,7 +716,7 @@
   "question": "somethings acting weird, which version are we running",
   "needed": [
    [
-    "get_guardianeye_version"
+    "get_sailfold_version"
    ]
   ]
  },
@@ -771,7 +771,7 @@
   "needed": [
    [
     "get_mobile_authority",
-    "list_guardianeye_action_history"
+    "list_sailfold_action_history"
    ]
   ]
  },
@@ -780,7 +780,7 @@
   "question": "what stuff are you able to do if i give the ok",
   "needed": [
    [
-    "list_guardianeye_actions"
+    "list_sailfold_actions"
    ]
   ]
  },
@@ -789,7 +789,7 @@
   "question": "did that change i approved the other day actually go through",
   "needed": [
    [
-    "list_guardianeye_action_history"
+    "list_sailfold_action_history"
    ]
   ]
  },

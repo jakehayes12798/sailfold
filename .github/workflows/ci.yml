@@ -214,7 +214,7 @@ jobs:
             git cat-file -e "$base^{commit}" 2>/dev/null || base="$(git rev-parse HEAD^)"
             # A base from before the rename (issue #613) has the project under its old folder name.
             project=Sailfold.Gateway
-            git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null || project=GuardianEye.Gateway
+            git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null || project=Sailfold.Gateway
             if ! git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null; then
               echo "::notice::No released OpenAPI document yet, and $base cannot generate one. This change establishes the first baseline."
               exit 0
@@ -255,18 +255,18 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: guardianeye_admin
-          POSTGRES_PASSWORD: guardianeye
-          POSTGRES_DB: guardianeye_test
+          POSTGRES_USER: sailfold_admin
+          POSTGRES_PASSWORD: sailfold
+          POSTGRES_DB: sailfold_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U guardianeye_admin -d guardianeye_test"
+          --health-cmd "pg_isready -U sailfold_admin -d sailfold_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      GUARDIANEYE_TEST_DB: Host=localhost;Port=5432;Database=guardianeye_test;Username=guardianeye;Password=guardianeye
+      SAILFOLD_TEST_DB: Host=localhost;Port=5432;Database=sailfold_test;Username=sailfold;Password=sailfold
 
     steps:
       - name: Check out repository
@@ -287,15 +287,15 @@ jobs:
         run: |
           container_id="$(docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | head -n 1)"
           test -n "$container_id"
-          docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE guardianeye LOGIN PASSWORD 'guardianeye' CREATEDB NOSUPERUSER NOBYPASSRLS"
-          docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 \
-            -c "ALTER DATABASE guardianeye_test OWNER TO guardianeye"
+          docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE sailfold LOGIN PASSWORD 'sailfold' CREATEDB NOSUPERUSER NOBYPASSRLS"
+          docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DATABASE sailfold_test OWNER TO sailfold"
           # The database is thrown away after the job, so skip the disk flushes that only protect against a crash.
           for setting in fsync synchronous_commit full_page_writes; do
-            docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET $setting = off"
+            docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET $setting = off"
           done
-          docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_reload_conf()"
+          docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_reload_conf()"
 
       - name: Test
         run: |
@@ -322,7 +322,12 @@ jobs:
         shell: pwsh
         run: ./Sailfold.Tests/SecretHelpers.Tests.ps1
 
-      - name: Test backup dump failure messages
+      - name: Test the gateway installers refuse names from before the rename
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/RetiredGateway.Tests.ps1
+
+      - name: Test backup dump selection and failure messages
         if: matrix.shard == 1
         shell: pwsh
         run: ./Sailfold.Tests/BackupDump.Tests.ps1

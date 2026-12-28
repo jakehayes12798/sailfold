@@ -5,7 +5,7 @@ $dir = Join-Path ([IO.Path]::GetTempPath()) ('ge-watch-' + [guid]::NewGuid().ToS
 $drive = Join-Path $dir 'drive'
 $logs = Join-Path $dir 'logs'
 $statusPath = Join-Path $logs 'host-status.json'
-$backupLog = Join-Path $logs 'guardianeye-backup.log'
+$backupLog = Join-Path $logs 'sailfold-backup.log'
 $watchScenario = 'healthy'
 $registered = [Collections.Generic.List[object]]::new()
 
@@ -68,7 +68,7 @@ try {
     Assert-True ($status.problems[0] -notlike '*private detail*') 'the exception text is not repeated'
 
     & $watch -Register -LogDir $logs | Out-Null
-    Assert-True ($registered.Count -eq 1 -and $registered[0].Name -eq 'GuardianEye host watch') 'the task is registered once'
+    Assert-True ($registered.Count -eq 1 -and $registered[0].Name -eq 'Sailfold host watch') 'the task is registered once'
     Assert-True ($registered[0].Every.TotalMinutes -eq 5 -and $registered[0].Principal -eq 'S4U Limited') 'every five minutes, unelevated'
     Assert-True ($registered[0].Arguments -like '*watch-host.ps1*' -and $registered[0].Arguments -like "*-LogDir `"$logs`"*") 'the task runs this script with the log folder'
 

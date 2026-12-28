@@ -7,21 +7,21 @@
   --health-connect. The task runs as the current user, so it sees that user's User Secrets and the BWS_ACCESS_TOKEN
   user environment variable that Secrets Manager needs (docs/adr/0004-secrets-stay-on-the-host.md).
   The script exits 1 when any connection failed, so Task Scheduler's "Last Run Result" turns non-zero. Check it, or run
-  `dotnet GuardianEye.Lens.Health.dll --health-status`, to see which connection needs a new sign-in.
+  `dotnet Sailfold.Lens.Health.dll --health-status`, to see which connection needs a new sign-in.
 
 .PARAMETER Register    Register a daily scheduled task (06:00, runs when the PC is next on if a run was missed) and exit.
 .PARAMETER Unregister  Remove the scheduled task and exit.
 #>
 [CmdletBinding()]
 param(
-    [string]$LensDir = 'C:\Dev\guardianeye\health-lens',
+    [string]$LensDir = 'C:\Dev\sailfold\health-lens',
     [switch]$Register,
     [switch]$Unregister
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 $ErrorActionPreference = 'Stop'
-$taskName = 'GuardianEye Health Sync'
+$taskName = 'Sailfold Health Sync'
 
 if ($Unregister) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -42,5 +42,5 @@ if ($Register) {
     return
 }
 
-& dotnet (Join-Path $LensDir 'GuardianEye.Lens.Health.dll') --health-sync-all
+& dotnet (Join-Path $LensDir 'Sailfold.Lens.Health.dll') --health-sync-all
 exit $LASTEXITCODE

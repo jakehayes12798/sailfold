@@ -36,11 +36,11 @@ internal enum class HealthKind(val id: String, val version: String) {
   WORKOUT("workout", "mobile-workout-1");
 
   /** The preference file holding this kind's retry checkpoints. */
-  val checkpointStore: String get() = "guardianeye_health_$id"
+  val checkpointStore: String get() = "sailfold_health_$id"
 
   /** The preference file holding this kind's queued uploads. Steps keeps its original name. */
   val queueStore: String
-    get() = "guardianeye_health_upload_queue" + if (this == STEPS) "" else "_$id"
+    get() = "sailfold_health_upload_queue" + if (this == STEPS) "" else "_$id"
 
   companion object {
     /**
@@ -201,7 +201,7 @@ internal fun stepItem(date: LocalDate, from: ZonedDateTime, through: ZonedDateTi
   mapOf(
     "kind" to "steps",
     "sourceKey" to "steps:$date",
-    "dataOrigin" to "app.guardianeye.mobile",
+    "dataOrigin" to "app.sailfold.mobile",
     "start" to from.format(timestamp),
     "end" to through.format(timestamp),
     "total" to mapOf("value" to count, "unit" to "steps"),
@@ -230,7 +230,7 @@ internal inline fun heartRateItems(
   if (present.isEmpty()) null else linkedMapOf<String, Any>(
     "kind" to HealthKind.HEART_RATE.id,
     "sourceKey" to "heart_rate:$date",
-    "dataOrigin" to "app.guardianeye.mobile",
+    "dataOrigin" to "app.sailfold.mobile",
     "start" to from.format(timestamp),
     "end" to through.format(timestamp),
   ) + present

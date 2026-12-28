@@ -17,13 +17,13 @@ Recreate the rclone remotes with the same crypt settings, then pick a snapshot. 
 
 ```powershell
 rclone lsf 'gdrive-crypt:<backup-folder>/db'
-rclone copyto 'gdrive-crypt:<backup-folder>/db/<dump-name>.dump' 'C:\private-staging\guardianeye.dump'
+rclone copyto 'gdrive-crypt:<backup-folder>/db/<dump-name>.dump' 'C:\private-staging\sailfold.dump'
 rclone copy 'gdrive-crypt:<backup-folder>/documents' 'C:\private-staging\documents'
 rclone copy 'gdrive-crypt:<backup-folder>/attachments' 'C:\private-staging\attachments'
-pg_restore --list 'C:\private-staging\guardianeye.dump'
+pg_restore --list 'C:\private-staging\sailfold.dump'
 ```
 
-The document copy is cumulative, so it can hold files the database no longer references. Keep unreferenced files aside. Restore attachments to the folder set by `GuardianEye:Attachments:Root`.
+The document copy is cumulative, so it can hold files the database no longer references. Keep unreferenced files aside. Restore attachments to the folder set by `Sailfold:Attachments:Root`.
 
 ## Restore and verify locally
 
@@ -31,11 +31,11 @@ The document copy is cumulative, so it can hold files the database no longer ref
 2. Restore into an empty database owned by the app role:
 
    ```powershell
-   createdb -h localhost -U postgres -O guardianeye guardianeye_restore
-   pg_restore -h localhost -U postgres -d guardianeye_restore --role=guardianeye --no-owner --no-privileges --single-transaction 'C:\private-staging\guardianeye.dump'
+   createdb -h localhost -U postgres -O sailfold sailfold_restore
+   pg_restore -h localhost -U postgres -d sailfold_restore --role=sailfold --no-owner --no-privileges --single-transaction 'C:\private-staging\sailfold.dump'
    ```
 
-3. Point the database secret at the restored database and remove any direct connection override. Confirm `guardianeye` is not a superuser.
+3. Point the database secret at the restored database and remove any direct connection override. Confirm `sailfold` is not a superuser.
 4. Run `republish-all.ps1` with your folder options to apply migrations and grants. Leave Plaid and health system settings out and sync tasks off, so the copy cannot refresh live connections.
 5. Check local `/healthz`, compare table counts with the source or a scratch restore of the same dump, open a restored document, run an authorized read for each Lens, and confirm a disallowed account is refused. If the store is encrypted, run `--verify-document-store` with the original key ([encryption](document-encryption.md)).
 

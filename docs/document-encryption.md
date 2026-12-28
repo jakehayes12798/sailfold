@@ -6,8 +6,8 @@ The Gateway and the Pets and Health Lenses can encrypt retained source documents
 
 1. Stop the Gateway, local Lenses, sync jobs and backups, and take a recoverable backup.
 2. Generate 32 random bytes, store their base64 form in Secrets Manager, and keep a way to recover that key that does not depend on this host.
-3. Set `GuardianEye:Documents:EncryptionKeySecretId` to the secret's ID for `Sailfold.Gateway`, `Sailfold.Lens.Pets` and `Sailfold.Lens.Health`. For the service, the secret belongs in the [Gateway project](configuration.md#gateway-secrets-access).
-4. Encrypt existing files. This checks each database reference and replaces matching plaintext in place; it can be resumed with the same key. For an installed Gateway, set `GUARDIANEYE_GATEWAY_CONFIG` to its settings file first.
+3. Set `Sailfold:Documents:EncryptionKeySecretId` to the secret's ID for `Sailfold.Gateway`, `Sailfold.Lens.Pets` and `Sailfold.Lens.Health`. For the service, the secret belongs in the [Gateway project](configuration.md#gateway-secrets-access).
+4. Encrypt existing files. This checks each database reference and replaces matching plaintext in place; it can be resumed with the same key. For an installed Gateway, set `SAILFOLD_GATEWAY_CONFIG` to its settings file first.
 
    ```powershell
    dotnet run --project Sailfold.Gateway -- --encrypt-document-store

@@ -38,7 +38,7 @@ public static class SerilogSetup
     /// <returns>The path to log to.</returns>
     public static string ResolveLogPath(string path, bool isWindows, string localData) =>
         !isWindows && path.StartsWith(WindowsLogFolder, StringComparison.Ordinal)
-            ? Path.Combine(localData, "GuardianEye", "Logs", path[WindowsLogFolder.Length..])
+            ? Path.Combine(localData, "Sailfold", "Logs", path[WindowsLogFolder.Length..])
             : path;
 
     /// <summary>Where a log file asked for at <paramref name="path">path</paramref> is really written on this machine.</summary>

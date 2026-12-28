@@ -18,16 +18,16 @@ public sealed class ApiProblemTests
 
     /// <summary>An error with no body of its own, as authorization and routing give, gets the status's stable code.</summary>
     [Theory]
-    [InlineData(400, "validation_failed", "urn:guardianeye:problem:validation-error")]
-    [InlineData(401, "authentication_required", "urn:guardianeye:problem:authentication-required")]
-    [InlineData(403, "access_denied", "urn:guardianeye:problem:access-denied")]
-    [InlineData(404, "not_found", "urn:guardianeye:problem:not-found")]
-    [InlineData(409, "conflict", "urn:guardianeye:problem:conflict")]
-    [InlineData(413, "payload_too_large", "urn:guardianeye:problem:payload-too-large")]
-    [InlineData(415, "unsupported_media_type", "urn:guardianeye:problem:unsupported-media-type")]
-    [InlineData(418, "request_rejected", "urn:guardianeye:problem:request-rejected")]
-    [InlineData(502, "internal_error", "urn:guardianeye:problem:internal-error")]
-    [InlineData(503, "service_unavailable", "urn:guardianeye:problem:service-unavailable")]
+    [InlineData(400, "validation_failed", "urn:sailfold:problem:validation-error")]
+    [InlineData(401, "authentication_required", "urn:sailfold:problem:authentication-required")]
+    [InlineData(403, "access_denied", "urn:sailfold:problem:access-denied")]
+    [InlineData(404, "not_found", "urn:sailfold:problem:not-found")]
+    [InlineData(409, "conflict", "urn:sailfold:problem:conflict")]
+    [InlineData(413, "payload_too_large", "urn:sailfold:problem:payload-too-large")]
+    [InlineData(415, "unsupported_media_type", "urn:sailfold:problem:unsupported-media-type")]
+    [InlineData(418, "request_rejected", "urn:sailfold:problem:request-rejected")]
+    [InlineData(502, "internal_error", "urn:sailfold:problem:internal-error")]
+    [InlineData(503, "service_unavailable", "urn:sailfold:problem:service-unavailable")]
     public async Task A_bare_error_status_becomes_problem_details(int status, string code, string type)
     {
         await using var api = await Api.StartAsync();
@@ -60,7 +60,7 @@ public sealed class ApiProblemTests
         var missing = await api.Client.GetAsync($"/mobile/{Secret}");
         Assert.DoesNotContain(Secret, await missing.Content.ReadAsStringAsync());
         var body = await Problem(missing, 404, "not_found");
-        Assert.StartsWith("urn:guardianeye:request:", body.GetProperty("instance").GetString());
+        Assert.StartsWith("urn:sailfold:request:", body.GetProperty("instance").GetString());
 
         await Problem(await api.Client.DeleteAsync("/web/refused"), 405, "method_not_allowed");
     }

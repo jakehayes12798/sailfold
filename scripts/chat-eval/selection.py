@@ -24,9 +24,9 @@ def choose(questions, limit=None):
         source = pathlib.Path(folder) / "questions.json"
         target = pathlib.Path(folder) / "choices.json"
         source.write_text(json.dumps(questions), encoding="utf-8")
-        env = {**os.environ, "GUARDIANEYE_SELECT_QUESTIONS": str(source), "GUARDIANEYE_SELECT_OUT": str(target)}
+        env = {**os.environ, "SAILFOLD_SELECT_QUESTIONS": str(source), "SAILFOLD_SELECT_OUT": str(target)}
         if limit is not None:
-            env["GUARDIANEYE_SELECT_LIMIT"] = str(limit)
+            env["SAILFOLD_SELECT_LIMIT"] = str(limit)
         run = subprocess.run(
             ["dotnet", "test", str(ROOT / "Sailfold.Tests"), "--filter",
              "FullyQualifiedName~ChatToolSelectorTests.Exports_choices"],

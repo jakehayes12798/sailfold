@@ -17,10 +17,10 @@ internal sealed partial class FcmPushProvider(
     ILogger<FcmPushProvider> logger
 ) : IPushProvider
 {
-    internal const string HttpClientName = "guardianeye-fcm";
+    internal const string HttpClientName = "sailfold-fcm";
     internal const int MaxResponseBytes = 32 * 1024;
-    private const string SafeCause = "guardianeye-safe-cause";
-    private const string SettingsPath = "GuardianEye:MobilePush:Fcm";
+    private const string SafeCause = "sailfold-safe-cause";
+    private const string SettingsPath = "Sailfold:MobilePush:Fcm";
     private const string ResolvedSecret = "MobilePush:Fcm:ResolvedServiceAccount";
     private const string MessagingScope = "https://www.googleapis.com/auth/firebase.messaging";
     private const string GoogleTokenEndpoint = "https://oauth2.googleapis.com/token";

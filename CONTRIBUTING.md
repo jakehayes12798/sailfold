@@ -1,10 +1,10 @@
 # Contributing
 
-GuardianEye is a personal project made public. Issues and pull requests are welcome, but it is built for households that run it themselves and the maintainer decides what fits.
+Sailfold is a personal project made public. Issues and pull requests are welcome, but it is built for households that run it themselves and the maintainer decides what fits.
 
 ## License of contributions
 
-GuardianEye is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). By submitting a contribution you confirm that you have the right to submit it, you license it under the same terms, and you grant the maintainer a perpetual, worldwide, royalty-free right to use, modify, sublicense and relicense it, including commercially. If you cannot agree, do not submit it.
+Sailfold is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). By submitting a contribution you confirm that you have the right to submit it, you license it under the same terms, and you grant the maintainer a perpetual, worldwide, royalty-free right to use, modify, sublicense and relicense it, including commercially. If you cannot agree, do not submit it.
 
 ## Before you start
 
@@ -28,7 +28,7 @@ dotnet build Sailfold.slnx
 
 To run the Gateway without any outside account, see [Run it locally](docs/quickstart-local.md).
 
-Database tests run against a scratch database named by the `GUARDIANEYE_TEST_DB` connection string; without it they are skipped. `scripts\create-test-database.ps1 -Run` recreates one empty and runs the tests (`-Reuse` keeps its contents). Each test class runs in its own database cloned from a migrated template, so the role needs `CREATEDB` and not `SUPERUSER`. Use `IClassFixture<DbFixture>` for a new database test class, and do not give it rows another class wrote. The database name must contain `test`, because the tests create synthetic records that cannot be cleaned out of a real store.
+Database tests run against a scratch database named by the `SAILFOLD_TEST_DB` connection string; without it they are skipped. `scripts\create-test-database.ps1 -Run` recreates one empty and runs the tests (`-Reuse` keeps its contents). Each test class runs in its own database cloned from a migrated template, so the role needs `CREATEDB` and not `SUPERUSER`. Use `IClassFixture<DbFixture>` for a new database test class, and do not give it rows another class wrote. The database name must contain `test`, because the tests create synthetic records that cannot be cleaned out of a real store.
 
 The web app (`web/`) uses `npm ci`, `npm test` and `npm run build`. The [mobile app](mobile/README.md) and [shared package](packages/shared/README.md) use pnpm.
 
@@ -100,8 +100,8 @@ The reconciler changes only the Project Status field. It also returns a Done ite
 ### Automation setup
 
 1. Create the Status options in the order above. Disable or retarget built-in Project workflows that write Status or close Issues and could bypass verification.
-2. Save a classic personal access token with the `project` scope as the `GUARDIANEYE_PROJECT_TOKEN` Actions secret, from an account that can update the roadmap and check collaborator access.
+2. Save a classic personal access token with the `project` scope as the `SAILFOLD_PROJECT_TOKEN` Actions secret, from an account that can update the roadmap and check collaborator access.
 3. Check that the owner, repository and project number in `.github/scripts/reconcile_staged_testing.py` and `.github/workflows/staged-testing.yml` match this repository.
-4. Run the Reconcile staged testing workflow with Apply transitions unchecked, review the log, then set the Actions variable `GUARDIANEYE_STAGED_TESTING_ENABLED` to `true`.
+4. Run the Reconcile staged testing workflow with Apply transitions unchecked, review the log, then set the Actions variable `SAILFOLD_STAGED_TESTING_ENABLED` to `true`.
 
 For a local dry run, install `.github/scripts/requirements-staged-testing.txt` and run `python .github/scripts/reconcile_staged_testing.py --issue NUMBER`.

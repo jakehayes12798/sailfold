@@ -7,7 +7,7 @@ function Get-SailfoldLastOffsiteBackup {
     .SYNOPSIS
       Returns when the last off-site backup succeeded, as local time, or nothing when the log records none.
     .PARAMETER Path
-      The log written by backup-guardianeye.ps1. It must exist.
+      The log written by backup-sailfold.ps1. It must exist.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)

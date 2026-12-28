@@ -146,7 +146,7 @@ public partial class HealthTools(
     /// <summary>Adds a self-reported FHIR R4 health fact for the caller or their child.</summary>
     [McpServerTool(Name = "add_self_reported_health_fact")]
     [Description(
-        "Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. For an order use ServiceRequest with code.text (the test or panel), and only what the requisition states: orderDetail (tests in a panel), status, authoredOn, occurrencePeriod, requester.display, performer[].display (laboratory), locationReference[].display (collection site), patientInstruction (fasting and preparation), note (specimen), identifier or requisition with a system, and for expiry an extension whose url is https://guardianeye.local/fhir/StructureDefinition/order-expires with valueDate. Provide the fact as JSON and person as 'me' or the child's name. The server supplies reporter, subject and assertion time. Explain the proposed entry and ask the person to confirm before calling. A disagreement with another source is retained as a conflict."
+        "Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. For an order use ServiceRequest with code.text (the test or panel), and only what the requisition states: orderDetail (tests in a panel), status, authoredOn, occurrencePeriod, requester.display, performer[].display (laboratory), locationReference[].display (collection site), patientInstruction (fasting and preparation), note (specimen), identifier or requisition with a system, and for expiry an extension whose url is https://sailfold.local/fhir/StructureDefinition/order-expires with valueDate. Provide the fact as JSON and person as 'me' or the child's name. The server supplies reporter, subject and assertion time. Explain the proposed entry and ask the person to confirm before calling. A disagreement with another source is retained as a conflict."
     )]
     public Task<string> AddSelfReportedHealthFact(string resourceJson, string? person = null) =>
         ToolErrors.RunAsync("add_self_reported_health_fact", () =>
@@ -1412,7 +1412,7 @@ public partial class HealthTools(
         });
 
     private const string HealthSystemsNotSetUp =
-        "Connecting a health record from chat is not set up. Next step: the household administrator must, in GuardianEye:HealthSystems, configure TokenProjectId, an HTTPS RedirectUri and at least one definition under Systems, and set ClientId or ClientIdSecretId on the definition or as a shared default. See 'Opt in to a health system' in docs/operations.md.";
+        "Connecting a health record from chat is not set up. Next step: the household administrator must, in Sailfold:HealthSystems, configure TokenProjectId, an HTTPS RedirectUri and at least one definition under Systems, and set ClientId or ClientIdSecretId on the definition or as a shared default. See 'Opt in to a health system' in docs/operations.md.";
 
     /// <summary>Lists configured health systems and the slugs accepted by the connection tool.</summary>
     [

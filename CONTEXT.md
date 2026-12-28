@@ -1,10 +1,10 @@
-# GuardianEye terms
+# Sailfold terms
 
-GuardianEye is a household record keeper that a household runs for itself. This file is the glossary. Decisions are in [docs/adr](docs/adr/README.md).
+Sailfold is a household record keeper that a household runs for itself. This file is the glossary. Decisions are in [docs/adr](docs/adr/README.md).
 
 ## System
 
-GuardianEye:
+Sailfold:
 The product as a whole: the Lenses behind one Gateway, the web app, the mobile app and the MCP tools.
 Avoid: hub
 
@@ -15,7 +15,7 @@ Gateway:
 The one authenticated entry point. It signs callers in, hosts the Lenses in its own process and serves the web app, the mobile API and MCP.
 
 Lens:
-The part of GuardianEye for one life domain, such as Health, Pets or Finance. A Lens owns its data and its access rules.
+The part of Sailfold for one life domain, such as Health, Pets or Finance. A Lens owns its data and its access rules.
 
 Source:
 An adapter inside a Lens for one provider or account. Each Lens defines its own; there is no shared source interface.

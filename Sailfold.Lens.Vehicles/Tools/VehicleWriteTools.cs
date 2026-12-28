@@ -165,7 +165,7 @@ public sealed class VehicleWriteTools(
                 var checkedVin = VehicleInput.Vin(vin);
                 if (!files.EncryptionEnabled)
                     throw new ToolException(
-                        "The VIN was not saved because document encryption is not configured, and VINs are only stored encrypted. Set GuardianEye:Documents:EncryptionKeySecretId on the household PC, restart the gateway and retry."
+                        "The VIN was not saved because document encryption is not configured, and VINs are only stored encrypted. Set Sailfold:Documents:EncryptionKeySecretId on the household PC, restart the gateway and retry."
                     );
                 row.ProtectedVin = files.SealField(checkedVin, row.Id);
             }

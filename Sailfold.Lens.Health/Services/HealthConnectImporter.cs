@@ -29,7 +29,7 @@ public sealed class HealthConnectImporter(
 )
 {
     /// <summary>The advisory lock that serializes tracker writes and their deletion.</summary>
-    internal const string TrackerLockKey = "guardian-eye:tracker";
+    internal const string TrackerLockKey = "sailfold:tracker";
 
     /// <summary>The audit tool and rate-limit policy name.</summary>
     public const string ImportName = "health-connect-import";
