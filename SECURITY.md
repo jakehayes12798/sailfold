@@ -34,7 +34,7 @@ Out of scope:
 | Documents | Encrypted by the application with AES-256-GCM once a [document key is configured](docs/document-encryption.md). Call recordings are refused without it. |
 | Imports | Files come from a staging folder or an authenticated upload, names are checked against path tricks, and each import records its source. |
 | Logs | Tool calls are audited by caller and outcome, without the request or result. Sign-in secrets are filtered out. |
-| Backups | Sent off the host through an encrypted remote that the operator configures. |
+| Backups | Sent off the host only through an rclone `crypt` remote that the operator configures; other remote types are refused. |
 | Supply chain | GitHub Actions and service images are pinned by commit SHA or digest. NuGet, npm, pnpm and CI Python packages are locked with content hashes. The release build runs with a read-only token. Dependency updates are automated. |
 
 Known limits: these protections have been reviewed statically, not by an independent assessment or penetration test. A hosted AI assistant receives whatever the tools it calls return.
