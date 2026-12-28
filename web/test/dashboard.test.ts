@@ -1,30 +1,12 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import { createElement, type FunctionComponent } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer, type ViteDevServer } from 'vite';
+import { test } from 'node:test';
 import { message } from '@sailfold/shared/client';
 import { dashboard } from '@sailfold/shared/dashboard';
 import { views } from '@sailfold/shared/lensViews';
 import { dayName, mostUrgent, recordPath, scope } from '../src/dashboard/model.ts';
 import { loadPin, storePin } from '../src/dashboard/pins.ts';
 import type { Answer } from '../src/dashboard/Cards.tsx';
-
-let vite: ViteDevServer;
-before(async () => {
-  vite = await createServer({
-    root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
-});
-after(() => vite.close());
-
-async function render(file: string, name: string, props: object): Promise<string> {
-  const module = (await vite.ssrLoadModule(`/src/${file}`)) as Record<string, FunctionComponent<any>>;
-  return renderToStaticMarkup(createElement(module[name], props));
-}
+import { load, render } from './ssr.ts';
 
 const view = (tool: string) => [...dashboard({ has: () => true }, true), ...views].find((item) => item.tool === tool)!;
 const reminders = view('get_health_reminders');
@@ -168,7 +150,7 @@ test('a refused card says there is no access and shows nothing from before', asy
 });
 
 test('an in-app link navigates without reloading, but a modified click is left to the browser', async () => {
-  const { followLink } = (await vite.ssrLoadModule('/src/components.tsx')) as typeof import('../src/components.tsx');
+  const { followLink } = await load<typeof import('../src/components.tsx')>('components.tsx');
   const visited: string[] = [];
   let prevented = 0;
   const click = (extra: object) =>

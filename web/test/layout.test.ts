@@ -31,8 +31,8 @@ const says = (text: string) => `document.body.textContent.includes(${JSON.string
 const screens: Screen[] = [
   { name: 'Home', path: '/dashboard', ready: says('Synthetic booster') },
   { name: 'Lenses', path: '/dashboard/lenses', ready: says('Each Lens shows') },
-  { name: 'Health Lens', path: '/dashboard/lenses/health', ready: says('Synthetic record 2') },
-  { name: 'Finance Lens', path: '/dashboard/lenses/finance', ready: says('Synthetic Bank') },
+  { name: 'Health Lens', path: '/dashboard/lenses/health', ready: `${says('Synthetic record 2')} && ${says('Synthetic Portal Clinic')}` },
+  { name: 'Finance Lens', path: '/dashboard/lenses/finance', ready: `${says('Synthetic Bank')} && ${says('Synthetic Credit Union')}` },
   { name: 'Pet page', path: `/dashboard/lenses/pets/${petId}`, ready: says('Synthetic vaccine') },
   {
     name: 'Ask with an answer',
@@ -44,7 +44,7 @@ const screens: Screen[] = [
   {
     name: 'Activity reviewing an approval',
     path: '/dashboard/activity',
-    ready: says('Synthetic effect') + ' || ' + says('Stop sharing'),
+    ready: `${says('Stop sharing')} && ${says('Reminder checks are active')}`,
     then: clickText('Stop sharing'),
     after: says('Synthetic effect'),
   },
@@ -56,7 +56,7 @@ const screens: Screen[] = [
     then: `document.querySelector('.recording button').click()`,
     after: `Boolean(document.querySelector('audio'))`,
   },
-  { name: 'Services', path: '/dashboard/services', ready: says('Add a service') },
+  { name: 'Services', path: '/dashboard/services', ready: `${says('Add a service')} && ${says('X-Webhook-Secret')}` },
   {
     name: 'Services menu',
     path: '/dashboard/lenses',

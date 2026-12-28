@@ -226,6 +226,11 @@ main:focus {
   min-width: 12rem;
 }
 
+/* An address or secret has no spaces to wrap at. */
+.row-text code {
+  overflow-wrap: anywhere;
+}
+
 .tile {
   display: grid;
   place-items: center;

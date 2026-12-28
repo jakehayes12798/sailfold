@@ -1,43 +1,12 @@
 // Drives the whole app in a DOM against a synthetic Gateway, the way a member would.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { called, gatewayFor } from './fakeGateway.ts';
 import { button, click, open, react, text, tick, unmount, until, window } from './dom.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 type Handler = (args: Record<string, unknown>) => unknown;
-type Fake = {
-  calls: Array<{ tool: string; args: Record<string, unknown> }>;
-  handlers: Record<string, Handler>;
-  signedIn: boolean;
-};
-
-/** Answers the session and MCP requests. A handler that throws a `TypeError` is a dropped connection. */
-function gatewayFor(tools: Record<string, Handler>): Fake {
-  const fake: Fake = { calls: [], handlers: tools, signedIn: true };
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-  globalThis.fetch = (async (url: string, options?: RequestInit) => {
-    if (url === '/api/v1/web/session')
-      return json(
-        fake.signedIn
-          ? { configured: true, signedIn: true, access: 'write', name: 'Alex', csrfToken: 'synthetic-token' }
-          : { configured: true, signedIn: false },
-      );
-    if (!fake.signedIn) return json({}, 401);
-    const request = JSON.parse(options!.body as string);
-    const reply = (result: unknown) => json({ jsonrpc: '2.0', id: request.id, result });
-    if (request.method === 'initialize') return reply({ protocolVersion: '2025-11-25' });
-    if (request.method === 'notifications/initialized') return json({}, 202);
-    if (request.method === 'tools/list') return reply({ tools: Object.keys(fake.handlers).map((name) => ({ name })) });
-    const { name, arguments: args } = request.params;
-    fake.calls.push({ tool: name, args });
-    return reply({ content: [{ type: 'text', text: JSON.stringify(await fake.handlers[name](args)) }] });
-  }) as typeof fetch;
-  return fake;
-}
-
-const called = (fake: Fake, tool: string) => fake.calls.filter((call) => call.tool === tool);
 
 const health = {
   search_health_records: () => ({ records: [{ display: 'Synthetic record', date: '2026-01-02' }] }),

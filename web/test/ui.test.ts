@@ -1,30 +1,9 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import { createElement, type FunctionComponent } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer, type ViteDevServer } from 'vite';
+import { test } from 'node:test';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { sectionAt, sections } from '../src/routes.ts';
 import { followSystemTheme } from '../src/theme.ts';
-
-// Node does not run JSX, so Vite (already a dependency) loads the components.
-let vite: ViteDevServer;
-before(async () => {
-  vite = await createServer({
-    root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
-});
-after(() => vite.close());
-
-const load = <T>(file: string) => vite.ssrLoadModule(`/src/${file}`) as Promise<T>;
-
-async function render<P>(file: string, name: string, props: P): Promise<string> {
-  const module = await load<Record<string, FunctionComponent<any>>>(file);
-  return renderToStaticMarkup(createElement(module[name], props as object));
-}
+import { load, render } from './ssr.ts';
 
 test('menu paths map to their section, and only under /dashboard', () => {
   assert.equal(sectionAt('/')?.id, 'home');
