@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using Sailfold.Core.Import;
@@ -195,14 +196,49 @@ public sealed class InboundWebhookTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task Deliveries_are_rate_limited()
     {
+        var statuses = await StatusesAsync(121, _ => "one-sender", HttpMethod.Post, InboundWebhookStore.Path + "unknown");
+
+        Assert.Equal(HttpStatusCode.NotFound, statuses[119]);
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[120]);
+    }
+
+    /// <summary>Senders who each stay under their own limit still meet the route's limit of 600 a minute.</summary>
+    [DbFact]
+    public async Task Deliveries_from_many_senders_meet_the_backstop()
+    {
+        var statuses = await StatusesAsync(601, i => $"sender-{i}", HttpMethod.Post, InboundWebhookStore.Path + "unknown");
+
+        Assert.All(statuses.Take(600), status => Assert.Equal(HttpStatusCode.NotFound, status));
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[600]);
+    }
+
+    /// <summary>The setup routes allow 30 requests a minute to one caller and 120 to all of them.</summary>
+    [DbTheory]
+    [InlineData("GET", false, 30)]
+    [InlineData("POST", false, 30)]
+    [InlineData("GET", true, 120)]
+    public async Task Setup_routes_are_rate_limited(string method, bool manyCallers, int allowed)
+    {
+        var statuses = await StatusesAsync(
+            allowed + 1, i => manyCallers ? $"caller-{i}" : "one-caller", new HttpMethod(method), "/api/v1/webhooks/inbound");
+
+        // Nobody is signed in here, so a request inside the limit is refused by the route itself.
+        Assert.All(statuses.Take(allowed), status => Assert.Equal(HttpStatusCode.Forbidden, status));
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[allowed]);
+    }
+
+    // The mapped routes behind the Gateway's limits, with the caller each request is counted against chosen by the test.
+    private async Task<List<HttpStatusCode>> StatusesAsync(int count, Func<int, string> caller, HttpMethod method, string path)
+    {
+        var sent = 0;
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddAuthorization(o => o.AddPolicy(GatewayPolicy.KnownUser, p => p.RequireAuthenticatedUser()));
+        builder.Services.AddAuthorization(o => o.AddPolicy(GatewayPolicy.KnownUser, p => p.RequireAssertion(_ => true)));
         builder.Services.AddAuthentication();
         builder.Services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.AddGatewayLimits(_ => "one-sender");
+            o.AddGatewayLimits(_ => caller(sent));
         });
         builder.Services.AddSingleton(Store());
         await using var app = builder.Build();
@@ -213,15 +249,18 @@ public sealed class InboundWebhookTests(DbFixture fx) : IClassFixture<DbFixture>
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
         var statuses = new List<HttpStatusCode>();
-        for (var i = 0; i <= 120; i++)
+        for (; sent < count; sent++)
         {
-            using var response = await client.PostAsync(InboundWebhookStore.Path + "unknown", new ByteArrayContent(Event()));
+            using var request = new HttpRequestMessage(method, path);
+            if (method == HttpMethod.Post)
+                request.Content = path.StartsWith(InboundWebhookStore.Path, StringComparison.Ordinal)
+                    ? new ByteArrayContent(Event())
+                    : JsonContent.Create(new { replace = false });
+            using var response = await client.SendAsync(request);
             statuses.Add(response.StatusCode);
         }
         await app.StopAsync();
-
-        Assert.Equal(HttpStatusCode.NotFound, statuses[119]);
-        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[120]);
+        return statuses;
     }
 
     /// <summary>A field over its length limit is refused by name.</summary>
@@ -230,6 +269,8 @@ public sealed class InboundWebhookTests(DbFixture fx) : IClassFixture<DbFixture>
     [InlineData("title", 201)]
     [InlineData("detail", 1001)]
     [InlineData("url", 501)]
+    [InlineData("type", 41)]
+    [InlineData("occurredAt", 41)]
     public async Task Over_long_fields_are_refused(string field, int length)
     {
         var (_, credentials) = await SetUpAsync();
@@ -277,6 +318,73 @@ public sealed class InboundWebhookTests(DbFixture fx) : IClassFixture<DbFixture>
 
         Assert.Equal(DeliveryStatus.Duplicate, replayed.Status);
         Assert.Equal(DeliveryStatus.Duplicate, resent.Status);
+        Assert.Equal(1, await CountAsync());
+    }
+
+    /// <summary>A listing returns at most 100 events, and asking for more is refused with the range.</summary>
+    [DbFact]
+    public async Task A_listing_stops_at_the_upper_limit()
+    {
+        var (login, _) = await SetUpAsync();
+        await using (var core = fx.Core())
+        {
+            core.InboundEvents.AddRange(Enumerable.Range(0, InboundWebhookStore.MaxListed + 1).Select(i => new InboundEvent
+            {
+                DeliveryId = $"listed-{i}",
+                Type = "media.added",
+                Title = "Added: Sample Film",
+                OccurredAt = _clock.GetUtcNow(),
+                ReceivedAt = _clock.GetUtcNow(),
+            }));
+            await core.SaveChangesAsync();
+        }
+        using var scope = DbFixture.As(login);
+
+        Assert.Equal(InboundWebhookStore.MaxListed, (await Store().ListAsync(InboundWebhookStore.MaxListed)).Count);
+        var refused = await Assert.ThrowsAsync<ToolException>(() => Store().ListAsync(InboundWebhookStore.MaxListed + 1));
+        Assert.Contains("between 1 and 100; 101 was given", refused.Message);
+    }
+
+    /// <summary>When two members issue the first values at once, one is told so and the other's values keep working.</summary>
+    [DbFact]
+    public async Task An_address_issued_at_the_same_time_is_refused()
+    {
+        var (login, _) = await SetUpAsync();
+        await using (var core = fx.Core())
+            await core.InboundWebhooks.ExecuteDeleteAsync();
+        using var scope = DbFixture.As(login);
+        InboundWebhookCredentials? winner = null;
+        var racing = new InboundWebhookStore(
+            fx.CoreAfter(async () => winner = await Store().IssueAsync(false)), new DocumentFiles(DocumentKey), _clock);
+
+        var refused = await Assert.ThrowsAsync<ToolException>(() => racing.IssueAsync(false));
+
+        Assert.Contains("issued a webhook address at the same time", refused.Message);
+        Assert.Contains("Reload the setup screen", refused.Message);
+        Assert.Equal(
+            DeliveryStatus.Accepted,
+            (await Store().DeliverAsync(winner!.Token, new(winner.SecretHeader, null, null), Event())).Status);
+        await using var after = fx.Core();
+        Assert.Equal(1, await after.InboundWebhooks.CountAsync());
+    }
+
+    /// <summary>When the same delivery arrives twice at once, the second to save is a duplicate and adds nothing.</summary>
+    [DbFact]
+    public async Task A_delivery_saved_at_the_same_time_is_a_duplicate()
+    {
+        var (_, credentials) = await SetUpAsync();
+        var proof = new DeliveryProof(credentials.SecretHeader, null, null);
+        DeliveryResult? first = null;
+        var racing = new InboundWebhookStore(
+            fx.CoreAfter(async () => first = await Store().DeliverAsync(credentials.Token, proof, Event())),
+            new DocumentFiles(DocumentKey),
+            _clock);
+
+        var second = await racing.DeliverAsync(credentials.Token, proof, Event());
+
+        Assert.Equal(DeliveryStatus.Accepted, first!.Status);
+        Assert.Equal(DeliveryStatus.Duplicate, second.Status);
+        Assert.Contains("already received", second.Message);
         Assert.Equal(1, await CountAsync());
     }
 

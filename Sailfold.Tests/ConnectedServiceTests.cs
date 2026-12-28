@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sailfold.Core.Text;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Gateway;
@@ -148,6 +149,53 @@ public sealed class ConnectedServiceTests(DbFixture fx) : IClassFixture<DbFixtur
         })
             Assert.Contains(cause, (await Assert.ThrowsAsync<ToolException>(() => Store.ReorderAsync(ids))).Message);
         Assert.Equal(["Gamma", "Alpha", "Beta"], await Names());
+    }
+
+    /// <summary>A full list refuses another service by saying so, and still answers for one already listed.</summary>
+    [DbFact]
+    public async Task A_full_list_refuses_another_service()
+    {
+        var person = await EmptyListAsync();
+        using var scope = DbFixture.As(person.Login);
+        await using (var core = fx.Core())
+        {
+            core.ConnectedServices.AddRange(
+                Enumerable.Range(1, ConnectedServiceStore.MaxServices - 1).Select(i => new ConnectedService
+                {
+                    Name = $"Service {i}",
+                    NameKey = NameKey.Normalize($"Service {i}"),
+                    IconKey = ConnectedServiceStore.DefaultIcon,
+                    SortOrder = i,
+                }));
+            await core.SaveChangesAsync();
+        }
+        Assert.False((await Store.AddAsync("Last one that fits")).AlreadyListed);
+
+        var refused = await Assert.ThrowsAsync<ToolException>(() => Store.AddAsync("One too many"));
+
+        Assert.Contains($"{ConnectedServiceStore.MaxServices} connected services, the most it can keep", refused.Message);
+        Assert.Contains("update_connected_service", refused.Message);
+        Assert.True((await Store.AddAsync("Service 1")).AlreadyListed);
+        Assert.Equal(ConnectedServiceStore.MaxServices, (await Store.ListAsync()).Count);
+    }
+
+    /// <summary>When another save takes the name between the check and the write, the loser is told and adds nothing.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_name_saved_at_the_same_time_is_refused(bool renaming)
+    {
+        var person = await EmptyListAsync();
+        using var scope = DbFixture.As(person.Login);
+        var existing = renaming ? (await Store.AddAsync("Photos")).Service.Id.ToString() : null;
+        var racing = new ConnectedServiceStore(fx.CoreAfter(() => Store.AddAsync("Recipes")));
+
+        var refused = await Assert.ThrowsAsync<ToolException>(
+            () => renaming ? racing.UpdateAsync(existing, name: "Recipes") : racing.AddAsync("Recipes"));
+
+        Assert.Contains("saved a connected service named 'Recipes' at the same time", refused.Message);
+        Assert.Contains("list_connected_services", refused.Message);
+        Assert.Equal(renaming ? ["Photos", "Recipes"] : new[] { "Recipes" }, (await Store.ListAsync()).Select(s => s.Name));
     }
 
     /// <summary>The tools answer with the shape the apps read, and pass a refusal's words to the caller.</summary>

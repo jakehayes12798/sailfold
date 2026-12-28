@@ -442,7 +442,8 @@ public sealed class WebAppTests
             bool signIn = true,
             Action<GatewayOptions>? configure = null,
             Action<IServiceCollection>? services = null,
-            Action<WebApplication>? map = null
+            Action<WebApplication>? map = null,
+            string? pushKey = "synthetic-public-key"
         )
         {
             var host = new Host();
@@ -497,7 +498,7 @@ public sealed class WebAppTests
             app.UseGatewaySecurity(options);
             app.MapWebApp(options);
             app.MapWebSignIn(options);
-            app.MapWebPush("synthetic-public-key");
+            app.MapWebPush(pushKey);
             app.MapAdminExplorer(options);
             app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
             app.MapPost("/mcp", (HttpContext c) =>

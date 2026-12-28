@@ -414,6 +414,81 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
     }
 
     /// <summary>
+    /// Every admin endpoint, at both addresses, writes the administrator's own access log entry for the read, whether or
+    /// not it shows anyone's records.
+    /// </summary>
+    [DbFact]
+    public async Task Every_admin_endpoint_logs_the_read()
+    {
+        var subject = "google-oauth2|admin-" + Guid.NewGuid().ToString("N")[..8];
+        var login = "https://idp.test/|" + subject;
+        var person = Guid.NewGuid();
+        await using (var core = fx.Core())
+        {
+            core.DataSubjects.Add(new DataSubject { Id = person, Kind = DataSubjectKind.Person, DisplayName = "Admin-" + subject[^8..] });
+            core.PersonAccounts.Add(new PersonAccount { Login = login, PersonId = person });
+            await core.SaveChangesAsync();
+        }
+        var withAdmin = AdminExplorerGateTests.WithAdmin(login);
+        await using var host = await WebAppTests.Host.StartAsync(
+            configure: o =>
+            {
+                o.Users.Add(new() { Subject = login, Name = "Admin", Access = "write" });
+                withAdmin(o);
+            },
+            services: s =>
+            {
+                s.AddSingleton(fx.Get<IDbContextFactory<CoreDbContext>>());
+                s.AddSingleton<AdminExplorer>();
+            });
+        var csrf = await host.SignIn(subject);
+        // What each endpoint is asked, and the name its read is logged under. A new endpoint fails here until it is added.
+        var reads = new Dictionary<string, (object? Body, string Domain)>
+        {
+            ["/web/admin/tables"] = (null, "catalog"),
+            ["/web/admin/status"] = (null, "status"),
+            ["/web/admin/rows"] = (new { table = "core.data_subject" }, "core.data_subject"),
+            ["/web/admin/find"] = (new { id = Guid.NewGuid().ToString() }, "find"),
+        };
+
+        foreach (var (method, path) in AdminExplorerGateTests.AdminEndpoints(host))
+        {
+            var (body, domain) = reads[ApiRoutes.Unversioned(path).Value!];
+            await using var log = fx.Core();
+            var own = log.AccessLog.Where(l => l.Actor == login && l.SubjectId == null);
+            var before = await own.CountAsync();
+
+            var response = await host.Admin(method, path, csrf, body);
+
+            Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}.");
+            var entries = await own.OrderBy(l => l.At).ToListAsync();
+            Assert.True(entries.Count == before + 1, $"{path} added {entries.Count - before} general access log entries; expected 1.");
+            Assert.Equal((domain, HouseholdAccess.AdminExplorerTool, "allowed"), (entries[^1].Domain, entries[^1].Tool, entries[^1].Outcome));
+        }
+    }
+
+    /// <summary>A page read by cursor is logged against the member it shows, like a numbered page.</summary>
+    [DbFact]
+    public async Task A_cursor_page_of_a_members_records_is_in_their_access_log()
+    {
+        var admin = fx.NewPerson("Owner");
+        var member = fx.NewPerson("Other");
+        var mailbox = Guid.NewGuid();
+        await using (var core = fx.Core())
+        {
+            core.ConnectedMailboxes.Add(new ConnectedMailbox { Id = mailbox, OwnerPersonId = member.Id, Alias = "c-" + member.Id.ToString("N")[..8], TokenSecretId = "synthetic" });
+            await core.SaveChangesAsync();
+        }
+
+        using (DbFixture.As(admin.Login))
+            await Explorer().PageAsync(new("core.connected_mailbox", Filters: [new("id", "eq", mailbox.ToString())]), admin.Login, default);
+
+        await using var log = fx.Core();
+        var entry = await log.AccessLog.SingleAsync(l => l.SubjectId == member.Id);
+        Assert.Equal(("core.connected_mailbox", HouseholdAccess.AdminExplorerTool, admin.Login, 1), (entry.Domain, entry.Tool, entry.Actor, entry.Count));
+    }
+
+    /// <summary>
     /// Cursor pages visit every row once, in the same order as one large page, across equal and empty sort values in both
     /// directions.
     /// </summary>
