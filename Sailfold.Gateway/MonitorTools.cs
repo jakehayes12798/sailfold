@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Auditing;
@@ -177,7 +178,7 @@ public sealed class MonitorTools(
             {
                 due = await health.CountPersonalRemindersDue(
                     caller.PersonId,
-                    DateOnly.FromDateTime(now.UtcDateTime)
+                    clock.DateOf(now)
                 );
                 last = now;
                 operation = "checked";

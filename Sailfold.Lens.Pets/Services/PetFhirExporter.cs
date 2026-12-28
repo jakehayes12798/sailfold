@@ -1,3 +1,4 @@
+using System.Globalization;
 using Sailfold.Core.Tools;
 using Sailfold.Lens.Pets.Models;
 using Hl7.Fhir.Model;
@@ -86,10 +87,10 @@ public static class PetFhirExporter
             Extension = [animal],
         };
         if (pet.BirthDate is { } birthDate && !pet.BirthDateApproximate)
-            patient.BirthDate = birthDate.ToString("yyyy-MM-dd");
+            patient.BirthDate = birthDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (pet.Status == "Deceased")
             patient.Deceased = pet.StatusDate is { } date
-                ? new FhirDateTime(date.ToString("yyyy-MM-dd"))
+                ? new FhirDateTime(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 : new FhirBoolean(true);
         return patient;
     }
@@ -113,8 +114,8 @@ public static class PetFhirExporter
             Subject = Reference(patientId),
             Period = new Period
             {
-                Start = visit.Date.ToString("yyyy-MM-dd"),
-                End = visit.Date.ToString("yyyy-MM-dd"),
+                Start = visit.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                End = visit.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             },
             ReasonCode = ConceptList(visit.Reason),
             ServiceProvider = string.IsNullOrWhiteSpace(visit.Clinic)
@@ -129,7 +130,7 @@ public static class PetFhirExporter
             Status = Hl7.Fhir.Model.Immunization.ImmunizationStatusCodes.Completed,
             VaccineCode = Concept(vaccination.Vaccine),
             Patient = Reference(patientId),
-            Occurrence = new FhirDateTime(vaccination.AdministeredOn.ToString("yyyy-MM-dd")),
+            Occurrence = new FhirDateTime(vaccination.AdministeredOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             LotNumber = vaccination.LotNumber,
         };
 
@@ -151,8 +152,8 @@ public static class PetFhirExporter
         if (medication.StartedOn is not null || medication.EndedOn is not null)
             resource.Effective = new Period
             {
-                Start = medication.StartedOn?.ToString("yyyy-MM-dd"),
-                End = medication.EndedOn?.ToString("yyyy-MM-dd"),
+                Start = medication.StartedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                End = medication.EndedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             };
         var dosage = string.Join(
             "; ",
@@ -185,10 +186,10 @@ public static class PetFhirExporter
             Code = Concept(condition.Name),
             Subject = Reference(patientId),
             Onset = condition.OnsetOn is { } onset
-                ? new FhirDateTime(onset.ToString("yyyy-MM-dd"))
+                ? new FhirDateTime(onset.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 : null,
             Abatement = condition.ResolvedOn is { } resolved
-                ? new FhirDateTime(resolved.ToString("yyyy-MM-dd"))
+                ? new FhirDateTime(resolved.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 : null,
         };
     }
@@ -200,7 +201,7 @@ public static class PetFhirExporter
             Status = Hl7.Fhir.Model.ObservationStatus.Final,
             Code = Concept(measurement.Kind, measurement.Code),
             Subject = Reference(patientId),
-            Effective = new FhirDateTime(measurement.ObservedOn.ToString("yyyy-MM-dd")),
+            Effective = new FhirDateTime(measurement.ObservedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             Value = new Quantity { Value = measurement.Value, Unit = measurement.Unit },
             ReferenceRange = string.IsNullOrWhiteSpace(measurement.ReferenceRange)
                 ? []

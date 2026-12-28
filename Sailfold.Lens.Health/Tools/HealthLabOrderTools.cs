@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Tools;
@@ -62,7 +63,7 @@ public partial class HealthTools
             var providers = await db
                 .Providers.AsNoTracking()
                 .ToDictionaryAsync(p => p.Id, p => p.Name);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = clock.Today();
             var current = rows.Where(r => r.IsCurrent).ToList();
             var orders = new List<object>();
             foreach (

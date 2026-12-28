@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -47,6 +48,7 @@ public sealed class CreditReportImportFlow
     private readonly CreditReportPdfParser _parser;
     private readonly LiabilityLedger _liabilities;
     private readonly string _publicUrl;
+    private readonly TimeProvider _clock;
 
     /// <summary>Creates a credit-report import flow.</summary>
     /// <param name="financeFactory">Factory for finance data.</param>
@@ -55,13 +57,15 @@ public sealed class CreditReportImportFlow
     /// <param name="parser">PDF text parser.</param>
     /// <param name="liabilities">The ledger for confirmed report observations.</param>
     /// <param name="publicUrl">The externally reachable HTTPS Gateway address.</param>
+    /// <param name="clock">The clock for draft expiry and the household's day; the system clock when null.</param>
     public CreditReportImportFlow(
         IDbContextFactory<FinanceDbContext> financeFactory,
         AccessService access,
         IMemoryCache cache,
         CreditReportPdfParser parser,
         LiabilityLedger liabilities,
-        string publicUrl
+        string publicUrl,
+        TimeProvider? clock = null
     )
     {
         _financeFactory = financeFactory;
@@ -70,6 +74,7 @@ public sealed class CreditReportImportFlow
         _parser = parser;
         _liabilities = liabilities;
         _publicUrl = publicUrl.TrimEnd('/');
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>Creates an authorized, single-use upload URL for a person.</summary>
@@ -93,7 +98,7 @@ public sealed class CreditReportImportFlow
         }
 
         var token = NewToken();
-        var expiresAt = DateTimeOffset.UtcNow.Add(DraftLifetime);
+        var expiresAt = _clock.GetUtcNow().Add(DraftLifetime);
         _cache.Set(
             LinkKey(token),
             new UploadLink(
@@ -166,7 +171,7 @@ public sealed class CreditReportImportFlow
                 using var source = new MemoryStream(pdfBytes, writable: false);
                 var parsed = _parser.Parse(source);
                 var draftToken = NewToken();
-                var expiresAt = DateTimeOffset.UtcNow.Add(DraftLifetime);
+                var expiresAt = _clock.GetUtcNow().Add(DraftLifetime);
                 var draft = new ReviewDraft(
                     activeLink.SubjectId,
                     activeLink.SubjectName,
@@ -235,7 +240,7 @@ public sealed class CreditReportImportFlow
                     "Choose Equifax, Experian, or TransUnion before confirming the report."
                 );
             }
-            if (reportDate is not { } asOf || asOf > DateOnly.FromDateTime(DateTime.UtcNow))
+            if (reportDate is not { } asOf || asOf > _clock.Today())
                 throw new CreditReportImportException(
                     "Enter the report's as-of date, which must not be in the future. Check the report itself; the upload date is not a substitute."
                 );

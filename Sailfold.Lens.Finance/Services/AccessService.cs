@@ -23,7 +23,10 @@ public sealed record AccessibleSubject(Guid Id, string Name, string Relationship
 /// denial are written to the append-only <c>core.access_log</c>. Mirrors Health's <c>AccessService</c>; kept as its own
 /// copy per ADR-0001 (no shared cross-domain interface) rather than a generalized base class.
 /// </summary>
-public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
+public class AccessService(
+    IDbContextFactory<CoreDbContext> coreFactory,
+    TimeProvider? clock = null
+)
 {
     public const string Domain = "finance";
     private const string NoAccess =
@@ -36,20 +39,21 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return new Caller(caller.Login, caller.PersonId, caller.Name);
     }
 
-    public static async Task<Reach> ReachAsync(CoreDbContext core, Guid caller, Guid subject)
+    public static async Task<Reach> ReachAsync(
+        CoreDbContext core,
+        Guid caller,
+        Guid subject,
+        TimeProvider? clock = null
+    )
     {
         if (caller == subject)
             return Reach.All;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var guardian = await core.Guardianships.AnyAsync(g =>
-            g.GuardianId == caller
-            && g.ChildId == subject
-            && g.StartsOn <= today
-            && (g.EndsOn == null || g.EndsOn >= today)
-        );
+        var guardian = await HouseholdAccess
+            .ActiveGuardianships(core, clock)
+            .AnyAsync(g => g.GuardianId == caller && g.ChildId == subject);
         if (guardian)
             return Reach.All;
-        var now = DateTimeOffset.UtcNow;
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
         var grants = await core
             .AccessGrants.AsNoTracking()
             .Where(g => g.SubjectId == subject && g.GranteeId == caller && g.Domain == Domain)
@@ -71,20 +75,16 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
             .OrderBy(s => s.DisplayName)
             .ToListAsync();
         var result = new List<AccessibleSubject>();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         foreach (var p in people)
         {
-            var reach = await ReachAsync(core, me, p.Id);
+            var reach = await ReachAsync(core, me, p.Id, clock);
             if (reach == Reach.None)
                 continue;
             var relationship =
                 p.Id == me ? "you"
-                : await core.Guardianships.AnyAsync(g =>
-                    g.GuardianId == me
-                    && g.ChildId == p.Id
-                    && g.StartsOn <= today
-                    && (g.EndsOn == null || g.EndsOn >= today)
-                )
+                : await HouseholdAccess
+                    .ActiveGuardianships(core, clock)
+                    .AnyAsync(g => g.GuardianId == me && g.ChildId == p.Id)
                     ? "your child (guardian)"
                 : "shared with you";
             result.Add(new AccessibleSubject(p.Id, p.DisplayName, relationship, reach));

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Import;
@@ -67,7 +68,7 @@ public sealed class VehicleWriteTools(
         "other",
     ];
 
-    private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+    private DateOnly Today => time.Today();
 
     /// <summary>Adds a vehicle owned by the caller or their child.</summary>
     /// <param name="name">The household's name for it.</param>

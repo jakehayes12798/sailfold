@@ -478,7 +478,7 @@ public sealed class SmartHomeConnections(
             await TryDeleteSecretAsync(replaced, ct);
     }
 
-    private static async Task DeactivateAsync(
+    private async Task DeactivateAsync(
         SmartHomeDbContext db,
         SmartHomeConnection connection,
         CancellationToken ct
@@ -487,7 +487,7 @@ public sealed class SmartHomeConnections(
         if (connection.Status != SmartHomeConnection.Disconnected)
         {
             connection.Status = SmartHomeConnection.Disconnected;
-            connection.DisconnectedAt = HomeAssistantClient.Microseconds(DateTimeOffset.UtcNow);
+            connection.DisconnectedAt = HomeAssistantClient.Microseconds(clock.GetUtcNow());
             connection.LastError = null;
         }
         var entities = await db

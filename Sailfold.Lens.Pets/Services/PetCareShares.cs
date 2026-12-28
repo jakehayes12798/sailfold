@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text;
 using Sailfold.Core.Tools;
@@ -173,7 +174,7 @@ public sealed class PetCareShares(
     {
         await using var db = await petsFactory.CreateDbContextAsync(ct);
         var now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = clock.DateOf(now);
         var digest =
             credential is { Length: 43 }
             && credential.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')

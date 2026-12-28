@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -10,8 +11,9 @@ namespace Sailfold.Lens.Wellness.Tools;
 
 /// <summary>The Digital Wellness Lens's MCP tools.</summary>
 /// <param name="usage">The usage service.</param>
+/// <param name="clock">The clock that decides the household's day; the system clock when null.</param>
 [McpServerToolType]
-public sealed class WellnessTools(UsageService usage)
+public sealed class WellnessTools(UsageService usage, TimeProvider? clock = null)
 {
     private const int MaximumRange = 366;
 
@@ -158,7 +160,7 @@ public sealed class WellnessTools(UsageService usage)
 
     private async Task<Period> ReadAsync(string tool, string? person, string? from, string? to, Guid? deviceId)
     {
-        var last = Date(to, "to") ?? DateOnly.FromDateTime(DateTime.Now);
+        var last = Date(to, "to") ?? clock.Today();
         var first = Date(from, "from") ?? last.AddDays(-6);
         if (first > last || last.DayNumber - first.DayNumber >= MaximumRange)
             throw new ArgumentException(

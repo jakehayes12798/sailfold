@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Import;
@@ -30,7 +31,7 @@ public sealed class VehicleReadTools(
     private const string VinTool = "get_vehicle_vin";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+    private DateOnly Today => time.Today();
 
     /// <summary>Lists the vehicles the caller owns, manages or drives.</summary>
     /// <returns>Vehicles with owner, drivers and latest odometer; never the VIN.</returns>

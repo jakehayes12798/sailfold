@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -39,7 +40,7 @@ public partial class HealthTools
             }
             var rows = await ReminderStore.ListAsync(ReminderDomain, [subject.Id]);
             var currentEventKeys = resources.Select(EventKey).ToHashSet(StringComparer.Ordinal);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = clock.Today();
             var horizon = today.AddDays(days);
             var visible = rows.Where(r =>
                     currentEventKeys.Contains(r.EventKey) && r.DueOn is { } due && due <= horizon

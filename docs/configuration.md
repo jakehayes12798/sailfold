@@ -16,6 +16,8 @@ Secrets, sign-in and integrations. Settings live in .NET User Secrets on the hos
 | `Gateway:Admin:*` | [Admin database explorer](web-app.md#admin-database-explorer) |
 | `Gateway:DevSigningKey` | Development only; refused elsewhere |
 
+The household's day, which decides what is due, overdue, expired or in effect "today", is the date in the host computer's time zone. Set that time zone to where the household lives; a Linux host left on UTC changes days at UTC midnight. Goals keep the time zone set on each goal.
+
 ## Secrets
 
 | Secret | Where it lives | If lost |
