@@ -146,25 +146,30 @@ public partial class HealthTools(
     /// <summary>Adds a self-reported FHIR R4 health fact for the caller or their child.</summary>
     [McpServerTool(Name = "add_self_reported_health_fact")]
     [Description(
-        "Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. For an order use ServiceRequest with code.text (the test or panel), and only what the requisition states: orderDetail (tests in a panel), status, authoredOn, occurrencePeriod, requester.display, performer[].display (laboratory), locationReference[].display (collection site), patientInstruction (fasting and preparation), note (specimen), identifier or requisition with a system, and for expiry an extension whose url is https://sailfold.local/fhir/StructureDefinition/order-expires with valueDate. Provide the fact as JSON and person as 'me' or the child's name. The server supplies reporter, subject and assertion time. Explain the proposed entry and ask the person to confirm before calling. A disagreement with another source is retained as a conflict."
+        "Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. For an order use ServiceRequest with code.text (the test or panel), and only what the requisition states: orderDetail (tests in a panel), status, authoredOn, occurrencePeriod, requester.display, performer[].display (laboratory), locationReference[].display (collection site), patientInstruction (fasting and preparation), note (specimen), identifier or requisition with a system, and for expiry an extension whose url is https://sailfold.local/fhir/StructureDefinition/order-expires with valueDate. Provide the fact as JSON and person as 'me' or the child's name. The server supplies reporter, subject and assertion time. Explain the proposed entry and ask the person to confirm before calling. A disagreement with another source is retained as a conflict. Set sensitive=true when the person wants the entry kept out of standard shares; mental health, substance use, reproductive and genetic entries are often recognised automatically, but not always."
     )]
-    public Task<string> AddSelfReportedHealthFact(string resourceJson, string? person = null) =>
+    public Task<string> AddSelfReportedHealthFact(
+        string resourceJson,
+        string? person = null,
+        bool sensitive = false
+    ) =>
         ToolErrors.RunAsync("add_self_reported_health_fact", () =>
-            SaveSelfReportAsync(resourceJson, person, null, "add")
+            SaveSelfReportAsync(resourceJson, person, null, "add", sensitive)
         );
 
     /// <summary>Corrects a prior self-reported health fact by retaining a new version and its reporter.</summary>
     [McpServerTool(Name = "correct_self_reported_health_fact")]
     [Description(
-        "Corrects a self-reported health record by id from get_health_record or search_health_records. Supply the replacement FHIR R4 JSON. The previous claim remains in history. Explain the replacement and ask the person to confirm before calling."
+        "Corrects a self-reported health record by id from get_health_record or search_health_records. Supply the replacement FHIR R4 JSON. The previous claim remains in history. Explain the replacement and ask the person to confirm before calling. sensitive=true moves the record to the sensitive tier; it is never lowered here."
     )]
     public Task<string> CorrectSelfReportedHealthFact(
         string recordId,
         string resourceJson,
-        string? person = null
+        string? person = null,
+        bool sensitive = false
     ) =>
         ToolErrors.RunAsync("correct_self_reported_health_fact", () =>
-            SaveSelfReportAsync(resourceJson, person, recordId, "correct")
+            SaveSelfReportAsync(resourceJson, person, recordId, "correct", sensitive)
         );
 
     /// <summary>Stops a self-reported health fact without deleting its history.</summary>
@@ -269,7 +274,8 @@ public partial class HealthTools(
         string resourceJson,
         string? person,
         string? correctRecordId,
-        string action
+        string action,
+        bool sensitive
     )
     {
         if (string.IsNullOrWhiteSpace(resourceJson) || resourceJson.Length > 100_000)
@@ -336,6 +342,12 @@ public partial class HealthTools(
                 .ToListAsync();
             previous = candidates.FirstOrDefault(r => ClinicalDedupHash(r.Resource) == dedupHash);
             if (previous is { ClaimStatus: "current", IsCurrent: true })
+            {
+                if (sensitive)
+                {
+                    await HealthImporter.RaiseAllVersionsAsync(db, previous);
+                    await db.SaveChangesAsync();
+                }
                 return Ser(
                     new
                     {
@@ -345,6 +357,7 @@ public partial class HealthTools(
                         assertedAt = previous.AssertedAt,
                     }
                 );
+            }
         }
         if (correctRecordId is not null)
         {
@@ -387,6 +400,12 @@ public partial class HealthTools(
             && FactClaims.NormalizeHealthValue(previous.Resource)
                 == FactClaims.NormalizeHealthValue(raw)
         )
+        {
+            if (sensitive)
+            {
+                await HealthImporter.RaiseAllVersionsAsync(db, previous);
+                await db.SaveChangesAsync();
+            }
             return Ser(
                 new
                 {
@@ -400,6 +419,7 @@ public partial class HealthTools(
                     duplicate = true,
                 }
             );
+        }
         if (correctRecordId is not null)
         {
             previous!.IsCurrent = false;
@@ -421,10 +441,11 @@ public partial class HealthTools(
             (system, code, display) = FhirFields.Coding(parsed.RootElement, type!);
             sensitivity = FhirFields.ClassifySensitivity(
                 type!,
-                system,
-                code,
-                display,
-                previous?.Sensitivity ?? Sensitivity.Standard
+                parsed.RootElement,
+                Sensitivity.Max(
+                    previous?.Sensitivity ?? Sensitivity.Standard,
+                    sensitive ? Sensitivity.Sensitive : Sensitivity.Standard
+                )
             );
         }
         if (type == LabOrders.ResourceType && string.IsNullOrWhiteSpace(display ?? code))
@@ -471,6 +492,9 @@ public partial class HealthTools(
                     effectiveAt?.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                         ?? ""
                 );
+        // Versions already stored follow the new one, so a search cannot return them under a standard share.
+        if (sensitivity == Sensitivity.Sensitive && previous is not null)
+            await HealthImporter.RaiseAllVersionsAsync(db, previous);
         var assertion = await FactClaims.AssertAsync(
             core,
             subject.Id,
@@ -729,10 +753,23 @@ public partial class HealthTools(
                     previous.IsCurrent = false;
                     previous.SupersededAt = now;
                 }
+                // A manual mark on either side of the disagreement is kept.
+                var incomingMarked = await db.Resources.AnyAsync(r =>
+                    r.FactClaimId == conflict.IncomingClaimId
+                    && r.Sensitivity == Sensitivity.Sensitive
+                );
                 (string? system, string? code, string? display) coding;
                 DateTimeOffset? effective;
+                string classified;
                 using (var parsed = JsonDocument.Parse(raw))
                 {
+                    classified = FhirFields.ClassifySensitivity(
+                        type!,
+                        parsed.RootElement,
+                        incomingMarked
+                            ? Sensitivity.Sensitive
+                            : previous?.Sensitivity ?? Sensitivity.Standard
+                    );
                     coding = FhirFields.Coding(parsed.RootElement, type!);
                     effective = FhirFields.Effective(parsed.RootElement, type!);
                 }
@@ -750,13 +787,7 @@ public partial class HealthTools(
                     CodeSystem = coding.system,
                     Code = coding.code,
                     Display = coding.display,
-                    Sensitivity = FhirFields.ClassifySensitivity(
-                        type!,
-                        coding.system,
-                        coding.code,
-                        coding.display,
-                        previous?.Sensitivity ?? Sensitivity.Standard
-                    ),
+                    Sensitivity = classified,
                     SourceKind = "self_reported",
                     SourceType = "user",
                     ReporterId = me,
@@ -767,6 +798,8 @@ public partial class HealthTools(
                     MappingVersion = "self-reported-fhir-r4-1",
                 };
                 db.Resources.Add(resource);
+                if (classified == Sensitivity.Sensitive && previous is not null)
+                    await HealthImporter.RaiseAllVersionsAsync(db, previous);
                 db.ChangeLog.Add(
                     new HealthChangeLogEntry
                     {
@@ -863,7 +896,7 @@ public partial class HealthTools(
     [
         McpServerTool(Name = "list_health_providers", ReadOnly = true),
         Description(
-            "Use this to find out which health systems the household has records from (for example 'which health systems do I have?') and which records refresh on their own: for each connected person and system it gives the status, when it last synced, whether it needs a new sign-in, and any last error with a next step. Each provider has an id that start_health_connection and import_health_file accept in place of its name. Connected providers come first. Machine-made test entries are hidden unless includeTestEntries is true; hiddenTestEntries says how many were left out. Narrow the list with nameContains (ignores case, spacing and punctuation), kind and connectedOnly; page with limit (default 50, at most 200) and offset, and providerTotal says how many match. Report errors and next steps in plain words. When a system needs a new sign-in, or a person has none yet, offer start_health_connection: it returns a link the person opens on any device to sign in to their own patient portal. Only people and systems the signed-in person may see are listed. Never guess; say when nothing is connected."
+            "Use this to find out which health systems the household has records from (for example 'which health systems do I have?') and which records refresh on their own: for each connected person and system it gives the status, when it last synced, whether it needs a new sign-in, and any last error with a next step. Each provider has an id that start_health_connection and import_health_file accept in place of its name. Connected providers come first. Machine-made test entries are hidden unless includeTestEntries is true; hiddenTestEntries says how many were left out. Narrow the list with nameContains (ignores case, spacing and punctuation), kind and connectedOnly; page with limit (default 50, at most 200) and offset, and providerTotal says how many match. Report errors and next steps in plain words. When a system needs a new sign-in, or a person has none yet, offer start_health_connection: it returns a link the person opens on any device to sign in to their own patient portal. Connections are listed only for people whose records the signed-in person may see. The provider list itself is shared by the whole household, so another member can find a system and connect to it: a listed provider does not mean the signed-in person or anyone they can see has records there. Providers marked sensitive are listed only to someone who may see their sensitive records. Never guess; say when nothing is connected."
         )
     ]
     public Task<string> ListHealthProviders(
@@ -1095,6 +1128,7 @@ public partial class HealthTools(
             };
             var (subject, caller) = await access.ResolveAsync(person, "get_current_health_list");
             await using var db = await dbFactory.CreateDbContextAsync();
+            // The lists carry a provider's name and visit date, so they follow the same sensitivity rule as records.
             var lists = await db
                 .Resources.AsNoTracking()
                 .Where(r =>
@@ -1107,7 +1141,7 @@ public partial class HealthTools(
                 .ToListAsync();
             var providers = await db
                 .Providers.AsNoTracking()
-                .ToDictionaryAsync(p => p.Id, p => p.Name);
+                .ToDictionaryAsync(p => p.Id);
             await using var core = await coreFactory.CreateDbContextAsync();
             var effectiveClaims = await core
                 .FactClaims.AsNoTracking()
@@ -1133,7 +1167,22 @@ public partial class HealthTools(
             var results = new List<object>();
             foreach (var byProvider in lists.GroupBy(l => l.ProviderId))
             {
+                // A provider marked sensitive after its records were imported is still left out.
+                if (
+                    subject.Reach != Reach.All
+                    && byProvider.Key is { } providerId
+                    && providers.GetValueOrDefault(providerId)?.DefaultSensitivity
+                        != Sensitivity.Standard
+                )
+                    continue;
                 var asOf = byProvider.Max(l => l.EffectiveAt);
+                // When the latest list is hidden, an older one must not be presented as current.
+                if (
+                    byProvider.Any(l =>
+                        l.EffectiveAt == asOf && !AccessService.Allows(subject.Reach, l.Sensitivity)
+                    )
+                )
+                    continue;
                 var ids = new HashSet<string>();
                 foreach (var l in byProvider.Where(l => l.EffectiveAt == asOf))
                 {
@@ -1198,7 +1247,7 @@ public partial class HealthTools(
                 results.Add(
                     new
                     {
-                        provider = byProvider.Key is { } p ? providers.GetValueOrDefault(p) : null,
+                        provider = byProvider.Key is { } p ? providers.GetValueOrDefault(p)?.Name : null,
                         asOf = asOf?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                         count = visible.Count,
                         withheldAsSensitive = supportedRows.Count - visible.Count,
@@ -1232,6 +1281,9 @@ public partial class HealthTools(
             selfReports = selfReports.Where(IsActiveSelfReportedFact).ToList();
             if (selfReports.Count > 0)
             {
+                var visibleReports = selfReports
+                    .Where(r => AccessService.Allows(subject.Reach, r.Sensitivity))
+                    .ToList();
                 var reporters = await core
                     .DataSubjects.AsNoTracking()
                     .Where(s => selfReports.Select(r => r.ReporterId).Contains(s.Id))
@@ -1241,13 +1293,10 @@ public partial class HealthTools(
                     {
                         provider = (string?)null,
                         source = "self-reported",
-                        assertedAt = selfReports.Max(r => r.AssertedAt),
-                        count = selfReports.Count,
-                        withheldAsSensitive = selfReports.Count(r =>
-                            !AccessService.Allows(subject.Reach, r.Sensitivity)
-                        ),
-                        items = selfReports
-                            .Where(r => AccessService.Allows(subject.Reach, r.Sensitivity))
+                        assertedAt = visibleReports.Max(r => (DateTimeOffset?)r.AssertedAt),
+                        count = visibleReports.Count,
+                        withheldAsSensitive = selfReports.Count - visibleReports.Count,
+                        items = visibleReports
                             .Select(r => new
                             {
                                 id = r.Id,
@@ -1272,9 +1321,16 @@ public partial class HealthTools(
                 {
                     person = subject.Name,
                     kind = types[0],
-                    note = results.Count == 0
-                        ? "No current list or self-reported facts are recorded for this person."
-                        : "Provider lists are from their latest imported document. Self-reported facts are listed separately with who reported them and when.",
+                    note = (
+                        results.Count == 0
+                            ? "No current list or self-reported facts are shown for this person."
+                            : "Provider lists are from their latest imported document. Self-reported facts are listed separately with who reported them and when."
+                    )
+                        + (
+                            subject.Reach == Reach.All
+                                ? ""
+                                : " Records marked sensitive are not included in this share, so do not take this as complete."
+                        ),
                     sources = results,
                 }
             );
@@ -1477,7 +1533,7 @@ public partial class HealthTools(
     [
         McpServerTool(Name = "share_health_data"),
         Description(
-            "LOCAL ONLY. Lets another person see a person's health records. Only that person or their guardian can share. Standard records only unless includeSensitive is true (mental health and similar). expiresOn is optional (yyyy-MM-dd). Always confirm exactly who, which records, and whether sensitive is included before calling."
+            "LOCAL ONLY. Lets another person see a person's health records. Only that person or their guardian can share. Standard records only unless includeSensitive is true (mental health and similar). Records are classed sensitive by code and wording rules that can miss some, so say that before a standard share. expiresOn is optional (yyyy-MM-dd). Always confirm exactly who, which records, and whether sensitive is included before calling."
         )
     ]
     public Task<string> ShareHealthData(
