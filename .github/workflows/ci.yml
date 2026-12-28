@@ -109,14 +109,11 @@ jobs:
           npm install --global "$(node -p 'require("./package.json").packageManager')"
           pnpm install --frozen-lockfile
 
-      - name: Type check shared package and its browser consumer
+      - name: Type check shared package
         run: pnpm check
 
       - name: Test shared contracts and capability matrix
         run: pnpm test
-
-      - name: Build the browser consumer
-        run: pnpm build
 
   web:
     needs: checks

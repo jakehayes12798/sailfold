@@ -1,11 +1,12 @@
 import { approvalStatus } from '@sailfold/shared/activity';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import { authority, decide, emergencyVersion, label, signal, success, type Decision } from '@sailfold/shared/monitor';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Approval, canApprove } from './approval.tsx';
 import { Button, Failed, Loading, Note } from './components.tsx';
 import './reminders.css';
 import { AppLink, useAnswer, type Navigate } from './results.tsx';
+import { useSend } from './useSend.ts';
 
 /**
  * The member's own reminder checks: propose a schedule, then approve it, as on the phone. The Gateway offers these tools only to
@@ -13,10 +14,9 @@ import { AppLink, useAnswer, type Navigate } from './results.tsx';
  */
 export function ReminderChecks({ gateway, onSettled }: { gateway: GatewayClient; onSettled?: () => void }) {
   const [refresh, setRefresh] = useState(0);
-  const [busy, setBusy] = useState<Decision>();
+  // A failure is shown in `status`, which an approval also writes, so only the guard and `busy` are used.
+  const { run, busy } = useSend();
   const [status, setStatus] = useState<{ tone: 'success' | 'danger'; text: string }>();
-  // A ref, not state: two clicks in one frame must still send once.
-  const sending = useRef(false);
   const query = useAnswer(gateway, 'get_mobile_authority', undefined, refresh);
   const writable = gateway.has('change_mobile_monitor');
 
@@ -33,22 +33,18 @@ export function ReminderChecks({ gateway, onSettled }: { gateway: GatewayClient;
     onSettled?.();
   }
 
-  async function change(decision: Decision, version: string) {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(decision);
-    setStatus(undefined);
-    try {
-      await decide(gateway, decision, version);
-      setStatus({ tone: 'success', text: success(decision) });
-    } catch (cause) {
-      setStatus({ tone: 'danger', text: `${message(cause)} Review the latest schedule before trying again.` });
-    } finally {
-      sending.current = false;
-      setBusy(undefined);
-      reload();
-    }
-  }
+  const change = (decision: Decision, version: string) =>
+    run(async () => {
+      setStatus(undefined);
+      try {
+        await decide(gateway, decision, version);
+        setStatus({ tone: 'success', text: success(decision) });
+      } catch (cause) {
+        setStatus({ tone: 'danger', text: `${message(cause)} Review the latest schedule before trying again.` });
+      } finally {
+        reload();
+      }
+    });
 
   return (
     <section className="reminders">
@@ -89,7 +85,7 @@ export function ReminderChecks({ gateway, onSettled }: { gateway: GatewayClient;
                   <Button
                     key={choice}
                     kind={choice === 'approve' ? 'primary' : choice === 'revoke' ? 'destructive' : 'secondary'}
-                    disabled={!!busy || query.loading}
+                    disabled={busy || query.loading}
                     onClick={() => void change(choice, record.version)}
                   >
                     {label(choice)}
@@ -107,7 +103,7 @@ export function ReminderChecks({ gateway, onSettled }: { gateway: GatewayClient;
           <p className="muted small">
             An emergency pause stops checks on the web and every phone on this login. A check already running may finish.
           </p>
-          <Button kind="destructive" disabled={!!busy} onClick={() => void change('emergency', emergencyVersion)}>
+          <Button kind="destructive" disabled={busy} onClick={() => void change('emergency', emergencyVersion)}>
             {label('emergency')}
           </Button>
         </>
