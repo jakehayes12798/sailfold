@@ -239,7 +239,6 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
     [DbFact]
     public async Task Every_column_is_classified_as_visible_or_secret()
     {
-        Assert.Equal(RlsCoverage.Schemas, AdminCatalog.Schemas);
         await using var connection = new NpgsqlConnection(fx.ConnectionString);
         await connection.OpenAsync();
         var columns = new List<string>();
@@ -266,7 +265,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         var secret = "synthetic-secret-" + Guid.NewGuid().ToString("N");
         await using (var core = fx.Core())
         {
-            core.ConnectedMailboxes.Add(new ConnectedMailbox { HouseholdId = fx.HouseholdId, OwnerPersonId = person, Alias = "box-" + person.ToString("N")[..8], TokenSecretId = secret });
+            core.ConnectedMailboxes.Add(new ConnectedMailbox { OwnerPersonId = person, Alias = "box-" + person.ToString("N")[..8], TokenSecretId = secret });
             await core.SaveChangesAsync();
         }
         using var caller = DbFixture.As(login);
@@ -330,7 +329,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         var mailbox = Guid.NewGuid();
         await using (var core = fx.Core())
         {
-            core.ConnectedMailboxes.Add(new ConnectedMailbox { Id = mailbox, HouseholdId = fx.HouseholdId, OwnerPersonId = member.Id, Alias = "m-" + member.Id.ToString("N")[..8], TokenSecretId = "synthetic" });
+            core.ConnectedMailboxes.Add(new ConnectedMailbox { Id = mailbox, OwnerPersonId = member.Id, Alias = "m-" + member.Id.ToString("N")[..8], TokenSecretId = "synthetic" });
             await core.SaveChangesAsync();
         }
         using (DbFixture.As(admin.Login))
@@ -355,7 +354,6 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         var member = fx.NewPerson("Other");
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = member.Id,
             ItemId = "synthetic-item-" + member.Id.ToString("N"),
             AccessTokenSecretId = "synthetic",
@@ -509,7 +507,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         var species = "synthetic-" + Guid.NewGuid().ToString("N")[..12];
         await using var core = fx.Core();
         var subjects = breeds
-            .Select((_, i) => new DataSubject { HouseholdId = fx.HouseholdId, Kind = DataSubjectKind.Pet, DisplayName = $"{species}-{i}" })
+            .Select((_, i) => new DataSubject { Kind = DataSubjectKind.Pet, DisplayName = $"{species}-{i}" })
             .ToList();
         core.DataSubjects.AddRange(subjects);
         await core.SaveChangesAsync();
@@ -533,7 +531,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         await using (var core = fx.Core())
         {
             for (var i = 0; i < 2; i++)
-                core.ConnectedMailboxes.Add(new ConnectedMailbox { HouseholdId = fx.HouseholdId, OwnerPersonId = member.Id, Alias = alias + i, TokenSecretId = "synthetic" });
+                core.ConnectedMailboxes.Add(new ConnectedMailbox { OwnerPersonId = member.Id, Alias = alias + i, TokenSecretId = "synthetic" });
             await core.SaveChangesAsync();
         }
 
@@ -548,36 +546,11 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         Assert.Equal(("core.connected_mailbox", admin.Login, 2), (entry.Domain, entry.Actor, entry.Count));
     }
 
-    /// <summary>Another household's rows are not returned, and relationships and status answer for this one.</summary>
+    /// <summary>The catalog and status answer, and every listed table can be read and searched.</summary>
     [DbFact]
-    public async Task Only_this_households_rows_are_read()
+    public async Task Every_listed_table_can_be_read()
     {
         using var caller = DbFixture.As(fx.NewPerson("Owner").Login);
-        var other = new Guid("ffffffff-ffff-ffff-ffff-fffffffffff0");
-        var stranger = Guid.NewGuid();
-        await using var connection = new NpgsqlConnection(fx.ConnectionString);
-        await connection.OpenAsync();
-        async Task Run(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
-        await Run($"SELECT set_config('guardianeye.household_id', '{other}', false)");
-        await Run($"INSERT INTO core.household (\"Id\", \"Name\", \"CreatedAt\") VALUES ('{other}', 'Synthetic other', now()) ON CONFLICT DO NOTHING");
-        await Run($"INSERT INTO core.data_subject (\"Id\", \"HouseholdId\", \"Kind\", \"DisplayName\", \"CreatedAt\") SELECT '{stranger}', '{other}', \"Kind\", 'Synthetic stranger', now() FROM (VALUES (0)) v(\"Kind\")");
-        try
-        {
-            var rows = Json(await Explorer().RowsAsync(new("core.data_subject", Filters: [new("Id", "eq", stranger.ToString())]), default));
-            Assert.Equal(0, rows.GetProperty("total").GetInt64());
-            var found = Json(await Explorer().FindAsync(stranger.ToString(), default));
-            Assert.Equal(0, found.GetProperty("matches").GetArrayLength());
-        }
-        finally
-        {
-            await Run($"DELETE FROM core.data_subject WHERE \"Id\" = '{stranger}'");
-            await Run($"DELETE FROM core.household WHERE \"Id\" = '{other}'");
-        }
-
         var catalog = Json(await Explorer().CatalogAsync(default));
         Assert.Contains(catalog.GetProperty("tables").EnumerateArray(), t => t.GetProperty("name").GetString() == "health.resource");
         var status = Json(await Explorer().StatusAsync(default));

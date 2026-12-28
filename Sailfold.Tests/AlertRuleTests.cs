@@ -90,7 +90,6 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         await fx.Get<CareReminderService>()
             .EnsureAsync(
                 new(
-                    fx.HouseholdId,
                     personId,
                     "health",
                     $"synthetic-alert-test-{Guid.NewGuid():N}",
@@ -127,7 +126,6 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         var now = DateTimeOffset.UtcNow;
         var connection = new HealthConnection
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = owner.Id,
             FhirBase = "https://fhir.test.example",
             PatientFhirId = "synthetic",
@@ -139,7 +137,6 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             var provider = new Provider
             {
-                HouseholdId = fx.HouseholdId,
                 Name = "Synthetic alert provider " + Guid.NewGuid().ToString("N"),
             };
             health.Providers.Add(provider);
@@ -149,7 +146,6 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         }
         var share = new AccessGrant
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = owner.Id,
             GranteeId = other.Id,
             Domain = "health",

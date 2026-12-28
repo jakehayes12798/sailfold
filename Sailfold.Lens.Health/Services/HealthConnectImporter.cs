@@ -28,6 +28,9 @@ public sealed class HealthConnectImporter(
     IDbContextFactory<CoreDbContext> coreFactory
 )
 {
+    /// <summary>The advisory lock that serializes tracker writes and their deletion.</summary>
+    internal const string TrackerLockKey = "guardian-eye:tracker";
+
     /// <summary>The audit tool and rate-limit policy name.</summary>
     public const string ImportName = "health-connect-import";
 
@@ -70,7 +73,6 @@ public sealed class HealthConnectImporter(
             || !await core.DataSubjects.AnyAsync(
                 p =>
                     p.Id == subjectId
-                    && p.HouseholdId == person.HouseholdId
                     && p.Kind == DataSubjectKind.Person,
                 ct
             )
@@ -119,7 +121,7 @@ public sealed class HealthConnectImporter(
         await using var db = await healthFactory.CreateDbContextAsync(ct);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // Serialize tracker writes and quota accounting, including the first provider creation.
-        var lockKey = $"guardian-eye:tracker:{person.HouseholdId:N}";
+        var lockKey = TrackerLockKey;
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))",
             ct
@@ -191,14 +193,13 @@ public sealed class HealthConnectImporter(
 
         var now = DateTimeOffset.UtcNow;
         var provider = await db.Providers.SingleOrDefaultAsync(
-            p => p.HouseholdId == person.HouseholdId && p.Name == "Health Connect",
+            p => p.Name == "Health Connect",
             ct
         );
         if (provider is null)
         {
             provider = new Provider
             {
-                HouseholdId = person.HouseholdId,
                 Name = "Health Connect",
                 Kind = "Phone tracker",
             };
@@ -208,7 +209,6 @@ public sealed class HealthConnectImporter(
         var run = new IngestRun
         {
             Id = runId,
-            HouseholdId = person.HouseholdId,
             SubjectId = subjectId,
             ProviderId = provider.Id,
             Actor = caller.Login,
@@ -226,7 +226,6 @@ public sealed class HealthConnectImporter(
         {
             var resource = new HealthResource
             {
-                HouseholdId = person.HouseholdId,
                 SubjectId = subjectId,
                 ProviderId = provider.Id,
                 IngestRunId = run.Id,
@@ -257,7 +256,6 @@ public sealed class HealthConnectImporter(
             db.Resources.Add(resource);
             AddAudit(
                 db,
-                person.HouseholdId,
                 subjectId,
                 resource.Id,
                 "Observation",
@@ -266,7 +264,6 @@ public sealed class HealthConnectImporter(
         }
         AddAudit(
             db,
-            person.HouseholdId,
             subjectId,
             run.Id,
             "ingest_run",
@@ -307,7 +304,6 @@ public sealed class HealthConnectImporter(
 
     private static void AddAudit(
         HealthDbContext db,
-        Guid household,
         Guid subject,
         Guid record,
         string kind,
@@ -318,7 +314,6 @@ public sealed class HealthConnectImporter(
         db.ChangeLog.Add(
             new HealthChangeLogEntry
             {
-                HouseholdId = household,
                 SubjectId = subject,
                 RecordId = record,
                 Kind = kind,

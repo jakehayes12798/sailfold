@@ -7,10 +7,10 @@
   The tests create people, grants and audit rows, and the audit tables are append-only, so they must never run
   against the real database. Each database test class runs in its own database, cloned from a migrated template and
   dropped afterwards, so the classes run in parallel. The role that owns them, '<TestDb>_runner', may create
-  databases but is not a superuser and cannot bypass row-level security. With -Run it gets a random password that is
+  databases but is not a superuser. With -Run it gets a random password that is
   cleared when the run ends; the application's role is never changed. Without -Run the script only creates the role
   and, if it is missing, the scratch database. With -Run it
-  first drops and recreates it, because rows left by earlier runs pile up in one test household, slow the run and make
+  first drops and recreates it, because rows left by earlier runs pile up, slow the run and make
   some tests fail; add -Reuse to keep the contents. A database whose name does not contain 'test' is refused, and
   connections are never forced closed, so a database that another run is using is left alone.
   It asks for the PostgreSQL superuser password once and does not store it. Works in Windows PowerShell 5.1 and 7.

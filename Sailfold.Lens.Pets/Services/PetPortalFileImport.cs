@@ -42,7 +42,6 @@ public static class PetPortalFileImport
         TextWriter output
     )
     {
-        var household = await PetLookup.HouseholdAsync(db);
         var entries = Read(path);
         var pending = new List<(Pet Pet, string Json)>();
         var unknown = new List<string>();
@@ -120,7 +119,7 @@ public static class PetPortalFileImport
         {
             try
             {
-                await PetPortalImporter.ImportAsync(db, core, documents, household, pet, json);
+                await PetPortalImporter.ImportAsync(db, core, documents, pet, json);
             }
             catch (Exception ex)
             {

@@ -313,9 +313,8 @@ public sealed class HealthDataDeletionService(
             await db.Database.OpenConnectionAsync();
             await using var transaction = await db.Database.BeginTransactionAsync();
             await using var core = await JoinAsync(db, transaction);
-            var household = await core.Households.Select(h => h.Id).FirstAsync();
             // The same lock Health Connect uploads take, then block other writers until this commits.
-            var lockKey = $"guardian-eye:tracker:{household:N}";
+            var lockKey = HealthConnectImporter.TrackerLockKey;
             await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '10s'");
             await db.Database.ExecuteSqlAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))"
@@ -365,7 +364,6 @@ public sealed class HealthDataDeletionService(
                 core.AttachmentAudit.Add(
                     new AttachmentAuditEntry
                     {
-                        HouseholdId = attached.HouseholdId,
                         AttachmentId = attached.Id,
                         SubjectId = subjectId,
                         Action = "removed",
@@ -407,7 +405,6 @@ public sealed class HealthDataDeletionService(
                 new HealthDataDeletion
                 {
                     Id = deletion,
-                    HouseholdId = household,
                     SubjectId = subjectId,
                     RequestedBy = me,
                     Counts = summary,

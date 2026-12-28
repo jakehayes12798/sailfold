@@ -5,7 +5,7 @@ namespace Sailfold.Lens.Pets.Services;
 
 /// <summary>
 /// Lets photos be attached to a pet or one of its records. Pet records are shared by the household, so whoever may reach the
-/// Pets tools may see them; another household's pets are hidden by row-level security and the household check.
+/// Pets tools may see them; each household has its own database.
 /// </summary>
 /// <param name="dbFactory">The Pets database.</param>
 public sealed class PetAttachmentTargets(IDbContextFactory<PetsDbContext> dbFactory)
@@ -47,8 +47,7 @@ public sealed class PetAttachmentTargets(IDbContextFactory<PetsDbContext> dbFact
         };
         if (petId is not { } id)
             return null;
-        var household = (await PetLookup.HouseholdAsync(db)).Id;
-        return await db.Pets.AnyAsync(p => p.SubjectId == id && p.Subject!.HouseholdId == household)
+        return await db.Pets.AnyAsync(p => p.SubjectId == id)
             ? new AttachmentTarget(Domain, kind, recordId, id)
             : null;
     }

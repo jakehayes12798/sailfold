@@ -32,11 +32,10 @@ public partial class HealthTools
             var (subject, caller) = await access.ResolveAsync(person, "get_health_reminders");
             var resources = await ReminderSources(subject);
             var sourceRecordCount = resources.Count;
-            var householdId = await access.HouseholdIdAsync();
             foreach (var resource in resources)
             {
                 var dueOn = ExplicitDueDate(resource.Resource);
-                await ReminderStore.EnsureAsync(ToDueEvent(resource, dueOn, householdId));
+                await ReminderStore.EnsureAsync(ToDueEvent(resource, dueOn));
             }
             var rows = await ReminderStore.ListAsync(ReminderDomain, [subject.Id]);
             var currentEventKeys = resources.Select(EventKey).ToHashSet(StringComparer.Ordinal);
@@ -146,7 +145,7 @@ public partial class HealthTools
                     nameof(dueOn)
                 );
             var row = await ReminderStore.EnsureAsync(
-                ToDueEvent(resource, date, resource.HouseholdId)
+                ToDueEvent(resource, date)
             );
             row = await ReminderStore.SetDueDateAsync(ReminderDomain, row.Id, date);
             return Ser(
@@ -343,11 +342,9 @@ public partial class HealthTools
 
     private static CareDueEvent ToDueEvent(
         HealthResource resource,
-        DateOnly? dueOn,
-        Guid householdId
+        DateOnly? dueOn
     ) =>
         new(
-            householdId,
             resource.SubjectId,
             ReminderDomain,
             EventKey(resource),

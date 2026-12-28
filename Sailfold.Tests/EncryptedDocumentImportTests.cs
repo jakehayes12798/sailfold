@@ -23,7 +23,7 @@ public class EncryptedDocumentImportTests(DbFixture fixture) : IClassFixture<DbF
             files
         );
         await ExerciseLifecycleAsync(files, async file =>
-            (await store.ImportAsync(fixture.HouseholdId, null, "pets", file, null)).Document
+            (await store.ImportAsync(null, "pets", file, null)).Document
         );
     }
 
@@ -35,7 +35,6 @@ public class EncryptedDocumentImportTests(DbFixture fixture) : IClassFixture<DbF
         await using var db = fixture.Health();
         var provider = new Provider
         {
-            HouseholdId = fixture.HouseholdId,
             Name = $"Synthetic {Guid.NewGuid():N}",
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -50,7 +49,6 @@ public class EncryptedDocumentImportTests(DbFixture fixture) : IClassFixture<DbF
         await ExerciseLifecycleAsync(files, async file =>
         {
             var result = await importer.ImportAsync(
-                fixture.HouseholdId,
                 person.Id,
                 provider,
                 Sensitivity.Standard,

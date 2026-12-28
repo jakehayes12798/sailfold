@@ -35,7 +35,7 @@ The document copy is cumulative, so it can hold files the database no longer ref
    pg_restore -h localhost -U postgres -d guardianeye_restore --role=guardianeye --no-owner --no-privileges --single-transaction 'C:\private-staging\guardianeye.dump'
    ```
 
-3. Point the database secret at the restored database and remove any direct connection override. Confirm `guardianeye` is neither a superuser nor `BYPASSRLS`.
+3. Point the database secret at the restored database and remove any direct connection override. Confirm `guardianeye` is not a superuser.
 4. Run `republish-all.ps1` with your folder options to apply migrations and grants. Leave Plaid and health system settings out and sync tasks off, so the copy cannot refresh live connections.
 5. Check local `/healthz`, compare table counts with the source or a scratch restore of the same dump, open a restored document, run an authorized read for each Lens, and confirm a disallowed account is refused. If the store is encrypted, run `--verify-document-store` with the original key ([encryption](document-encryption.md)).
 

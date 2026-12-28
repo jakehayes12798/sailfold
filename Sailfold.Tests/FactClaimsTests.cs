@@ -16,7 +16,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await using var db = fixture.Core();
         var original = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|loinc|1234|2026-01-01",
@@ -26,7 +25,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var replay = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|loinc|1234|2026-01-01",
@@ -36,7 +34,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var competing = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|loinc|1234|2026-01-01",
@@ -73,7 +70,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await using var db = fixture.Core();
         var original = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-backfill-resolution",
@@ -83,7 +79,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var competing = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-backfill-resolution",
@@ -110,7 +105,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await using var db = fixture.Core();
         var original = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-conflict-replay",
@@ -120,7 +114,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var competing = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-conflict-replay",
@@ -130,7 +123,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var replay = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-conflict-replay",
@@ -160,7 +152,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         const string key = "account|synthetic-latest-source";
         await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -171,7 +162,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var competing = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -182,7 +172,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var matching = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -194,7 +183,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         Assert.True(matching.Claim.IsEffective);
         var changedAgain = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -224,7 +212,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await using var db = fixture.Core();
         await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-json-equality",
@@ -234,7 +221,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var equivalent = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic-json-equality",
@@ -257,7 +243,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await using var db = fixture.Core();
         var selfReported = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|loinc|synthetic-code|2026-01-10",
@@ -270,7 +255,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         );
         var imported = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|loinc|synthetic-code|2026-01-10",
@@ -296,7 +280,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         var valueError = await Assert.ThrowsAsync<ArgumentException>(() =>
             FactClaims.AssertAsync(
                 db,
-                fixture.HouseholdId,
                 person.Id,
                 "health",
                 "fact",
@@ -308,7 +291,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         var sourceError = await Assert.ThrowsAsync<ArgumentException>(() =>
             FactClaims.AssertAsync(
                 db,
-                fixture.HouseholdId,
                 person.Id,
                 "health",
                 "fact",
@@ -329,7 +311,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await using var db = fixture.Core();
         var first = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic",
@@ -341,7 +322,6 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         await FactClaims.StopSelfReportAsync(db, first.Claim.Id, person.Id);
         var reasserted = await FactClaims.AssertAsync(
             db,
-            fixture.HouseholdId,
             person.Id,
             "health",
             "Condition|synthetic",

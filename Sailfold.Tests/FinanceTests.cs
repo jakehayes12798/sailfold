@@ -279,7 +279,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Finance();
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = person.Id,
             ItemId = Uid("item"),
             AccessTokenSecretId = secretId,
@@ -296,7 +295,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         params SourceAccount[] accounts
     ) =>
         await fx.Get<FinanceIngestor>()
-            .RunAsync(item.HouseholdId, item.SubjectId, item.Id, page, accounts, "test", default);
+            .RunAsync(item.SubjectId, item.Id, page, accounts, "test", default);
 
     /// <summary>Checks spending filters, currency separation, merchant aggregation, and month boundaries.</summary>
     [DbFact]
@@ -479,7 +478,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         const string key = "account|synthetic-account";
         var first = await FactClaims.AssertAsync(
             core,
-            fx.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -490,7 +488,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         await FactClaims.AssertAsync(
             core,
-            fx.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -501,7 +498,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var returned = await FactClaims.AssertAsync(
             core,
-            fx.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -1061,7 +1057,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = grantee.Id,
                     Domain = "finance",
@@ -1112,7 +1107,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = healthOnly.Id,
                     Domain = "health",
@@ -1122,7 +1116,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = financeGrantee.Id,
                     Domain = "finance",
@@ -1132,7 +1125,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -1174,7 +1166,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.AddRange(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = standard.Id,
                     Domain = "finance",
@@ -1182,7 +1173,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = sensitive.Id,
                     Domain = "finance",
@@ -1191,7 +1181,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = healthOnly.Id,
                     Domain = "health",
@@ -1199,7 +1188,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = revoked.Id,
                     Domain = "finance",
@@ -1209,7 +1197,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = expired.Id,
                     Domain = "finance",
@@ -1220,7 +1207,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = target.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),

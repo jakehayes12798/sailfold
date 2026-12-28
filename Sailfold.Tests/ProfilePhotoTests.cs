@@ -91,7 +91,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         using (DbFixture.As("https://test.example/|test|unlinked"))
             await SeesNothing();
 
-        var grant = new AccessGrant { HouseholdId = fx.HouseholdId, SubjectId = owner.Id, GranteeId = other.Id, Domain = "health" };
+        var grant = new AccessGrant { SubjectId = owner.Id, GranteeId = other.Id, Domain = "health" };
         await using (var core = fx.Core())
         {
             core.AccessGrants.Add(grant);
@@ -135,7 +135,6 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             core.Guardianships.Add(new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = parent.Id,
                 ChildId = child.Id,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -201,12 +200,11 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             core.Guardianships.Add(new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = parent.Id,
                 ChildId = child.Id,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
             });
-            core.AccessGrants.Add(new AccessGrant { HouseholdId = fx.HouseholdId, SubjectId = sharer.Id, GranteeId = parent.Id, Domain = "health" });
+            core.AccessGrants.Add(new AccessGrant { SubjectId = sharer.Id, GranteeId = parent.Id, Domain = "health" });
             await core.SaveChangesAsync();
         }
 

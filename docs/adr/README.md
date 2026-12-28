@@ -7,7 +7,7 @@ This baseline was consolidated once, when the public repository started.
 | ADR | Decision |
 |---|---|
 | 0001 | [One gateway serves every client, with domain Lenses in its process](0001-one-gateway-with-in-process-lenses.md) |
-| 0002 | [Each household has its own database](0002-one-database-per-household.md) |
+| 0002 | [Each household has its own database](0002-one-database-per-household.md) (household key and row-level security superseded by 0025) |
 | 0003 | [Households host GuardianEye themselves](0003-self-hosted-by-the-household.md) |
 | 0004 | [Secrets live in Bitwarden Secrets Manager and only the host reads them](0004-secrets-stay-on-the-host.md) |
 | 0005 | [Every person signs in individually with OpenID Connect](0005-oidc-sign-in.md) |
@@ -30,3 +30,4 @@ This baseline was consolidated once, when the public repository started.
 | 0022 | [Canonical discoveries have recipient-specific inbox entries (proposed, not built)](0022-canonical-discoveries-and-recipient-inbox-entries.md) |
 | 0023 | [Smart home control is opt-in per device and confirmed on a gateway page](0023-smart-home-control-is-opt-in-per-device.md) |
 | 0024 | [Old operational records are removed after a set period](0024-operational-records-are-pruned.md) |
+| 0025 | [A database holds one household, so records carry no household key](0025-one-database-needs-no-household-key.md) |

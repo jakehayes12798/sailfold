@@ -29,7 +29,6 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = guardian,
                 ChildId = child,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),

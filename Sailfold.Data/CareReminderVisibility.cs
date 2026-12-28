@@ -13,16 +13,13 @@ public static class CareReminderVisibility
         db
             .CareReminders.AsNoTracking()
             .Where(reminder =>
-                reminder.HouseholdId == account.HouseholdId
-                && db.PersonAccounts.Any(a =>
+                db.PersonAccounts.Any(a =>
                     a.Id == account.Id
                     && a.PersonId == account.PersonId
                     && a.Login == account.Login
-                    && a.HouseholdId == reminder.HouseholdId
                 )
                 && db.DataSubjects.Any(subject =>
                     subject.Id == reminder.SubjectId
-                    && subject.HouseholdId == reminder.HouseholdId
                     && (
                         (
                             reminder.Domain == "health"

@@ -165,7 +165,7 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
             Doc(tag, Section("30954-2", known + unknown))
         );
         await fx.Get<HealthImporter>()
-            .ImportAsync(fx.HouseholdId, owner.Id, provider, "standard", file, null);
+            .ImportAsync(owner.Id, provider, "standard", file, null);
 
         await using var health = fx.Health();
         var observations = await health
@@ -640,7 +640,7 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
                     .Replace("<component><structuredBody>", header, StringComparison.Ordinal)
             );
             await fx.Get<HealthImporter>()
-                .ImportAsync(fx.HouseholdId, owner.Id, provider, "standard", file, null);
+                .ImportAsync(owner.Id, provider, "standard", file, null);
         }
         await Import(negated: false);
         await Import(negated: true);
@@ -699,7 +699,7 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
                 Doc(file, Section("47519-4", procedure), Section("46240-8", encounter))
             );
             await fx.Get<HealthImporter>()
-                .ImportAsync(fx.HouseholdId, owner.Id, provider, "standard", file, null);
+                .ImportAsync(owner.Id, provider, "standard", file, null);
         }
         await Import(corrected: false);
         await Import(corrected: true);
@@ -734,7 +734,6 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             prov = new Provider
             {
-                HouseholdId = fx.HouseholdId,
                 Name = "CcdaProv-" + Guid.NewGuid().ToString("N")[..8],
                 DefaultSensitivity = Sensitivity.Standard,
             };
@@ -757,7 +756,6 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var importer = fx.Get<HealthImporter>();
         var first = await importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -778,7 +776,6 @@ public class CcdaTests(DbFixture fx) : IClassFixture<DbFixture>
             )
         );
         var second = await importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",

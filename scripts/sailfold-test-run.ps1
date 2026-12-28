@@ -164,8 +164,7 @@ function Initialize-SailfoldTestRole {
     .SYNOPSIS
       Creates the test-only role if it is missing. It may create databases, one for each test class, and nothing more.
     .DESCRIPTION
-      The role is not a superuser and cannot bypass row-level security, so the access tests mean what they say. The
-      application's own role is never changed.
+      The role is not a superuser. The application's own role is never changed.
     .PARAMETER Role
       The role name from Get-SailfoldTestRoleName.
     .PARAMETER Psql

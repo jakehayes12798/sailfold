@@ -37,11 +37,7 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
                 .HasMaxLength(20)
                 .HasDefaultValue(Sensitivity.Standard);
             e.Property(x => x.Notes).HasMaxLength(2000);
-            e.HasIndex(x => new { x.HouseholdId, x.Name }).IsUnique();
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.Name).IsUnique();
         });
 
         b.Entity<HealthConnection>(e =>
@@ -59,10 +55,6 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
                 .HasMaxLength(20)
                 .HasDefaultValue(HealthConnection.Active);
             e.Property(x => x.LastError).HasMaxLength(1000);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -165,9 +157,6 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
         {
             e.ToTable("change_log", Schema);
             e.HasKey(x => x.Id);
-            e.Property(x => x.HouseholdId)
-                .ValueGeneratedOnAdd()
-                .HasDefaultValueSql("core.current_household_id()");
             e.Property(x => x.Action).IsRequired().HasMaxLength(20);
             e.Property(x => x.Kind).IsRequired().HasMaxLength(50);
             e.Property(x => x.Before).HasColumnType("jsonb");

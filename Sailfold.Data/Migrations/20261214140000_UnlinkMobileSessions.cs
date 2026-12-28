@@ -9,7 +9,9 @@ namespace Sailfold.Data.Migrations;
 public sealed class UnlinkMobileSessions : Migration
 {
     /// <inheritdoc />
-    protected override void Up(MigrationBuilder migrationBuilder) =>
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
         migrationBuilder.Sql(
             """
             ALTER TABLE core.mobile_session ADD COLUMN "LoginHash" bytea;
@@ -24,6 +26,7 @@ public sealed class UnlinkMobileSessions : Migration
                 ADD UNIQUE ("LoginHash","SessionHash");
             """
         );
+    }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>

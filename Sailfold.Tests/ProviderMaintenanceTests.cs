@@ -24,7 +24,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = $"{label} {Tag()}",
             Kind = "Health system (test fixture)",
             DefaultSensitivity = sensitivity,
@@ -46,7 +45,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         db.Resources.Add(
             new HealthResource
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person,
                 ProviderId = provider.Id,
                 ResourceType = "Observation",
@@ -62,7 +60,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         db.IngestRuns.Add(
             new IngestRun
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person,
                 ProviderId = provider.Id,
             }
@@ -71,7 +68,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
             db.HealthConnections.Add(
                 new HealthConnection
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person,
                     ProviderId = provider.Id,
                     FhirBase = "https://fhir.example.org/R4",
@@ -337,7 +333,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         db.Resources.Add(
             new HealthResource
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person,
                 ProviderId = provider.Id,
                 ResourceType = "MedicationRequest",
@@ -407,7 +402,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         await using (var core = fx.Core())
             await FactClaims.AssertAsync(
                 core,
-                fx.HouseholdId,
                 me.Id,
                 "health",
                 factKey,
@@ -428,7 +422,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(ProviderIdentities.ClaimSource("portal", keep.Id, fhirId), moved.Source);
         var update = await FactClaims.AssertAsync(
             check,
-            fx.HouseholdId,
             me.Id,
             "health",
             factKey,
@@ -454,7 +447,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         await using (var core = fx.Core())
             await FactClaims.AssertAsync(
                 core,
-                fx.HouseholdId,
                 me.Id,
                 "health",
                 factKey,
@@ -500,7 +492,6 @@ public class ProviderMaintenanceTests(DbFixture fx) : IClassFixture<DbFixture>
         await fx.Get<CareReminderService>()
             .EnsureAsync(
                 new CareDueEvent(
-                    fx.HouseholdId,
                     me.Id,
                     "health",
                     ProviderIdentities.ReminderKeyPrefix(me.Id, keep.Id) + suffix,

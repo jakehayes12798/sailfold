@@ -167,7 +167,7 @@ public class TimelineTests(DbFixture fx) : IClassFixture<DbFixture>
             )
         );
         await fx.Get<HealthImporter>()
-            .ImportAsync(fx.HouseholdId, s.Owner.Id, provider, "standard", file, null);
+            .ImportAsync(s.Owner.Id, provider, "standard", file, null);
     }
 
     private static List<JsonElement> Events(string json) =>
@@ -289,7 +289,6 @@ public class TimelineTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var core = fx.Core();
         var grant = new AccessGrant
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = s.Owner.Id,
             GranteeId = s.Other.Id,
             Domain = "health",

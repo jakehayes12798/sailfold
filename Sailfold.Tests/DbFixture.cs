@@ -173,7 +173,7 @@ public sealed class DbFixture : IDisposable
 
     /// <summary>Builds a provider that can be saved repeatedly in a reusable scratch household.</summary>
     internal Sailfold.Lens.Health.Models.Provider NewHealthProvider(string label) =>
-        new() { HouseholdId = HouseholdId, Name = label + " " + Guid.NewGuid().ToString("N") };
+        new() { Name = label + " " + Guid.NewGuid().ToString("N") };
 
     /// <summary>
     /// Refuses a connection string whose database is not clearly a scratch one. These tests create people, providers and grants and the audit
@@ -197,7 +197,6 @@ public sealed class DbFixture : IDisposable
         using var core = Core();
         var s = new DataSubject
         {
-            HouseholdId = HouseholdId,
             Kind = DataSubjectKind.Person,
             DisplayName = $"{prefix}-{tag}",
         };
@@ -206,7 +205,6 @@ public sealed class DbFixture : IDisposable
         core.PersonAccounts.Add(
             new PersonAccount
             {
-                HouseholdId = HouseholdId,
                 Login = login,
                 PersonId = s.Id,
             }

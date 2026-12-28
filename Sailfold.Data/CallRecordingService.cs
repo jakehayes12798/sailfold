@@ -326,7 +326,6 @@ public sealed class CallRecordingService(
 
         var recording = new CallRecording
         {
-            HouseholdId = subject.HouseholdId,
             SubjectId = subject.Id,
             FileName = request.FileName,
             ContentType = audio.ContentType,
@@ -953,7 +952,6 @@ public sealed class CallRecordingService(
         var identity = AuditContext.Current;
         return new CallRecordingAuditEntry
         {
-            HouseholdId = recording.HouseholdId,
             RecordingId = recording.Id,
             SubjectId = recording.SubjectId,
             Action = action,

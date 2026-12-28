@@ -10,7 +10,6 @@ internal static class PetFactClaims
 {
     internal static async Task AssertAsync(
         CoreDbContext core,
-        Guid householdId,
         Guid petId,
         Guid recordId,
         object value,
@@ -31,7 +30,6 @@ internal static class PetFactClaims
         var claimSourceKind = sourceKind ?? (sourceDocumentId is null ? "user" : "document");
         await FactClaims.AssertAsync(
             core,
-            householdId,
             petId,
             "pets",
             factKey,
@@ -72,7 +70,6 @@ internal static class PetFactClaims
             );
         await FactClaims.AssertAsync(
             core,
-            subject.HouseholdId,
             petId,
             "pets",
             factKey,

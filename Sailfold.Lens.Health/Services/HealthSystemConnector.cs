@@ -37,7 +37,6 @@ public sealed class HealthSystemConnector(
 
     /// <summary>Writes the fetched record (and any C-CDA documents) to the Pending folder and imports it, as one person's data from one provider.</summary>
     public async Task<HealthImportSummary> ImportAsync(
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         SmartFhirFetch fetched
@@ -51,7 +50,6 @@ public sealed class HealthSystemConnector(
             SmartFhirSync.ToBundle(fetched.Resources)
         );
         var result = await importer.ImportAsync(
-            householdId,
             subjectId,
             provider,
             "standard",
@@ -69,7 +67,6 @@ public sealed class HealthSystemConnector(
             var docName = $"health-portal-doc-{d.Id}-{stamp}.xml";
             await File.WriteAllBytesAsync(Path.Combine(pending, docName), d.Bytes);
             var dr = await importer.ImportAsync(
-                householdId,
                 subjectId,
                 provider,
                 "standard",
@@ -96,7 +93,6 @@ public sealed class HealthSystemConnector(
         string? clientSecret,
         int port,
         Action<string> say,
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         CancellationToken ct,
@@ -121,7 +117,6 @@ public sealed class HealthSystemConnector(
             http,
             fhirBase,
             tokens,
-            householdId,
             subjectId,
             provider,
             ct,
@@ -140,7 +135,6 @@ public sealed class HealthSystemConnector(
         HttpClient http,
         string fhirBase,
         SmartFhirSync.SmartTokens tokens,
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         CancellationToken ct,
@@ -177,7 +171,6 @@ public sealed class HealthSystemConnector(
                     new HealthConnection
                     {
                         Id = id,
-                        HouseholdId = householdId,
                         SubjectId = subjectId,
                         ProviderId = provider.Id,
                         FhirBase = fhirBase,
@@ -241,7 +234,7 @@ public sealed class HealthSystemConnector(
                 why + " The connection is saved; run --health-sync-all to try again."
             );
         }
-        var summary = await ImportAsync(householdId, subjectId, provider, fetched);
+        var summary = await ImportAsync(subjectId, provider, fetched);
         await Record(
             fetched.Notes.Count > 0 ? "Partial sync: " + Summarize(fetched.Notes) : null,
             synced: true
@@ -382,7 +375,7 @@ public sealed class HealthSystemConnector(
                     "Nothing could be read from the connected health system: "
                         + Summarize(fetched.Notes)
                 );
-            var summary = await ImportAsync(conn.HouseholdId, conn.SubjectId, provider, fetched);
+            var summary = await ImportAsync(conn.SubjectId, provider, fetched);
             var partial =
                 fetched.Notes.Count > 0 ? "Partial sync: " + Summarize(fetched.Notes) : null;
             await Record(HealthConnection.Active, partial, synced: true);

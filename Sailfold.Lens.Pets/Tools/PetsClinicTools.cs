@@ -63,7 +63,6 @@ public partial class PetsTools
             var clinicName = ClinicPortalAddress.NormalizeName(name);
             var key = NameKey.Normalize(clinicName);
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             var existing = await db.Clinics.FirstOrDefaultAsync(c => c.NameKey == key);
             if (existing is not null)
                 return Ser(
@@ -81,7 +80,6 @@ public partial class PetsTools
                 );
             var clinic = new Clinic
             {
-                HouseholdId = household.Id,
                 Name = clinicName,
                 NameKey = key,
                 PortalAddress = address,

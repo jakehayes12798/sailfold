@@ -30,10 +30,9 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson();
         await using var db = fx.Finance();
-        var item = new PlaidItem { HouseholdId = fx.HouseholdId, SubjectId = owner.Id, ItemId = Guid.NewGuid().ToString("N") };
+        var item = new PlaidItem { SubjectId = owner.Id, ItemId = Guid.NewGuid().ToString("N") };
         var account = new FinanceAccount
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = owner.Id,
             PlaidItemId = item.Id,
             PlaidAccountId = Guid.NewGuid().ToString("N"),
@@ -41,7 +40,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
             Type = "depository",
         };
         Sailfold.Lens.Finance.Models.IngestRun Run(DateTimeOffset at) =>
-            new() { HouseholdId = fx.HouseholdId, SubjectId = owner.Id, PlaidItemId = item.Id, StartedAt = at };
+            new() { SubjectId = owner.Id, PlaidItemId = item.Id, StartedAt = at };
         var expired = Run(NinetyDaysAgo - Minute);
         var recent = Run(NinetyDaysAgo + Minute);
         var referenced = Run(NinetyDaysAgo.AddDays(-300));
@@ -53,7 +52,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         db.Transactions.Add(
             new FinanceTransaction
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = owner.Id,
                 FinanceAccountId = account.Id,
                 PlaidTransactionId = Guid.NewGuid().ToString("N"),
@@ -80,7 +78,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         var provider = fx.NewHealthProvider("Example clinic");
         var document = new SourceDocument
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = owner.Id,
             Domain = "health",
             FileName = "example.xml",
@@ -94,7 +91,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         Sailfold.Lens.Health.Models.IngestRun Run(DateTimeOffset at, Guid? documentId = null) =>
             new()
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = owner.Id,
                 ProviderId = documentId is null ? null : provider.Id,
                 SourceDocumentId = documentId,
@@ -110,7 +106,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         db.Resources.Add(
             new HealthResource
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = owner.Id,
                 ResourceType = "Observation",
                 FhirId = Guid.NewGuid().ToString("N"),
@@ -133,13 +128,11 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = SmartHome();
         var connection = new SmartHomeConnection
         {
-            HouseholdId = fx.HouseholdId,
             ConnectedBy = "test",
             ConnectedAt = DateTimeOffset.UtcNow,
         };
         var entity = new SmartHomeEntity
         {
-            HouseholdId = fx.HouseholdId,
             ConnectionId = connection.Id,
             ExternalId = "sensor.example",
             Name = "Example sensor",
@@ -148,7 +141,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         SmartHomeSyncRun Run(DateTimeOffset at) =>
             new()
             {
-                HouseholdId = fx.HouseholdId,
                 ConnectionId = connection.Id,
                 Actor = "test",
                 StartedAt = at,
@@ -166,7 +158,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         db.States.Add(
             new SmartHomeStateChange
             {
-                HouseholdId = fx.HouseholdId,
                 EntityId = entity.Id,
                 State = "1",
                 SyncRunId = referenced.Id,
@@ -189,7 +180,6 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         InboundEvent Event(DateTimeOffset at) =>
             new()
             {
-                HouseholdId = fx.HouseholdId,
                 DeliveryId = Guid.NewGuid().ToString("N"),
                 Type = "example",
                 Title = "Example event",
@@ -197,7 +187,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
                 ReceivedAt = at,
             };
         AccessLogEntry Read(DateTimeOffset at) =>
-            new() { HouseholdId = fx.HouseholdId, At = at, Actor = "test", Domain = "health", Tool = "example", Outcome = "read" };
+            new() { At = at, Actor = "test", Domain = "health", Tool = "example", Outcome = "read" };
         var oldEvent = Event(NinetyDaysAgo - Minute);
         var newEvent = Event(NinetyDaysAgo + Minute);
         var oldRead = Read(YearAgo - Minute);
@@ -247,8 +237,8 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson();
         await using var core = fx.Core();
-        var old = new AccessLogEntry { HouseholdId = fx.HouseholdId, At = YearAgo.AddDays(-1), Domain = "health" };
-        var recent = new AccessLogEntry { HouseholdId = fx.HouseholdId, At = YearAgo.AddDays(1), Domain = "health" };
+        var old = new AccessLogEntry { At = YearAgo.AddDays(-1), Domain = "health" };
+        var recent = new AccessLogEntry { At = YearAgo.AddDays(1), Domain = "health" };
         core.AccessLog.AddRange(old, recent);
         await core.SaveChangesAsync();
         await AddMonitorEventAsync(owner.Id, YearAgo.AddDays(-1));
@@ -280,7 +270,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task A_failed_table_is_reported_and_the_others_are_still_pruned()
     {
         await using var core = fx.Core();
-        var read = new AccessLogEntry { HouseholdId = fx.HouseholdId, At = YearAgo.AddDays(-1), Domain = "health" };
+        var read = new AccessLogEntry { At = YearAgo.AddDays(-1), Domain = "health" };
         core.AccessLog.Add(read);
         await core.SaveChangesAsync();
         await core.Database.ExecuteSqlRawAsync("ALTER TABLE smarthome.sync_run RENAME TO sync_run_away");
@@ -334,8 +324,8 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         var version = Guid.NewGuid();
         await core.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.monitor_event ("Version","HouseholdId","PersonId","AccountId","SessionId","State","Operation","IntervalDays","At")
-            VALUES ({version},{fx.HouseholdId},{personId},{account},{Guid.NewGuid()},'active','approve',1,{at.ToUniversalTime()})
+            INSERT INTO core.monitor_event ("Version","PersonId","AccountId","SessionId","State","Operation","IntervalDays","At")
+            VALUES ({version},{personId},{account},{Guid.NewGuid()},'active','approve',1,{at.ToUniversalTime()})
             """
         );
         return version;

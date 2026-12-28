@@ -67,8 +67,8 @@ public sealed record MobileSession(Guid AccountId, Guid PersonId, Guid Id)
         // A concurrent first launch creates only one row. Revoked rows remain tombstones.
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.mobile_session ("Id","HouseholdId","PersonId","AccountId","LoginHash","SessionHash","Platform","Label","LastSeen")
-            VALUES ({id},{account.HouseholdId},{account.PersonId},{account.Id},{loginHash},{digest},{os},{os},now())
+            INSERT INTO core.mobile_session ("Id","PersonId","AccountId","LoginHash","SessionHash","Platform","Label","LastSeen")
+            VALUES ({id},{account.PersonId},{account.Id},{loginHash},{digest},{os},{os},now())
             ON CONFLICT ("LoginHash","SessionHash") DO UPDATE SET "LastSeen"=now()
             WHERE mobile_session."AccountId"=EXCLUDED."AccountId" AND mobile_session."RevokedAt" IS NULL AND mobile_session."PersonId"=EXCLUDED."PersonId"
               AND mobile_session."LastSeen" < now() - interval '1 minute'

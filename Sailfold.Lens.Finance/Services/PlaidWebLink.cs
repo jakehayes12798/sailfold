@@ -324,7 +324,6 @@ public sealed class PlaidWebLink(
                 return refusal;
 
             var exchanged = await source.ExchangePublicTokenAsync(publicToken!, ct);
-            var householdId = await access.HouseholdIdAsync();
             await using var db = await financeFactory.CreateDbContextAsync(ct);
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var existingItemId = await db
@@ -343,7 +342,6 @@ public sealed class PlaidWebLink(
                 );
                 item = new PlaidItem
                 {
-                    HouseholdId = householdId,
                     SubjectId = pending.SubjectId,
                     ItemId = exchanged.ItemId,
                     AccessTokenSecretId = secretId,
@@ -571,7 +569,6 @@ public sealed class PlaidWebLink(
 
             var run = await ingestor.ApplyAsync(
                 db,
-                item.HouseholdId,
                 item.SubjectId,
                 item.Id,
                 changes,
@@ -646,7 +643,6 @@ public sealed class PlaidWebLink(
                         new IngestRun
                         {
                             Id = attemptId,
-                            HouseholdId = current.HouseholdId,
                             SubjectId = current.SubjectId,
                             PlaidItemId = current.Id,
                             Actor = actor,

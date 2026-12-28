@@ -151,7 +151,6 @@ public sealed class PushDispatcher(
             .Where(r => r.Id == eventId)
             .Select(r => new
             {
-                r.HouseholdId,
                 r.Status,
                 r.UpdatedAt,
             })
@@ -161,7 +160,6 @@ public sealed class PushDispatcher(
 
         var accounts = await db
             .PersonAccounts.AsNoTracking()
-            .Where(a => a.HouseholdId == current.HouseholdId)
             .ToListAsync(cancellationToken);
         foreach (var account in accounts)
         {
@@ -170,7 +168,7 @@ public sealed class PushDispatcher(
                     $"""
                     SELECT "CareReminders","QuietStart","QuietEnd","TimeZone","DailyLimit"
                     FROM core.activity_notification_preference
-                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId} AND "HouseholdId"={account.HouseholdId}
+                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId}
                     """
                 )
                 .SingleOrDefaultAsync(cancellationToken);
@@ -258,8 +256,8 @@ public sealed class PushDispatcher(
             {
                 var claimed = await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO core.push_delivery ("RegistrationId","EventId","Revision","HouseholdId","PersonId","SentAt")
-                    VALUES ({device.Id},{eventId},{current.UpdatedAt},{account.HouseholdId},{account.PersonId},{now.ToUniversalTime()})
+                    INSERT INTO core.push_delivery ("RegistrationId","EventId","Revision","PersonId","SentAt")
+                    VALUES ({device.Id},{eventId},{current.UpdatedAt},{account.PersonId},{now.ToUniversalTime()})
                     ON CONFLICT ("RegistrationId","EventId","Revision") DO UPDATE SET "SentAt"=EXCLUDED."SentAt"
                     WHERE push_delivery."SentAt" < {rearmed}
                     """,

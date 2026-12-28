@@ -307,7 +307,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Epic-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -328,7 +327,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = parent,
                 ChildId = child,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -402,7 +400,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner,
                     GranteeId = friend,
                     Domain = "health",
@@ -534,7 +531,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             db.Providers.Add(
                 new Provider
                 {
-                    HouseholdId = fx.HouseholdId,
                     Name = $"Cedar Grove Community Health {tag}",
                     Kind = "Community health center",
                 }

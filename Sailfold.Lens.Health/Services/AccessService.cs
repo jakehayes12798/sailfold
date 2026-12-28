@@ -69,12 +69,6 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return new Caller(caller.Login, caller.PersonId, caller.Name);
     }
 
-    public async Task<Guid> HouseholdIdAsync()
-    {
-        await using var core = await coreFactory.CreateDbContextAsync();
-        return await core.Households.Select(h => h.Id).FirstAsync();
-    }
-
     /// <summary>Whether a reach covers a record of this sensitivity.</summary>
     /// <param name="reach">The caller's reach over the record's person.</param>
     /// <param name="sensitivity">The record's <see cref="Models.Sensitivity">sensitivity</see>.</param>
@@ -219,7 +213,6 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
             );
         var grant = new AccessGrant
         {
-            HouseholdId = await core.Households.Select(h => h.Id).FirstAsync(),
             SubjectId = subjectId,
             GranteeId = granteeId,
             Domain = Domain,

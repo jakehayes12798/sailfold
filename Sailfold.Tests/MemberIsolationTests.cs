@@ -30,7 +30,6 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var provider = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = Uid("Provider"),
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -44,7 +43,6 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             $"{{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{{\"resource\":{obs}}}]}}";
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", fhirId + ".json"), bundle);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             provider,
             "standard",
@@ -72,7 +70,7 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             $"{{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{{\"resource\":{observation}}}]}}";
         var file = fhirId + ".json";
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", file), bundle);
-        await Importer.ImportAsync(fx.HouseholdId, owner.Id, provider, "sensitive", file, null);
+        await Importer.ImportAsync(owner.Id, provider, "sensitive", file, null);
         await using var db = fx.Health();
         return await db
             .Resources.AsNoTracking()
@@ -166,7 +164,7 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             }
         );
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", file), bundle);
-        await Importer.ImportAsync(fx.HouseholdId, owner.Id, provider, "standard", file, null);
+        await Importer.ImportAsync(owner.Id, provider, "standard", file, null);
 
         using (DbFixture.As(owner.Login))
         {

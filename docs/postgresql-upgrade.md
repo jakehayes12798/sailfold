@@ -86,7 +86,7 @@ Then confirm the application role is still restricted:
 & "$bin\psql.exe" -h localhost -p 5433 -U postgres -d postgres -Atc "select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'guardianeye%'"
 ```
 
-`guardianeye` and, if the gateway is installed, `guardianeye_gateway` must show `f|f`. `guardianeye_backup` must show `f|t`.
+Every role must show `f` for superuser, and `guardianeye` and, if the gateway is installed, `guardianeye_gateway` must show `f|f`. `guardianeye_backup` shows `f|f` once the [household key removal](operations.md#upgrading-past-the-household-key-removal) is done, and `f|t` on a host that has not applied it yet.
 
 ## 6. Switch ports
 

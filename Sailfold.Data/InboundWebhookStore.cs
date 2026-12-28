@@ -38,7 +38,7 @@ public enum DeliveryStatus
     /// <summary>The delivery id was already received, so nothing was added.</summary>
     Duplicate,
 
-    /// <summary>No household has this address.</summary>
+    /// <summary>No webhook has this address.</summary>
     UnknownAddress,
 
     /// <summary>The proof is missing or wrong.</summary>
@@ -73,7 +73,7 @@ public sealed record InboundEventDetails(
 
 /// <summary>
 /// The household's inbound webhook: issuing its address and secrets, verifying and storing what other apps push to it, and
-/// listing those events for members. Row-level security and the household filter keep households apart.
+/// listing those events for members. Each household has its own database.
 /// </summary>
 /// <param name="coreFactory">The core database.</param>
 /// <param name="documents">Seals the signing key with the document key.</param>
@@ -131,8 +131,8 @@ public sealed class InboundWebhookStore(
     public async Task<InboundWebhookStatus> StatusAsync(CancellationToken ct = default)
     {
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (_, household) = await CallerAsync(core, ct);
-        var row = await core.InboundWebhooks.AsNoTracking().FirstOrDefaultAsync(w => w.HouseholdId == household, ct);
+        await CallerAsync(core, ct);
+        var row = await core.InboundWebhooks.AsNoTracking().FirstOrDefaultAsync(ct);
         return new(row is not null, row?.IssuedAt, documents.EncryptionEnabled);
     }
 
@@ -145,13 +145,13 @@ public sealed class InboundWebhookStore(
     public async Task<InboundWebhookCredentials?> IssueAsync(bool replace, CancellationToken ct = default)
     {
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (caller, household) = await CallerAsync(core, ct);
-        var row = await core.InboundWebhooks.FirstOrDefaultAsync(w => w.HouseholdId == household, ct);
+        var caller = await CallerAsync(core, ct);
+        var row = await core.InboundWebhooks.FirstOrDefaultAsync(ct);
         if (row is not null && !replace)
             return null;
         if (row is null)
         {
-            row = new InboundWebhook { HouseholdId = household };
+            row = new InboundWebhook();
             core.InboundWebhooks.Add(row);
         }
         var credentials = new InboundWebhookCredentials(
@@ -179,7 +179,7 @@ public sealed class InboundWebhookStore(
     }
 
     /// <summary>
-    /// Verifies one delivery and stores its event. The sender has no sign-in: the address token names the household and the
+    /// Verifies one delivery and stores its event. The sender has no sign-in: the address token names the webhook and the
     /// secret header or signature proves the sender.
     /// </summary>
     /// <param name="token">The token at the end of the address.</param>
@@ -198,7 +198,7 @@ public sealed class InboundWebhookStore(
         var tokenHash = Hash(token);
         var hook = await core.InboundWebhooks.AsNoTracking().FirstOrDefaultAsync(w => w.TokenHash == tokenHash, ct);
         if (hook is null)
-            return new(DeliveryStatus.UnknownAddress, $"No household has this webhook address. It may have been replaced. {Reissue}");
+            return new(DeliveryStatus.UnknownAddress, $"No webhook here has this address. It may have been replaced. {Reissue}");
         if (Refusal(hook, proof, body) is { } cause)
             return new(DeliveryStatus.Unauthorized, cause);
 
@@ -211,9 +211,8 @@ public sealed class InboundWebhookStore(
         {
             return new(DeliveryStatus.Invalid, ex.Message);
         }
-        received.HouseholdId = hook.HouseholdId;
         const string Repeated = "This delivery id was already received, so nothing was added. Send a new id for a new event.";
-        if (await core.InboundEvents.AnyAsync(e => e.HouseholdId == hook.HouseholdId && e.DeliveryId == received.DeliveryId, ct))
+        if (await core.InboundEvents.AnyAsync(e => e.DeliveryId == received.DeliveryId, ct))
             return new(DeliveryStatus.Duplicate, Repeated);
         core.InboundEvents.Add(received);
         try
@@ -238,10 +237,9 @@ public sealed class InboundWebhookStore(
         if (limit is < 1 or > MaxListed)
             throw new ToolException($"The event limit must be between 1 and {MaxListed}; {limit} was given. Choose a value in that range and retry.");
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (_, household) = await CallerAsync(core, ct);
+        await CallerAsync(core, ct);
         return await core
             .InboundEvents.AsNoTracking()
-            .Where(e => e.HouseholdId == household)
             .OrderByDescending(e => e.ReceivedAt)
             .ThenByDescending(e => e.Id)
             .Take(limit)
@@ -355,7 +353,7 @@ public sealed class InboundWebhookStore(
         return text;
     }
 
-    private static Task<(HouseholdCaller Caller, Guid Household)> CallerAsync(CoreDbContext core, CancellationToken ct) =>
+    private static Task<HouseholdCaller> CallerAsync(CoreDbContext core, CancellationToken ct) =>
         HouseholdAccess.ResolveMemberAsync(core, "events from other apps", ct);
 
     private static string Random() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));

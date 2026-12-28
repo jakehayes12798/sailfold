@@ -73,7 +73,6 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             item = new PlaidItem
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person.Id,
                 ItemId = Uid("item"),
                 AccessTokenSecretId = secretId,
@@ -85,7 +84,6 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
         var account = Uid("acc");
         await fx.Get<FinanceIngestor>()
             .RunAsync(
-                item.HouseholdId,
                 item.SubjectId,
                 item.Id,
                 new SyncPage(
@@ -433,7 +431,6 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = reader.Id,
                     Domain = "finance",
@@ -512,7 +509,6 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -640,7 +636,6 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -649,7 +644,6 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = child.Id,
                     GranteeId = reader.Id,
                     Domain = "finance",

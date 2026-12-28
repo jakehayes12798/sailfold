@@ -77,9 +77,8 @@ AS $function$
     SELECT coalesce(current_setting('guardianeye.cleanup_monitor_events', true), '') = 'on'
 $function$;
 
--- Whether any reminder monitor event ties this person to something that is not their own test data: another
--- household, a session that is not theirs, an account that belongs to someone else, or another person's event that
--- uses their session or account. An account that no longer exists does not count: unlinking a sign-in removes it and
+-- Whether any reminder monitor event ties this person to something that is not their own test data: a session that is
+-- not theirs, an account that belongs to someone else, or another person's event that uses their session or account. An account that no longer exists does not count: unlinking a sign-in removes it and
 -- keeps the history.
 CREATE FUNCTION pg_temp.has_foreign_monitor_link(person uuid)
 RETURNS boolean
@@ -91,10 +90,9 @@ AS $function$
         FROM core.monitor_event AS e
         JOIN core.data_subject AS d ON d."Id" = person
         WHERE (e."PersonId" = person AND (
-                  e."HouseholdId" <> d."HouseholdId"
-                  OR NOT EXISTS (
+                  NOT EXISTS (
                       SELECT 1 FROM core.mobile_session AS s
-                      WHERE s."Id" = e."SessionId" AND s."PersonId" = person AND s."HouseholdId" = e."HouseholdId"
+                      WHERE s."Id" = e."SessionId" AND s."PersonId" = person
                         AND (s."AccountId" IS NULL OR EXISTS (
                             SELECT 1 FROM core.person_account AS a
                             WHERE a."Id" = s."AccountId" AND a."PersonId" = person)))

@@ -29,7 +29,6 @@ public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = parent,
                 ChildId = child.Id,
                 StartsOn = new DateOnly(2020, 1, 1),
@@ -169,8 +168,8 @@ public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         foreach (var key in new[] { "retired-check", "backup" })
             await core.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.host_alert ("Id","HouseholdId","Key","Active","Body","ChangedAt","RaisedAt")
-                VALUES ({Guid.NewGuid()},{fx.HouseholdId},{key},true,'Synthetic problem',now(),now())
+                INSERT INTO core.host_alert ("Id","Key","Active","Body","ChangedAt","RaisedAt")
+                VALUES ({Guid.NewGuid()},{key},true,'Synthetic problem',now(),now())
                 """
             );
 
@@ -186,13 +185,5 @@ public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
             await core.Database.SqlQuery<string>($"""SELECT "Key" AS "Value" FROM core.host_alert""").ToListAsync()
         );
         Assert.Equal("Beacon Harbor", Assert.Single(await core.WatchList.AsNoTracking().ToListAsync()).Title);
-        // The alert table is protected again after the upgrade.
-        Assert.True(
-            await core
-                .Database.SqlQuery<bool>(
-                    $"""SELECT relforcerowsecurity AS "Value" FROM pg_class WHERE oid = 'core.host_alert'::regclass"""
-                )
-                .SingleAsync()
-        );
     }
 }

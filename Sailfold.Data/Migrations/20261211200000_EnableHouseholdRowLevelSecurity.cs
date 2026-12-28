@@ -27,6 +27,8 @@ public sealed class EnableHouseholdRowLevelSecurity : Migration
             """
         );
 
+        HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
+
         migrationBuilder.AddColumn<Guid>(
             name: "HouseholdId",
             schema: CoreModel.Schema,

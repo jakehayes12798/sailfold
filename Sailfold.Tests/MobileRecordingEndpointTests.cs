@@ -121,7 +121,6 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
             db.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = viewer.Id,
                     Domain = "health",
@@ -138,7 +137,6 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
             db.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = viewer.Id,
                     Domain = CallRecordingService.Domain,

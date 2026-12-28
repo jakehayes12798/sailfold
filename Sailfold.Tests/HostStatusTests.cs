@@ -201,15 +201,15 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.push_registration ("Id","HouseholdId","PersonId","AccountId","Provider","Token","PermissionGranted","UpdatedAt","P256dh","Auth","SignedInAt")
-            SELECT {Guid.NewGuid()},a."HouseholdId",a."PersonId",a."Id",'webpush',{token},true,now(),'synthetic-key','synthetic-auth',{Noon}
+            INSERT INTO core.push_registration ("Id","PersonId","AccountId","Provider","Token","PermissionGranted","UpdatedAt","P256dh","Auth","SignedInAt")
+            SELECT {Guid.NewGuid()},a."PersonId",a."Id",'webpush',{token},true,now(),'synthetic-key','synthetic-auth',{Noon}
             FROM core.person_account a WHERE a."Login"={person.Login}
             """
         );
         return (person.Login, person.Id, token);
     }
 
-    // Alerts are household rows, so each test reads only the ones it raised.
+    // Alerts are shared rows, so each test reads only the ones it raised.
     private static List<string> Bodies(FakeProvider provider, string token, string key) =>
         [.. provider.Sent.Where(m => m.Token == token && m.Body.Contains(key)).Select(m => m.PublicBody!)];
 
@@ -281,8 +281,8 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using (var db = fx.Core())
             await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_notification_preference ("HouseholdId","AccountId","PersonId","CareReminders","QuietStart","QuietEnd","TimeZone")
-                SELECT "HouseholdId","Id","PersonId",false,660,780,'UTC' FROM core.person_account WHERE "Login"={admin.Login}
+                INSERT INTO core.activity_notification_preference ("AccountId","PersonId","CareReminders","QuietStart","QuietEnd","TimeZone")
+                SELECT "Id","PersonId",false,660,780,'UTC' FROM core.person_account WHERE "Login"={admin.Login}
                 """
             );
         var provider = new FakeProvider();

@@ -153,7 +153,6 @@ public class HealthImporter(
             if (!File.Exists(stored))
                 continue;
             var result = await StageAndImportAsync(
-                d.HouseholdId,
                 d.SubjectId!.Value,
                 provider,
                 "reimport-" + d.Id.ToString("N")[..12] + ".xml",
@@ -170,7 +169,6 @@ public class HealthImporter(
     /// Imports content the node produced itself (not a file a person dropped in) through the same pipeline as
     /// <see cref="ImportAsync">ImportAsync</see>, by staging it in Pending first. A failed import leaves no staged copy behind.
     /// </summary>
-    /// <param name="householdId">The owning household.</param>
     /// <param name="subjectId">The person the content is about; the caller must already be authorized.</param>
     /// <param name="provider">The organization that produced the records.</param>
     /// <param name="fileName">A new file name, without a path.</param>
@@ -179,7 +177,6 @@ public class HealthImporter(
     /// <param name="sourceKind">portal, document, or user.</param>
     /// <returns>What the import stored.</returns>
     public async Task<ImportResult> StageAndImportAsync(
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         string fileName,
@@ -195,7 +192,6 @@ public class HealthImporter(
         try
         {
             return await ImportAsync(
-                householdId,
                 subjectId,
                 provider,
                 Sensitivity.Standard,
@@ -246,7 +242,6 @@ public class HealthImporter(
     }
 
     public async Task<ImportResult> ImportAsync(
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         string requestedSensitivity,
@@ -270,7 +265,7 @@ public class HealthImporter(
 
         // --== Source document (deduplicated per household; never shared across people) ==-- //
         var doc = await db.SourceDocuments.FirstOrDefaultAsync(d =>
-            d.HouseholdId == householdId && d.Sha256 == file.Sha256
+            d.Sha256 == file.Sha256
         );
         var alreadyImported = doc is not null;
         if (doc is not null && doc.SubjectId != subjectId)
@@ -287,7 +282,6 @@ public class HealthImporter(
             await _files.WriteAsync(destination, file.Bytes, file.Sha256);
             doc = new SourceDocument
             {
-                HouseholdId = householdId,
                 SubjectId = subjectId,
                 Domain = AccessService.Domain,
                 FileName = file.FileName,
@@ -302,7 +296,6 @@ public class HealthImporter(
 
         var run = new IngestRun
         {
-            HouseholdId = householdId,
             SubjectId = subjectId,
             ProviderId = provider.Id,
             SourceDocumentId = doc.Id,
@@ -391,7 +384,6 @@ public class HealthImporter(
 
             var healthResource = new HealthResource
             {
-                HouseholdId = householdId,
                 SubjectId = subjectId,
                 ResourceType = type,
                 FhirId = fhirId,
@@ -443,7 +435,6 @@ public class HealthImporter(
                 }
                 var assertion = await FactClaims.AssertAsync(
                     claimDb,
-                    householdId,
                     subjectId,
                     "health",
                     factKey,
@@ -645,7 +636,6 @@ public class HealthImporter(
                 db.Resources.Add(
                     new HealthResource
                     {
-                        HouseholdId = householdId,
                         SubjectId = subjectId,
                         ResourceType = "DocumentReference",
                         FhirId = doc.Id.ToString(),

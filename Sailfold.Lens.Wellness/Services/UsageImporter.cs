@@ -56,11 +56,8 @@ public sealed partial class UsageImporter(
     {
         var (collectedAt, days) = Validate(batch, DateTimeOffset.UtcNow);
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var householdId = await core
-            .DataSubjects.Where(s => s.Id == personId && s.Kind == DataSubjectKind.Person)
-            .Select(s => (Guid?)s.HouseholdId)
-            .SingleOrDefaultAsync(ct)
-            ?? throw new UnauthorizedAccessException(
+        if (!await core.DataSubjects.AnyAsync(s => s.Id == personId && s.Kind == DataSubjectKind.Person, ct))
+            throw new UnauthorizedAccessException(
                 "This sign-in is not linked to a person in this household. Ask the household administrator to link it, then sign in again."
             );
 
@@ -77,7 +74,6 @@ public sealed partial class UsageImporter(
             device = new UsageDevice
             {
                 Id = batch.DeviceId,
-                HouseholdId = householdId,
                 SubjectId = personId,
                 LastCollectedAt = DateTimeOffset.MinValue,
             };
@@ -126,7 +122,6 @@ public sealed partial class UsageImporter(
         foreach (var day in days)
         {
             day.DeviceId = batch.DeviceId;
-            day.HouseholdId = householdId;
             day.SubjectId = personId;
             day.TimeZone = batch.TimeZone!;
             day.CollectedAt = collectedAt;
@@ -134,7 +129,6 @@ public sealed partial class UsageImporter(
             {
                 app.DeviceId = batch.DeviceId;
                 app.Date = day.Date;
-                app.HouseholdId = householdId;
                 app.SubjectId = personId;
             }
             if (!stored.TryGetValue(day.Date, out var prior))

@@ -336,7 +336,6 @@ public sealed class SmartHomeConnections(
         {
             entity = new SmartHomeEntity
             {
-                HouseholdId = connection.HouseholdId,
                 ConnectionId = connection.Id,
                 ExternalId = entityId,
                 Domain = DomainOf(entityId),
@@ -455,7 +454,6 @@ public sealed class SmartHomeConnections(
                 }
                 live = new SmartHomeConnection
                 {
-                    HouseholdId = await access.HouseholdIdAsync(),
                     Origin = origin,
                 };
                 db.Connections.Add(live);

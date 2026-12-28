@@ -16,7 +16,6 @@ public class ProviderLookupTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = name,
             Kind = "Health system (test fixture)",
             DefaultSensitivity = sensitivity,
@@ -29,7 +28,7 @@ public class ProviderLookupTests(DbFixture fx) : IClassFixture<DbFixture>
     private async Task<Provider> Find(string? identifier)
     {
         await using var db = fx.Health();
-        return await ProviderLookup.RequireAsync(db, fx.HouseholdId, identifier);
+        return await ProviderLookup.RequireAsync(db, identifier);
     }
 
     [DbFact]
@@ -131,7 +130,7 @@ public class ProviderLookupTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         // Refused before the database is read, so no database is needed.
         var error = await Assert.ThrowsAsync<ToolException>(() =>
-            ProviderLookup.RequireAsync(null!, Guid.Empty, identifier)
+            ProviderLookup.RequireAsync(null!, identifier)
         );
 
         Assert.Contains("exact name or id", error.Message);

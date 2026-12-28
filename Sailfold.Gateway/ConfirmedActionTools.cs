@@ -399,7 +399,6 @@ public sealed class ConfirmedActionTools(
                     await MonitorTools.AppendAsync(
                         db,
                         caller,
-                        owner.HouseholdId,
                         current with
                         {
                             Version = Guid.NewGuid(),

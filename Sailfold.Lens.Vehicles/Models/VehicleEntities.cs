@@ -6,8 +6,6 @@ public sealed class Vehicle
     /// <summary>Gets or sets the vehicle id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person who owns the vehicle.</summary>
     public Guid OwnerPersonId { get; set; }
@@ -46,8 +44,6 @@ public sealed class VehicleDriver
     /// <summary>Gets or sets the driving person.</summary>
     public Guid PersonId { get; set; }
 
-    /// <summary>Gets or sets the household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
 }
 
 /// <summary>Fields shared by the dated records that belong to one vehicle.</summary>
@@ -56,8 +52,6 @@ public abstract class VehicleRecord
     /// <summary>Gets or sets the record id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the vehicle.</summary>
     public Guid VehicleId { get; set; }

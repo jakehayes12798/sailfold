@@ -2,7 +2,7 @@
 
 Generated from a freshly migrated database by `DatabaseSchemaDocumentTests`. Do not edit it by hand: after a schema change, set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run that test against a scratch database and commit the result. The test fails while this file is out of date.
 
-Diagrams show key columns and foreign keys. Lines to `core.household` are left out, because almost every table has one. Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. `RLS` means row-level security is enabled and forced; `append-only` means triggers refuse updates and deletes.
+Diagrams show key columns and foreign keys. Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. `append-only` means triggers refuse updates and deletes.
 
 ## bills
 
@@ -44,56 +44,47 @@ erDiagram
         uuid Id PK
     }
     core_activity_notification_preference["core.activity_notification_preference"] {
-        uuid HouseholdId FK
         uuid AccountId PK, FK
         uuid PersonId FK
     }
     core_activity_read_receipt["core.activity_read_receipt"] {
-        uuid HouseholdId FK
         uuid AccountId PK, FK
         uuid PersonId FK
         uuid EventId PK, FK
     }
     core_activity_snooze["core.activity_snooze"] {
-        uuid HouseholdId FK
         uuid AccountId PK, FK
         uuid PersonId FK
         uuid EventId PK, FK
     }
     core_attachment["core.attachment"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     core_attachment_audit["core.attachment_audit"] {
         uuid Id PK
-        uuid HouseholdId FK
     }
     core_call_recording["core.call_recording"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
+        varchar Sha256 UK
     }
     core_call_recording_audit["core.call_recording_audit"] {
         uuid Id PK
-        uuid HouseholdId FK
     }
     core_call_recording_transcript["core.call_recording_transcript"] {
         uuid RecordingId PK, FK
     }
     core_care_reminder["core.care_reminder"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     core_commitment["core.commitment"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid OwnerPersonId FK
     }
     core_commitment_event["core.commitment_event"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid CommitmentId FK
         uuid ActorPersonId FK
     }
@@ -102,20 +93,17 @@ erDiagram
     }
     core_connected_mailbox["core.connected_mailbox"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid OwnerPersonId FK
     }
     core_connected_service["core.connected_service"] {
         uuid Id PK
-        uuid HouseholdId FK
+        varchar NameKey UK
     }
     core_data_subject["core.data_subject"] {
         uuid Id PK
-        uuid HouseholdId FK
     }
     core_fact_claim["core.fact_claim"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         uuid ActorSubjectId FK
         uuid SourceDocumentId FK
@@ -123,7 +111,6 @@ erDiagram
     }
     core_fact_conflict["core.fact_conflict"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         uuid ExistingClaimId FK
         uuid IncomingClaimId FK
@@ -132,7 +119,6 @@ erDiagram
     }
     core_goal["core.goal"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid OwnerPersonId FK
     }
     core_goal_check_in["core.goal_check_in"] {
@@ -159,13 +145,12 @@ erDiagram
     }
     core_host_alert["core.host_alert"] {
         uuid Id PK
-        uuid HouseholdId FK
+        varchar Key UK
     }
     core_host_alert_delivery["core.host_alert_delivery"] {
         uuid RegistrationId PK, FK
         uuid AlertId PK, FK
         timestamptz Revision PK
-        uuid HouseholdId FK
         uuid PersonId FK
     }
     core_household["core.household"] {
@@ -173,56 +158,50 @@ erDiagram
     }
     core_inbound_event["core.inbound_event"] {
         uuid Id PK
-        uuid HouseholdId FK
+        varchar DeliveryId UK
     }
     core_inbound_webhook["core.inbound_webhook"] {
         uuid Id PK
-        uuid HouseholdId FK, UK
         bytea TokenHash UK
     }
     core_mobile_session["core.mobile_session"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid PersonId FK
         uuid AccountId FK
     }
     core_monitor_event["core.monitor_event"] {
         bigint Sequence PK
         uuid Version UK
-        uuid HouseholdId FK
         uuid PersonId FK
     }
     core_named_location["core.named_location"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid OwnerPersonId FK
     }
     core_person_account["core.person_account"] {
         uuid Id PK
+        varchar Login UK
         uuid PersonId FK
     }
     core_push_delivery["core.push_delivery"] {
         uuid RegistrationId PK, FK
         uuid EventId PK, FK
         timestamptz Revision PK
-        uuid HouseholdId FK
         uuid PersonId FK
     }
     core_push_registration["core.push_registration"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid PersonId FK
         uuid AccountId FK
         uuid SessionId FK, UK
     }
     core_source_document["core.source_document"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
+        varchar Sha256 UK
     }
     core_watch_list_entry["core.watch_list_entry"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid AddedByPersonId FK
     }
     core_data_subject ||--o{ core_access_grant : "GranteeId"
@@ -279,12 +258,11 @@ erDiagram
 ```
 
 <details>
-<summary><code>core.access_grant</code> · RLS</summary>
+<summary><code>core.access_grant</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `GranteeId` | uuid |  | FK | `core.data_subject` |
 | `Domain` | varchar(50) |  |  |  |
@@ -300,7 +278,7 @@ erDiagram
 </details>
 
 <details>
-<summary><code>core.access_log</code> · RLS · append-only</summary>
+<summary><code>core.access_log</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -315,16 +293,14 @@ erDiagram
 | `Count` | integer |  |  |  |
 | `Origin` | varchar(20) |  |  |  |
 | `RequestId` | varchar(100) |  |  |  |
-| `HouseholdId` | uuid |  |  |  |
 
 </details>
 
 <details>
-<summary><code>core.activity_notification_preference</code> · RLS</summary>
+<summary><code>core.activity_notification_preference</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `AccountId` | uuid |  | PK, FK | `core.person_account` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `CareReminders` | boolean |  |  |  |
@@ -336,11 +312,10 @@ erDiagram
 </details>
 
 <details>
-<summary><code>core.activity_read_receipt</code> · RLS</summary>
+<summary><code>core.activity_read_receipt</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `AccountId` | uuid |  | PK, FK | `core.person_account` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `EventId` | uuid |  | PK, FK | `core.care_reminder` |
@@ -349,11 +324,10 @@ erDiagram
 </details>
 
 <details>
-<summary><code>core.activity_snooze</code> · RLS</summary>
+<summary><code>core.activity_snooze</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `AccountId` | uuid |  | PK, FK | `core.person_account` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `EventId` | uuid |  | PK, FK | `core.care_reminder` |
@@ -362,12 +336,11 @@ erDiagram
 </details>
 
 <details>
-<summary><code>core.attachment</code> · RLS</summary>
+<summary><code>core.attachment</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Domain` | varchar(50) |  |  |  |
 | `RecordKind` | varchar(30) |  |  |  |
@@ -381,18 +354,17 @@ erDiagram
 | `AddedAt` | timestamptz |  |  |  |
 | `AddedBy` | varchar(400) |  |  |  |
 
-Unique: `("HouseholdId", "RecordKind", "RecordId", "Sha256")`
+Unique: `("RecordKind", "RecordId", "Sha256")`
 
 </details>
 
 <details>
-<summary><code>core.attachment_audit</code> · RLS · append-only</summary>
+<summary><code>core.attachment_audit</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
 | `At` | timestamptz |  |  |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `AttachmentId` | uuid |  |  |  |
 | `SubjectId` | uuid |  |  |  |
 | `Action` | varchar(20) |  |  |  |
@@ -405,16 +377,15 @@ Unique: `("HouseholdId", "RecordKind", "RecordId", "Sha256")`
 </details>
 
 <details>
-<summary><code>core.call_recording</code> · RLS</summary>
+<summary><code>core.call_recording</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `FileName` | varchar(255) |  |  |  |
 | `ContentType` | varchar(100) |  |  |  |
-| `Sha256` | varchar(64) |  |  |  |
+| `Sha256` | varchar(64) |  | UK |  |
 | `SizeBytes` | bigint |  |  |  |
 | `DurationSeconds` | integer | yes |  |  |
 | `StoragePath` | varchar(1000) |  |  |  |
@@ -429,18 +400,17 @@ Unique: `("HouseholdId", "RecordKind", "RecordId", "Sha256")`
 | `ImportedAt` | timestamptz |  |  |  |
 | `ImportedBy` | varchar(400) |  |  |  |
 
-Unique: `("HouseholdId", "Sha256")`
+Unique: `("Sha256")`
 
 </details>
 
 <details>
-<summary><code>core.call_recording_audit</code> · RLS · append-only</summary>
+<summary><code>core.call_recording_audit</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
 | `At` | timestamptz |  |  |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `RecordingId` | uuid |  |  |  |
 | `SubjectId` | uuid |  |  |  |
 | `Action` | varchar(20) |  |  |  |
@@ -454,7 +424,7 @@ Unique: `("HouseholdId", "Sha256")`
 </details>
 
 <details>
-<summary><code>core.call_recording_transcript</code> · RLS</summary>
+<summary><code>core.call_recording_transcript</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -468,12 +438,11 @@ Unique: `("HouseholdId", "Sha256")`
 </details>
 
 <details>
-<summary><code>core.care_reminder</code> · RLS</summary>
+<summary><code>core.care_reminder</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Domain` | varchar(30) |  |  |  |
 | `EventKey` | varchar(500) |  |  |  |
@@ -485,17 +454,16 @@ Unique: `("HouseholdId", "Sha256")`
 | `Status` | varchar(20) |  |  |  |
 | `UpdatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Domain", "EventKey")`
+Unique: `("Domain", "EventKey")`
 
 </details>
 
 <details>
-<summary><code>core.commitment</code> · RLS</summary>
+<summary><code>core.commitment</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
 | `Title` | varchar(200) |  |  |  |
 | `TitleKey` | varchar(200) |  |  |  |
@@ -505,17 +473,16 @@ Unique: `("HouseholdId", "Domain", "EventKey")`
 | `SharedWith` | uuid[] |  |  |  |
 | `CreatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "OwnerPersonId", "TitleKey", "DueOn")` where `(("Status")::text = 'open'::text)`
+Unique: `("OwnerPersonId", "TitleKey", "DueOn")` where `(("Status")::text = 'open'::text)`
 
 </details>
 
 <details>
-<summary><code>core.commitment_event</code> · RLS · append-only</summary>
+<summary><code>core.commitment_event</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `CommitmentId` | uuid |  | FK | `core.commitment` |
 | `ActorPersonId` | uuid |  | FK | `core.data_subject` |
 | `Action` | varchar(30) |  |  |  |
@@ -526,7 +493,7 @@ Unique: `("HouseholdId", "OwnerPersonId", "TitleKey", "DueOn")` where `(("Status
 </details>
 
 <details>
-<summary><code>core.confirmed_action_proposal</code> · RLS</summary>
+<summary><code>core.confirmed_action_proposal</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -547,63 +514,59 @@ Unique: `("HouseholdId", "OwnerPersonId", "TitleKey", "DueOn")` where `(("Status
 </details>
 
 <details>
-<summary><code>core.connected_mailbox</code> · RLS</summary>
+<summary><code>core.connected_mailbox</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
 | `Alias` | varchar(40) |  |  |  |
 | `IsShared` | boolean |  |  |  |
 | `TokenSecretId` | varchar(100) |  |  |  |
 | `ConnectedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Alias")` where `"IsShared"`; `("HouseholdId", "OwnerPersonId", "Alias")`
+Unique: `("Alias")` where `"IsShared"`; `("OwnerPersonId", "Alias")`
 
 </details>
 
 <details>
-<summary><code>core.connected_service</code> · RLS</summary>
+<summary><code>core.connected_service</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `Name` | varchar(60) |  |  |  |
-| `NameKey` | varchar(60) |  |  |  |
+| `NameKey` | varchar(60) |  | UK |  |
 | `Subtitle` | varchar(120) | yes |  |  |
 | `Url` | varchar(500) | yes |  |  |
 | `IconKey` | varchar(30) |  |  |  |
 | `SortOrder` | integer |  |  |  |
 | `IsEnabled` | boolean |  |  |  |
 
-Unique: `("HouseholdId", "NameKey")`
+Unique: `("NameKey")`
 
 </details>
 
 <details>
-<summary><code>core.data_subject</code> · RLS</summary>
+<summary><code>core.data_subject</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `Kind` | varchar(20) |  |  |  |
 | `DisplayName` | varchar(200) |  |  |  |
 | `CreatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Kind", "DisplayName")`
+Unique: `("Kind", "DisplayName")`
 
 </details>
 
 <details>
-<summary><code>core.fact_claim</code> · RLS</summary>
+<summary><code>core.fact_claim</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Lens` | varchar(50) |  |  |  |
 | `FactKey` | varchar(500) |  |  |  |
@@ -623,12 +586,11 @@ Unique: `("SubjectId", "Lens", "FactKey")` where `"IsEffective"`
 </details>
 
 <details>
-<summary><code>core.fact_conflict</code> · RLS</summary>
+<summary><code>core.fact_conflict</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Lens` | varchar(50) |  |  |  |
 | `FactKey` | varchar(500) |  |  |  |
@@ -643,12 +605,11 @@ Unique: `("SubjectId", "Lens", "FactKey")` where `"IsEffective"`
 </details>
 
 <details>
-<summary><code>core.goal</code> · RLS</summary>
+<summary><code>core.goal</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
 | `Title` | varchar(200) |  |  |  |
 | `TitleKey` | varchar(200) |  |  |  |
@@ -663,17 +624,16 @@ Unique: `("SubjectId", "Lens", "FactKey")` where `"IsEffective"`
 | `CreatedAt` | timestamptz |  |  |  |
 | `CreatedBy` | varchar(400) |  |  |  |
 
-Unique: `("HouseholdId", "OwnerPersonId", "TitleKey")` where `("ArchivedOn" IS NULL)`
+Unique: `("OwnerPersonId", "TitleKey")` where `("ArchivedOn" IS NULL)`
 
 </details>
 
 <details>
-<summary><code>core.goal_check_in</code> · RLS</summary>
+<summary><code>core.goal_check_in</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `GoalId` | uuid |  | FK | `core.goal` |
 | `Date` | date |  |  |  |
 | `Amount` | numeric(18,4) |  |  |  |
@@ -690,12 +650,11 @@ Unique: `("GoalId", "Date", "Evidence")` where `(("Evidence" IS NOT NULL) AND (N
 </details>
 
 <details>
-<summary><code>core.goal_pause</code> · RLS</summary>
+<summary><code>core.goal_pause</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `GoalId` | uuid |  | FK | `core.goal` |
 | `StartsOn` | date |  |  |  |
 | `EndsOn` | date | yes |  |  |
@@ -703,12 +662,11 @@ Unique: `("GoalId", "Date", "Evidence")` where `(("Evidence" IS NOT NULL) AND (N
 </details>
 
 <details>
-<summary><code>core.goal_share</code> · RLS</summary>
+<summary><code>core.goal_share</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `GoalId` | uuid |  | FK | `core.goal` |
 | `GranteePersonId` | uuid |  | FK | `core.data_subject` |
 | `CreatedAt` | timestamptz |  |  |  |
@@ -721,7 +679,7 @@ Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
 </details>
 
 <details>
-<summary><code>core.grant_event</code> · RLS · append-only</summary>
+<summary><code>core.grant_event</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -742,12 +700,11 @@ Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
 </details>
 
 <details>
-<summary><code>core.guardianship</code> · RLS</summary>
+<summary><code>core.guardianship</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `GuardianId` | uuid |  | FK | `core.data_subject` |
 | `ChildId` | uuid |  | FK | `core.data_subject` |
 | `StartsOn` | date |  |  |  |
@@ -757,38 +714,36 @@ Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
 </details>
 
 <details>
-<summary><code>core.host_alert</code> · RLS</summary>
+<summary><code>core.host_alert</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
-| `Key` | varchar(100) |  |  |  |
+| `Key` | varchar(100) |  | UK |  |
 | `Active` | boolean |  |  |  |
 | `Body` | varchar(200) |  |  |  |
 | `ChangedAt` | timestamptz |  |  |  |
 | `RaisedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Key")`
+Unique: `("Key")`
 
 </details>
 
 <details>
-<summary><code>core.host_alert_delivery</code> · RLS</summary>
+<summary><code>core.host_alert_delivery</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `RegistrationId` | uuid |  | PK, FK | `core.push_registration` |
 | `AlertId` | uuid |  | PK, FK | `core.host_alert` |
 | `Revision` | timestamptz |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `SentAt` | timestamptz |  |  |  |
 
 </details>
 
 <details>
-<summary><code>core.household</code> · RLS</summary>
+<summary><code>core.household</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -796,16 +751,17 @@ Unique: `("HouseholdId", "Key")`
 | `Name` | varchar(200) |  |  |  |
 | `CreatedAt` | timestamptz |  |  |  |
 
+Unique: `((true))`
+
 </details>
 
 <details>
-<summary><code>core.inbound_event</code> · RLS</summary>
+<summary><code>core.inbound_event</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
-| `DeliveryId` | varchar(200) |  |  |  |
+| `DeliveryId` | varchar(200) |  | UK |  |
 | `Type` | varchar(40) |  |  |  |
 | `Title` | varchar(200) |  |  |  |
 | `Detail` | varchar(1000) | yes |  |  |
@@ -813,33 +769,31 @@ Unique: `("HouseholdId", "Key")`
 | `OccurredAt` | timestamptz |  |  |  |
 | `ReceivedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "DeliveryId")`
+Unique: `("DeliveryId")`
 
 </details>
 
 <details>
-<summary><code>core.inbound_webhook</code> · RLS</summary>
+<summary><code>core.inbound_webhook</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK, UK | `core.household` |
 | `TokenHash` | bytea |  | UK |  |
 | `SecretHash` | bytea |  |  |  |
 | `SealedSigningKey` | bytea | yes |  |  |
 | `IssuedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId")`; `("TokenHash")`
+Unique: `("TokenHash")`; `((true))`
 
 </details>
 
 <details>
-<summary><code>core.mobile_session</code> · RLS</summary>
+<summary><code>core.mobile_session</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `AccountId` | uuid | yes | FK | `core.person_account` |
 | `SessionHash` | text |  |  |  |
@@ -854,13 +808,12 @@ Unique: `("AccountId", "SessionHash")`; `("LoginHash", "SessionHash")`
 </details>
 
 <details>
-<summary><code>core.monitor_event</code> · RLS · append-only</summary>
+<summary><code>core.monitor_event</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Sequence` | bigint |  | PK |  |
 | `Version` | uuid |  | UK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `AccountId` | uuid |  |  |  |
 | `SessionId` | uuid |  |  |  |
@@ -875,12 +828,11 @@ Unique: `("Version")`
 </details>
 
 <details>
-<summary><code>core.named_location</code> · RLS</summary>
+<summary><code>core.named_location</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
 | `Name` | varchar(40) |  |  |  |
 | `Latitude` | float8 |  |  |  |
@@ -888,46 +840,43 @@ Unique: `("Version")`
 | `IsShared` | boolean |  |  |  |
 | `CreatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Name")` where `"IsShared"`; `("HouseholdId", "OwnerPersonId", "Name")`
+Unique: `("Name")` where `"IsShared"`; `("OwnerPersonId", "Name")`
 
 </details>
 
 <details>
-<summary><code>core.person_account</code> · RLS</summary>
+<summary><code>core.person_account</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
-| `Login` | varchar(400) |  |  |  |
+| `Login` | varchar(400) |  | UK |  |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `CreatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Login")`
+Unique: `("Login")`
 
 </details>
 
 <details>
-<summary><code>core.push_delivery</code> · RLS</summary>
+<summary><code>core.push_delivery</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `RegistrationId` | uuid |  | PK, FK | `core.push_registration` |
 | `EventId` | uuid |  | PK, FK | `core.care_reminder` |
 | `Revision` | timestamptz |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `SentAt` | timestamptz |  |  |  |
 
 </details>
 
 <details>
-<summary><code>core.push_registration</code> · RLS</summary>
+<summary><code>core.push_registration</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `PersonId` | uuid |  | FK | `core.data_subject` |
 | `AccountId` | uuid |  | FK | `core.person_account` |
 | `SessionId` | uuid | yes | FK, UK | `core.mobile_session` |
@@ -945,33 +894,31 @@ Unique: `("SessionId")`; `("Token")` where `(("Provider")::text = 'webpush'::tex
 </details>
 
 <details>
-<summary><code>core.source_document</code> · RLS</summary>
+<summary><code>core.source_document</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid | yes | FK | `core.data_subject` |
 | `Domain` | varchar(50) |  |  |  |
 | `FileName` | varchar(500) |  |  |  |
 | `ContentType` | varchar(100) |  |  |  |
-| `Sha256` | varchar(64) |  |  |  |
+| `Sha256` | varchar(64) |  | UK |  |
 | `SizeBytes` | bigint |  |  |  |
 | `StoragePath` | varchar(1000) |  |  |  |
 | `ImportedAt` | timestamptz |  |  |  |
 | `Notes` | text | yes |  |  |
 
-Unique: `("HouseholdId", "Sha256")`
+Unique: `("Sha256")`
 
 </details>
 
 <details>
-<summary><code>core.watch_list_entry</code> · RLS</summary>
+<summary><code>core.watch_list_entry</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `Title` | varchar(200) |  |  |  |
 | `TitleKey` | varchar(200) |  |  |  |
 | `Kind` | varchar(10) |  |  |  |
@@ -979,7 +926,7 @@ Unique: `("HouseholdId", "Sha256")`
 | `AddedByPersonId` | uuid |  | FK | `core.data_subject` |
 | `AddedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "TitleKey", "Kind", "Year")`
+Unique: `("TitleKey", "Kind", "Year")`
 
 </details>
 
@@ -989,7 +936,6 @@ Unique: `("HouseholdId", "TitleKey", "Kind", "Year")`
 erDiagram
     finance_account["finance.account"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         uuid PlaidItemId FK
         varchar PlaidAccountId UK
@@ -999,7 +945,6 @@ erDiagram
     }
     finance_credit_report["finance.credit_report"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     finance_finance_transaction["finance.finance_transaction"] {
@@ -1015,31 +960,26 @@ erDiagram
     }
     finance_investment_holding["finance.investment_holding"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         uuid FinanceAccountId FK
     }
     finance_liability["finance.liability"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     finance_liability_observation["finance.liability_observation"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         uuid CreditReportId FK
         uuid LiabilityId FK
     }
     finance_plaid_item["finance.plaid_item"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         varchar ItemId UK
     }
     finance_recurring_decision["finance.recurring_decision"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     core_data_subject["core.data_subject"]
@@ -1053,20 +993,19 @@ erDiagram
     finance_plaid_item ||--o{ finance_ingest_run : "PlaidItemId"
     core_data_subject ||--o{ finance_investment_holding : "SubjectId"
     finance_account ||--o{ finance_investment_holding : "FinanceAccountId"
-    finance_credit_report ||--o{ finance_liability_observation : "CreditReportId, HouseholdId, SubjectId"
-    finance_liability |o--o{ finance_liability_observation : "LiabilityId, HouseholdId, SubjectId"
+    finance_credit_report ||--o{ finance_liability_observation : "CreditReportId, SubjectId"
+    finance_liability |o--o{ finance_liability_observation : "LiabilityId, SubjectId"
     core_data_subject ||--o{ finance_liability : "SubjectId"
     core_data_subject ||--o{ finance_plaid_item : "SubjectId"
     core_data_subject ||--o{ finance_recurring_decision : "SubjectId"
 ```
 
 <details>
-<summary><code>finance.account</code> · RLS</summary>
+<summary><code>finance.account</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `PlaidItemId` | uuid |  | FK | `finance.plaid_item` |
 | `PlaidAccountId` | varchar(100) |  | UK |  |
@@ -1085,7 +1024,7 @@ Unique: `("PlaidAccountId")`
 </details>
 
 <details>
-<summary><code>finance.change_log</code> · RLS · append-only</summary>
+<summary><code>finance.change_log</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1100,17 +1039,15 @@ Unique: `("PlaidAccountId")`
 | `Actor` | varchar(400) |  |  |  |
 | `Origin` | varchar(20) |  |  |  |
 | `RequestId` | varchar(100) |  |  |  |
-| `HouseholdId` | uuid |  |  |  |
 
 </details>
 
 <details>
-<summary><code>finance.credit_report</code> · RLS</summary>
+<summary><code>finance.credit_report</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Bureau` | varchar(20) |  |  |  |
 | `ReportDate` | date |  |  |  |
@@ -1122,17 +1059,16 @@ Unique: `("PlaidAccountId")`
 | `LiabilitiesIndexed` | boolean |  |  |  |
 | `SourcePdfSha256` | varchar(64) | yes |  |  |
 
-Unique: `("Id", "HouseholdId", "SubjectId")`; `("SubjectId", "ContentHash")`
+Unique: `("Id", "SubjectId")`; `("SubjectId", "ContentHash")`
 
 </details>
 
 <details>
-<summary><code>finance.finance_transaction</code> · RLS</summary>
+<summary><code>finance.finance_transaction</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `FinanceAccountId` | uuid |  | FK | `finance.account` |
 | `PlaidTransactionId` | varchar(100) |  |  |  |
@@ -1156,12 +1092,11 @@ Unique: `("PlaidTransactionId", "Version")`
 </details>
 
 <details>
-<summary><code>finance.ingest_run</code> · RLS</summary>
+<summary><code>finance.ingest_run</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `PlaidItemId` | uuid |  | FK | `finance.plaid_item` |
 | `StartedAt` | timestamptz |  |  |  |
@@ -1176,12 +1111,11 @@ Unique: `("PlaidTransactionId", "Version")`
 </details>
 
 <details>
-<summary><code>finance.investment_holding</code> · RLS</summary>
+<summary><code>finance.investment_holding</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `FinanceAccountId` | uuid |  | FK | `finance.account` |
 | `PlaidSecurityId` | varchar(100) |  |  |  |
@@ -1201,25 +1135,23 @@ Unique: `("FinanceAccountId", "PlaidSecurityId")`
 </details>
 
 <details>
-<summary><code>finance.liability</code> · RLS</summary>
+<summary><code>finance.liability</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 
-Unique: `("Id", "HouseholdId", "SubjectId")`
+Unique: `("Id", "SubjectId")`
 
 </details>
 
 <details>
-<summary><code>finance.liability_observation</code> · RLS</summary>
+<summary><code>finance.liability_observation</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `finance.credit_report`, `finance.liability` |
 | `SubjectId` | uuid |  | FK | `finance.credit_report`, `finance.liability` |
 | `CreditReportId` | uuid |  | FK | `finance.credit_report` |
 | `SourcePosition` | integer |  |  |  |
@@ -1232,12 +1164,11 @@ Unique: `("CreditReportId", "LiabilityId")`; `("CreditReportId", "SourcePosition
 </details>
 
 <details>
-<summary><code>finance.plaid_item</code> · RLS</summary>
+<summary><code>finance.plaid_item</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `ItemId` | varchar(100) |  | UK |  |
 | `AccessTokenSecretId` | varchar(100) |  |  |  |
@@ -1254,12 +1185,11 @@ Unique: `("ItemId")`
 </details>
 
 <details>
-<summary><code>finance.recurring_decision</code> · RLS</summary>
+<summary><code>finance.recurring_decision</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `SeriesId` | varchar(32) |  |  |  |
 | `Status` | varchar(20) | yes |  |  |
@@ -1285,7 +1215,6 @@ erDiagram
     }
     health_health_connection["health.health_connection"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
         uuid ProviderId FK
     }
@@ -1295,7 +1224,7 @@ erDiagram
     }
     health_provider["health.provider"] {
         uuid Id PK
-        uuid HouseholdId FK
+        varchar Name UK
     }
     health_resource["health.resource"] {
         uuid Id PK
@@ -1321,7 +1250,7 @@ erDiagram
 ```
 
 <details>
-<summary><code>health.change_log</code> · RLS · append-only</summary>
+<summary><code>health.change_log</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1336,17 +1265,15 @@ erDiagram
 | `Actor` | varchar(400) |  |  |  |
 | `Origin` | varchar(20) |  |  |  |
 | `RequestId` | varchar(100) |  |  |  |
-| `HouseholdId` | uuid |  |  |  |
 
 </details>
 
 <details>
-<summary><code>health.data_deletion</code> · RLS</summary>
+<summary><code>health.data_deletion</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `SubjectId` | uuid |  |  |  |
 | `RequestedBy` | uuid |  |  |  |
 | `At` | timestamptz |  |  |  |
@@ -1357,12 +1284,11 @@ erDiagram
 </details>
 
 <details>
-<summary><code>health.health_connection</code> · RLS</summary>
+<summary><code>health.health_connection</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `ProviderId` | uuid |  | FK | `health.provider` |
 | `FhirBase` | varchar(500) |  |  |  |
@@ -1382,12 +1308,11 @@ Unique: `("SubjectId", "ProviderId")`
 </details>
 
 <details>
-<summary><code>health.ingest_run</code> · RLS</summary>
+<summary><code>health.ingest_run</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `ProviderId` | uuid | yes |  |  |
 | `SourceDocumentId` | uuid | yes |  |  |
@@ -1405,29 +1330,27 @@ Unique: `("SubjectId", "ProviderId")`
 </details>
 
 <details>
-<summary><code>health.provider</code> · RLS</summary>
+<summary><code>health.provider</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
-| `Name` | varchar(200) |  |  |  |
+| `Name` | varchar(200) |  | UK |  |
 | `Kind` | varchar(50) | yes |  |  |
 | `DefaultSensitivity` | varchar(20) |  |  |  |
 | `Notes` | varchar(2000) | yes |  |  |
 | `CreatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "Name")`
+Unique: `("Name")`
 
 </details>
 
 <details>
-<summary><code>health.resource</code> · RLS</summary>
+<summary><code>health.resource</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `ResourceType` | varchar(50) |  |  |  |
 | `FhirId` | varchar(200) |  |  |  |
@@ -1464,7 +1387,6 @@ Unique: `("FactClaimId")` where `("FactClaimId" IS NOT NULL)`; `("SubjectId", "C
 erDiagram
     pets_care_share["pets.care_share"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid CreatedBy FK
         varchar CredentialHash UK
     }
@@ -1473,7 +1395,7 @@ erDiagram
     }
     pets_clinic["pets.clinic"] {
         uuid Id PK
-        uuid HouseholdId FK
+        varchar NameKey UK
     }
     pets_condition["pets.condition"] {
         uuid Id PK
@@ -1537,12 +1459,11 @@ erDiagram
 ```
 
 <details>
-<summary><code>pets.care_share</code> · RLS</summary>
+<summary><code>pets.care_share</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `CreatedBy` | uuid |  | FK | `core.data_subject` |
 | `PetIds` | uuid[] |  |  |  |
 | `CredentialHash` | varchar(64) |  | UK |  |
@@ -1555,7 +1476,7 @@ Unique: `("CredentialHash")`
 </details>
 
 <details>
-<summary><code>pets.change_log</code> · RLS · append-only</summary>
+<summary><code>pets.change_log</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1570,30 +1491,28 @@ Unique: `("CredentialHash")`
 | `Actor` | varchar(300) |  |  |  |
 | `Origin` | varchar(20) |  |  |  |
 | `RequestId` | varchar(100) |  |  |  |
-| `HouseholdId` | uuid |  |  |  |
 
 </details>
 
 <details>
-<summary><code>pets.clinic</code> · RLS</summary>
+<summary><code>pets.clinic</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `Name` | varchar(200) |  |  |  |
-| `NameKey` | varchar(200) |  |  |  |
+| `NameKey` | varchar(200) |  | UK |  |
 | `PortalAddress` | varchar(500) |  |  |  |
 | `PortalKind` | varchar(50) | yes |  |  |
 | `CreatedAt` | timestamptz |  |  |  |
 | `UpdatedAt` | timestamptz |  |  |  |
 
-Unique: `("HouseholdId", "NameKey")`
+Unique: `("NameKey")`
 
 </details>
 
 <details>
-<summary><code>pets.condition</code> · RLS</summary>
+<summary><code>pets.condition</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1609,7 +1528,7 @@ Unique: `("HouseholdId", "NameKey")`
 </details>
 
 <details>
-<summary><code>pets.extraction_candidate</code> · RLS</summary>
+<summary><code>pets.extraction_candidate</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1637,7 +1556,7 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 </details>
 
 <details>
-<summary><code>pets.measurement</code> · RLS</summary>
+<summary><code>pets.measurement</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1655,7 +1574,7 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 </details>
 
 <details>
-<summary><code>pets.medication</code> · RLS</summary>
+<summary><code>pets.medication</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1674,7 +1593,7 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 </details>
 
 <details>
-<summary><code>pets.pet</code> · RLS</summary>
+<summary><code>pets.pet</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1697,7 +1616,7 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 </details>
 
 <details>
-<summary><code>pets.pet_alias</code> · RLS</summary>
+<summary><code>pets.pet_alias</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1711,7 +1630,7 @@ Unique: `("AliasKey")`
 </details>
 
 <details>
-<summary><code>pets.vaccination</code> · RLS</summary>
+<summary><code>pets.vaccination</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1728,7 +1647,7 @@ Unique: `("AliasKey")`
 </details>
 
 <details>
-<summary><code>pets.visit</code> · RLS</summary>
+<summary><code>pets.visit</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1750,7 +1669,6 @@ Unique: `("AliasKey")`
 erDiagram
     smarthome_connection["smarthome.connection"] {
         uuid Id PK
-        uuid HouseholdId FK
     }
     smarthome_control_event["smarthome.control_event"] {
         uuid Id PK
@@ -1780,12 +1698,11 @@ erDiagram
 ```
 
 <details>
-<summary><code>smarthome.connection</code> · RLS</summary>
+<summary><code>smarthome.connection</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `Origin` | varchar(300) |  |  |  |
 | `TokenSecretId` | varchar(100) | yes |  |  |
 | `Status` | varchar(20) |  |  |  |
@@ -1798,17 +1715,16 @@ erDiagram
 | `LastSuccessAt` | timestamptz | yes |  |  |
 | `LastError` | varchar(1000) | yes |  |  |
 
-Unique: `("HouseholdId")` where `(("Status")::text <> 'disconnected'::text)`
+Unique: `((true))` where `(("Status")::text <> 'disconnected'::text)`
 
 </details>
 
 <details>
-<summary><code>smarthome.control_event</code> · RLS</summary>
+<summary><code>smarthome.control_event</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `RequestId` | uuid |  |  |  |
 | `PersonId` | uuid |  |  |  |
 | `ExternalId` | varchar(255) |  |  |  |
@@ -1820,12 +1736,11 @@ Unique: `("HouseholdId")` where `(("Status")::text <> 'disconnected'::text)`
 </details>
 
 <details>
-<summary><code>smarthome.entity</code> · RLS</summary>
+<summary><code>smarthome.entity</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `ConnectionId` | uuid |  | FK | `smarthome.connection` |
 | `ExternalId` | varchar(255) |  |  |  |
 | `SubjectId` | uuid | yes | FK | `core.data_subject` |
@@ -1850,12 +1765,11 @@ Unique: `("ConnectionId", "ExternalId")`
 </details>
 
 <details>
-<summary><code>smarthome.state_change</code> · RLS</summary>
+<summary><code>smarthome.state_change</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `EntityId` | uuid |  | FK | `smarthome.entity` |
 | `SubjectId` | uuid | yes | FK | `core.data_subject` |
 | `State` | varchar(255) |  |  |  |
@@ -1870,12 +1784,11 @@ Unique: `("EntityId", "SourceUpdatedAt")`
 </details>
 
 <details>
-<summary><code>smarthome.sync_run</code> · RLS</summary>
+<summary><code>smarthome.sync_run</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `ConnectionId` | uuid |  | FK | `smarthome.connection` |
 | `Actor` | varchar(400) |  |  |  |
 | `StartedAt` | timestamptz |  |  |  |
@@ -1921,7 +1834,7 @@ erDiagram
 ```
 
 <details>
-<summary><code>vehicles.odometer_reading</code> · RLS</summary>
+<summary><code>vehicles.odometer_reading</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1932,7 +1845,6 @@ erDiagram
 | `CorrectsId` | uuid | yes | UK |  |
 | `CorrectionReason` | varchar(500) | yes |  |  |
 | `SupersededAt` | timestamptz | yes |  |  |
-| `HouseholdId` | uuid |  |  |  |
 | `VehicleId` | uuid |  | FK | `vehicles.vehicle` |
 | `Source` | varchar(20) |  |  |  |
 | `RecordedAt` | timestamptz |  |  |  |
@@ -1943,7 +1855,7 @@ Unique: `("CorrectsId")`; `("VehicleId", "ReadOn", "Value")` where `("Superseded
 </details>
 
 <details>
-<summary><code>vehicles.renewal</code> · RLS</summary>
+<summary><code>vehicles.renewal</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1953,7 +1865,6 @@ Unique: `("CorrectsId")`; `("VehicleId", "ReadOn", "Value")` where `("Superseded
 | `Note` | varchar(500) | yes |  |  |
 | `ClosedAt` | timestamptz | yes |  |  |
 | `ClosedAs` | varchar(20) | yes |  |  |
-| `HouseholdId` | uuid |  |  |  |
 | `VehicleId` | uuid |  | FK | `vehicles.vehicle` |
 | `Source` | varchar(20) |  |  |  |
 | `RecordedAt` | timestamptz |  |  |  |
@@ -1964,7 +1875,7 @@ Unique: `("VehicleId", "Kind", "DueOn")` where `(("ClosedAs")::text IS DISTINCT 
 </details>
 
 <details>
-<summary><code>vehicles.service_record</code> · RLS</summary>
+<summary><code>vehicles.service_record</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
@@ -1982,7 +1893,6 @@ Unique: `("VehicleId", "Kind", "DueOn")` where `(("ClosedAs")::text IS DISTINCT 
 | `NextDueBasis` | varchar(20) | yes |  |  |
 | `VoidedAt` | timestamptz | yes |  |  |
 | `VoidReason` | varchar(500) | yes |  |  |
-| `HouseholdId` | uuid |  |  |  |
 | `VehicleId` | uuid |  | FK | `vehicles.vehicle` |
 | `Source` | varchar(20) |  |  |  |
 | `RecordedAt` | timestamptz |  |  |  |
@@ -1993,12 +1903,11 @@ Unique: `("VehicleId", "PerformedOn", "Category", "DescriptionKey")` where `("Vo
 </details>
 
 <details>
-<summary><code>vehicles.vehicle</code> · RLS</summary>
+<summary><code>vehicles.vehicle</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  |  |  |
 | `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
 | `Name` | varchar(100) |  |  |  |
 | `NameKey` | varchar(100) |  |  |  |
@@ -2014,13 +1923,12 @@ Unique: `("OwnerPersonId", "NameKey")`
 </details>
 
 <details>
-<summary><code>vehicles.vehicle_driver</code> · RLS</summary>
+<summary><code>vehicles.vehicle_driver</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `VehicleId` | uuid |  | PK, FK | `vehicles.vehicle` |
 | `PersonId` | uuid |  | PK, FK | `core.data_subject` |
-| `HouseholdId` | uuid |  |  |  |
 
 </details>
 
@@ -2032,18 +1940,15 @@ erDiagram
         uuid DeviceId PK, FK
         date Date PK, FK
         varchar Package PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     wellness_usage_day["wellness.usage_day"] {
         uuid DeviceId PK, FK
         date Date PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     wellness_usage_device["wellness.usage_device"] {
         uuid Id PK
-        uuid HouseholdId FK
         uuid SubjectId FK
     }
     core_data_subject["core.data_subject"]
@@ -2055,14 +1960,13 @@ erDiagram
 ```
 
 <details>
-<summary><code>wellness.usage_app</code> · RLS</summary>
+<summary><code>wellness.usage_app</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `DeviceId` | uuid |  | PK, FK | `wellness.usage_day` |
 | `Date` | date |  | PK, FK | `wellness.usage_day` |
 | `Package` | varchar(255) |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Seconds` | integer |  |  |  |
 | `Label` | varchar(100) | yes |  |  |
@@ -2071,13 +1975,12 @@ erDiagram
 </details>
 
 <details>
-<summary><code>wellness.usage_day</code> · RLS</summary>
+<summary><code>wellness.usage_day</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `DeviceId` | uuid |  | PK, FK | `wellness.usage_device` |
 | `Date` | date |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `StartsAt` | timestamptz |  |  |  |
 | `EndsAt` | timestamptz |  |  |  |
@@ -2089,12 +1992,11 @@ erDiagram
 </details>
 
 <details>
-<summary><code>wellness.usage_device</code> · RLS</summary>
+<summary><code>wellness.usage_device</code></summary>
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `Id` | uuid |  | PK |  |
-| `HouseholdId` | uuid |  | FK | `core.household` |
 | `SubjectId` | uuid |  | FK | `core.data_subject` |
 | `Label` | varchar(48) | yes |  |  |
 | `Access` | varchar(10) |  |  |  |

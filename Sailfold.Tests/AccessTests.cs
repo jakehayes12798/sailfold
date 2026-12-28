@@ -81,7 +81,6 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -105,7 +104,6 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = ended.Id,
                     StartsOn = today.AddYears(-10),
@@ -115,7 +113,6 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = future.Id,
                     StartsOn = today.AddDays(5),

@@ -271,7 +271,6 @@ public sealed class FileCheckListTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Core();
         var row = new SourceDocument
         {
-            HouseholdId = await db.DataSubjects.Where(s => s.Id == person.Id).Select(s => s.HouseholdId).SingleAsync(),
             SubjectId = person.Id,
             Domain = "pets",
             FileName = "synthetic.pdf",

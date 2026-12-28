@@ -24,8 +24,6 @@ public sealed class Goal
     /// <summary>Gets or sets the goal id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person whose goal this is.</summary>
     public Guid OwnerPersonId { get; set; }
@@ -73,8 +71,6 @@ public sealed class GoalPause
     /// <summary>Gets or sets the pause id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the paused goal.</summary>
     public Guid GoalId { get; set; }
@@ -95,8 +91,6 @@ public sealed class GoalCheckIn
     /// <summary>Gets or sets the check-in id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the goal it belongs to.</summary>
     public Guid GoalId { get; set; }
@@ -138,8 +132,6 @@ public sealed class GoalShare
     /// <summary>Gets or sets the share id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the shared goal.</summary>
     public Guid GoalId { get; set; }
@@ -180,17 +172,12 @@ public static class GoalsModel
             e.Property(x => x.CreatedBy).IsRequired().HasMaxLength(400);
             e.HasIndex(x => new
                 {
-                    x.HouseholdId,
                     x.OwnerPersonId,
                     x.TitleKey,
                 })
                 .IsUnique()
                 .HasFilter("\"ArchivedOn\" IS NULL");
             e.HasIndex(x => x.OwnerPersonId);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.OwnerPersonId)

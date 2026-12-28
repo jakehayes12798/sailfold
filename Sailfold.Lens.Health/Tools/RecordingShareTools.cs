@@ -39,7 +39,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             var owner = await CurrentPersonAsync(core);
             var people = await core
                 .DataSubjects.AsNoTracking()
-                .Where(s => s.HouseholdId == owner.HouseholdId && s.Kind == DataSubjectKind.Person)
+                .Where(s => s.Kind == DataSubjectKind.Person)
                 .ToListAsync();
             var matches = people
                 .Where(p => p.DisplayName.Equals(with.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -61,7 +61,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                 );
             if (
                 !await core.PersonAccounts.AnyAsync(a =>
-                    a.HouseholdId == owner.HouseholdId && a.PersonId == recipient.Id
+                    a.PersonId == recipient.Id
                 )
             )
                 throw new ToolException(
@@ -82,7 +82,6 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             {
                 grant = new AccessGrant
                 {
-                    HouseholdId = owner.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = recipient.Id,
                     Domain = CallRecordingService.Domain,
@@ -118,8 +117,6 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                 where
                     g.RevokedAt == null
                     && (g.ExpiresAt == null || g.ExpiresAt > now)
-                    && owner.HouseholdId == person.HouseholdId
-                    && recipient.HouseholdId == person.HouseholdId
                 orderby g.CreatedAt descending
                 select new
                 {
@@ -171,7 +168,6 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
     private static IQueryable<AccessGrant> GrantsFor(CoreDbContext core, DataSubject person) =>
         core.AccessGrants.Where(g =>
             g.Domain == CallRecordingService.Domain
-            && g.HouseholdId == person.HouseholdId
             && (g.SubjectId == person.Id || g.GranteeId == person.Id)
         );
 

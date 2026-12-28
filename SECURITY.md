@@ -28,7 +28,7 @@ Out of scope:
 | Surface | Protections |
 |---|---|
 | Public entry point | Data requests need a signed-in person on the household's allow-list, with token issuer, audience and expiry checked. The unauthenticated routes (such as sign-in and provider callbacks, webhooks and a health check) are limited to what each needs; callbacks take one-use, short-lived values and webhooks require a valid signature. Rate limits apply. The Gateway listens only on loopback and is published through a tunnel. |
-| Access between people | Per-person records, guardianship and explicit grants, enforced on the host. Tools are allow-listed by access level, and tools that read local files or widen access are restricted. Household tables have forced row-level security. |
+| Access between people | Per-person records, guardianship and explicit grants, enforced on the host. Tools are allow-listed by access level, and tools that read local files or widen access are restricted. Each household has its own database. |
 | Secrets | Kept in a secrets manager; configuration holds identifiers. The Gateway uses its own narrower machine account. |
 | Database | The service uses a least-privilege role separate from the administrator's. Schema changes are versioned migrations. |
 | Documents | Encrypted by the application with AES-256-GCM once a [document key is configured](docs/document-encryption.md). Call recordings are refused without it. |

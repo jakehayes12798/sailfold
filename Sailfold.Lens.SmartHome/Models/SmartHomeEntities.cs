@@ -15,8 +15,6 @@ public sealed class SmartHomeConnection
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the connection.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The operator-approved origin, such as <c>http://homeassistant.local:8123</c>.</summary>
     public string Origin { get; set; } = "";
@@ -58,8 +56,6 @@ public sealed class SmartHomeEntity
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The connection the entity belongs to.</summary>
     public Guid ConnectionId { get; set; }
@@ -140,8 +136,6 @@ public sealed class SmartHomeControlEvent
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Ties the lines of one request together.</summary>
     public Guid RequestId { get; set; }
@@ -171,8 +165,6 @@ public sealed class SmartHomeStateChange
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The allowlisted entity.</summary>
     public Guid EntityId { get; set; }
@@ -205,8 +197,6 @@ public sealed class SmartHomeSyncRun
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The connection read.</summary>
     public Guid ConnectionId { get; set; }

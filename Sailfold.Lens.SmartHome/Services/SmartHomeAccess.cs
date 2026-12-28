@@ -109,14 +109,6 @@ public sealed class SmartHomeAccess(
         );
     }
 
-    /// <summary>The household this database holds.</summary>
-    /// <returns>Its id.</returns>
-    public async Task<Guid> HouseholdIdAsync()
-    {
-        await using var core = await coreFactory.CreateDbContextAsync();
-        return await core.Households.Select(h => h.Id).FirstAsync();
-    }
-
     /// <summary>Names of the household's people, by id.</summary>
     /// <returns>The names.</returns>
     public async Task<Dictionary<Guid, string>> PeopleAsync()

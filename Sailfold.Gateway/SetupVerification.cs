@@ -87,7 +87,7 @@ public sealed class SetupVerification(
                 var accounts = db.Set<PersonAccount>();
                 var logins = await accounts
                     .Where(a =>
-                        people.Any(p => p.Id == a.PersonId && p.HouseholdId == a.HouseholdId)
+                        people.Any(p => p.Id == a.PersonId)
                     )
                     .Select(a => a.Login)
                     .ToListAsync(cancellationToken);
@@ -112,9 +112,9 @@ public sealed class SetupVerification(
                     );
                 var invalidGrant = await grants.AnyAsync(
                     g =>
-                        !people.Any(p => p.Id == g.GranteeId && p.HouseholdId == g.HouseholdId)
+                        !people.Any(p => p.Id == g.GranteeId)
                         || !db.DataSubjects.Any(s =>
-                            s.Id == g.SubjectId && s.HouseholdId == g.HouseholdId
+                            s.Id == g.SubjectId
                         ),
                     cancellationToken
                 );

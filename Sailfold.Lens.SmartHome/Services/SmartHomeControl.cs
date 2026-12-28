@@ -565,7 +565,6 @@ public sealed class SmartHomeControl(
         db.ControlEvents.Add(
             new SmartHomeControlEvent
             {
-                HouseholdId = entity.HouseholdId,
                 RequestId = requestId,
                 PersonId = personId,
                 ExternalId = entity.ExternalId,

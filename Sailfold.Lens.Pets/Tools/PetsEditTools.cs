@@ -291,7 +291,6 @@ public partial class PetsTools
             db.Add(
                 new AttachmentAuditEntry
                 {
-                    HouseholdId = photo.HouseholdId,
                     AttachmentId = photo.Id,
                     SubjectId = photo.SubjectId,
                     Action = duplicate ? "removed" : "moved",

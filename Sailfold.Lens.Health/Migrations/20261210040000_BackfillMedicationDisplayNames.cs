@@ -1,3 +1,4 @@
+using Sailfold.Data;
 using Sailfold.Lens.Health;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -17,6 +18,7 @@ namespace Sailfold.Lens.Health.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
             migrationBuilder.Sql(
                 """
                 UPDATE health.resource

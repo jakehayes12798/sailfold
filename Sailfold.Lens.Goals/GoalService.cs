@@ -183,7 +183,6 @@ public sealed class GoalService(
 
         var goal = new Goal
         {
-            HouseholdId = await core.Households.Select(h => h.Id).FirstAsync(),
             OwnerPersonId = owner,
             Title = title,
             TitleKey = key,
@@ -633,7 +632,6 @@ public sealed class GoalService(
             core.GoalShares.Add(
                 new GoalShare
                 {
-                    HouseholdId = goal.HouseholdId,
                     GoalId = goal.Id,
                     GranteePersonId = grantee,
                     CreatedAt = clock.GetUtcNow(),
@@ -844,7 +842,6 @@ public sealed class GoalService(
     ) =>
         new()
         {
-            HouseholdId = goal.HouseholdId,
             GoalId = goal.Id,
             Date = day,
             Amount = amount,
@@ -856,7 +853,6 @@ public sealed class GoalService(
     private static GoalPause Pause(Goal goal, DateOnly from, DateOnly? until) =>
         new()
         {
-            HouseholdId = goal.HouseholdId,
             GoalId = goal.Id,
             StartsOn = from,
             EndsOn = until,

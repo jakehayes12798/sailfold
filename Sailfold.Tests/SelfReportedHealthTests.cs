@@ -20,7 +20,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
             core.Guardianships.Add(
                 new Sailfold.Data.Guardianship
                 {
-                    HouseholdId = fixture.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -167,7 +166,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fixture.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = grantee.Id,
                     Domain = "health",
@@ -372,7 +370,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 );
                 var competing = await FactClaims.AssertAsync(
                     core,
-                    fixture.HouseholdId,
                     person.Id,
                     "health",
                     originalClaim.FactKey,
@@ -410,7 +407,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 originalClaimId = original.FactClaimId!.Value;
                 var competing = await FactClaims.AssertAsync(
                     core,
-                    fixture.HouseholdId,
                     person.Id,
                     "health",
                     await core
@@ -430,7 +426,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 health.Resources.Add(
                     new Sailfold.Lens.Health.Models.HealthResource
                     {
-                        HouseholdId = fixture.HouseholdId,
                         SubjectId = person.Id,
                         ResourceType = original.ResourceType,
                         FhirId = original.FhirId,
@@ -489,7 +484,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 );
                 var competing = await FactClaims.AssertAsync(
                     core,
-                    fixture.HouseholdId,
                     person.Id,
                     "health",
                     originalClaim.FactKey,
@@ -511,7 +505,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 health.Resources.Add(
                     new Sailfold.Lens.Health.Models.HealthResource
                     {
-                        HouseholdId = fixture.HouseholdId,
                         SubjectId = person.Id,
                         ResourceType = healthRecord.ResourceType,
                         FhirId = healthRecord.FhirId,
@@ -572,7 +565,6 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 core.Guardianships.Add(
                     new Sailfold.Data.Guardianship
                     {
-                        HouseholdId = fixture.HouseholdId,
                         GuardianId = guardian.Id,
                         ChildId = child.Id,
                         StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),

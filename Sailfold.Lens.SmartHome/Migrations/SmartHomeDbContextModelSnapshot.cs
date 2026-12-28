@@ -17,7 +17,7 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227180136_AddSmartHomeControl";
+    public override string LastMigrationId => "20261228052755_RemoveHouseholdId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,9 +61,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)");
 
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
                 b.Property<Guid>("RecordId")
                     .HasColumnType("uuid");
 
@@ -94,7 +91,7 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SubjectId");
 
-                b.HasIndex("HouseholdId", "RecordKind", "RecordId", "Sha256")
+                b.HasIndex("RecordKind", "RecordId", "Sha256")
                     .IsUnique();
 
                 b.ToTable("attachment", "core", t =>
@@ -128,9 +125,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("CallerPersonId")
                     .HasColumnType("uuid");
 
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
                 b.Property<string>("Origin")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -152,8 +146,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AttachmentId");
-
-                b.HasIndex("HouseholdId");
 
                 b.HasIndex("SubjectId");
 
@@ -187,9 +179,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)");
 
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
                 b.Property<string>("ItemDisplay")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -220,10 +209,10 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SubjectId");
 
-                b.HasIndex("Domain", "SubjectId", "DueOn");
-
-                b.HasIndex("HouseholdId", "Domain", "EventKey")
+                b.HasIndex("Domain", "EventKey")
                     .IsUnique();
+
+                b.HasIndex("Domain", "SubjectId", "DueOn");
 
                 b.ToTable("care_reminder", "core", t =>
                     {
@@ -245,7 +234,7 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
-                b.Property<Guid>("HouseholdId")
+                b.Property<Guid?>("HouseholdId")
                     .HasColumnType("uuid");
 
                 b.Property<string>("Kind")
@@ -255,7 +244,9 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("HouseholdId", "Kind", "DisplayName")
+                b.HasIndex("HouseholdId");
+
+                b.HasIndex("Kind", "DisplayName")
                     .IsUnique();
 
                 b.ToTable("data_subject", "core", t =>
@@ -307,9 +298,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)");
 
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
                 b.Property<DateTimeOffset>("ImportedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -334,10 +322,10 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("SubjectId");
-
-                b.HasIndex("HouseholdId", "Sha256")
+                b.HasIndex("Sha256")
                     .IsUnique();
+
+                b.HasIndex("SubjectId");
 
                 b.ToTable("source_document", "core", t =>
                     {
@@ -361,9 +349,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset?>("DisconnectedAt")
                     .HasColumnType("timestamp with time zone");
-
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
 
                 b.Property<string>("HubTimeZone")
                     .HasMaxLength(100)
@@ -399,10 +384,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("HouseholdId")
-                    .IsUnique()
-                    .HasFilter("\"Status\" <> 'disconnected'");
-
                 b.ToTable("connection", "smarthome");
             });
 
@@ -429,9 +410,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)");
 
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
                 b.Property<string>("Outcome")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -445,7 +423,7 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("HouseholdId", "At");
+                b.HasIndex("At");
 
                 b.ToTable("control_event", "smarthome");
             });
@@ -490,9 +468,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset?>("HistorySyncedThrough")
                     .HasColumnType("timestamp with time zone");
-
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
 
                 b.Property<bool>("Missing")
                     .HasColumnType("boolean");
@@ -542,9 +517,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("jsonb");
 
                 b.Property<Guid>("EntityId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("HouseholdId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTimeOffset>("RecordedAt")
@@ -603,9 +575,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("FinishedAt")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
                 b.Property<string>("Outcome")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -623,12 +592,6 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Sailfold.Data.Attachment", b =>
             {
-                b.HasOne("Sailfold.Data.Household", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.HasOne("Sailfold.Data.DataSubject", null)
                     .WithMany()
                     .HasForeignKey("SubjectId")
@@ -636,23 +599,8 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Sailfold.Data.AttachmentAuditEntry", b =>
-            {
-                b.HasOne("Sailfold.Data.Household", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-            });
-
         modelBuilder.Entity("Sailfold.Data.CareReminder", b =>
             {
-                b.HasOne("Sailfold.Data.Household", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.HasOne("Sailfold.Data.DataSubject", null)
                     .WithMany()
                     .HasForeignKey("SubjectId")
@@ -664,34 +612,17 @@ partial class SmartHomeDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("Sailfold.Data.Household", "Household")
                     .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
+                    .HasForeignKey("HouseholdId");
 
                 b.Navigation("Household");
             });
 
         modelBuilder.Entity("Sailfold.Data.SourceDocument", b =>
             {
-                b.HasOne("Sailfold.Data.Household", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.HasOne("Sailfold.Data.DataSubject", null)
                     .WithMany()
                     .HasForeignKey("SubjectId")
                     .OnDelete(DeleteBehavior.Restrict);
-            });
-
-        modelBuilder.Entity("Sailfold.Lens.SmartHome.Models.SmartHomeConnection", b =>
-            {
-                b.HasOne("Sailfold.Data.Household", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
             });
 
         modelBuilder.Entity("Sailfold.Lens.SmartHome.Models.SmartHomeEntity", b =>

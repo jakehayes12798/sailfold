@@ -19,7 +19,6 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Prov-" + Guid.NewGuid().ToString("N")[..8],
             Kind = "Health system (Epic)",
             DefaultSensitivity = sensitivity,
@@ -40,7 +39,6 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
         db.HealthConnections.Add(
             new HealthConnection
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person,
                 ProviderId = provider.Id,
                 FhirBase = "https://fhir.example.org/R4",
@@ -119,7 +117,6 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = friend.Id,
                     Domain = AccessService.Domain,
@@ -181,7 +178,6 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = friend.Id,
                     Domain = AccessService.Domain,
@@ -210,7 +206,6 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = name,
             Kind = kind,
         };

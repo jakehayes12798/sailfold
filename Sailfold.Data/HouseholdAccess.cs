@@ -37,25 +37,24 @@ public static class HouseholdAccess
         return new HouseholdCaller(login, account.PersonId, name);
     }
 
-    /// <summary>The signed-in person and their household, for what every member of the household shares.</summary>
+    /// <summary>The signed-in person, for what every member of the household shares.</summary>
     /// <param name="core">The core database context.</param>
     /// <param name="shared">What the caller asked for, named in the refusal, such as <c>connected services</c>.</param>
     /// <param name="ct">A cancellation token.</param>
-    /// <returns>The caller and the household id.</returns>
+    /// <returns>The caller.</returns>
     /// <exception cref="UnauthorizedAccessException">The login is not linked to a person.</exception>
-    public static async Task<(HouseholdCaller Caller, Guid Household)> ResolveMemberAsync(
+    public static async Task<HouseholdCaller> ResolveMemberAsync(
         CoreDbContext core,
         string shared,
         CancellationToken ct = default
     )
     {
         var caller = await ResolveCallerAsync(core);
-        if (caller.PersonId is not { } person)
+        if (caller.PersonId is null)
             throw new UnauthorizedAccessException(
                 $"This login is not linked to a person in the household, so it has no {shared}. Ask the household administrator to link it."
             );
-        var household = await core.DataSubjects.Where(s => s.Id == person).Select(s => s.HouseholdId).FirstAsync(ct);
-        return (caller, household);
+        return caller;
     }
 
     /// <summary>Returns the guardianships that are in effect today.</summary>

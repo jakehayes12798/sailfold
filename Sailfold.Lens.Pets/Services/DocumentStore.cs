@@ -30,14 +30,12 @@ public class DocumentStore(
     private const long MaxImportedContentBytes = 1024 * 1024;
 
     /// <summary>Stores a small structured import snapshot in the same private content-addressed store.</summary>
-    /// <param name="householdId">The household that owns the document.</param>
     /// <param name="subjectId">The pet the snapshot describes.</param>
     /// <param name="fileName">A simple <c>.json</c> file name recorded on the source document.</param>
     /// <param name="content">The snapshot bytes, 1 byte to 1 MiB.</param>
     /// <param name="notes">Optional notes kept on the source document.</param>
     /// <returns>The stored document and whether identical content was already stored.</returns>
     public async Task<(SourceDocument Document, bool AlreadyImported)> ImportJsonAsync(
-        Guid householdId,
         Guid subjectId,
         string fileName,
         ReadOnlyMemory<byte> content,
@@ -59,7 +57,6 @@ public class DocumentStore(
             );
 
         return await StoreAsync(
-            householdId,
             subjectId,
             "pets",
             fileName,
@@ -71,14 +68,12 @@ public class DocumentStore(
     }
 
     /// <summary>Imports one file from the Pending folder into the private store and moves it to Processed.</summary>
-    /// <param name="householdId">The household that owns the document.</param>
     /// <param name="subjectId">The subject the document is about, if known.</param>
     /// <param name="domain">The document domain, which names its folder in the store.</param>
     /// <param name="fileName">A file name directly inside the Pending folder.</param>
     /// <param name="notes">Optional notes kept on the source document.</param>
     /// <returns>The stored document and whether identical content was already stored.</returns>
     public async Task<(SourceDocument Document, bool AlreadyImported)> ImportAsync(
-        Guid householdId,
         Guid? subjectId,
         string domain,
         string fileName,
@@ -145,7 +140,6 @@ public class DocumentStore(
         }
 
         var (doc, alreadyImported) = await StoreAsync(
-            householdId,
             subjectId,
             domain,
             info.Name,
@@ -188,7 +182,6 @@ public class DocumentStore(
     /// content-addressed file (never overwriting different bytes), record the row and audit it.
     /// </summary>
     private async Task<(SourceDocument Document, bool AlreadyImported)> StoreAsync(
-        Guid householdId,
         Guid? subjectId,
         string domain,
         string fileName,
@@ -201,7 +194,7 @@ public class DocumentStore(
         var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         await using var db = await dbFactory.CreateDbContextAsync();
         var existing = await db.SourceDocuments.FirstOrDefaultAsync(d =>
-            d.HouseholdId == householdId && d.Sha256 == hash
+            d.Sha256 == hash
         );
         if (existing is not null)
         {
@@ -256,7 +249,6 @@ public class DocumentStore(
 
         var doc = new SourceDocument
         {
-            HouseholdId = householdId,
             SubjectId = subjectId,
             Domain = domain,
             FileName = fileName,

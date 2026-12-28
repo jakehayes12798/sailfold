@@ -68,9 +68,6 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
         {
             e.ToTable("change_log", Schema);
             e.HasKey(x => x.Id);
-            e.Property(x => x.HouseholdId)
-                .ValueGeneratedOnAdd()
-                .HasDefaultValueSql("core.current_household_id()");
             e.Property(x => x.Action).IsRequired().HasMaxLength(20);
             e.Property(x => x.Kind).IsRequired().HasMaxLength(30);
             e.Property(x => x.Before).IsRequired().HasColumnType("jsonb");
@@ -92,10 +89,6 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.HasKey(x => x.Id);
             e.Property(x => x.CredentialHash).HasMaxLength(64);
             e.HasIndex(x => x.CredentialHash).IsUnique();
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.CreatedBy)
@@ -110,11 +103,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.Property(x => x.NameKey).IsRequired().HasMaxLength(200);
             e.Property(x => x.PortalAddress).IsRequired().HasMaxLength(500);
             e.Property(x => x.PortalKind).HasMaxLength(50);
-            e.HasIndex(x => new { x.HouseholdId, x.NameKey }).IsUnique();
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.NameKey).IsUnique();
         });
 
         b.Entity<ExtractionCandidate>(e =>

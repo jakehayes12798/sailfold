@@ -44,9 +44,8 @@ public partial class HealthTools
                     "Only the person or their active guardian can import their lab results."
                 );
             }
-            var householdId = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
-            var source = await ProviderLookup.RequireAsync(db, householdId, provider);
+            var source = await ProviderLookup.RequireAsync(db, provider);
             var document = await OriginalReportAsync(db, subject.Id, documentId);
             var existing = await db
                 .Resources.AsNoTracking()
@@ -137,7 +136,6 @@ public partial class HealthTools
                     ["entry"] = entries,
                 };
                 saved = await importer.StageAndImportAsync(
-                    householdId,
                     subject.Id,
                     source,
                     $"reviewed-lab-results-{Guid.NewGuid():N}.json",

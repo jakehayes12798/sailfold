@@ -84,7 +84,6 @@ internal sealed class AlertRules(
                 // The provider's name and error text stay out of the label, which can reach a phone.
                 due.Add(
                     new(
-                        connection.HouseholdId,
                         connection.SubjectId,
                         Domain,
                         $"{StaleSync}:{connection.Id:N}:{(reconnect ? "reconnect" : "quiet")}-{last.UtcTicks}",
@@ -113,7 +112,6 @@ internal sealed class AlertRules(
             foreach (var share in shares)
                 due.Add(
                     new(
-                        share.HouseholdId,
                         share.SubjectId,
                         Domain,
                         $"{ShareExpiring}:{share.Id:N}:{share.ExpiresAt!.Value.UtcTicks}",

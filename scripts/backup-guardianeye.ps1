@@ -11,8 +11,8 @@
      also goes to a db-monthly folder on the remote, where copies are kept for 12 months.
   4. Copies attached videos last, only as far as -VideoReserveGB stays free, so they cannot stop the database backup.
 
-  The dump runs as the read-only role created by setup-backup-role.ps1, which can read rows behind row-level
-  security. Its connection string is read from Bitwarden Secrets Manager using the secret id in
+  The dump runs as the read-only role created by setup-backup-role.ps1, which can read every table and write
+  none. Its connection string is read from Bitwarden Secrets Manager using the secret id in
   GuardianEye__Database__BackupConnectionStringSecretId. If PGPASSWORD is set, it is used as that role's password
   instead. The password is never written to disk or logged.
 

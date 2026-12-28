@@ -22,7 +22,6 @@ public sealed class MobileHouseholdTests(DbFixture fx) : IClassFixture<DbFixture
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
                     StartsOn = today.AddDays(offset),

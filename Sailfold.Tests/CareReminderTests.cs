@@ -523,7 +523,6 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -595,7 +594,6 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             health.Resources.Add(
                 new HealthResource
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     ProviderId = provider.Id,
                     ResourceType = "MedicationStatement",
@@ -647,7 +645,6 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             .Pets.Include(p => p.Subject)
             .SingleAsync(p => p.Subject!.DisplayName == subjectName);
         return new CareDueEvent(
-            fx.HouseholdId,
             pet.SubjectId,
             "pets",
             $"validation:{pet.SubjectId:N}:{key}",
@@ -672,7 +669,6 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         var healthResource = new HealthResource
         {
             Id = id,
-            HouseholdId = fx.HouseholdId,
             SubjectId = subjectId,
             ResourceType = type,
             FhirId = id.ToString("N"),
