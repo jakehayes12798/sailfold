@@ -41,5 +41,22 @@ foreach ($later in 'if ($Uninstall) {', '$adminSecure = Read-Host', 'Read-Gatewa
     if ($check -lt 0 -or $installer.IndexOf($later) -lt $check) { throw "install-gateway-service.ps1 must check for the old service before '$later'." }
 }
 
+# The old systemd unit, with a stand-in file.
+$unit = Join-Path ([IO.Path]::GetTempPath()) ('retired-unit-' + [guid]::NewGuid().ToString('N') + '.service')
+if ($null -ne (Get-Failure { Assert-RetiredGatewayUnitRemoved -UnitFile $unit })) { throw 'A Linux host without the old unit was refused.' }
+try {
+    Set-Content -LiteralPath $unit -Value '[Unit]'
+    $refused = Get-Failure { Assert-RetiredGatewayUnitRemoved -UnitFile $unit }
+    if ($refused -notlike '*Nothing was changed*systemctl disable --now guardianeye-gateway*') { throw "The old unit was not refused with its next step: $refused" }
+    if ($null -ne (Get-Failure { Assert-RetiredGatewayUnitRemoved -Uninstall -UnitFile $unit })) { throw 'Uninstall must work while the old unit is present.' }
+} finally {
+    Remove-Item -LiteralPath $unit -Force -ErrorAction SilentlyContinue
+}
+$linux = Get-Content -LiteralPath (Join-Path $scripts 'linux/install-gateway-service.ps1') -Raw
+$check = $linux.IndexOf('Assert-RetiredGatewayUnitRemoved -Uninstall:$Uninstall')
+foreach ($later in 'if ($Uninstall) {', 'Read-GatewayUserSecrets -Dotnet') {
+    if ($check -lt 0 -or $linux.IndexOf($later) -lt $check) { throw "linux/install-gateway-service.ps1 must check for the old unit before '$later'." }
+}
+
 Write-Output 'Retired gateway name checks passed.'
 exit 0

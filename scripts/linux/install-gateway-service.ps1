@@ -63,6 +63,7 @@ $HealthUrl   = 'http://127.0.0.1:5180/healthz'
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 
 Assert-SailfoldLinux
+Assert-RetiredGatewayUnitRemoved -Uninstall:$Uninstall
 
 if ($Uninstall) {
     Invoke-SailfoldRoot -Purpose 'stop and disable the service' -Command 'systemctl', 'disable', '--now', $ServiceName

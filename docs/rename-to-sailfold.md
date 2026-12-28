@@ -28,6 +28,14 @@ Get-ScheduledTask -TaskName 'GuardianEye*' | Unregister-ScheduledTask -Confirm:$
 
 Also close any AI client or terminal that runs an old Lens.
 
+On a Linux host, remove the old units instead. The Linux installer refuses to run while the old gateway unit is there.
+
+```bash
+sudo systemctl disable --now guardianeye-gateway guardianeye-backup.timer
+sudo rm -f /etc/systemd/system/guardianeye-gateway.service /etc/systemd/system/guardianeye-backup.service /etc/systemd/system/guardianeye-backup.timer
+sudo systemctl daemon-reload
+```
+
 ## Rename settings and secrets
 
 1. In each project's `secrets.json` under `%APPDATA%\Microsoft\UserSecrets`, rename every `GuardianEye:` key to `Sailfold:` and keep its value. The script below does that for the projects in this checkout. Run it from the repository root.
