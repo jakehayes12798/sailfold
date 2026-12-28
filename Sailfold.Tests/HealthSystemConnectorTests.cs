@@ -171,6 +171,34 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("pat1", (await Reload(conn.Id)).PatientFhirId);
     }
 
+    /// <summary>A scheduled refresh whose token names another patient imports nothing and asks for a new sign-in.</summary>
+    [DbFact]
+    public async Task A_refresh_that_signs_in_a_different_patient_imports_nothing_and_needs_a_reconnect()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "synthetic-old-token");
+        var fhirReads = 0;
+        var server = new Epic(
+            _ => Json("""{"access_token":"a","expires_in":3600,"patient":"pat2","refresh_token":"synthetic-new-token"}"""),
+            _ =>
+            {
+                fhirReads++;
+                return null;
+            }
+        );
+
+        var result = Assert.Single(await Connector(store).SyncAllAsync(new HttpClient(server), "client-1", null, default));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(0, fhirReads);
+        Assert.Equal("synthetic-old-token", store.Values[conn.RefreshTokenSecretId]);
+        var row = await Reload(conn.Id);
+        Assert.Equal(HealthConnection.NeedsReconnect, row.Status);
+        Assert.Contains("different patient", row.LastError);
+        Assert.Null(row.LastSyncedAt);
+    }
+
     private async Task<HealthConnection> Reload(Guid id)
     {
         await using var db = fx.Health();

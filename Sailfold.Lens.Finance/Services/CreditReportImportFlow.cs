@@ -111,7 +111,7 @@ public sealed class CreditReportImportFlow
     }
 
     private const string WrongBrowser =
-        "Nothing was saved, because this browser is not signed in to the Sailfold web app as the person who asked for this link. Sign in as that person and open the link again.";
+        "Nothing was saved, because this browser is not signed in to the Sailfold web app as the person who asked for this link. Sign in as that person and open the link again. If this server has no web sign-in, the household administrator sets Gateway:Web:ClientId and Gateway:Web:ClientSecretSecretId (docs/web-app.md).";
 
     private static void RequireRequester(Caller caller, Guid? browserPersonId)
     {

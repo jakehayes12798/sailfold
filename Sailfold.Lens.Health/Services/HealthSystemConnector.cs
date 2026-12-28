@@ -18,7 +18,7 @@ public sealed class HealthPatientMismatchException : InvalidOperationException
     /// <summary>Creates the refusal with its fixed message, which names no patient.</summary>
     public HealthPatientMismatchException()
         : base(
-            "Nothing was changed, because the health system signed in a different patient from the one this connection was made for. Start again and choose the same patient at the portal. If the saved connection itself is wrong, ask the household administrator to remove it before connecting again."
+            "Nothing was changed, because the health system signed in a different patient from the one this connection was made for. Start again and choose the same patient at the portal. A saved connection cannot be removed on its own. If the health system has given this patient a new record number, the household administrator can register the system again under a different provider name (add_health_provider) and connect that one. If the first connection was made for the wrong patient, delete_health_data removes all of that person's health data, including what was imported through it."
         ) { }
 }
 

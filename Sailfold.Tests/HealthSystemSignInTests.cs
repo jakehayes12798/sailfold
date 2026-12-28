@@ -1,3 +1,4 @@
+using Sailfold.Gateway;
 using System.Net;
 using System.Text;
 using Sailfold.Core.Tools;
@@ -334,6 +335,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             }
         );
         await core.SaveChangesAsync();
+    }
+
+    /// <summary>The connect page gives the portal address only to the requester's own session, sent by this site's page.</summary>
+    [DbFact]
+    public async Task The_connect_page_gives_the_portal_address_only_to_the_requesters_own_session()
+    {
+        var people = await SignedInPeople.CreateAsync(fx);
+        var provider = await NewProvider();
+        var s = Make();
+        await using var host = await people.HostAsync(
+            services: services => services.AddSingleton(s.Web),
+            map: app => app.MapHealthConnectPage()
+        );
+        string url;
+        using (DbFixture.As(people.Requester.Login))
+            url = (await s.Web.StartAsync("me", provider.Name, "example-health")).Url;
+
+        await people.AssertOnlyRequesterContinuesAsync(host, "/health-systems/connect", Query(url)["state"], Base + "/auth?");
     }
 
     // --== Starting ==-- //

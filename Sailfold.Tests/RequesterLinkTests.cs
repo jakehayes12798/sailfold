@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Net;
 using Sailfold.Data;
 using Sailfold.Gateway;
@@ -66,8 +67,97 @@ public sealed class RequesterBindingTests
         Assert.Null(Read(cookie, "google", "synthetic-state"));
         Assert.Null(Read(cookie, "health", null));
         Assert.Null(Read(cookie.Replace(person.ToString("N"), Guid.NewGuid().ToString("N")), "health", "synthetic-state"));
-        Assert.Null(Read("__Host-sailfold-link-health=garbage", "health", "synthetic-state"));
+        Assert.Null(Read(cookie.Split('=')[0] + "=garbage", "health", "synthetic-state"));
     }
+
+    [Fact]
+    public void Two_links_of_one_kind_open_in_one_browser_are_both_still_good()
+    {
+        var person = Guid.NewGuid();
+        var both = Issue("health", "first-state", person) + "; " + Issue("health", "second-state", person);
+
+        Assert.Equal(person, Read(both, "health", "first-state"));
+        Assert.Equal(person, Read(both, "health", "second-state"));
+    }
+
+    [Fact]
+    public void A_provider_address_on_another_host_is_reported_by_setting_name()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Sailfold:Plaid:PublicUrl"] = "https://SAILFOLD.example.ts.net:8443",
+                ["Sailfold:Google:RedirectUri"] = "https://other.example.ts.net/google/callback",
+            })
+            .Build();
+
+        var problem = Assert.Single(RequesterSession.OtherHostProblems("https://sailfold.example.ts.net", config));
+
+        Assert.StartsWith("Sailfold:Google:RedirectUri is on host 'other.example.ts.net'", problem);
+    }
+}
+
+/// <summary>Two household members with web sign-ins, for tests that open a link in a browser over HTTP.</summary>
+internal sealed record SignedInPeople(
+    DbFixture Fx,
+    (Guid Id, string Login, string Name) Requester,
+    string RequesterSubject,
+    string OtherSubject
+)
+{
+    public static async Task<SignedInPeople> CreateAsync(DbFixture fx)
+    {
+        var requester = fx.NewPerson();
+        var other = fx.NewPerson();
+        // Web sign-in is Google only, so the accounts are linked under the logins the synthetic provider issues.
+        var alex = "google-oauth2|" + Guid.NewGuid().ToString("N");
+        var sam = "google-oauth2|" + Guid.NewGuid().ToString("N");
+        await using var core = fx.Core();
+        foreach (var (person, subject) in new[] { (requester.Id, alex), (other.Id, sam) })
+            core.PersonAccounts.Add(new PersonAccount { PersonId = person, Login = "https://idp.test/|" + subject });
+        await core.SaveChangesAsync();
+        return new(fx, requester, alex, sam);
+    }
+
+    public Task<WebAppTests.Host> HostAsync(Action<IServiceCollection> services, Action<WebApplication> map) =>
+        WebAppTests.Host.StartAsync(
+            configure: o => o.Users =
+            [
+                new() { Subject = "https://idp.test/|" + RequesterSubject, Name = "Alex", Access = "write" },
+                new() { Subject = "https://idp.test/|" + OtherSubject, Name = "Sam", Access = "write" },
+            ],
+            services: s =>
+            {
+                services(s);
+                s.AddSingleton(Fx.Get<IDbContextFactory<CoreDbContext>>());
+            },
+            map: map
+        );
+
+    /// <summary>Signed out, signed in as someone else and posted from another site are refused; the requester goes on.</summary>
+    public async Task AssertOnlyRequesterContinuesAsync(WebAppTests.Host host, string route, string state, string secret)
+    {
+        async Task Refused(params (string, string)[] headers)
+        {
+            var response = await host.Request(HttpMethod.Post, route, Form(state), null, headers);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.DoesNotContain(secret, await response.Content.ReadAsStringAsync());
+        }
+
+        var opened = await host.Send(HttpMethod.Get, route + "?state=" + state);
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        Assert.DoesNotContain(secret, await opened.Content.ReadAsStringAsync());
+        await Refused();
+        await host.SignIn(OtherSubject);
+        await Refused();
+        await host.SignIn(RequesterSubject);
+        await Refused(("Sec-Fetch-Site", "cross-site"));
+        var allowed = await host.Post(route, Form(state));
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Contains(secret, WebUtility.HtmlDecode(await allowed.Content.ReadAsStringAsync()));
+    }
+
+    public static FormUrlEncodedContent Form(string state) => new([new("state", state)]);
 }
 
 /// <summary>A link opened in a browser over HTTP, with real web sessions and a real database. The pages are the mailbox ones.</summary>
@@ -75,21 +165,62 @@ public sealed class RequesterLinkPageTests(DbFixture fx) : IClassFixture<DbFixtu
 {
     private const string Public = "https://sailfold.example.ts.net";
 
+    /// <summary>The bank page opens Plaid only for the requester's own session.</summary>
+    [DbFact]
+    public async Task The_bank_page_opens_only_for_the_requesters_own_session()
+    {
+        var people = await SignedInPeople.CreateAsync(fx);
+        var plaid = fx.Get<PlaidWebLink>();
+        await using var host = await people.HostAsync(
+            services: services => services.AddSingleton(plaid),
+            map: app => app.MapPlaidLinkPage()
+        );
+        string url;
+        using (DbFixture.As(people.Requester.Login))
+            url = (await plaid.StartAsync("me", null)).Url;
+        var state = Uri.UnescapeDataString(url.Split("state=")[1]);
+
+        await people.AssertOnlyRequesterContinuesAsync(host, "/plaid/link", state, plaid.LinkTokenFor(state)!);
+    }
+
+    /// <summary>The credit report endpoints name the recipient, read an upload and save only for the requester's own session.</summary>
+    [DbFact]
+    public async Task A_credit_report_is_read_only_from_the_requesters_own_session()
+    {
+        var people = await SignedInPeople.CreateAsync(fx);
+        var flow = fx.Get<CreditReportImportFlow>();
+        await using var host = await people.HostAsync(
+            services: services => services.AddSingleton(flow),
+            map: app => app.MapCreditReportImport()
+        );
+        string url;
+        using (DbFixture.As(people.Requester.Login))
+            url = (await flow.StartAsync("me")).Url;
+        var state = url.Split("#state=")[1];
+        Task<HttpResponseMessage> Recipient(params (string, string)[] headers) =>
+            host.Request(HttpMethod.Post, "/finance/credit-report/recipient", SignedInPeople.Form(state), null, headers);
+        async Task Refused(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.DoesNotContain(people.Requester.Name, await response.Content.ReadAsStringAsync());
+        }
+
+        await Refused(await Recipient());
+        await host.SignIn(people.OtherSubject);
+        await Refused(await Recipient());
+        await host.SignIn(people.RequesterSubject);
+        await Refused(await Recipient(("Sec-Fetch-Site", "cross-site")));
+        var allowed = await Recipient();
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Contains(people.Requester.Name, await allowed.Content.ReadAsStringAsync());
+    }
+
     /// <summary>Only the requester's session is given the provider's address, and only their browser can finish.</summary>
     [DbFact]
     public async Task A_link_is_finished_only_from_the_requesters_web_session()
     {
-        var requester = fx.NewPerson();
-        var other = fx.NewPerson();
-        // Web sign-in is Google only, so the accounts are linked under the logins the synthetic provider issues.
-        var alex = "google-oauth2|" + Guid.NewGuid().ToString("N");
-        var sam = "google-oauth2|" + Guid.NewGuid().ToString("N");
-        await using (var core = fx.Core())
-        {
-            foreach (var (person, subject) in new[] { (requester.Id, alex), (other.Id, sam) })
-                core.PersonAccounts.Add(new PersonAccount { PersonId = person, Login = "https://idp.test/|" + subject });
-            await core.SaveChangesAsync();
-        }
+        var people = await SignedInPeople.CreateAsync(fx);
+        var (requester, alex, sam) = (people.Requester, people.RequesterSubject, people.OtherSubject);
         var secrets = new FakeSecrets();
         var mailboxes = new MailboxService(
             new GoogleMailOptions
@@ -105,17 +236,8 @@ public sealed class RequesterLinkPageTests(DbFixture fx) : IClassFixture<DbFixtu
             new FakeGmail(),
             TimeProvider.System
         );
-        await using var host = await WebAppTests.Host.StartAsync(
-            configure: o => o.Users =
-            [
-                new() { Subject = "https://idp.test/|" + alex, Name = "Alex", Access = "write" },
-                new() { Subject = "https://idp.test/|" + sam, Name = "Sam", Access = "write" },
-            ],
-            services: s =>
-            {
-                s.AddSingleton(mailboxes);
-                s.AddSingleton(fx.Get<IDbContextFactory<CoreDbContext>>());
-            },
+        await using var host = await people.HostAsync(
+            services: services => services.AddSingleton(mailboxes),
             map: app => app.MapMailboxPages()
         );
         string url;
@@ -143,7 +265,7 @@ public sealed class RequesterLinkPageTests(DbFixture fx) : IClassFixture<DbFixtu
         var allowed = await Continue();
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         Assert.Contains("accounts.google.com", await allowed.Content.ReadAsStringAsync());
-        var mark = allowed.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("__Host-sailfold-link-google=", StringComparison.Ordinal));
+        var mark = allowed.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("__Host-sailfold-link-google-", StringComparison.Ordinal));
         var (name, value) = (mark.Split('=')[0], mark.Split(';')[0].Split('=', 2)[1]);
         // A provider's return carries only the Lax mark, never the Strict session cookie.
         host.Cookies.Clear();

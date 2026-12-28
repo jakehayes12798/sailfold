@@ -13,10 +13,20 @@ namespace Sailfold.Gateway;
 /// </summary>
 internal static class GatewayToolFilters
 {
+    // Tools whose links are finished only in the requester's web session.
+    private static readonly HashSet<string> RequesterLinkTools = new(StringComparer.Ordinal)
+    {
+        "start_plaid_link",
+        "start_credit_report_import",
+        "start_health_connection",
+        "start_mailbox_connection",
+    };
+
     /// <summary>Adds the permission, audit and argument checks to an MCP server.</summary>
     /// <param name="f">The server's request filters.</param>
     /// <param name="options">The Gateway settings.</param>
-    internal static void Add(IMcpRequestFilterBuilder f, GatewayOptions options)
+    /// <param name="webSignIn">Whether web sign-in works. Without it, tools whose links need a web session are refused.</param>
+    internal static void Add(IMcpRequestFilterBuilder f, GatewayOptions options, bool webSignIn = true)
     {
 
         f.AddListToolsFilter(next =>
@@ -51,6 +61,21 @@ internal static class GatewayToolFilters
                             new TextContentBlock
                             {
                                 Text = GatewayPolicy.DeniedMessage(http?.User, tool),
+                            },
+                        ],
+                    };
+                }
+                if (!webSignIn && RequesterLinkTools.Contains(tool))
+                {
+                    Log.Warning("Tool {Tool} refused because web sign-in is not set up, so its link could not be finished.", tool);
+                    return new CallToolResult
+                    {
+                        IsError = true,
+                        Content =
+                        [
+                            new TextContentBlock
+                            {
+                                Text = $"{tool} made no link, because this server has no web sign-in and the link could only be finished in the Sailfold web app. The household administrator sets Gateway:Web:ClientId and Gateway:Web:ClientSecretSecretId (docs/web-app.md), then restarts the gateway.",
                             },
                         ],
                     };

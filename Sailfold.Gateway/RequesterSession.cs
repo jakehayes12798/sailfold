@@ -4,6 +4,7 @@ using System.Text;
 using Sailfold.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Serilog;
 
 namespace Sailfold.Gateway;
@@ -79,7 +80,7 @@ internal static class RequesterSession
     /// <param name="personId">The signed-in person.</param>
     internal static void Bind(HttpContext context, string flow, string state, Guid personId) =>
         context.Response.Cookies.Append(
-            CookiePrefix + flow,
+            CookieName(flow, state),
             $"{personId:N}.{Sign(flow, state, personId)}",
             new CookieOptions
             {
@@ -101,7 +102,7 @@ internal static class RequesterSession
     {
         if (
             state is null
-            || context.Request.Cookies[CookiePrefix + flow]?.Split('.') is not [var id, var mac]
+            || context.Request.Cookies[CookieName(flow, state)]?.Split('.') is not [var id, var mac]
             || !Guid.TryParseExact(id, "N", out var personId)
         )
             return null;
@@ -113,8 +114,31 @@ internal static class RequesterSession
             : null;
     }
 
+    // One cookie for each link, so starting a second link of the same kind does not undo the first. Each expires on its own.
+    private static string CookieName(string flow, string state) =>
+        $"{CookiePrefix}{flow}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)))[..16]}";
+
     private static string Sign(string flow, string state, Guid personId) =>
         Convert.ToHexString(HMACSHA256.HashData(Key, Encoding.UTF8.GetBytes($"{flow}\n{state}\n{personId:N}")));
+
+    /// <summary>
+    /// The provider return addresses configured on another host than <c>Gateway:PublicUrl</c>. A browser sends its web session and link
+    /// cookies only to the host that set them, so a link using such an address can never be finished.
+    /// </summary>
+    /// <param name="publicUrl">The Gateway's public address.</param>
+    /// <param name="config">The settings holding the provider addresses.</param>
+    /// <returns>One message for each mismatched setting, naming it and what to change.</returns>
+    internal static IReadOnlyList<string> OtherHostProblems(string publicUrl, IConfiguration config)
+    {
+        if (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var site))
+            return [];
+        return new[] { "Sailfold:Plaid:PublicUrl", "Sailfold:HealthSystems:RedirectUri", "Sailfold:Google:RedirectUri" }
+            .Select(setting => (Setting: setting, Url: Uri.TryCreate(config[setting], UriKind.Absolute, out var url) ? url : null))
+            .Where(x => x.Url is not null && !string.Equals(x.Url.Host, site.Host, StringComparison.OrdinalIgnoreCase))
+            .Select(x =>
+                $"{x.Setting} is on host '{x.Url!.Host}' but Gateway:PublicUrl is on '{site.Host}', so links that use it cannot be finished. Change {x.Setting} to the Gateway:PublicUrl host and restart.")
+            .ToList();
+    }
 
     /// <summary>The sentence naming whose records a link saves to.</summary>
     /// <param name="person">The person's display name.</param>
