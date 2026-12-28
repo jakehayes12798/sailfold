@@ -1,3 +1,5 @@
+using System.Reflection;
+using ModelContextProtocol.Server;
 using Microsoft.Extensions.Configuration;
 using System.Net;
 using Sailfold.Data;
@@ -78,6 +80,23 @@ public sealed class RequesterBindingTests
 
         Assert.Equal(person, Read(both, "health", "first-state"));
         Assert.Equal(person, Read(both, "health", "second-state"));
+    }
+
+    [Theory]
+    [InlineData("start_plaid_link", typeof(Sailfold.Lens.Finance.Tools.FinanceTools))]
+    [InlineData("start_credit_report_import", typeof(Sailfold.Lens.Finance.Tools.FinanceTools))]
+    [InlineData("start_health_connection", typeof(Sailfold.Lens.Health.Tools.HealthTools))]
+    [InlineData("start_mailbox_connection", typeof(MailTools))]
+    public void Without_web_sign_in_a_tool_that_makes_a_link_is_refused(string tool, Type owner)
+    {
+        // The name is checked against the real tool, so a rename cannot silently lift the refusal.
+        Assert.Contains(
+            owner.GetMethods(),
+            m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name == tool
+        );
+        Assert.Contains("Gateway:Web:ClientId", GatewayToolFilters.LinkRefusal(tool, webSignIn: false));
+        Assert.Null(GatewayToolFilters.LinkRefusal(tool, webSignIn: true));
+        Assert.Null(GatewayToolFilters.LinkRefusal("list_mailboxes", webSignIn: false));
     }
 
     [Fact]

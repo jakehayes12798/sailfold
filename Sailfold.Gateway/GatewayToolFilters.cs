@@ -65,20 +65,10 @@ internal static class GatewayToolFilters
                         ],
                     };
                 }
-                if (!webSignIn && RequesterLinkTools.Contains(tool))
+                if (LinkRefusal(tool, webSignIn) is { } refusal)
                 {
                     Log.Warning("Tool {Tool} refused because web sign-in is not set up, so its link could not be finished.", tool);
-                    return new CallToolResult
-                    {
-                        IsError = true,
-                        Content =
-                        [
-                            new TextContentBlock
-                            {
-                                Text = $"{tool} made no link, because this server has no web sign-in and the link could only be finished in the Sailfold web app. The household administrator sets Gateway:Web:ClientId and Gateway:Web:ClientSecretSecretId (docs/web-app.md), then restarts the gateway.",
-                            },
-                        ],
-                    };
+                    return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = refusal }] };
                 }
                 using var auditScope = AuditContext.Begin(
                     who,
@@ -124,6 +114,15 @@ internal static class GatewayToolFilters
         // Added last so it runs inside the audit filter above, which then records the rejection like any other tool error.
         f.AddCallToolFilter(ToolArgumentErrors.Filter);
     }
+
+    /// <summary>Why a tool that makes a sign-in or import link is refused on a server without web sign-in.</summary>
+    /// <param name="tool">The tool being called.</param>
+    /// <param name="webSignIn">Whether web sign-in works.</param>
+    /// <returns>The message for the caller, or <see langword="null"/> when the tool may run.</returns>
+    internal static string? LinkRefusal(string tool, bool webSignIn) =>
+        !webSignIn && RequesterLinkTools.Contains(tool)
+            ? $"{tool} made no link, because this server has no web sign-in and the link could only be finished in the Sailfold web app. The household administrator sets Gateway:Web:ClientId and Gateway:Web:ClientSecretSecretId (docs/web-app.md), then restarts the gateway."
+            : null;
 
     /// <summary>The caller's identity as audit records and access rules name it.</summary>
     /// <param name="http">The current request, or <see langword="null"/> outside a request.</param>
