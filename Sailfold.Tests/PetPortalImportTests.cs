@@ -1,3 +1,8 @@
+using Sailfold.Lens.Pets.Services;
+using Sailfold.Lens.Pets.Models;
+using Sailfold.Data;
+using Sailfold.Core.Tools;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 using Sailfold.Lens.Pets.Tools;
 using Microsoft.EntityFrameworkCore;
@@ -144,5 +149,74 @@ public class PetPortalImportTests(DbFixture fx) : IClassFixture<DbFixture>
             );
             Assert.Contains(expected, ex.Message);
         }
+    }
+
+    [DbFact]
+    public async Task A_vaccination_with_a_different_next_due_date_is_skipped_and_reported()
+    {
+        var (tools, pet, scope) = await NewPet();
+        using var _ = scope;
+        await tools.RecordVaccination(pet, "rabies", "2026-02-03", nextDueOn: "2029-02-03");
+
+        var result = Parse(await tools.ImportPetPortalRecords(pet, Snapshot(Tag())));
+
+        Assert.Equal(0, result.GetProperty("imported").GetProperty("vaccinations").GetInt32());
+        var differs = Assert.Single(result.GetProperty("differsFromSaved").EnumerateArray());
+        Assert.Contains("2029-02-03", differs.GetString());
+    }
+
+    [DbFact]
+    public async Task A_failed_claim_keeps_the_records_and_a_repeat_import_records_the_claims()
+    {
+        var (_, name, scope) = await NewPet();
+        using var __ = scope;
+        var json = Snapshot(Tag());
+        Pet pet;
+        await using (var db = fx.Pets())
+        await using (var core = fx.Core())
+        {
+            var id = (await core.DataSubjects.SingleAsync(s => s.DisplayName == name)).Id;
+            pet = await db.Pets.SingleAsync(p => p.SubjectId == id);
+        }
+        var failing = new DbContextOptionsBuilder<CoreDbContext>(
+            fx.Get<DbContextOptions<CoreDbContext>>()
+        )
+            .AddInterceptors(new FailClaims())
+            .Options;
+
+        await using (var db = fx.Pets())
+        await using (var core = new CoreDbContext(failing))
+        {
+            var error = await Assert.ThrowsAsync<ToolException>(() =>
+                PetPortalImporter.ImportAsync(db, core, fx.Get<DocumentStore>(), pet, json)
+            );
+            Assert.Contains("Import the same records again", error.Message);
+        }
+        await using (var db = fx.Pets())
+        {
+            Assert.Equal(1, await db.Visits.CountAsync(v => v.PetId == pet.SubjectId));
+            await using var core = fx.Core();
+            await PetPortalImporter.ImportAsync(db, core, fx.Get<DocumentStore>(), pet, json);
+        }
+
+        await using var verify = fx.Core();
+        Assert.Equal(
+            3,
+            await verify.FactClaims.CountAsync(c =>
+                c.SubjectId == pet.SubjectId && c.SourceKind == "portal"
+            )
+        );
+    }
+
+    private sealed class FailClaims : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        ) =>
+            eventData.Context!.ChangeTracker.Entries<FactClaim>().Any()
+                ? throw new InvalidOperationException("Synthetic save failure.")
+                : ValueTask.FromResult(result);
     }
 }

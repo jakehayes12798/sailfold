@@ -200,6 +200,8 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var r = await db.Resources.SingleAsync(x => x.SubjectId == owner.Id);
         Assert.Equal("DocumentReference", r.ResourceType);
         Assert.NotNull(r.SourceDocumentId);
+        Assert.Equal("provider", r.SourceKind);
+        Assert.Equal("document", r.SourceType);
     }
 
     [DbFact]

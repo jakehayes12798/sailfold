@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Pets.Models;
 using Microsoft.EntityFrameworkCore;
@@ -109,10 +110,12 @@ public static class PetPortalImporter
 
     /// <summary>Validates a portal snapshot, retains it as a source document and adds the records that are not already held.</summary>
     /// <param name="db">The pets database context.</param>
+    /// <param name="core">The core database context that holds sourced claims.</param>
     /// <param name="documents">The private document store that keeps the snapshot.</param>
     /// <param name="pet">The pet the records belong to.</param>
     /// <param name="recordsJson">The snapshot as JSON.</param>
-    /// <returns>Counts of imported and skipped records and the source document id.</returns>
+    /// <returns>Counts of imported and skipped records, saved records the snapshot disagrees with, and the source document id.</returns>
+    /// <exception cref="ToolException">The records were saved but a sourced claim could not be recorded.</exception>
     /// <exception cref="ArgumentException">The JSON is empty, too large, malformed or holds an invalid value.</exception>
     public static async Task<object> ImportAsync(
         PetsDbContext db,
@@ -154,14 +157,6 @@ public static class PetPortalImporter
                 SourceDocumentId = document.Id,
             };
             db.Visits.Add(visit);
-            await PetFactClaims.AssertAsync(
-                core,
-                pet.SubjectId,
-                visit.Id,
-                visit,
-                document.Id,
-                "portal"
-            );
             PetAudit.Add(db, "create", "visit", visit.Id, visit.PetId, new { }, visit);
         }
 
@@ -178,14 +173,6 @@ public static class PetPortalImporter
                 SourceDocumentId = document.Id,
             };
             db.Measurements.Add(measurement);
-            await PetFactClaims.AssertAsync(
-                core,
-                pet.SubjectId,
-                measurement.Id,
-                measurement,
-                document.Id,
-                "portal"
-            );
             PetAudit.Add(
                 db,
                 "create",
@@ -211,14 +198,6 @@ public static class PetPortalImporter
                 SourceDocumentId = document.Id,
             };
             db.Vaccinations.Add(vaccination);
-            await PetFactClaims.AssertAsync(
-                core,
-                pet.SubjectId,
-                vaccination.Id,
-                vaccination,
-                document.Id,
-                "portal"
-            );
             PetAudit.Add(
                 db,
                 "create",
@@ -231,6 +210,7 @@ public static class PetPortalImporter
         }
 
         await db.SaveChangesAsync();
+        await RecordClaimsAsync(db, core, pet.SubjectId, document.Id);
         return new
         {
             sourceDocumentId = document.Id,
@@ -247,6 +227,7 @@ public static class PetPortalImporter
                 weights = weights.Count - plan.Weights.Count,
                 vaccinations = vaccinations.Count - plan.Vaccinations.Count,
             },
+            differsFromSaved = plan.Differing,
             pet = pet.Subject?.DisplayName,
         };
     }
@@ -353,7 +334,8 @@ public static class PetPortalImporter
     private static async Task<(
         List<ParsedVisit> Visits,
         List<ParsedWeight> Weights,
-        List<ParsedVaccination> Vaccinations
+        List<ParsedVaccination> Vaccinations,
+        List<string> Differing
     )> PlanAsync(
         PetsDbContext db,
         Guid petId,
@@ -362,69 +344,127 @@ public static class PetPortalImporter
         List<ParsedVaccination> vaccinations
     )
     {
-        var existingVisits = (
-            await db.Visits.AsNoTracking().Where(x => x.PetId == petId).ToListAsync()
-        )
-            .Select(x => (x.Date, x.Clinic, x.Reason))
-            .ToList();
-        // Kind is stored as typed ("Weight" from record_measurement, "weight" here), so match it case-insensitively.
-        var existingWeights = (
-            await db
-                .Measurements.AsNoTracking()
-                .Where(x => x.PetId == petId && x.Kind.ToLower() == "weight")
-                .ToListAsync()
-        )
-            .Select(x => (x.ObservedOn, x.Value, x.Unit))
-            .ToList();
-        var existingVaccinations = (
-            await db.Vaccinations.AsNoTracking().Where(x => x.PetId == petId).ToListAsync()
-        )
-            .Select(x => (x.Vaccine, x.AdministeredOn))
-            .ToList();
+        var existing = await PetExistingRecords.LoadAsync(db, petId);
+        // A record that matches is never added; one that matches but disagrees is reported so the household can decide.
+        var differing = new List<string>();
 
-        var newVisits = new List<ParsedVisit>();
-        foreach (var item in visits)
+        bool Held(string kind, Dictionary<string, string?> values, object record)
         {
-            if (
-                existingVisits.Any(x =>
-                    x.Date == item.Date
-                    && PetRecordMatching.Compatible(x.Clinic, item.Clinic)
-                    && PetRecordMatching.Compatible(x.Reason, item.Reason)
-                )
-            )
-                continue;
-            newVisits.Add(item);
-            existingVisits.Add((item.Date, item.Clinic, item.Reason));
+            if (existing.Find(kind, values) is { } match)
+            {
+                if (!match.IsDuplicate)
+                    differing.Add(match.Description);
+                return true;
+            }
+            existing.Add(record);
+            return false;
         }
 
-        var newWeights = new List<ParsedWeight>();
-        foreach (var item in weights)
-        {
-            if (
-                existingWeights.Any(x =>
-                    x.ObservedOn == item.Date
-                    && PetRecordMatching.SameWeight(x.Value, x.Unit, item.Value, item.Unit)
+        var newVisits = visits
+            .Where(item =>
+                !Held(
+                    PetCandidateSchema.Visit,
+                    new()
+                    {
+                        ["date"] = item.Source.Date,
+                        ["clinic"] = item.Clinic,
+                        ["reason"] = item.Reason,
+                    },
+                    new Visit
+                    {
+                        Date = item.Date,
+                        Clinic = item.Clinic,
+                        Reason = item.Reason,
+                    }
                 )
             )
-                continue;
-            newWeights.Add(item);
-            existingWeights.Add((item.Date, item.Value, item.Unit));
-        }
-
-        var newVaccinations = new List<ParsedVaccination>();
-        foreach (var item in vaccinations)
-        {
-            if (
-                existingVaccinations.Any(x =>
-                    PetRecordMatching.Same(x.Vaccine, item.Vaccine) && x.AdministeredOn == item.Date
+            .ToList();
+        var newWeights = weights
+            .Where(item =>
+                !Held(
+                    PetCandidateSchema.Measurement,
+                    new()
+                    {
+                        ["kind"] = "weight",
+                        ["observedOn"] = item.Source.Date,
+                        ["value"] = item.Value.ToString(CultureInfo.InvariantCulture),
+                        ["unit"] = item.Unit,
+                    },
+                    new Measurement
+                    {
+                        Kind = "weight",
+                        Value = item.Value,
+                        Unit = item.Unit,
+                        ObservedOn = item.Date,
+                    }
                 )
             )
-                continue;
-            newVaccinations.Add(item);
-            existingVaccinations.Add((item.Vaccine, item.Date));
-        }
+            .ToList();
+        var newVaccinations = vaccinations
+            .Where(item =>
+                !Held(
+                    PetCandidateSchema.Vaccination,
+                    new()
+                    {
+                        ["vaccine"] = item.Vaccine,
+                        ["administeredOn"] = item.Source.Date,
+                        ["nextDueOn"] = item.Source.NextDueOn,
+                    },
+                    new Vaccination
+                    {
+                        Vaccine = item.Vaccine,
+                        AdministeredOn = item.Date,
+                        NextDueOn = item.NextDueOn,
+                    }
+                )
+            )
+            .ToList();
 
-        return (newVisits, newWeights, newVaccinations);
+        return (newVisits, newWeights, newVaccinations, differing);
+    }
+
+    // Claims are recorded after the records are saved, so a claim never points at a record that does not exist. Every saved
+    // record of this document that still has no claim gets one, which lets a repeat of the same import finish a failed one.
+    private static async Task RecordClaimsAsync(
+        PetsDbContext db,
+        CoreDbContext core,
+        Guid petId,
+        Guid documentId
+    )
+    {
+        var saved = new List<(Guid Id, object Record)>();
+        saved.AddRange(
+            (await db.Visits.Where(x => x.PetId == petId && x.SourceDocumentId == documentId).ToListAsync())
+                .Select(x => (x.Id, (object)x))
+        );
+        saved.AddRange(
+            (await db.Measurements.Where(x => x.PetId == petId && x.SourceDocumentId == documentId).ToListAsync())
+                .Select(x => (x.Id, (object)x))
+        );
+        saved.AddRange(
+            (await db.Vaccinations.Where(x => x.PetId == petId && x.SourceDocumentId == documentId).ToListAsync())
+                .Select(x => (x.Id, (object)x))
+        );
+        try
+        {
+            var sources = await core
+                .FactClaims.Where(c => c.SubjectId == petId && c.Lens == "pets")
+                .Select(c => c.Source)
+                .ToListAsync();
+            var claimed = sources
+                .Select(source => source[(source.LastIndexOf(':') + 1)..])
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var (id, record) in saved)
+                if (!claimed.Contains(id.ToString("N")))
+                    await PetFactClaims.AssertAsync(core, petId, id, record, documentId, "portal");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new ToolException(
+                $"The portal records were saved, but not all of their sourced fact claims could be recorded ({ex.Message}). Import the same records again to finish recording them.",
+                ex
+            );
+        }
     }
 
     private static ParsedVisit ValidateVisit(PetPortalVisit value, int index)

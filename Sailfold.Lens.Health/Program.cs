@@ -177,10 +177,6 @@ try
                     TimeSpan.Zero
                 ) ?? throw new InvalidOperationException("Another health sync is already running.");
             var clientId = builder.Configuration["Sailfold:HealthSystems:ClientId"] ?? "";
-            if (healthConnect && string.IsNullOrWhiteSpace(clientId))
-                throw new InvalidOperationException(
-                    "Missing 'Sailfold:HealthSystems:ClientId' in user secrets for --health-connect."
-                );
             var defaultSecretId = builder.Configuration["Sailfold:HealthSystems:ClientSecretId"];
             var projectId = builder.Configuration["Sailfold:HealthSystems:TokenProjectId"]
                 ?? throw new InvalidOperationException(
@@ -253,22 +249,28 @@ try
                 providerName
             );
             var secretId = Arg(args, "--health-secret-id");
-            var clientSecret = ReadVaultSecret(
-                secretId ?? defaultSecretId,
-                "health portal client secret"
-            );
+            var profile = await Sailfold
+                .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
+                .ResolveHostProfileAsync(
+                    fhirBase,
+                    secretId,
+                    (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
+                    CancellationToken.None
+                );
             var summary = await connector.ConnectAsync(
                 http,
                 fhirBase,
-                clientId,
-                clientSecret,
+                profile.ClientId,
+                profile.ClientSecret,
                 8765,
                 Console.WriteLine,
                 who.Id,
                 provider,
                 CancellationToken.None,
                 builder.Configuration["Sailfold:HealthSystems:RedirectUri"],
-                secretId
+                profile.ClientSecretId,
+                profile.PublicClient,
+                profile.TrustedAuthorizationHost
             );
             foreach (var w in summary.Warnings)
                 Console.WriteLine("Warning: " + w);
@@ -290,23 +292,29 @@ try
                 throw new InvalidOperationException(
                     "The Epic sandbox holds made-up patients. Use --dry-run with it; nothing from it may be stored in a real person's record."
                 );
-            var clientId = builder.Configuration[
-                isSandbox
-                    ? "Sailfold:HealthSystems:NonProdClientId"
-                    : "Sailfold:HealthSystems:ClientId"
-            ]
-                ?? throw new InvalidOperationException(
-                    $"Missing 'Sailfold:HealthSystems:{(isSandbox ? "NonProdClientId" : "ClientId")}' in user secrets."
-                );
             // A confidential client's secret lives in Bitwarden Secrets Manager; the config holds only the secret's id.
-            var clientSecret = ReadVaultSecret(
-                builder.Configuration[
-                    isSandbox
-                        ? "Sailfold:HealthSystems:SandboxClientSecretId"
-                        : "Sailfold:HealthSystems:ClientSecretId"
-                ],
-                "health portal client secret"
-            );
+            var profile = isSandbox
+                ? new Sailfold.Lens.Health.Services.HealthClientProfile(
+                    builder.Configuration["Sailfold:HealthSystems:NonProdClientId"]
+                        ?? throw new InvalidOperationException(
+                            "Missing 'Sailfold:HealthSystems:NonProdClientId' in user secrets."
+                        ),
+                    ReadVaultSecret(
+                        builder.Configuration["Sailfold:HealthSystems:SandboxClientSecretId"],
+                        "health portal client secret"
+                    ),
+                    null,
+                    false,
+                    null
+                )
+                : await Sailfold
+                    .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
+                    .ResolveHostProfileAsync(
+                        fhirBase,
+                        null,
+                        (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
+                        CancellationToken.None
+                    );
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             {
                 Timeout = TimeSpan.FromSeconds(60),
@@ -319,12 +327,13 @@ try
             var fetched = await Sailfold.Lens.Health.Services.SmartFhirSync.RunAsync(
                 http,
                 fhirBase,
-                clientId,
+                profile.ClientId,
                 8765,
                 Console.WriteLine,
                 CancellationToken.None,
                 probe,
-                clientSecret
+                profile.ClientSecret,
+                profile.TrustedAuthorizationHost
             );
             foreach (var note in fetched.Notes)
                 Console.WriteLine("Note: " + note);

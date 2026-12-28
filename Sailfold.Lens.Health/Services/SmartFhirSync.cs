@@ -118,29 +118,41 @@ public static class SmartFhirSync
         Action<string> say,
         CancellationToken ct,
         bool probeRefresh = false,
-        string? clientSecret = null
+        string? clientSecret = null,
+        string? trustedAuthorizationHost = null
     )
     {
         fhirBase = fhirBase.TrimEnd('/');
-        var (_, tokenUrl) = await DiscoverAsync(http, fhirBase, ct);
+        var smart = await DiscoverDetailsAsync(http, fhirBase, ct, trustedAuthorizationHost);
         var tokens = await SignInAsync(
             http,
+            smart,
             fhirBase,
             clientId,
             port,
             say,
             ct,
             probeRefresh,
-            clientSecret
+            clientSecret,
+            null
         );
         if (probeRefresh)
-            await ProbeRefreshAsync(http, tokenUrl, clientId, clientSecret, tokens.Raw, say, ct);
+            await ProbeRefreshAsync(
+                http,
+                smart.TokenEndpoint,
+                clientId,
+                clientSecret,
+                tokens.Raw,
+                say,
+                ct
+            );
         return await FetchAsync(
             http,
             fhirBase,
             tokens.Access,
             tokens.Patient ?? throw new InvalidOperationException("The response had no 'patient'."),
-            ct
+            ct,
+            smart.ScopesSupported
         );
     }
 
@@ -254,7 +266,10 @@ public static class SmartFhirSync
         return uri;
     }
 
-    /// <summary>Signs in on the health system's own page and exchanges the code for tokens. <paramref name="offlineAccess"/> asks for a refresh token.</summary>
+    /// <summary>
+    /// Signs in on the health system's own page and exchanges the code for tokens. <paramref name="offlineAccess"/> asks for a refresh token.
+    /// The system's advertised scopes are requested, and <paramref name="trustedAuthorizationHost"/> allows a separate sign-in host, as from chat.
+    /// </summary>
     public static async Task<SmartTokens> SignInAsync(
         HttpClient http,
         string fhirBase,
@@ -264,11 +279,40 @@ public static class SmartFhirSync
         CancellationToken ct,
         bool offlineAccess = false,
         string? clientSecret = null,
-        string? redirectUri = null
+        string? redirectUri = null,
+        string? trustedAuthorizationHost = null
     )
     {
         fhirBase = fhirBase.TrimEnd('/');
-        var (authorize, tokenUrl) = await DiscoverAsync(http, fhirBase, ct);
+        var smart = await DiscoverDetailsAsync(http, fhirBase, ct, trustedAuthorizationHost);
+        return await SignInAsync(
+            http,
+            smart,
+            fhirBase,
+            clientId,
+            port,
+            say,
+            ct,
+            offlineAccess,
+            clientSecret,
+            redirectUri
+        );
+    }
+
+    private static async Task<SmartTokens> SignInAsync(
+        HttpClient http,
+        SmartConfiguration smart,
+        string fhirBase,
+        string clientId,
+        int port,
+        Action<string> say,
+        CancellationToken ct,
+        bool offlineAccess,
+        string? clientSecret,
+        string? redirectUri
+    )
+    {
+        var tokenUrl = smart.TokenEndpoint;
 
         // --== Sign in on the health system's own page ==-- //
         // A registered https address (the gateway's /health-systems/callback) can stand in for the local one: it forwards the browser to localhost.
@@ -276,13 +320,14 @@ public static class SmartFhirSync
         var verifier = Pkce.NewVerifier();
         var state = NewState();
         var url = BuildAuthorizeUrl(
-            authorize,
+            smart.AuthorizationEndpoint,
             fhirBase,
             clientId,
             redirect,
             state,
             verifier,
-            offlineAccess
+            offlineAccess,
+            supportedScopes: smart.ScopesSupported
         );
 
         using var listener = new HttpListener();

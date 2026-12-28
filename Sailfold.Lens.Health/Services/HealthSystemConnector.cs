@@ -111,7 +111,8 @@ public sealed class HealthSystemConnector(
             ct,
             offlineAccess: true,
             publicClient ? null : clientSecret,
-            redirectUri
+            redirectUri,
+            trustedAuthorizationHost
         );
         return await CompleteConnectionAsync(
             http,
