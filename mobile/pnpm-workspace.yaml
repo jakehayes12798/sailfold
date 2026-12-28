@@ -8,3 +8,5 @@ overrides:
   "simple-plist>plist": ^5.2.2
 allowBuilds:
   browser-tabs-lock: false
+  # esbuild's platform binary arrives as a dependency, so its install script is not needed.
+  esbuild: false

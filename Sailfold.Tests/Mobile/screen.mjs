@@ -4,23 +4,27 @@ import { readFileSync } from "node:fs";
 const root = new URL("../../mobile/", import.meta.url);
 const fromMobile = createRequire(new URL("package.json", root));
 const React = fromMobile("react");
-const ts = fromMobile("typescript");
+const { transformSync } = fromMobile("esbuild");
 const renderer = fromMobile("react-test-renderer");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 export const { act } = React;
 
+// TypeScript 7 has no JavaScript compiler API, so esbuild turns the app's TypeScript into CommonJS for these tests.
+export function commonJs(source, require) {
+  const { code } = transformSync(source, {
+    loader: "tsx",
+    format: "cjs",
+    target: "es2022",
+    jsx: "automatic",
+  });
+  const module = { exports: {} };
+  new Function("require", "module", "exports", code)(require, module, module.exports);
+  return module.exports;
+}
+
 // Load a mobile module with substitutes for the native bridge.
 export function mobileModule(file, dependencies = {}) {
   const source = readFileSync(new URL("src/" + file, root), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-  });
-  const exports = {};
   const modules = {
     "./ui": {
       Action: "Action", Label: "Label", Card: "Card", Field: "Field",
@@ -52,8 +56,7 @@ export function mobileModule(file, dependencies = {}) {
     Object.hasOwn(modules, id)
       ? modules[id]
       : fromMobile(id.startsWith(".") ? "./src/" + id.slice(2) + ".ts" : id);
-  new Function("require", "exports", outputText)(load, exports);
-  return exports;
+  return commonJs(source, load);
 }
 
 // Mount the real screen with host components in place of the native bridge.

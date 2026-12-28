@@ -67,13 +67,13 @@ public sealed class DuplicateBankLinkMatchTests
             .ToList();
 
         Assert.Contains(names, n => n.Wire == "money market");
-        Assert.Empty(
-            names.Where(n =>
+        Assert.DoesNotContain(
+            names,
+            n =>
                 !DuplicateBankLink.IsSameAccount(
                     Saved(subtype: n.Stored),
                     new("Everyday", "0000", "depository", n.Wire)
                 )
-            )
         );
     }
 }

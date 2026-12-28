@@ -2,7 +2,7 @@
 
 Runs the Gateway on one developer machine with synthetic data, with no Auth0, Tailscale or Bitwarden account. It serves MCP to a locally signed token. The web and mobile apps need a real sign-in provider, so to use them follow the [host quickstart](quickstart.md). Never use this setup for real records.
 
-You need Git, the .NET SDK named in `global.json` and PostgreSQL 17 running on this machine. Node.js 26.15.1 or later is needed only for the [web app](web-app.md) and [mobile app](mobile-setup.md).
+You need Git, the .NET SDK named in `global.json` and PostgreSQL 18 running on this machine. Node.js 26.15.1 or later is needed only for the [web app](web-app.md) and [mobile app](mobile-setup.md).
 
 The steps below write to the .NET User Secrets of `Sailfold.Gateway`. Skip them on a machine that already runs a real host, because they overwrite its settings.
 
@@ -27,7 +27,7 @@ The build should end with `0 Error(s)`.
 `createdb` is in PostgreSQL's `bin` folder. It asks for the password you chose when you installed PostgreSQL.
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\17\bin\createdb.exe' -h 127.0.0.1 -U postgres sailfold_local
+& 'C:\Program Files\PostgreSQL\18\bin\createdb.exe' -h 127.0.0.1 -U postgres sailfold_local
 ```
 
 ## 3. Configure

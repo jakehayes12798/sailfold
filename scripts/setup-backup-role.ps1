@@ -16,7 +16,7 @@ param(
     [int]$PgPort = 5432,
     [string]$Database = 'guardianeye',
     [string]$PostgresAdmin = 'postgres',
-    [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
+    [string]$PgBin = (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')),
     [switch]$ResetPassword
 )
 

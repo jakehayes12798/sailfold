@@ -12,7 +12,7 @@ Install with full-disk encryption, create your own `sudo` user and work as that 
 sudo apt update && sudo apt upgrade
 sudo apt install git acl rclone postgresql-common
 sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
-sudo apt install postgresql-17
+sudo apt install postgresql-18
 ```
 
 Install system-wide, from each publisher's Ubuntu instructions (the service cannot read tools in a home folder): the .NET SDK named in `global.json`, Node.js 26.15.1 or later with npm, PowerShell 7, the Bitwarden Secrets Manager CLI in `/usr/local/bin`, and Tailscale.
@@ -33,7 +33,7 @@ Create the Bitwarden project, machine account and token as in [step 2 of the Win
 $env:BWS_ACCESS_TOKEN = Read-Host -MaskInput 'Host token'
 ```
 
-Check `systemctl is-active postgresql` and `pg_lsclusters` (version 17, online, port 5432, listening on localhost only; pass `-PostgresPort` otherwise). Then:
+Check `systemctl is-active postgresql` and `pg_lsclusters` (version 18, online, port 5432, listening on localhost only; pass `-PostgresPort` otherwise). Then:
 
 ```powershell
 ./scripts/linux/setup-database.ps1 -HouseholdName 'Example Household'
@@ -98,7 +98,7 @@ Repeat the two `curl` checks against `https://host.example.ts.net` from a device
 5. Give the `postgres` role a password (`sudo -u postgres psql -c '\password postgres'`), then run the restore test and expect `RESTORE TEST PASSED`:
 
    ```powershell
-   ./scripts/restore-test.ps1 -PgBin /usr/lib/postgresql/17/bin -Remote 'gdrive-crypt:<backup-folder>'
+   ./scripts/restore-test.ps1 -PgBin /usr/lib/postgresql/18/bin -Remote 'gdrive-crypt:<backup-folder>'
    ```
 
 Attaching photos and videos needs [document encryption](document-encryption.md). The gateway installer creates `/srv/guardianeye/attachments`. To use another folder, pass the same `-AttachmentRoot` to `install-gateway-service.ps1` and `install-backup-timer.ps1`.

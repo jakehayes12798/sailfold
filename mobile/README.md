@@ -21,7 +21,7 @@ The frozen pnpm lockfile selects the Expo template and React Native Gradle catal
 
 ### Build from a clean checkout
 
-1. Install the Node version from `.node-version`. From `mobile/`, install pnpm with `npm install --global pnpm@11.29.1` and run `pnpm install --frozen-lockfile`.
+1. Install the Node version from `.node-version`. From `mobile/`, install pnpm with `npm install --global pnpm@12.31.0` and run `pnpm install --frozen-lockfile`.
 2. Install both JDKs. Set `JAVA_HOME` to JDK 25, add its `bin` directory to `PATH`, and set `JAVA_HOME_17` to JDK 17. If Gradle reports that it cannot find Java 17, check that `JAVA_HOME_17` points to a JDK root with `bin/javac` (or `bin/javac.exe` on Windows).
 3. Set `ANDROID_HOME` to your Android SDK directory. In Android Studio SDK Manager, or with `sdkmanager` on `PATH`, install the packages below and accept their SDK licenses. Add the SDK's `platform-tools` directory to `PATH` for `adb`.
 

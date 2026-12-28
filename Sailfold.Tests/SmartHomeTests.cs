@@ -66,7 +66,7 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
     /// <summary>Unique per test, because the scratch household keeps history between tests.</summary>
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (fx.ConnectionString is null)
             return;
@@ -99,7 +99,7 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
         await db.Entities.ExecuteUpdateAsync(s => s.SetProperty(e => e.Active, false));
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_services is not null)
             await _services.DisposeAsync();

@@ -16,7 +16,7 @@ param(
     [string[]]$StoragePath,
     [ValidateRange(1, 1048576)]
     [int]$MinimumFreeGiB = 5,
-    [string]$PgIsReady = $(if (Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue) { '/usr/lib/postgresql/17/bin/pg_isready' } else { 'C:\Program Files\PostgreSQL\17\bin\pg_isready.exe' }),
+    [string]$PgIsReady = (Join-Path (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')) $(if (Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue) { 'pg_isready' } else { 'pg_isready.exe' })),
     [ValidateRange(1, 65535)]
     [int]$PostgresPort = 5432,
     [uri]$LocalHealthUrl = 'http://127.0.0.1:5180/healthz',

@@ -15,7 +15,7 @@ param(
     [string]$DocumentRoot = '/srv/guardianeye/documents',
     [string]$AttachmentRoot = '/srv/guardianeye/attachments',
     [string]$LogDir = '/var/log/guardianeye-backup',
-    [string]$PgBin = '/usr/lib/postgresql/17/bin',
+    [string]$PgBin = (& (Join-Path $PSScriptRoot '../postgres-bin.ps1') -Root '/usr/lib/postgresql'),
     [string]$EnvFile = '/etc/guardianeye/backup.env',
     [ValidatePattern('^([01]\d|2[0-3]):[0-5]\d$')][string]$Time = '03:00',
     [string]$PwshPath,

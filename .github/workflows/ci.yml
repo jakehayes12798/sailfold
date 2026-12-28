@@ -253,7 +253,7 @@ jobs:
         shard: [1, 2, 3]
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: guardianeye_admin
           POSTGRES_PASSWORD: guardianeye
@@ -285,7 +285,7 @@ jobs:
 
       - name: Create least-privilege test role
         run: |
-          container_id="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -n 1)"
+          container_id="$(docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | head -n 1)"
           test -n "$container_id"
           docker exec "$container_id" psql -U guardianeye_admin -d postgres -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE guardianeye LOGIN PASSWORD 'guardianeye' CREATEDB NOSUPERUSER NOBYPASSRLS"
@@ -306,11 +306,16 @@ jobs:
       - name: Test the backup role can dump past row-level security
         if: matrix.shard == 1
         shell: pwsh
-        run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container (docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | Select-Object -First 1)
+        run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container (docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | Select-Object -First 1)
 
       - name: Test script messages show where they come from
         shell: pwsh
         run: ./Sailfold.Tests/ScriptSourceTags.Tests.ps1
+
+      - name: Test which PostgreSQL tools the host scripts use
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/PostgresBin.Tests.ps1
 
       - name: Test shared secret helpers
         if: matrix.shard == 1

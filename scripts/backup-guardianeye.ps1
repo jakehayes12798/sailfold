@@ -30,7 +30,7 @@ param(
     [string]$DocumentRoot = 'C:\Dev\guardianeye-documents',
     [string]$AttachmentRoot = 'D:\GuardianEye\attachments',
     [string]$LogDir = 'C:\Dev\logs',
-    [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
+    [string]$PgBin = (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')),
     [int]$KeepLocal = 14,
     [int]$KeepRemoteDays = 30,
     [int]$VideoReserveGB = 10,

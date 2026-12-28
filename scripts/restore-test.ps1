@@ -10,7 +10,7 @@
 [CmdletBinding()]
 param(
     [string]$Remote = 'gdrive-crypt:guardianeye-backups',
-    [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
+    [string]$PgBin = (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')),
     [string]$PostgresAdmin = 'postgres',
     [string]$Scratch = 'guardianeye_restoretest',
     [string]$SecretsProject

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
 using Sailfold.Lens.Finance;
@@ -28,7 +29,11 @@ public sealed class DbFactAttribute : FactAttribute
 {
     public const string Variable = "GUARDIANEYE_TEST_DB";
 
-    public DbFactAttribute()
+    public DbFactAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1
+    )
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable)))
             Skip = $"Set {Variable} to a scratch database connection string to run this test.";
@@ -38,7 +43,11 @@ public sealed class DbFactAttribute : FactAttribute
 /// <summary>A <see cref="DbFactAttribute">DbFact</see> with data rows.</summary>
 public sealed class DbTheoryAttribute : TheoryAttribute
 {
-    public DbTheoryAttribute()
+    public DbTheoryAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1
+    )
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(DbFactAttribute.Variable)))
             Skip =
