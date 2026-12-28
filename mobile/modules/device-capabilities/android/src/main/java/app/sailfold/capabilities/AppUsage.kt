@@ -36,8 +36,11 @@ internal object AppUsage {
     return mode == AppOpsManager.MODE_ALLOWED
   }
 
-  fun inspect(context: Context, member: String): Map<String, Any> =
-    mapOf("granted" to granted(context), "registered" to device(context).isRegistered(member))
+  fun inspect(context: Context, member: String): Map<String, Any> {
+    val device = device(context)
+    device.migrate(member)
+    return mapOf("granted" to granted(context), "registered" to device.isRegistered(member))
+  }
 
   fun openSettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

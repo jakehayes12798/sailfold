@@ -96,6 +96,7 @@ internal object HealthConnect {
     val available = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     val granted = available && permission(kind) in HealthConnectClient.getOrCreate(context)
       .permissionController.getGrantedPermissions()
+    AppUsage.device(context).migrate(member)
     return mapOf(
       "available" to available,
       "granted" to granted,

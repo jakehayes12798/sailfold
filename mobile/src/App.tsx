@@ -62,9 +62,20 @@ async function discardDrafts() {
     await recordingShares?.clear();
     // Kept after a failure, so the next member to sign in tries again.
     draftOwner = undefined;
+    return true;
   } catch (error) {
     console.warn("Sailfold recording share diagnostic", { operation: "clear", code: safeErrorCode(error) });
+    return false;
   }
+}
+
+// Withdrawing the push token needs the network, so a new sign-in waits only this long for it.
+const cleanupWaitMs = 5000;
+
+async function briefly(work: Promise<unknown> | undefined) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise((done) => { timer = setTimeout(done, cleanupWaitMs); })]);
+  clearTimeout(timer);
 }
 
 /** Removes what a rejected or expired session would leave behind: drafts and push delivery. */
@@ -365,7 +376,7 @@ export default function App() {
         if (mounted.current) setStage("signed-out");
         return;
       }
-      if (operation === "login" || operation === "unlock") await cleanup.current;
+      if (operation === "login" || operation === "unlock") await briefly(cleanup.current);
       if (operation === "unlock") {
         discard();
         setStage("connecting");
@@ -391,7 +402,13 @@ export default function App() {
       if (reopening.current && reopening.current.member !== member)
         throw new SessionError();
       if (previous.current && previous.current.member !== member) discard();
-      if (draftOwner !== undefined && draftOwner !== member) await discardDrafts();
+      if (draftOwner !== undefined && draftOwner !== member && !(await discardDrafts())) {
+        setNotice(
+          "Sailfold couldn’t remove the audio another member shared to this phone, so it did not open your household. Try connecting again, or close Sailfold completely and sign in again.",
+        );
+        setStage("connection-error");
+        return;
+      }
       draftOwner ??= member;
       if (!mounted.current) return;
       const gateway: Gateway =

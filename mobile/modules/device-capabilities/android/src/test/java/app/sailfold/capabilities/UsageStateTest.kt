@@ -122,4 +122,32 @@ class UsageStateTest {
     device.claimOwner("second")
     assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("first") }
   }
+
+  @Test
+  fun theOwnerKeepsThePhoneWhenTheServerAddressChanges() {
+    val saved = HashMap<String, String>()
+    val store = object : TextStore {
+      override fun read(key: String): String? = saved[key]
+
+      override fun write(key: String, value: String?): Boolean {
+        if (value == null) saved.remove(key) else saved[key] = value
+        return true
+      }
+    }
+    val old = "[\"https://old.example.invalid\",\"member-a\"]"
+    val moved = "[\"https://new.example.invalid\",\"member-a\"]"
+    val other = "[\"https://new.example.invalid\",\"member-b\"]"
+    val device = UsageDevice(store) { "id" }
+    device.claim(old)
+    assertEquals(true, device.isRegistered(moved))
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
+    device.release(moved)
+
+    // A claim saved by an earlier version covers the address too, and is rewritten on first use.
+    saved["owner"] = memberPreferenceKey(old)
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
+    device.migrate(old)
+    device.claimOwner(moved)
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
+  }
 }
