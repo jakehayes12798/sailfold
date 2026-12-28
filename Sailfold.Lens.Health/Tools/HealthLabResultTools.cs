@@ -181,13 +181,12 @@ public partial class HealthTools
                 r.SubjectId == subjectId
                 && r.ProviderId == providerId
                 && r.ResourceType == "Observation"
-                && r.IsCurrent
                 && ids.Contains(r.FhirId)
             )
             .ToListAsync();
         if (sensitive)
             foreach (var record in stored)
-                HealthImporter.Raise(db, record);
+                await HealthImporter.RaiseAllVersionsAsync(db, record);
         if (
             document is not null
             && (sensitive || stored.Any(r => r.Sensitivity == Sensitivity.Sensitive))

@@ -22,6 +22,9 @@ public static partial class SensitivityRules
         "B20", "Z21", // HIV
         "A5", "A60", "A63", "A64", // sexually transmitted infections
         "Z113", "Z114", "Z202", "Z206", "Z717", "Z725", // screening, exposure and counselling for those
+        "R75", // inconclusive HIV result
+        "Z1371", // genetic carrier screening
+        "X7", "X80", "X81", "X82", "X83", // intentional self-harm, external causes
         "N46", "N96", "N97", // infertility and recurrent pregnancy loss
         "R4585", "T1491", "Z915", // suicidal ideation, attempt and self-harm history
         "R780", "R781", "R782", "R783", "R784", "R785", // alcohol and drugs found in blood
@@ -51,22 +54,29 @@ public static partial class SensitivityRules
     // HL7 confidentiality (restricted, very restricted) and sensitivity codes used in meta.security and securityLabel.
     private static readonly HashSet<string> SecurityCodes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "R", "V", "BH", "ETH", "ETHUD", "GDIS", "HIV", "MH", "OPIOIDUD", "PSY", "PSYTHPN", "SDV", "SEX", "STD", "SUD",
+        "R", "V", "SPI", "BH", "ETH", "ETHUD", "GDIS", "HIV", "MH", "OPIOIDUD", "PSY", "PSYTHPN", "SDV", "SEX", "STD", "SUD",
     };
 
     private static readonly string[] ConceptProperties =
     [
         "code", "medicationCodeableConcept", "type", "category", "serviceType", "serviceCategory", "specialty",
-        "reasonCode", "valueCodeableConcept",
+        "reasonCode", "valueCodeableConcept", "orderDetail",
     ];
 
     private static readonly string[] LabTypes = ["Observation", "DiagnosticReport", "ServiceRequest"];
 
     [GeneratedRegex(
-        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|drug|nicotine|tobacco) (?:use disorder|abuse|dependence)|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv\b|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom)",
+        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex SensitiveWording();
+
+    // ICD-10-CM poisoning, toxic effect and asphyxiation codes whose intent digit says intentional self-harm.
+    [GeneratedRegex(
+        @"^(?:(?:T3[6-9]|T4\d|T5\d|T6[0-5]|T71)[0-9X]{2}2|T58[019]2)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex SelfHarmPoisoning();
 
     // Drug test wording counts only on laboratory records: the same words name ordinary allergies and medicines.
     [GeneratedRegex(
@@ -92,7 +102,8 @@ public static partial class SensitivityRules
             if (system.Contains("pcs", StringComparison.OrdinalIgnoreCase))
                 return false;
             var plain = code.Replace(".", "", StringComparison.Ordinal);
-            return Icd10Prefixes.Any(p => plain.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+            return Icd10Prefixes.Any(p => plain.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+                || SelfHarmPoisoning().IsMatch(plain);
         }
         if (system.Contains("snomed", StringComparison.OrdinalIgnoreCase))
             return SnomedCodes.Contains(code);

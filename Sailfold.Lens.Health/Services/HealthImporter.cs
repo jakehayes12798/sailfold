@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
@@ -113,6 +114,16 @@ public class HealthImporter(
         }
         await db.SaveChangesAsync();
 
+        var sensitiveRows = await db
+            .Resources.Where(r =>
+                r.Sensitivity == Sensitivity.Sensitive && r.ResourceType != "Provenance"
+            )
+            .ToListAsync();
+        foreach (var r in sensitiveRows)
+            await RaiseAllVersionsAsync(db, r);
+        changed += db.ChangeTracker.Entries<HealthResource>().Count(e => e.State == EntityState.Modified);
+        await db.SaveChangesAsync();
+
         var documents = await db
             .Resources.Where(r =>
                 r.Sensitivity == Sensitivity.Sensitive && r.SourceDocumentId != null
@@ -164,6 +175,47 @@ public class HealthImporter(
             }
         );
         resource.Sensitivity = Sensitivity.Sensitive;
+    }
+
+    /// <summary>
+    /// Raises a record and every other stored version of it, so a search cannot return an older version under a
+    /// standard share; the caller saves.
+    /// </summary>
+    /// <param name="db">The context tracking the record.</param>
+    /// <param name="resource">Any version of the record.</param>
+    internal static async Task RaiseAllVersionsAsync(HealthDbContext db, HealthResource resource)
+    {
+        Raise(db, resource);
+        var (subject, type, fhirId, provider) = (
+            resource.SubjectId,
+            resource.ResourceType,
+            resource.FhirId,
+            resource.ProviderId
+        );
+        // A household correction has no provider, so it matches the provider record it replaced.
+        var versions = await db
+            .Resources.Where(r =>
+                r.SubjectId == subject
+                && r.ResourceType == type
+                && r.FhirId == fhirId
+                && r.Sensitivity == Sensitivity.Standard
+                && (provider == null || r.ProviderId == null || r.ProviderId == provider)
+            )
+            .ToListAsync();
+        foreach (var version in versions)
+            Raise(db, version);
+    }
+
+    // Kept on a file's own document entry when the whole file is sensitive, so a later import of the file knows it.
+    private static void LabelWholeFile(HealthResource document)
+    {
+        var node = JsonNode.Parse(document.Resource)!.AsObject();
+        if (node.ContainsKey("securityLabel"))
+            return;
+        node["securityLabel"] = JsonNode.Parse(
+            """[{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/v3-Confidentiality","code":"R"}]}]"""
+        );
+        document.Resource = node.ToJsonString();
     }
 
     /// <summary>
@@ -359,6 +411,21 @@ public class HealthImporter(
         var seen = new HashSet<string>();
         // Set by any entry in the sensitive tier; the file's own document entry then takes the same tier.
         var holdsSensitive = false;
+        var docRefHash = Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")))
+            .ToLowerInvariant();
+        // A file once imported as sensitive as a whole stays so, including entries a newer mapper adds.
+        if (
+            alreadyImported
+            && await db
+                .Resources.AsNoTracking()
+                .Where(r => r.SubjectId == subjectId && r.ContentHash == docRefHash)
+                .Select(r => r.Resource)
+                .FirstOrDefaultAsync()
+                is { } storedDocument
+            && JsonNode.Parse(storedDocument)!.AsObject().ContainsKey("securityLabel")
+        )
+            baseSensitivity = Sensitivity.Sensitive;
 
         async Task Upsert(
             JsonElement resource,
@@ -402,12 +469,20 @@ public class HealthImporter(
                 )
             )
             {
+                var copies = await db
+                    .Resources.Where(r => r.SubjectId == subjectId && r.ContentHash == hash)
+                    .ToListAsync();
+                if (
+                    baseSensitivity == Sensitivity.Sensitive
+                    || classified == Sensitivity.Sensitive
+                )
+                {
+                    foreach (var copy in copies)
+                        await RaiseAllVersionsAsync(db, copy);
+                    await db.SaveChangesAsync();
+                }
                 // A stored copy may have been marked sensitive by hand or by its provider.
-                holdsSensitive |= await db.Resources.AnyAsync(r =>
-                    r.SubjectId == subjectId
-                    && r.ContentHash == hash
-                    && r.Sensitivity == Sensitivity.Sensitive
-                );
+                holdsSensitive |= copies.Any(r => r.Sensitivity == Sensitivity.Sensitive);
                 skipped++;
                 return;
             }
@@ -537,6 +612,8 @@ public class HealthImporter(
             holdsSensitive |= healthResource.Sensitivity == Sensitivity.Sensitive;
             if (db.Entry(healthResource).State == EntityState.Detached)
                 db.Resources.Add(healthResource);
+            if (healthResource.Sensitivity == Sensitivity.Sensitive && type != "Provenance")
+                await RaiseAllVersionsAsync(db, healthResource);
             await db.SaveChangesAsync();
             // Count only after the save succeeds, so a failed run reports what was actually kept.
             if (isUpdate)
@@ -633,7 +710,9 @@ public class HealthImporter(
                     if (CcdaConverter.IsClinicalDocument(file.Bytes))
                     {
                         var converted = CcdaConverter.Convert(file.Bytes);
-                        holdsSensitive |= converted.SensitiveDocument;
+                        // A restricted or sensitive document covers everything read from it.
+                        if (converted.SensitiveDocument)
+                            baseSensitivity = Sensitivity.Sensitive;
                         foreach (var r in converted.Resources)
                         {
                             using var parsed = JsonDocument.Parse(r.Json);
@@ -678,23 +757,37 @@ public class HealthImporter(
                     warnings.Add(
                         $"FHIR R4 validation reported {validation.Errors} errors and {validation.Warnings} warnings for a DocumentReference resource. The imported record was retained."
                     );
-                var hash = Convert
-                    .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")))
-                    .ToLowerInvariant();
+                var wholeFile = baseSensitivity == Sensitivity.Sensitive;
+                if (wholeFile)
+                {
+                    // Everything already read from this file takes the file's tier.
+                    var earlier = await db
+                        .Resources.Where(r =>
+                            r.SubjectId == subjectId
+                            && r.SourceDocumentId == doc.Id
+                            && r.Sensitivity == Sensitivity.Standard
+                        )
+                        .ToListAsync();
+                    foreach (var record in earlier)
+                        await RaiseAllVersionsAsync(db, record);
+                    await db.SaveChangesAsync();
+                }
                 var stored = await db.Resources.FirstOrDefaultAsync(r =>
-                    r.SubjectId == subjectId && r.ContentHash == hash
+                    r.SubjectId == subjectId && r.ContentHash == docRefHash
                 );
                 if (stored is not null)
                 {
-                    if (holdsSensitive)
+                    if (holdsSensitive || wholeFile)
                     {
                         Raise(db, stored);
+                        if (wholeFile)
+                            LabelWholeFile(stored);
                         await db.SaveChangesAsync();
                     }
                     skipped++;
                     return;
                 }
-                db.Resources.Add(
+                var entry =
                     new HealthResource
                     {
                         SubjectId = subjectId,
@@ -703,17 +796,20 @@ public class HealthImporter(
                         Resource = el.GetRawText(),
                         EffectiveAt = DateTimeOffset.UtcNow,
                         Display = file.FileName,
-                        Sensitivity = holdsSensitive ? Sensitivity.Sensitive : baseSensitivity,
+                        Sensitivity =
+                            holdsSensitive || wholeFile ? Sensitivity.Sensitive : baseSensitivity,
                         ProviderId = provider.Id,
                         SourceKind = sourceKind,
                         AssertedAt = doc.ImportedAt,
                         SourceDocumentId = doc.Id,
                         IngestRunId = run.Id,
                         SourceRecordId = doc.Id.ToString(),
-                        ContentHash = hash,
+                        ContentHash = docRefHash,
                         MappingVersion = MapperVersion,
-                    }
-                );
+                    };
+                if (wholeFile)
+                    LabelWholeFile(entry);
+                db.Resources.Add(entry);
                 await db.SaveChangesAsync();
                 added++;
             }
@@ -1051,6 +1147,67 @@ public static class FhirFields
         "suboxone",
         "disulfiram",
         "acamprosate",
+        "methadone",
+        "methadose",
+        // HIV treatment and prevention (WHO ATC J05A). Ritonavir alone is left out: it is also part of a COVID treatment.
+        "abacavir",
+        "atazanavir",
+        "bictegravir",
+        "cabotegravir",
+        "darunavir",
+        "dolutegravir",
+        "doravirine",
+        "efavirenz",
+        "elvitegravir",
+        "emtricitabine",
+        "enfuvirtide",
+        "etravirine",
+        "fosamprenavir",
+        "fostemsavir",
+        "ibalizumab",
+        "lamivudine",
+        "lenacapavir",
+        "lopinavir",
+        "maraviroc",
+        "nevirapine",
+        "raltegravir",
+        "rilpivirine",
+        "tenofovir",
+        "tipranavir",
+        "zidovudine",
+        "apretude",
+        "atripla",
+        "biktarvy",
+        "cabenuva",
+        "complera",
+        "descovy",
+        "dovato",
+        "genvoya",
+        "isentress",
+        "juluca",
+        "odefsey",
+        "prezista",
+        "stribild",
+        "sunlenca",
+        "symtuza",
+        "tivicay",
+        "triumeq",
+        "truvada",
+        // Contraceptives (WHO ATC G03A).
+        "ethinyl estradiol",
+        "levonorgestrel",
+        "norethindrone",
+        "norgestimate",
+        "norelgestromin",
+        "desogestrel",
+        "etonogestrel",
+        "drospirenone",
+        "medroxyprogesterone",
+        "ulipristal",
+        "depo-provera",
+        "nexplanon",
+        "mirena",
+        "nuvaring",
     ];
 
     public static bool LooksSensitiveMedication(string type, string? display) =>

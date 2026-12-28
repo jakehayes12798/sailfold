@@ -345,7 +345,7 @@ public partial class HealthTools(
             {
                 if (sensitive)
                 {
-                    HealthImporter.Raise(db, previous);
+                    await HealthImporter.RaiseAllVersionsAsync(db, previous);
                     await db.SaveChangesAsync();
                 }
                 return Ser(
@@ -403,7 +403,7 @@ public partial class HealthTools(
         {
             if (sensitive)
             {
-                HealthImporter.Raise(db, previous);
+                await HealthImporter.RaiseAllVersionsAsync(db, previous);
                 await db.SaveChangesAsync();
             }
             return Ser(
@@ -492,6 +492,9 @@ public partial class HealthTools(
                     effectiveAt?.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                         ?? ""
                 );
+        // Versions already stored follow the new one, so a search cannot return them under a standard share.
+        if (sensitivity == Sensitivity.Sensitive && previous is not null)
+            await HealthImporter.RaiseAllVersionsAsync(db, previous);
         var assertion = await FactClaims.AssertAsync(
             core,
             subject.Id,
@@ -750,6 +753,11 @@ public partial class HealthTools(
                     previous.IsCurrent = false;
                     previous.SupersededAt = now;
                 }
+                // A manual mark on either side of the disagreement is kept.
+                var incomingMarked = await db.Resources.AnyAsync(r =>
+                    r.FactClaimId == conflict.IncomingClaimId
+                    && r.Sensitivity == Sensitivity.Sensitive
+                );
                 (string? system, string? code, string? display) coding;
                 DateTimeOffset? effective;
                 string classified;
@@ -758,7 +766,9 @@ public partial class HealthTools(
                     classified = FhirFields.ClassifySensitivity(
                         type!,
                         parsed.RootElement,
-                        previous?.Sensitivity ?? Sensitivity.Standard
+                        incomingMarked
+                            ? Sensitivity.Sensitive
+                            : previous?.Sensitivity ?? Sensitivity.Standard
                     );
                     coding = FhirFields.Coding(parsed.RootElement, type!);
                     effective = FhirFields.Effective(parsed.RootElement, type!);
@@ -788,6 +798,8 @@ public partial class HealthTools(
                     MappingVersion = "self-reported-fhir-r4-1",
                 };
                 db.Resources.Add(resource);
+                if (classified == Sensitivity.Sensitive && previous is not null)
+                    await HealthImporter.RaiseAllVersionsAsync(db, previous);
                 db.ChangeLog.Add(
                     new HealthChangeLogEntry
                     {
@@ -1119,9 +1131,9 @@ public partial class HealthTools(
             // The lists carry a provider's name and visit date, so they follow the same sensitivity rule as records.
             var lists = await db
                 .Resources.AsNoTracking()
-                .VisibleTo(subject)
                 .Where(r =>
-                    r.IsCurrent
+                    r.SubjectId == subject.Id
+                    && r.IsCurrent
                     && r.ResourceType == "List"
                     && r.Code == loinc
                     && r.EffectiveAt != null
@@ -1164,6 +1176,13 @@ public partial class HealthTools(
                 )
                     continue;
                 var asOf = byProvider.Max(l => l.EffectiveAt);
+                // When the latest list is hidden, an older one must not be presented as current.
+                if (
+                    byProvider.Any(l =>
+                        l.EffectiveAt == asOf && !AccessService.Allows(subject.Reach, l.Sensitivity)
+                    )
+                )
+                    continue;
                 var ids = new HashSet<string>();
                 foreach (var l in byProvider.Where(l => l.EffectiveAt == asOf))
                 {
@@ -1302,9 +1321,16 @@ public partial class HealthTools(
                 {
                     person = subject.Name,
                     kind = types[0],
-                    note = results.Count == 0
-                        ? "No current list or self-reported facts are recorded for this person."
-                        : "Provider lists are from their latest imported document. Self-reported facts are listed separately with who reported them and when.",
+                    note = (
+                        results.Count == 0
+                            ? "No current list or self-reported facts are shown for this person."
+                            : "Provider lists are from their latest imported document. Self-reported facts are listed separately with who reported them and when."
+                    )
+                        + (
+                            subject.Reach == Reach.All
+                                ? ""
+                                : " Records marked sensitive are not included in this share, so do not take this as complete."
+                        ),
                     sources = results,
                 }
             );

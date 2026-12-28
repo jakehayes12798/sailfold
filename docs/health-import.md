@@ -23,7 +23,9 @@ A share leaves out sensitive records unless it says otherwise ([ADR-0006](adr/00
 
 A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT codes match only as listed, vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
 
-After updating, run the published Health Lens once with `--reflag-sensitive` to apply the current rules to records already stored.
+Importing a file as sensitive, or a C-CDA document that is restricted or has a sensitive type or title, covers every entry read from it, including entries already stored. Marking or correcting a record also raises its earlier versions.
+
+After updating, run the published Health Lens once with `--reflag-sensitive` to apply the current rules to records already stored, then once with `--reimport-documents`: a C-CDA document's confidentiality code, type and title are only in the file, so re-flagging alone cannot see them.
 
 ## Connect a health system
 
