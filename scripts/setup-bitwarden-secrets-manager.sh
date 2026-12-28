@@ -246,10 +246,15 @@ step "Grant it access to the Sailfold project (read is enough for now)."
 step "Open the machine account → Access tokens → New access token."
 step "Name it anything (e.g. \"host\"). Leave it never-expiring unless you want otherwise."
 step "Copy the token the instant it's shown — Bitwarden will not show it again."
+session_token="${BWS_ACCESS_TOKEN:-}"
 ask_secret BWS_ACCESS_TOKEN "Paste the access token:"
-write_env BWS_ACCESS_TOKEN "$BWS_ACCESS_TOKEN"
+BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-$session_token}"
 export BWS_ACCESS_TOKEN
-note "Saved to $ENV_FILE as a local backup copy (that file is .gitignore'd)."
+note "The token is not written to any file. Keep your own copy in your password manager."
+if grep -q '^BWS_ACCESS_TOKEN=' "$ENV_FILE" 2>/dev/null; then
+  warn "$ENV_FILE still holds a BWS_ACCESS_TOKEN line from an earlier run."
+  warn "Delete that line. If anything else could have read the file, replace the token in Bitwarden."
+fi
 
 # ── Stage 5: install the bws CLI ───────────────────────────────────────────
 stage "Install the bws CLI"
@@ -277,8 +282,8 @@ if powershell.exe -NoProfile -Command \
     >/dev/null 2>&1; then
   note "✓ set BWS_ACCESS_TOKEN as a persistent Windows User environment variable"
 else
-  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — set it by hand: setx BWS_ACCESS_TOKEN \"<token>\"")
-  warn "couldn't set it automatically — run this yourself: setx BWS_ACCESS_TOKEN \"<token>\""
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — add it under 'Edit environment variables for your account'")
+  warn "couldn't set it automatically — add BWS_ACCESS_TOKEN under 'Edit environment variables for your account'"
 fi
 warn "Windows apps only pick up new user env vars at their NEXT launch —"
 warn "fully quit and reopen Claude Desktop / Codex (not just close the window)"
@@ -290,17 +295,23 @@ say "Sailfold.Core/Configuration/SecretsManagerConfigurationProvider.cs assumes"
 say "'bws secret get <id>' prints a JSON object with a \"value\" field. Let's check"
 say "that against a real call before trusting it."
 say ""
-RAW_OUTPUT=$(bws secret get "$FIRSTENERGY_USERNAME_SECRET_ID" 2>&1) || true
-printf '  %sraw output of: bws secret get %s%s\n' "$DIM" "$FIRSTENERGY_USERNAME_SECRET_ID" "$RESET"
-printf '  ---\n%s\n  ---\n' "$RAW_OUTPUT"
-if printf '%s' "$RAW_OUTPUT" | grep -q '"value"'; then
-  note "looks like the JSON-with-\"value\"-field assumption holds — no code change needed."
+# Only the shape is reported: the response holds the secret value, so it is never printed.
+BWS_ERRORS=$(mktemp)
+if RESPONSE=$(bws secret get "$FIRSTENERGY_USERNAME_SECRET_ID" 2>"$BWS_ERRORS"); then
+  if printf '%s' "$RESPONSE" | grep -q '"value"'; then
+    note "looks like the JSON-with-\"value\"-field assumption holds — no code change needed."
+  else
+    warn "bws answered without a \"value\" field — SecretsManagerConfigurationProvider.cs's"
+    warn "TryGetSecret parsing needs checking against this bws version."
+    SKIPPED+=("check SecretsManagerConfigurationProvider.cs's TryGetSecret parsing against $(bws --version 2>&1 | head -n1)")
+  fi
 else
-  warn "output doesn't look like {\"value\": ...} JSON — SecretsManagerConfigurationProvider.cs's"
-  warn "TryGetSecret parsing will need updating to match the shape printed above."
-  SKIPPED+=("update SecretsManagerConfigurationProvider.cs's TryGetSecret parsing to match the real bws output shown above")
+  warn "bws secret get failed: $(cat "$BWS_ERRORS")"
+  warn "Check the secret ID and that the machine account can read the project, then re-run."
+  SKIPPED+=("verify that bws can read secret $FIRSTENERGY_USERNAME_SECRET_ID")
 fi
-
+unset RESPONSE
+rm -f "$BWS_ERRORS"
 say ""
 if confirm "Save the secret IDs to .NET User Secrets for Sailfold.Lens.Bills (keeps them out of source control)?"; then
   BILLS_PROJECT="$REPO_DIR/Sailfold.Lens.Bills"

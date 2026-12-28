@@ -26,3 +26,20 @@ function Get-SailfoldVaultValue([string]$SecretId) {
     if (-not $value) { throw "Bitwarden secret '$SecretId' has no value. Set it in Bitwarden Secrets Manager, then try again." }
     return [string]$value
 }
+
+# Clipboard data that asks Windows to keep it out of clipboard history, cloud clipboard and clipboard monitors.
+function New-SailfoldSecretClipboardData([string]$Value) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $data = New-Object System.Windows.Forms.DataObject
+    $data.SetText($Value)
+    foreach ($format in 'ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard') {
+        $data.SetData($format, (New-Object IO.MemoryStream(, [BitConverter]::GetBytes([int]0))))
+    }
+    return $data
+}
+
+function Set-SailfoldSecretClipboard([string]$Value) {
+    $data = New-SailfoldSecretClipboardData $Value
+    try { [System.Windows.Forms.Clipboard]::SetDataObject($data, $true) }
+    catch { throw "Could not put the value on the clipboard: $($_.Exception.Message) Close any program that is holding the clipboard, run this from a normal Windows PowerShell or pwsh window, then run the script again." }
+}

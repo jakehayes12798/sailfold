@@ -25,5 +25,13 @@ if ($first -notmatch '^[A-Za-z0-9]{32}$' -or $first -eq (New-SailfoldDatabasePas
 $secure = New-Object Security.SecureString
 'synthetic'.ToCharArray() | ForEach-Object { $secure.AppendChar($_) }
 if ((ConvertTo-SailfoldPlainText $secure) -ne 'synthetic') { throw 'SecureString conversion failed.' }
+# Builds the clipboard data only; the real clipboard is left alone. Windows only, as is the clipboard itself.
+if ($env:OS -eq 'Windows_NT') {
+    $clip = New-SailfoldSecretClipboardData 'synthetic'
+    if ($clip.GetText() -cne 'synthetic') { throw 'The clipboard text was not set.' }
+    foreach ($format in 'ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard') {
+        if (-not $clip.GetDataPresent($format)) { throw "The clipboard data must carry $format." }
+    }
+}
 Write-Output 'Secret helper checks passed.'
 exit 0

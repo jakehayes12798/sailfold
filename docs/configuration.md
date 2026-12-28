@@ -82,10 +82,26 @@ Two lists must allow a person: the Auth0 Action (who can sign in) and `Gateway:U
    .\scripts\add-household-member.ps1 -Name "<display name>" -Subject "https://<tenant>.auth0.com/|<connection>|<user-id>" -Access read
    ```
 
-   It creates or reuses the person and login link, updates `Gateway:Users` and the Action's `ALLOWED_USERS`, and reinstalls the service. `-DryRun` previews. Re-running is safe.
+   It creates the person and login link, updates `Gateway:Users` and the Action's `ALLOWED_USERS`, and reinstalls the service. `-DryRun` previews. Re-running with the same name and login is safe. A name already in the household is refused, because a login reaches the records of the person it is linked to; add `-LinkExistingPerson` only when the login really is theirs.
 4. Have them sign in and confirm they see only what they should. Sharing a household grants no access to another adult's records.
 
-To remove someone, delete their ID from the Action secret and from User Secrets and reinstall. Their records stay; delete the `core.person_account` row and revoke shares to end access.
+### Remove a household member
+
+1. Delete their ID from the Action's `ALLOWED_USERS` secret and deploy the Action.
+2. Remove their slot from User Secrets (`N` is the slot number), then reinstall:
+
+   ```powershell
+   foreach ($field in 'Subject', 'Name', 'Access') { dotnet user-secrets remove "Gateway:Users:N:$field" --project Sailfold.Gateway }
+   .\scripts\install-gateway-service.ps1 -SkipPublish
+   ```
+
+3. Remove their login links and revoke shares:
+
+   ```powershell
+   dotnet run --project Sailfold.Lens.Health -- --remove-member "<display name>"
+   ```
+
+   This revokes health and recording grants and goal shares, both those given to them and those covering their records. Their records stay. It does not revoke pet care links, which only the first owner can create; revoke those from the owner's account.
 
 ### Who can see what
 

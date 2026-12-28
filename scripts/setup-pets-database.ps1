@@ -35,9 +35,10 @@ if (-not $env:BWS_ACCESS_TOKEN) { throw "BWS_ACCESS_TOKEN is not set in this Pow
 $secure = Read-Host (Add-SailfoldSourceTag "Password for the PostgreSQL 'postgres' superuser") -AsSecureString
 $superPw = ConvertTo-SailfoldPlainText $secure
 
+# SQL goes through stdin so a password never appears on a command line.
 function Invoke-Psql([string]$db, [string]$sql) {
   $env:PGPASSWORD = $superPw
-  try { & $psql -h $PgHost -p $PgPort -U postgres -d $db -v ON_ERROR_STOP=1 -tA -c $sql }
+  try { $sql | & $psql -h $PgHost -p $PgPort -U postgres -d $db -v ON_ERROR_STOP=1 -tA }
   finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
   if ($LASTEXITCODE -ne 0) { throw "psql failed" }
 }
@@ -75,7 +76,7 @@ if (-not $dbExists) { Invoke-Psql "postgres" "CREATE DATABASE sailfold OWNER sai
 dotnet user-secrets set "Sailfold:HouseholdName" $HouseholdName --project $project | Out-Null
 
 if (-not $connectionStringSecretId) {
-  Set-Clipboard -Value $cs
+  Set-SailfoldSecretClipboard $cs
   try {
     Write-SailfoldHost "The database connection string is on the clipboard. Create a secret named Sailfold:Database:ConnectionString in the Sailfold Bitwarden project and paste it as the value."
     Write-SailfoldHost "Copy the new secret's ID, then enter it here."

@@ -149,4 +149,30 @@ public static class HouseholdAccess
         );
         await core.SaveChangesAsync();
     }
+
+    /// <summary>Adds the append-only history row for a change to a grant. The caller saves it with the change itself.</summary>
+    /// <param name="core">The core database context.</param>
+    /// <param name="grant">The grant that changed.</param>
+    /// <param name="action">What happened, such as <c>created</c> or <c>revoked</c>.</param>
+    /// <param name="actor">The person who made the change, or null when an administrator did it on the host.</param>
+    public static void RecordGrantEvent(CoreDbContext core, AccessGrant grant, string action, Guid? actor)
+    {
+        var id = AuditContext.Current;
+        core.GrantEvents.Add(
+            new GrantEvent
+            {
+                GrantId = grant.Id,
+                Action = action,
+                SubjectId = grant.SubjectId,
+                GranteeId = grant.GranteeId,
+                Domain = grant.Domain,
+                IncludesSensitive = grant.IncludesSensitive,
+                ActorPersonId = actor,
+                Actor = id.Actor,
+                Origin = id.Origin,
+                RequestId = id.RequestId,
+                Note = grant.Note,
+            }
+        );
+    }
 }

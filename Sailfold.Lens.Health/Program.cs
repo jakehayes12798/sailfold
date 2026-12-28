@@ -30,6 +30,9 @@ const string DocumentRootKey = "Sailfold:Documents:Root";
 //   --rename-person "Old name" --to "New name"  change how Sailfold names a person (records follow the person, not the name)
 //   --link-account "<login>" --person "Name"    link a login (issuer|sub, or "local") to a person
 //   --add-guardian "Guardian" --child "Name"    record an active guardianship starting today
+//   --onboard-member "Name" --login "<login>" [--link-existing-person]
+//                                               add a person and their login together; refuses a name already in use unless confirmed
+//   --remove-member "Name"                      remove a person's login links and revoke shares to and from them (records stay)
 static string? Arg(string[] a, string name)
 {
     var i = Array.IndexOf(a, name);
@@ -59,7 +62,9 @@ var admin =
     || args.Contains("--add-person")
     || args.Contains("--rename-person")
     || args.Contains("--link-account")
-    || args.Contains("--add-guardian");
+    || args.Contains("--add-guardian")
+    || args.Contains("--onboard-member")
+    || args.Contains("--remove-member");
 
 // stdout is the MCP transport in server mode, so the console sink is only safe for administrative commands.
 SerilogSetup.Configure(includeConsoleSink: admin && !checkHealth, path: LogPath);
@@ -447,6 +452,23 @@ try
                     ?? throw new ArgumentException("--person \"Name\" is required.")
             );
             Console.WriteLine($"Linked a login to '{person.DisplayName}'.");
+        }
+        else if (Arg(args, "--onboard-member") is { } memberName)
+        {
+            var member = await people.OnboardMemberAsync(
+                Arg(args, "--login")
+                    ?? throw new ArgumentException("--login \"<issuer|sub>\" is required."),
+                memberName,
+                args.Contains("--link-existing-person")
+            );
+            Console.WriteLine($"'{member.DisplayName}' is in the household with that login.");
+        }
+        else if (Arg(args, "--remove-member") is { } leaving)
+        {
+            var (logins, grants, goalShares) = await people.RemoveMemberAsync(leaving);
+            Console.WriteLine(
+                $"Removed {logins} login link(s) and revoked {grants} access grant(s) and {goalShares} goal share(s). Records were kept."
+            );
         }
         else if (Arg(args, "--add-guardian") is { } guardianName)
         {
