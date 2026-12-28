@@ -125,6 +125,12 @@ sudo pg_ctlcluster 18 main restart
 
 ## Go back
 
-If anything fails before new data has been written, stop 18, give 17 its port back and start it. Once new data has been written to 18, going back loses it: fix forward, or restore an 18 dump into a new server.
+If anything fails before new data has been written, stop 18, give 17 its port back and start it. On Windows, if you already pointed the gateway service at 18, point it back before starting the gateway, or starting it will try to start 18 instead of 17. From an elevated window:
+
+```powershell
+sc.exe config GuardianEyeGateway depend= postgresql-x64-17
+```
+
+Once new data has been written to 18, going back loses it: fix forward, or restore an 18 dump into a new server.
 
 After a few good days, uninstall PostgreSQL 17 and delete its data folder.
