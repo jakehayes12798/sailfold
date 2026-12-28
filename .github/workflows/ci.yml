@@ -288,7 +288,7 @@ jobs:
           container_id="$(docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | head -n 1)"
           test -n "$container_id"
           docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE sailfold LOGIN PASSWORD 'sailfold' CREATEDB NOSUPERUSER NOBYPASSRLS"
+            -c "CREATE ROLE sailfold LOGIN PASSWORD 'sailfold' CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS"
           docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
             -c "ALTER DATABASE sailfold_test OWNER TO sailfold"
           # The database is thrown away after the job, so skip the disk flushes that only protect against a crash.
