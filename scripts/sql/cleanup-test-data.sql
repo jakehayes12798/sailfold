@@ -7,7 +7,7 @@
 -- with everything recorded about them, then providers. Each one is removed in its own savepoint: one that is
 -- still referenced (by an append-only audit record, by a record of someone who is kept) is kept and reported with
 -- the reason. No audit protection is turned off, with one exception the caller has to ask for (ADR-0011): with
--- guardianeye.cleanup_monitor_events set to 'on' in this transaction, a test person's reminder monitor events are
+-- sailfold.cleanup_monitor_events set to 'on' in this transaction, a test person's reminder monitor events are
 -- removed with them. The delete trigger on core.monitor_event is disabled for the person removals only, then
 -- restored and checked; anything that goes wrong on the way aborts the whole run.
 
@@ -74,7 +74,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 AS $function$
-    SELECT coalesce(current_setting('guardianeye.cleanup_monitor_events', true), '') = 'on'
+    SELECT coalesce(current_setting('sailfold.cleanup_monitor_events', true), '') = 'on'
 $function$;
 
 -- Whether any reminder monitor event ties this person to something that is not their own test data: a session that is

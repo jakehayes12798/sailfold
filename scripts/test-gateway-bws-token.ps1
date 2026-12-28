@@ -21,7 +21,7 @@ function ConvertTo-Secure([string]$Text) { ConvertTo-SecureString $Text -AsPlain
 
 $gatewayToken = 'synthetic-gateway-token-value'
 $hostToken = 'synthetic-host-token-value'
-$envName = 'GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN'
+$envName = 'SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN'
 
 # --== Resolve-GatewayBwsAccessToken ==-- #
 $r = Resolve-GatewayBwsAccessToken -ParameterToken (ConvertTo-Secure "  $gatewayToken  ") -HostToken $hostToken -Required $true
@@ -52,9 +52,9 @@ Assert-Throws { Resolve-GatewayBwsAccessToken -ParameterToken (ConvertTo-Secure 
     -Contains @('Choose one') -Excludes @($gatewayToken, $hostToken)
 
 # --== Assert-NoHostTokenInSettings ==-- #
-$clean = [ordered]@{ GuardianEye = [ordered]@{ Secrets = [ordered]@{ BwsAccessToken = $gatewayToken } } }
+$clean = [ordered]@{ Sailfold = [ordered]@{ Secrets = [ordered]@{ BwsAccessToken = $gatewayToken } } }
 Assert-NoHostTokenInSettings -Settings $clean -HostToken $hostToken
-$leaky = [ordered]@{ GuardianEye = [ordered]@{ Plaid = [ordered]@{ BwsAccessToken = $hostToken } } }
+$leaky = [ordered]@{ Sailfold = [ordered]@{ Plaid = [ordered]@{ BwsAccessToken = $hostToken } } }
 Assert-Throws { Assert-NoHostTokenInSettings -Settings $leaky -HostToken $hostToken } 'a host token anywhere in the settings is refused' -Contains @('Nothing was written', 'BwsAccessToken') -Excludes @($hostToken)
 Assert-NoHostTokenInSettings -Settings $leaky -HostToken $hostToken -AllowHostToken
 Assert-NoHostTokenInSettings -Settings $leaky -HostToken ''

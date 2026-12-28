@@ -2294,7 +2294,7 @@ public partial class ApplyNamingStandard : Migration
             CREATE OR REPLACE FUNCTION core.guard_prunable_log_mutation()
             RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
-                IF TG_OP = 'DELETE' AND current_setting('guardianeye.log_pruning', true) = 'on' THEN
+                IF TG_OP = 'DELETE' AND current_setting('sailfold.log_pruning', true) = 'on' THEN
                     IF OLD.created_at < core.log_retention_cutoff() THEN
                         RETURN OLD;
                     END IF;
@@ -2326,10 +2326,10 @@ public partial class ApplyNamingStandard : Migration
                 ELSIF target = 'core.inbound_event' THEN
                     DELETE FROM core.inbound_event WHERE created_at < run_cutoff;
                 ELSIF target = 'core.access_log' THEN
-                    PERFORM set_config('guardianeye.log_pruning', 'on', true);
+                    PERFORM set_config('sailfold.log_pruning', 'on', true);
                     DELETE FROM core.access_log WHERE created_at < core.log_retention_cutoff();
                 ELSIF target = 'core.monitor_event' THEN
-                    PERFORM set_config('guardianeye.log_pruning', 'on', true);
+                    PERFORM set_config('sailfold.log_pruning', 'on', true);
                     -- The newest event of each account and person is their current consent, so it stays at any age.
                     DELETE FROM core.monitor_event e WHERE e.created_at < core.log_retention_cutoff()
                         AND EXISTS (SELECT 1 FROM core.monitor_event newer WHERE newer.account_id = e.account_id
@@ -2338,7 +2338,7 @@ public partial class ApplyNamingStandard : Migration
                     RAISE EXCEPTION 'prune_old_records has no retention period for %', coalesce(target, '(null)');
                 END IF;
                 GET DIAGNOSTICS removed = ROW_COUNT;
-                PERFORM set_config('guardianeye.log_pruning', '', true);
+                PERFORM set_config('sailfold.log_pruning', '', true);
                 RETURN removed;
             END;
             $$;

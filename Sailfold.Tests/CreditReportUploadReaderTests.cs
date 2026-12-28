@@ -8,7 +8,7 @@ namespace Sailfold.Tests;
 /// <summary>Tests the HTTP multipart trust boundary for credit-report uploads.</summary>
 public sealed class CreditReportUploadReaderTests
 {
-    private const string Boundary = "guardian-eye-test-boundary";
+    private const string Boundary = "sailfold-test-boundary";
 
     /// <summary>Rejects a request whose media type is not multipart form data.</summary>
     [Fact]

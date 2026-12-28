@@ -14,7 +14,7 @@ namespace Sailfold.Lens.Health.Services;
 /// <summary>Decodes recorded audio on the host and runs the pinned whisper.cpp v1.8.3 CLI through local anonymous pipes.</summary>
 public sealed partial class WhisperRecordingTranscriber : ILocalRecordingTranscriber
 {
-    private const string Section = "GuardianEye:Recordings:LocalTranscription:";
+    private const string Section = "Sailfold:Recordings:LocalTranscription:";
     private const int PcmByteLimit = 900 * 16000 * 2;
     private readonly string ffmpeg;
     private readonly string whisper;
@@ -268,7 +268,7 @@ public sealed partial class WhisperRecordingTranscriber : ILocalRecordingTranscr
                     decoded.Dispose();
                 }
                 throw new ToolException(
-                    "The local Health Lens could not remove a private M4A scratch file. Ask the operator to clear guardianeye-call-* folders from the Lens account's temporary directory before retrying."
+                    "The local Health Lens could not remove a private M4A scratch file. Ask the operator to clear sailfold-call-* folders from the Lens account's temporary directory before retrying."
                 );
             }
         }
@@ -316,7 +316,7 @@ public sealed partial class WhisperRecordingTranscriber : ILocalRecordingTranscr
     private static DirectoryInfo CreateScratchDirectory()
     {
         if (!OperatingSystem.IsWindows())
-            return Directory.CreateTempSubdirectory("guardianeye-call-");
+            return Directory.CreateTempSubdirectory("sailfold-call-");
         var temporaryRoot = Path.GetTempPath();
         if (temporaryRoot.StartsWith(@"\\", StringComparison.Ordinal))
             throw new ToolException(
@@ -339,7 +339,7 @@ public sealed partial class WhisperRecordingTranscriber : ILocalRecordingTranscr
             )
         );
         var directory = new DirectoryInfo(
-            Path.Combine(temporaryRoot, "guardianeye-call-" + Guid.NewGuid().ToString("N"))
+            Path.Combine(temporaryRoot, "sailfold-call-" + Guid.NewGuid().ToString("N"))
         );
         directory.Create(security);
         return directory;

@@ -7,7 +7,7 @@
 
 ## 1. Purpose
 
-Provide one cross-Lens place where each person can review meaningful findings GuardianEye discovers on their behalf, understand why each finding appeared, and take an appropriate action.
+Provide one cross-Lens place where each person can review meaningful findings Sailfold discovers on their behalf, understand why each finding appeared, and take an appropriate action.
 
 A Discovery may call for a decision or action, or it may simply be useful information. The Inbox must distinguish those cases without forcing every event or analytical insight into the Discovery model.
 
@@ -175,7 +175,7 @@ A shared mailbox may produce a Discovery visible to two household members if bot
 ## 8. Evidence, explanations, and user trust
 
 Every Discovery must explain:
-- What GuardianEye noticed.
+- What Sailfold noticed.
 - Why it believes the finding is relevant.
 - Which Lens/category produced it.
 - When it was observed and how current the information is.
@@ -202,7 +202,7 @@ Urgent does not mean guaranteed immediate delivery. Provider availability, devic
 
 ### 9.2 Per-category user preferences
 
-Users must be able to configure preferences in GuardianEye itself, without needing an assistant or MCP client. Preferences are per user, not household-wide, and independently configurable for each Lens-defined Discovery category.
+Users must be able to configure preferences in Sailfold itself, without needing an assistant or MCP client. Preferences are per user, not household-wide, and independently configurable for each Lens-defined Discovery category.
 
 For each category, the settings experience should support:
 - Delivery behavior: passive, proactive, or urgent.
@@ -219,16 +219,16 @@ The user's preference for a category affects only their own delivery and Inbox b
 
 ### 9.3 User control and opt-outs
 
-An explicit user opt-out is authoritative, including for urgent notifications. GuardianEye may recommend enabling an important alert and explain the consequences of disabling it, but it must never silently override the user's choice.
+An explicit user opt-out is authoritative, including for urgent notifications. Sailfold may recommend enabling an important alert and explain the consequences of disabling it, but it must never silently override the user's choice.
 
-An OS-level permission denial, unavailable provider, or disabled route must be represented accurately in settings. GuardianEye must not imply that a channel is active when the platform cannot deliver through it.
+An OS-level permission denial, unavailable provider, or disabled route must be represented accurately in settings. Sailfold must not imply that a channel is active when the platform cannot deliver through it.
 
 ### 9.4 Delivery safety
 
 - Evaluate category behavior, recipient eligibility, user preferences, channel state, quiet hours, and rate limits before creating a notification payload.
 - Re-check authorization at send time and when the user opens the destination.
 - Use existing notification transport, idempotency, retry, and failure handling from #235/#255.
-- A notification should contain only the minimum safe text and a path/reference to GuardianEye. Sensitive financial, health, household, or source content must not appear in lock-screen previews unless a separate explicit and authorized policy permits it.
+- A notification should contain only the minimum safe text and a path/reference to Sailfold. Sensitive financial, health, household, or source content must not appear in lock-screen previews unless a separate explicit and authorized policy permits it.
 - Delivery attempts must be idempotent for a given recipient, Discovery revision, and route. A changed revision may be eligible for a new notification according to preferences and rate limits, except for a dismissed entry, which follows the escalation rule in 6.2.
 - A transient provider failure must not consume the delivery opportunity permanently; retry behavior belongs to the shared delivery infrastructure.
 - Rate limits and grouping are evaluated per recipient and per category, with any global safety cap applied in addition.

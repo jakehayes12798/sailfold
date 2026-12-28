@@ -11,8 +11,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 
-const string LogPath = "C:/Dev/logs/guardianeye-health.log";
-const string DocumentRootKey = "GuardianEye:Documents:Root";
+const string LogPath = "C:/Dev/logs/sailfold-health.log";
+const string DocumentRootKey = "Sailfold:Documents:Root";
 
 // Administrative commands (run on the PC; they are not MCP tools):
 //   --migrate                                   apply core and health migrations, create the import folders
@@ -27,7 +27,7 @@ const string DocumentRootKey = "GuardianEye:Documents:Root";
 //   --health-sync-all                             refresh every connected record with no sign-in (run this on a schedule; exits 1 if any fails)
 //   --health-status                               list connections: last synced, and which need a new sign-in
 //   --add-person "Name"                         add a person
-//   --rename-person "Old name" --to "New name"  change how GuardianEye names a person (records follow the person, not the name)
+//   --rename-person "Old name" --to "New name"  change how Sailfold names a person (records follow the person, not the name)
 //   --link-account "<login>" --person "Name"    link a login (issuer|sub, or "local") to a person
 //   --add-guardian "Guardian" --child "Name"    record an active guardianship starting today
 static string? Arg(string[] a, string name)
@@ -75,7 +75,7 @@ try
         builder.Configuration,
         "Sailfold.Lens.Health"
     );
-    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/guardianeye-documents";
+    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/sailfold-documents";
     builder.Services.AddHealthLens(
         connectionString,
         documentRoot,
@@ -176,15 +176,15 @@ try
                 await new Sailfold.Lens.Health.Services.HealthSyncGate().TryEnterAsync(
                     TimeSpan.Zero
                 ) ?? throw new InvalidOperationException("Another health sync is already running.");
-            var clientId = builder.Configuration["GuardianEye:HealthSystems:ClientId"] ?? "";
+            var clientId = builder.Configuration["Sailfold:HealthSystems:ClientId"] ?? "";
             if (healthConnect && string.IsNullOrWhiteSpace(clientId))
                 throw new InvalidOperationException(
-                    "Missing 'GuardianEye:HealthSystems:ClientId' in user secrets for --health-connect."
+                    "Missing 'Sailfold:HealthSystems:ClientId' in user secrets for --health-connect."
                 );
-            var defaultSecretId = builder.Configuration["GuardianEye:HealthSystems:ClientSecretId"];
-            var projectId = builder.Configuration["GuardianEye:HealthSystems:TokenProjectId"]
+            var defaultSecretId = builder.Configuration["Sailfold:HealthSystems:ClientSecretId"];
+            var projectId = builder.Configuration["Sailfold:HealthSystems:TokenProjectId"]
                 ?? throw new InvalidOperationException(
-                    "Missing 'GuardianEye:HealthSystems:TokenProjectId' (the Secrets Manager project that holds refresh tokens)."
+                    "Missing 'Sailfold:HealthSystems:TokenProjectId' (the Secrets Manager project that holds refresh tokens)."
                 );
             var connector = new Sailfold.Lens.Health.Services.HealthSystemConnector(
                 host.Services.GetRequiredService<
@@ -267,7 +267,7 @@ try
                 who.Id,
                 provider,
                 CancellationToken.None,
-                builder.Configuration["GuardianEye:HealthSystems:RedirectUri"],
+                builder.Configuration["Sailfold:HealthSystems:RedirectUri"],
                 secretId
             );
             foreach (var w in summary.Warnings)
@@ -292,18 +292,18 @@ try
                 );
             var clientId = builder.Configuration[
                 isSandbox
-                    ? "GuardianEye:HealthSystems:NonProdClientId"
-                    : "GuardianEye:HealthSystems:ClientId"
+                    ? "Sailfold:HealthSystems:NonProdClientId"
+                    : "Sailfold:HealthSystems:ClientId"
             ]
                 ?? throw new InvalidOperationException(
-                    $"Missing 'GuardianEye:HealthSystems:{(isSandbox ? "NonProdClientId" : "ClientId")}' in user secrets."
+                    $"Missing 'Sailfold:HealthSystems:{(isSandbox ? "NonProdClientId" : "ClientId")}' in user secrets."
                 );
             // A confidential client's secret lives in Bitwarden Secrets Manager; the config holds only the secret's id.
             var clientSecret = ReadVaultSecret(
                 builder.Configuration[
                     isSandbox
-                        ? "GuardianEye:HealthSystems:SandboxClientSecretId"
-                        : "GuardianEye:HealthSystems:ClientSecretId"
+                        ? "Sailfold:HealthSystems:SandboxClientSecretId"
+                        : "Sailfold:HealthSystems:ClientSecretId"
                 ],
                 "health portal client secret"
             );

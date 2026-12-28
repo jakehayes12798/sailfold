@@ -26,7 +26,7 @@ public interface IGmailMcp
 }
 
 /// <summary>
-/// The Gmail MCP server's endpoint for hosts without form elicitation, which also leaves out its send tools. GuardianEye only ever
+/// The Gmail MCP server's endpoint for hosts without form elicitation, which also leaves out its send tools. Sailfold only ever
 /// calls the read tools in <see cref="MailboxService">MailboxService</see>, so no other Google tool is reachable by a caller.
 /// </summary>
 /// <param name="http">A client that does not follow redirects.</param>

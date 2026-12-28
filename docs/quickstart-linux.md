@@ -39,7 +39,7 @@ Check `systemctl is-active postgresql` and `pg_lsclusters` (version 18, online, 
 ./scripts/linux/setup-database.ps1 -HouseholdName 'Example Household'
 ```
 
-It asks you to create the Bitwarden secret `GuardianEye:Database:ConnectionString` and enter its ID, sets the document folder (`/srv/guardianeye/documents` unless you pass `-DocumentRoot`) and applies every migration.
+It asks you to create the Bitwarden secret `Sailfold:Database:ConnectionString` and enter its ID, sets the document folder (`/srv/sailfold/documents` unless you pass `-DocumentRoot`) and applies every migration.
 
 ## 3. Public name, sign-in and Gateway
 
@@ -53,18 +53,18 @@ $gatewayToken = Read-Host 'Gateway machine-account token' -AsSecureString   # sk
 
 | Path (default) | Contents |
 | --- | --- |
-| `/opt/guardianeye/gateway` | Program files, writable by root only |
-| `/etc/guardianeye` | `gateway.settings.json`, readable by root and the service user |
-| `/var/log/guardianeye` | Gateway log |
-| `/srv/guardianeye/documents` | Household documents |
+| `/opt/sailfold/gateway` | Program files, writable by root only |
+| `/etc/sailfold` | `gateway.settings.json`, readable by root and the service user |
+| `/var/log/sailfold` | Gateway log |
+| `/srv/sailfold/documents` | Household documents |
 
 ```bash
-systemctl status guardianeye-gateway
+systemctl status sailfold-gateway
 curl -s http://127.0.0.1:5180/healthz                                 # {"status":"ok"}
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:5180/mcp    # 401
 ```
 
-If something failed, read `sudo journalctl -u guardianeye-gateway -n 50` and redact it before sharing.
+If something failed, read `sudo journalctl -u sailfold-gateway -n 50` and redact it before sharing.
 
 ## 4. Funnel
 
@@ -80,19 +80,19 @@ Repeat the two `curl` checks against `https://host.example.ts.net` from a device
 
 1. Run `./scripts/linux/setup-database.ps1 -Backup`, save the connection string in the Bitwarden host project and note its ID.
 2. Run `rclone config` to create an encrypted `crypt` remote, and save its password and salt in Bitwarden.
-3. Create the root-only environment file the timer reads, with `sudo install -m 0600 /dev/null /etc/guardianeye/backup.env` and `sudoedit`:
+3. Create the root-only environment file the timer reads, with `sudo install -m 0600 /dev/null /etc/sailfold/backup.env` and `sudoedit`:
 
    ```ini
    BWS_ACCESS_TOKEN=<host-token>
-   GuardianEye__Database__BackupConnectionStringSecretId=<backup-secret-id>
+   Sailfold__Database__BackupConnectionStringSecretId=<backup-secret-id>
    ```
 
 4. Install the timer, run one backup and read the log. It should end with `Off-site OK`.
 
    ```powershell
    ./scripts/linux/install-backup-timer.ps1 -Remote 'gdrive-crypt:<backup-folder>'
-   sudo systemctl start guardianeye-backup
-   Get-Content /var/log/guardianeye-backup/guardianeye-backup.log -Tail 5
+   sudo systemctl start sailfold-backup
+   Get-Content /var/log/sailfold-backup/sailfold-backup.log -Tail 5
    ```
 
 5. Give the `postgres` role a password (`sudo -u postgres psql -c '\password postgres'`), then run the restore test and expect `RESTORE TEST PASSED`:
@@ -101,7 +101,7 @@ Repeat the two `curl` checks against `https://host.example.ts.net` from a device
    ./scripts/restore-test.ps1 -PgBin /usr/lib/postgresql/18/bin -Remote 'gdrive-crypt:<backup-folder>'
    ```
 
-Attaching photos and videos needs [document encryption](document-encryption.md). The gateway installer creates `/srv/guardianeye/attachments`. To use another folder, pass the same `-AttachmentRoot` to `install-gateway-service.ps1` and `install-backup-timer.ps1`.
+Attaching photos and videos needs [document encryption](document-encryption.md). The gateway installer creates `/srv/sailfold/attachments`. To use another folder, pass the same `-AttachmentRoot` to `install-gateway-service.ps1` and `install-backup-timer.ps1`.
 
 ## 6. Restart, update and check
 
@@ -120,9 +120,9 @@ Pass the same options as at install. Use `-SkipPublish` after changing only sett
 Health check (exit code 1 on failure):
 
 ```powershell
-./scripts/check-host-health.ps1 -StoragePath /srv/guardianeye/documents,/var/backups/guardianeye `
+./scripts/check-host-health.ps1 -StoragePath /srv/sailfold/documents,/var/backups/sailfold `
   -PublicHealthUrl https://host.example.ts.net/healthz `
-  -BackupLogPath /var/log/guardianeye-backup/guardianeye-backup.log
+  -BackupLogPath /var/log/sailfold-backup/sailfold-backup.log
 ```
 
 Not covered on Linux: `republish-all.ps1`, the setup wizard, `add-household-member.ps1`, local Lens publishing, call transcription setup and health-check scheduling.

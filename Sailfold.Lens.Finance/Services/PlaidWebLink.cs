@@ -13,7 +13,7 @@ using Serilog;
 namespace Sailfold.Lens.Finance.Services;
 
 /// <summary>
-/// Settings for linking a bank from chat, read from <c>GuardianEye:Plaid</c>. The public client id may be stored directly in
+/// Settings for linking a bank from chat, read from <c>Sailfold:Plaid</c>. The public client id may be stored directly in
 /// configuration; the confidential client secret and linked-bank access tokens are read from Secrets Manager.
 /// </summary>
 public sealed class PlaidLinkOptions
@@ -29,7 +29,7 @@ public sealed class PlaidLinkOptions
         : string.Equals(Environment, "Sandbox", StringComparison.OrdinalIgnoreCase)
             ? Going.Plaid.Environment.Sandbox
         : throw new InvalidOperationException(
-            $"Unsupported GuardianEye:Plaid:Environment value '{Environment}'. Set it to 'Production' for live bank connections or 'Sandbox' for test data."
+            $"Unsupported Sailfold:Plaid:Environment value '{Environment}'. Set it to 'Production' for live bank connections or 'Sandbox' for test data."
         );
 
     /// <summary>The public Plaid client id. Prefer configuration over storing this non-secret value in Secrets Manager.</summary>
@@ -54,7 +54,7 @@ public sealed class PlaidLinkOptions
     public static PlaidLinkOptions From(IConfiguration config)
     {
         var o = new PlaidLinkOptions();
-        config.GetSection("GuardianEye:Plaid").Bind(o);
+        config.GetSection("Sailfold:Plaid").Bind(o);
         o.PublicUrl ??= config["Gateway:PublicUrl"];
         _ = o.PlaidEnvironment;
         return o;
@@ -134,7 +134,7 @@ public sealed class PlaidWebLink(
             );
         if (investments && !options.InvestmentsEnabled)
             throw new ToolException(
-                "Linking investment accounts is turned off on this server. The person running it can set GuardianEye:Plaid:InvestmentsEnabled to true after confirming the Plaid plan includes Investments at no cost, then restart the gateway (see docs/operations.md)."
+                "Linking investment accounts is turned off on this server. The person running it can set Sailfold:Plaid:InvestmentsEnabled to true after confirming the Plaid plan includes Investments at no cost, then restart the gateway (see docs/operations.md)."
             );
         if (investments && reconnectItemId is { Length: > 0 })
             throw new ToolException(
@@ -745,7 +745,7 @@ public sealed class PlaidWebLink(
         return $"Holdings sync failed ({DescribeSyncFailure(ex)}). The last successful snapshot is kept. {next}";
     }
 
-    private const string SyncFailureMessageKey = "GuardianEye.Plaid.SyncFailureMessage";
+    private const string SyncFailureMessageKey = "Sailfold.Plaid.SyncFailureMessage";
 
     internal static bool HasRecordedSyncFailure(Exception ex) =>
         ex is not OperationCanceledException && ex.Data.Contains(SyncFailureMessageKey);

@@ -92,7 +92,7 @@ public sealed partial class MailboxService(
         ];
     }
 
-    /// <summary>Starts connecting a mailbox and returns the address of GuardianEye's own confirmation page.</summary>
+    /// <summary>Starts connecting a mailbox and returns the address of Sailfold's own confirmation page.</summary>
     /// <param name="alias">The name to give the mailbox.</param>
     /// <param name="shared">Whether every adult may read it.</param>
     /// <param name="ct">Cancels the call.</param>
@@ -361,7 +361,7 @@ public sealed partial class MailboxService(
             ct
         );
         var secretId = await secrets.CreateAsync(
-            $"guardianeye-google-mailbox-{Guid.NewGuid():N}",
+            $"sailfold-google-mailbox-{Guid.NewGuid():N}",
             refresh,
             ct
         );
@@ -483,7 +483,7 @@ public sealed partial class MailboxService(
     {
         if (!options.IsConfigured)
             throw new ToolException(
-                "Google mailboxes are not set up on this server. Next step: the household administrator must configure GuardianEye:Google (see 'Connect Google mailboxes' in docs/operations.md)."
+                "Google mailboxes are not set up on this server. Next step: the household administrator must configure Sailfold:Google (see 'Connect Google mailboxes' in docs/operations.md)."
             );
     }
 

@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Sailfold.Core.Text;
 
-/// <summary>The one way GuardianEye compares names that people write differently: a provider, a clinic, a person's alias.</summary>
+/// <summary>The one way Sailfold compares names that people write differently: a provider, a clinic, a person's alias.</summary>
 public static class NameKey
 {
     /// <summary>Lower-cases a name and drops everything except letters and digits, so "Cedar Grove, Inc." equals "cedargroveinc".</summary>

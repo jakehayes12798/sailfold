@@ -71,7 +71,7 @@ internal static class HostStatus
         Path.Combine(
             Path.GetDirectoryName(
                 SerilogSetup.ResolveLogPath(
-                    configuration["GuardianEye:Logging:FilePath"] ?? "C:/Dev/logs/guardianeye-gateway.log"
+                    configuration["Sailfold:Logging:FilePath"] ?? "C:/Dev/logs/sailfold-gateway.log"
                 )
             ) ?? "",
             fileName

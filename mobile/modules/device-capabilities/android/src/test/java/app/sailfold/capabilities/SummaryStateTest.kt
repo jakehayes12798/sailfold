@@ -264,8 +264,8 @@ class SummaryStateTest {
 
   @Test
   fun `each kind keeps separate storage and steps keeps the files already on phones`() {
-    assertEquals("guardianeye_health_steps", HealthKind.STEPS.checkpointStore)
-    assertEquals("guardianeye_health_upload_queue", HealthKind.STEPS.queueStore)
+    assertEquals("sailfold_health_steps", HealthKind.STEPS.checkpointStore)
+    assertEquals("sailfold_health_upload_queue", HealthKind.STEPS.queueStore)
     assertEquals(HealthKind.entries.size, HealthKind.entries.map { it.queueStore }.toSet().size)
     assertEquals(HealthKind.entries.size, HealthKind.entries.map { it.checkpointStore }.toSet().size)
     assertThrows(IllegalArgumentException::class.java) { HealthKind.of("synthetic") }

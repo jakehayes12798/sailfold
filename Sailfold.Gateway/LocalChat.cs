@@ -43,7 +43,7 @@ internal sealed class LocalChat(
     // Tokens the tool definitions, the instructions and the answer take before any record.
     private const int ReservedTokens = 10_000;
 
-    // Tools that answer from another service's own data, by that service. Every other tool answers from GuardianEye's records.
+    // Tools that answer from another service's own data, by that service. Every other tool answers from Sailfold's records.
     private static readonly Dictionary<string, string> Services = new()
     {
         ["list_mailboxes"] = "mail",

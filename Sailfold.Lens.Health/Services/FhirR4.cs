@@ -90,7 +90,7 @@ public static class FhirR4
                 {
                     Who = new ResourceReference
                     {
-                        Identifier = new Identifier("urn:guardian-eye", "health-importer"),
+                        Identifier = new Identifier("urn:sailfold", "health-importer"),
                         Display = "Sailfold health importer",
                     },
                 },

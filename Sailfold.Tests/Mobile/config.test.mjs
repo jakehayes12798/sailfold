@@ -212,7 +212,7 @@ test("the installed Android APK selects the same callback for sign-in and sign-o
 
 test("Expo generates a single verified Android callback and retains the iOS scheme", (t) => {
   const mobile = fileURLToPath(new URL("../../mobile/", import.meta.url));
-  const project = mkdtempSync(join(tmpdir(), "guardianeye-auth0-config-"));
+  const project = mkdtempSync(join(tmpdir(), "sailfold-auth0-config-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
   for (const file of ["app.config.js", "package.json", "assets", "plugins"]) {
     cpSync(join(mobile, file), join(project, file), { recursive: true });
@@ -263,7 +263,7 @@ test("Expo generates a single verified Android callback and retains the iOS sche
     },
   ]);
   const nativeFlag = app["meta-data"].find(
-    ({ $ }) => $["android:name"] === "app.guardianeye.AUTH0_ANDROID_APP_LINKS",
+    ({ $ }) => $["android:name"] === "app.sailfold.AUTH0_ANDROID_APP_LINKS",
   );
   assert.equal(nativeFlag.$["android:value"], "true");
   assert.deepEqual(

@@ -16,7 +16,7 @@ public static class FinanceServiceCollectionExtensions
     /// <summary>
     /// Registers the Finance Lens: its database contexts, access service, Plaid source, ingestor, and linking from chat. Linking needs
     /// <c>bws</c> and <c>BWS_ACCESS_TOKEN</c> (the Plaid client id and secret and each access token live in Secrets Manager) and the
-    /// gateway's /plaid routes; without <c>GuardianEye:Plaid</c> configured the read tools still work and the link tool says it is not set up.
+    /// gateway's /plaid routes; without <c>Sailfold:Plaid</c> configured the read tools still work and the link tool says it is not set up.
     /// </summary>
     public static IServiceCollection AddFinanceLens(
         this IServiceCollection services,
@@ -90,7 +90,7 @@ public static class PlaidSecrets
 
         if (string.IsNullOrWhiteSpace(secretId))
             throw new InvalidOperationException(
-                "No Plaid client id is configured: set GuardianEye:Plaid:ClientId, or set GuardianEye:Plaid:ClientIdSecretId to the BWS item id containing the client id."
+                "No Plaid client id is configured: set Sailfold:Plaid:ClientId, or set Sailfold:Plaid:ClientIdSecretId to the BWS item id containing the client id."
             );
 
         return Read(secretId, "Plaid client id");

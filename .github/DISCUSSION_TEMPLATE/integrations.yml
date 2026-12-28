@@ -5,7 +5,7 @@ body:
       value: |
         Search existing [Integrations discussions](https://github.com/jakehayes12798/sailfold/discussions/categories/integrations) and [Issues](https://github.com/jakehayes12798/sailfold/issues) first. Try the service's alternate names, parent company, portal name, and product name. If you find a related request, add the names and details there instead of starting a duplicate thread.
 
-        Please do not include credentials, account details, or personal, health, or financial data. GuardianEye is a personal project; a discussion is exploratory and does not promise implementation.
+        Please do not include credentials, account details, or personal, health, or financial data. Sailfold is a personal project; a discussion is exploratory and does not promise implementation.
   - type: input
     id: service
     attributes:
@@ -25,7 +25,7 @@ body:
   - type: textarea
     id: goal
     attributes:
-      label: What would you like GuardianEye to do?
+      label: What would you like Sailfold to do?
       description: Describe the question you want to answer or the task you want to complete.
       placeholder: The outcome you want
     validations:

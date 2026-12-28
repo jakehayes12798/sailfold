@@ -248,8 +248,8 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 $"""DELETE FROM core.access_log WHERE id = '{old.Id}'""",
                 $"""DELETE FROM core.monitor_event WHERE person_id = '{owner.Id}'""",
-                $"""SET LOCAL guardianeye.log_pruning = 'on'; DELETE FROM core.access_log WHERE id = '{recent.Id}'""",
-                $"""SET LOCAL guardianeye.log_pruning = 'on'; UPDATE core.access_log SET count = 9 WHERE id = '{old.Id}'""",
+                $"""SET LOCAL sailfold.log_pruning = 'on'; DELETE FROM core.access_log WHERE id = '{recent.Id}'""",
+                $"""SET LOCAL sailfold.log_pruning = 'on'; UPDATE core.access_log SET count = 9 WHERE id = '{old.Id}'""",
                 "TRUNCATE core.access_log",
                 "TRUNCATE core.monitor_event",
             }

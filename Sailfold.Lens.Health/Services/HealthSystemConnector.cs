@@ -334,7 +334,7 @@ public sealed class HealthSystemConnector(
             var connectionClientId = conn.ClientId ?? clientId;
             if (string.IsNullOrWhiteSpace(connectionClientId))
                 throw new InvalidOperationException(
-                    $"No OAuth client id is configured for {providerName}; set it on the connection's health system or configure the default GuardianEye:HealthSystems:ClientId."
+                    $"No OAuth client id is configured for {providerName}; set it on the connection's health system or configure the default Sailfold:HealthSystems:ClientId."
                 );
             var saved = await store.ReadAsync(conn.RefreshTokenSecretId, ct);
             var tokens = await SmartFhirSync.RefreshAsync(

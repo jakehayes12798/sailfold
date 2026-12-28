@@ -69,7 +69,7 @@ test('requests carry the CSRF token and keep values out of the address', async (
   await client.find(' 0000 ');
   assert.equal(seen[0][0], '/api/v1/web/admin/find');
   assert.equal(seen[0][1].method, 'POST');
-  assert.equal((seen[0][1].headers as Record<string, string>)['GuardianEye-CSRF'], 'token');
+  assert.equal((seen[0][1].headers as Record<string, string>)['Sailfold-CSRF'], 'token');
   assert.equal(seen[0][1].body, '{"id":"0000"}');
 });
 

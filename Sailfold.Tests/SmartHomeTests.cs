@@ -76,9 +76,9 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:SmartHome:AllowedOrigins:0"] = _hub.Origin,
-                    ["GuardianEye:SmartHome:Owner"] = _owner.Login,
-                    ["GuardianEye:SmartHome:TokenProjectId"] = "synthetic-project",
+                    ["Sailfold:SmartHome:AllowedOrigins:0"] = _hub.Origin,
+                    ["Sailfold:SmartHome:Owner"] = _owner.Login,
+                    ["Sailfold:SmartHome:TokenProjectId"] = "synthetic-project",
                     ["Gateway:PublicUrl"] = "https://gateway.test.example",
                 }
             )
@@ -208,7 +208,7 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
         );
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => connections.DisconnectAsync());
         var tool = await Assert.ThrowsAsync<McpException>(() => Get<SmartHomeTools>().Sync());
-        Assert.Contains("GuardianEye:SmartHome:Owner", tool.Message);
+        Assert.Contains("Sailfold:SmartHome:Owner", tool.Message);
     }
 
     [DbFact]

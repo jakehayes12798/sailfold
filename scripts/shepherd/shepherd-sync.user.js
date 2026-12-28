@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         GuardianEye Shepherd sync
-// @description  Saves the visits, weights and vaccines your signed-in Shepherd pet portal shows into one file for GuardianEye.
+// @name         Sailfold Shepherd sync
+// @description  Saves the visits, weights and vaccines your signed-in Shepherd pet portal shows into one file for Sailfold.
 // @version      1.0.0
 // @match        https://petportal.vet/*
 // @grant        none
@@ -154,7 +154,7 @@
       if (!match) fail(`A weight with a unit (saw '${r.weight}')`, where);
       return { date: toDate(r.date, where), value: Number(match[1]), unit: match[2].toLowerCase() };
     });
-    // The portal lists one line per service. GuardianEye keeps one visit per date, so the lines of a visit are joined.
+    // The portal lists one line per service. Sailfold keeps one visit per date, so the lines of a visit are joined.
     const visits = new Map();
     for (const r of readSection(doc, 'visits', where)) {
       if (!r.summary && !r.reason) fail('A description or reason in every visits row', where);
@@ -265,7 +265,7 @@
     ];
   }
 
-  if (globalThis.__GUARDIANEYE_TEST__) {
+  if (globalThis.__SAILFOLD_TEST__) {
     globalThis.ShepherdSync = { LayoutError, parsePet, collect, preview, outline, petUrls };
     return;
   }
@@ -301,7 +301,7 @@
 
   async function run(button) {
     // Opened from the click itself, or the browser blocks it. Each pet page is read from this window.
-    const reader = window.open('about:blank', 'guardianeye-shepherd', 'width=900,height=700');
+    const reader = window.open('about:blank', 'sailfold-shepherd', 'width=900,height=700');
     if (!reader) {
       dialog('The browser blocked the reading window. Next step: allow pop-ups for this site and click the button again.', []);
       return;
@@ -331,12 +331,12 @@
       dialog(error.message, [['Save page outline (no page text)', () => save('shepherd-outline.txt', page)]]);
     } finally {
       button.disabled = false;
-      button.textContent = 'Save records for GuardianEye';
+      button.textContent = 'Save records for Sailfold';
     }
   }
 
   const button = document.createElement('button');
-  button.textContent = 'Save records for GuardianEye';
+  button.textContent = 'Save records for Sailfold';
   button.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;padding:10px';
   button.onclick = () => run(button);
   document.body.append(button);

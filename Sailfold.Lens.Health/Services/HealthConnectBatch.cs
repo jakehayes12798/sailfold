@@ -70,7 +70,7 @@ public sealed record HealthConnectActivity(string? System, string? Code, string?
 
 internal static class HealthConnectMapping
 {
-    internal const string System = "urn:guardian-eye:health-connect";
+    internal const string System = "urn:sailfold:health-connect";
     internal const string Mapper = "health-connect-summary-1";
 
     private static readonly Dictionary<string, string> Steps = new() { ["steps"] = "{steps}" };

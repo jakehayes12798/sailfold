@@ -52,7 +52,7 @@ public sealed class SmartHomeClientTests
                 HomeAssistantAddress.Approve(other, approved)
             );
             Assert.Contains("not an approved", ex.Message);
-            Assert.Contains("GuardianEye:SmartHome:AllowedOrigins", ex.Message);
+            Assert.Contains("Sailfold:SmartHome:AllowedOrigins", ex.Message);
         }
         Assert.Throws<ArgumentException>(() =>
             HomeAssistantAddress.Approve(null, ["http://a.test", "http://b.test"])
@@ -244,19 +244,19 @@ public sealed class SmartHomeClientTests
                 .Build();
 
         Assert.False(SmartHomeOptions.From(Config()).Enabled);
-        var origin = ("GuardianEye:SmartHome:AllowedOrigins:0", "http://homeassistant.local:8123");
+        var origin = ("Sailfold:SmartHome:AllowedOrigins:0", "http://homeassistant.local:8123");
         var owner = Assert.Throws<InvalidOperationException>(() =>
             SmartHomeOptions.From(Config(origin))
         );
-        Assert.Contains("GuardianEye:SmartHome:Owner", owner.Message);
+        Assert.Contains("Sailfold:SmartHome:Owner", owner.Message);
         var project = Assert.Throws<InvalidOperationException>(() =>
             SmartHomeOptions.From(
-                Config(origin, ("GuardianEye:SmartHome:Owner", "synthetic-login"))
+                Config(origin, ("Sailfold:SmartHome:Owner", "synthetic-login"))
             )
         );
         Assert.Contains("TokenProjectId", project.Message);
         var bad = Assert.Throws<InvalidOperationException>(() =>
-            SmartHomeOptions.From(Config(("GuardianEye:SmartHome:AllowedOrigins:0", "ftp://hub")))
+            SmartHomeOptions.From(Config(("Sailfold:SmartHome:AllowedOrigins:0", "ftp://hub")))
         );
         Assert.Contains("AllowedOrigins", bad.Message);
     }

@@ -101,7 +101,7 @@ export function App() {
     const worker = navigator.serviceWorker;
     if (!worker) return;
     const open = ({ data }: MessageEvent) => {
-      if (data?.type !== 'guardianeye:open' || !String(data.path).startsWith('/dashboard/activity')) return;
+      if (data?.type !== 'sailfold:open' || !String(data.path).startsWith('/dashboard/activity')) return;
       history.pushState(null, '', data.path);
       setPath(location.pathname);
     };

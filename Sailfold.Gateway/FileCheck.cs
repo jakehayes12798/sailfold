@@ -71,7 +71,7 @@ internal sealed class FileCheck(DocumentFiles files, string documentRoot, string
         condition switch
         {
             Missing =>
-                "Restore the file from backup (docs/restore-and-migrate.md) to the same path in its store folder, or upload or import the original again. If every file is missing, check GuardianEye:Documents:Root and GuardianEye:Attachments:Root and that the drive is connected.",
+                "Restore the file from backup (docs/restore-and-migrate.md) to the same path in its store folder, or upload or import the original again. If every file is missing, check Sailfold:Documents:Root and Sailfold:Attachments:Root and that the drive is connected.",
             Altered =>
                 "Restore the file from backup (docs/restore-and-migrate.md) over the changed one. If every encrypted file fails, check that the original document encryption key is configured before restoring anything.",
             _ => "Check the drive, the Gateway service account's permission to the store folder and the document encryption key, then wait for the next check.",

@@ -5,7 +5,7 @@ const {
 } = require("expo/config-plugins");
 
 const action = "android.intent.action.SEND";
-const marker = "GuardianEye audio share";
+const marker = "Sailfold audio share";
 
 function addAudioFilter(activity) {
   const filters = (activity["intent-filter"] ??= []);

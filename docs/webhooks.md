@@ -1,6 +1,6 @@
 # Events from your apps
 
-Your own self-hosted apps can push events to GuardianEye. GuardianEye never connects to them.
+Your own self-hosted apps can push events to Sailfold. Sailfold never connects to them.
 
 ## Set up
 

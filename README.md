@@ -2,7 +2,7 @@
 
 Sailfold is a private record keeper a household runs for itself. It keeps health, pet, finance, vehicle and other household records in one place, with each person's access decided on the household's own machine. You reach it from a web app, an Android app, or an AI assistant through the Model Context Protocol (MCP).
 
-Sailfold was called GuardianEye. Settings keys, database names, access scopes and built program names still use the old name.
+Sailfold was called GuardianEye. A few identifiers that stored files and the identity provider depend on keep the old name; see [Moving a host to the Sailfold names](docs/rename-to-sailfold.md).
 
 It is a personal project, built in the open and source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). No real household data is stored in this repository.
 

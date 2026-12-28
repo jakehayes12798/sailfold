@@ -35,8 +35,8 @@ export function Authority({ gateway }: Props) {
 
   if (!gateway.has("get_mobile_authority")) return null;
   const writable = gateway.has("change_mobile_monitor");
-  const supportsPauseReview = gateway.has("prepare_guardianeye_action") &&
-    gateway.has("confirm_guardianeye_action");
+  const supportsPauseReview = gateway.has("prepare_sailfold_action") &&
+    gateway.has("confirm_sailfold_action");
 
   async function reviewPause() {
     if (!supportsPauseReview || !screen.ready || running.current) return;

@@ -12,7 +12,7 @@ namespace Sailfold.Tests;
 /// <summary>Local worker setting validation does not require access to real audio or installed models.</summary>
 public sealed class WhisperRecordingTranscriberTests
 {
-    private const string Prefix = "GuardianEye:Recordings:LocalTranscription:";
+    private const string Prefix = "Sailfold:Recordings:LocalTranscription:";
 
     /// <summary>Only explicitly enabled and well-formed local settings can activate inference.</summary>
     [Fact]
@@ -49,7 +49,7 @@ public sealed class WhisperRecordingTranscriberTests
     [Fact]
     public async Task Worker_rejects_invalid_type_and_model_integrity()
     {
-        var directory = Directory.CreateTempSubdirectory("guardianeye-transcript-fixture-");
+        var directory = Directory.CreateTempSubdirectory("sailfold-transcript-fixture-");
         try
         {
             var model = Path.Combine(directory.FullName, "fixture-model.bin");
@@ -128,7 +128,7 @@ public sealed class WhisperRecordingTranscriberTests
     public async Task Real_worker_transcribes_a_long_clip_to_the_end()
     {
         var model = Environment.GetEnvironmentVariable(WhisperFactAttribute.Model)!;
-        var directory = Directory.CreateTempSubdirectory("guardianeye-transcript-fixture-");
+        var directory = Directory.CreateTempSubdirectory("sailfold-transcript-fixture-");
         try
         {
             var clip = Path.Combine(directory.FullName, "long.wav");
@@ -222,13 +222,13 @@ public sealed class WhisperRecordingTranscriberTests
 public sealed class WhisperFactAttribute : FactAttribute
 {
     /// <summary>Environment variable naming the FFmpeg executable.</summary>
-    public const string Ffmpeg = "GUARDIANEYE_TEST_FFMPEG";
+    public const string Ffmpeg = "SAILFOLD_TEST_FFMPEG";
 
     /// <summary>Environment variable naming the whisper-cli executable.</summary>
-    public const string Whisper = "GUARDIANEYE_TEST_WHISPER";
+    public const string Whisper = "SAILFOLD_TEST_WHISPER";
 
     /// <summary>Environment variable naming the Whisper model file.</summary>
-    public const string Model = "GUARDIANEYE_TEST_WHISPER_MODEL";
+    public const string Model = "SAILFOLD_TEST_WHISPER_MODEL";
 
     /// <summary>Sets the skip reason when the tools are not available.</summary>
     public WhisperFactAttribute(

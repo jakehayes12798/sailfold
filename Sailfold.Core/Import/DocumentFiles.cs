@@ -9,9 +9,12 @@ namespace Sailfold.Core.Import;
 /// <summary>Reads and writes content-addressed document payloads, with optional authenticated encryption.</summary>
 public sealed partial class DocumentFiles
 {
-    private const string SecretId = "GuardianEye:Documents:EncryptionKeySecretId";
+    private const string SecretId = "Sailfold:Documents:EncryptionKeySecretId";
+    // Compatibility: the settings key before the rename. Read only to refuse to start, never to load a key.
+    private const string RetiredSecretId = "GuardianEye:Documents:EncryptionKeySecretId";
     private const int NonceSize = 12;
     private const int TagSize = 16;
+    // Compatibility: the header of every encrypted file already stored or backed up. It keeps the old product name; do not rename it.
     private static ReadOnlySpan<byte> Magic => "GuardianEyeDocument\x01"u8;
     private readonly byte[]? _key;
 
@@ -98,11 +101,21 @@ public sealed partial class DocumentFiles
         );
 
     /// <summary>Loads the encryption key through the configured Bitwarden secret reference.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The key is only named by the settings key from before the rename, or the referenced secret does not hold a usable key.
+    /// </exception>
     public static DocumentFiles FromConfiguration(IConfiguration configuration)
     {
         var secretId = configuration[SecretId];
         if (string.IsNullOrWhiteSpace(secretId))
+        {
+            // Carrying on would write new files unencrypted on a host that had encryption turned on.
+            if (!string.IsNullOrWhiteSpace(configuration[RetiredSecretId]))
+                throw new InvalidOperationException(
+                    $"Document encryption is set under the old name {RetiredSecretId} and {SecretId} is not set, so files would be stored unencrypted. Rename the setting to {SecretId}, keeping its value (docs/rename-to-sailfold.md), then restart."
+                );
             return new();
+        }
         BwsAccessToken.Apply(configuration);
 
         var encoded = new ConfigurationBuilder()

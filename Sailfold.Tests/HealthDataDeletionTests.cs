@@ -677,8 +677,8 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
             {
                 $"UPDATE health.change_log SET after = NULL WHERE id = '{id}'",
                 $"DELETE FROM health.change_log WHERE id = '{id}'",
-                $"BEGIN; SELECT set_config('guardianeye.log_blanking', 'on', true); UPDATE health.change_log SET actor = 'someone else', before = NULL, after = NULL WHERE id = '{id}'; COMMIT",
-                $"BEGIN; SELECT set_config('guardianeye.log_blanking', 'on', true); DELETE FROM health.change_log WHERE id = '{id}'; COMMIT",
+                $"BEGIN; SELECT set_config('sailfold.log_blanking', 'on', true); UPDATE health.change_log SET actor = 'someone else', before = NULL, after = NULL WHERE id = '{id}'; COMMIT",
+                $"BEGIN; SELECT set_config('sailfold.log_blanking', 'on', true); DELETE FROM health.change_log WHERE id = '{id}'; COMMIT",
             }
         )
         {

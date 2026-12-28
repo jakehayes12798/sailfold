@@ -32,7 +32,7 @@ public sealed class AdminExplorerGateTests
         o =>
         {
             o.Admin.ListenUrl = $"http://127.0.0.1:{FreePort()}";
-            o.Admin.PublicUrl = "https://guardianeye.example.ts.net:8443";
+            o.Admin.PublicUrl = "https://sailfold.example.ts.net:8443";
             o.Admin.Users = [login];
         };
 
@@ -82,7 +82,7 @@ public sealed class AdminExplorerGateTests
         await using var host = await StartAsync();
         var signedOut = await host.Admin(HttpMethod.Get, "/web/session");
         Assert.Equal(
-            "https://guardianeye.example.ts.net",
+            "https://sailfold.example.ts.net",
             (await signedOut.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signInAt").GetString()
         );
         foreach (var path in new[] { "/web/admin/tables", "/web/admin/status" })

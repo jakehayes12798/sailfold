@@ -2,11 +2,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace Sailfold.Lens.SmartHome.Services;
 
-/// <summary>Operator settings for the Smart Home Lens, read from <c>GuardianEye:SmartHome</c>. Holds no secret.</summary>
+/// <summary>Operator settings for the Smart Home Lens, read from <c>Sailfold:SmartHome</c>. Holds no secret.</summary>
 public sealed class SmartHomeOptions
 {
     /// <summary>The configuration section.</summary>
-    public const string Section = "GuardianEye:SmartHome";
+    public const string Section = "Sailfold:SmartHome";
 
     /// <summary>The Home Assistant origins the operator approved. Empty means the Lens is off.</summary>
     public IReadOnlyList<string> AllowedOrigins { get; init; } = [];

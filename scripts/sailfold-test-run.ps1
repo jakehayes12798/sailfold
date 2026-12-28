@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the 'dotnet test' arguments for a local GuardianEye test run. Dot-source this file; it runs nothing itself.
+  Builds the 'dotnet test' arguments for a local Sailfold test run. Dot-source this file; it runs nothing itself.
 
 .DESCRIPTION
   A full database-backed run takes about 12 minutes. With the default console output 'dotnet test' prints only the test
@@ -87,10 +87,10 @@ function Assert-SailfoldScratchDatabaseName {
         [string]$RealDatabase
     )
     if ($TestDb -cnotmatch '^[a-z_][a-z0-9_]{0,62}$') {
-        throw "Refusing the database name '$TestDb': it must be 1 to 63 characters of lower-case letters, digits and underscores, not starting with a digit. Nothing was changed. Pass a name such as -TestDb guardianeye_test."
+        throw "Refusing the database name '$TestDb': it must be 1 to 63 characters of lower-case letters, digits and underscores, not starting with a digit. Nothing was changed. Pass a name such as -TestDb sailfold_test."
     }
     if ($TestDb -notlike '*test*') {
-        throw "Refusing the database name '$TestDb': a test run drops and recreates its database, so the name must contain 'test'. Nothing was changed. Pass a name such as -TestDb guardianeye_test."
+        throw "Refusing the database name '$TestDb': a test run drops and recreates its database, so the name must contain 'test'. Nothing was changed. Pass a name such as -TestDb sailfold_test."
     }
     if ($RealDatabase -and $TestDb -eq $RealDatabase) {
         throw "Refusing the database name '$TestDb': the application's connection string uses that database. Nothing was changed. Pass a different scratch name with -TestDb."

@@ -119,11 +119,11 @@ public sealed class MobileDevices(
                     or ActivityTools.GetPreferencesTool
                     or ActivityTools.SetPreferencesTool
                     or ActivityTools.SnoozeTool
-                    or "list_guardianeye_actions"
-                    or "prepare_guardianeye_action"
-                    or "confirm_guardianeye_action"
-                    or "deny_guardianeye_action"
-                    or "list_guardianeye_action_history"
+                    or "list_sailfold_actions"
+                    or "prepare_sailfold_action"
+                    or "confirm_sailfold_action"
+                    or "deny_sailfold_action"
+                    or "list_sailfold_action_history"
                     // Consent an assistant must not give itself: a member's own app sessions only (ADR 0007).
                     or "get_mobile_authority"
                     or "change_mobile_monitor"

@@ -234,7 +234,7 @@ public sealed record ExtractionFlag(string Code, string? Field, string Message, 
 
 /// <summary>
 /// A veterinary clinic the household uses, with the address of its online pet portal so an assistant asked to sync vet records knows
-/// where to send the owner. Only the link is stored: never a login, and the portal is never fetched by GuardianEye.
+/// where to send the owner. Only the link is stored: never a login, and the portal is never fetched by Sailfold.
 /// </summary>
 public class Clinic
 {

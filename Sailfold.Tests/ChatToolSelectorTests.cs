@@ -15,13 +15,13 @@ namespace Sailfold.Tests;
 public class ChatToolSelectorTests
 {
     /// <summary>When set, a JSON file of <c>{id, question}</c> objects to choose tools for.</summary>
-    private const string QuestionsVariable = "GUARDIANEYE_SELECT_QUESTIONS";
+    private const string QuestionsVariable = "SAILFOLD_SELECT_QUESTIONS";
 
     /// <summary>When set with <see cref="QuestionsVariable">QuestionsVariable</see>, where the choices are written.</summary>
-    private const string OutputVariable = "GUARDIANEYE_SELECT_OUT";
+    private const string OutputVariable = "SAILFOLD_SELECT_OUT";
 
     /// <summary>When set, the number of tools offered in the written choices.</summary>
-    private const string LimitVariable = "GUARDIANEYE_SELECT_LIMIT";
+    private const string LimitVariable = "SAILFOLD_SELECT_LIMIT";
 
     private static readonly IReadOnlyList<Tool> Registered = Register();
     private static readonly GatewayOptions Config = new() { PetCareShareOwner = "issuer|owner" };
@@ -125,7 +125,7 @@ public class ChatToolSelectorTests
         Assert.DoesNotContain("list_mobile_devices", web);
         var connector = Choose(question, "write", ChatToolSelector.MaxTools, web: false);
         Assert.DoesNotContain("list_activity_events", connector);
-        Assert.DoesNotContain("list_guardianeye_actions", connector);
+        Assert.DoesNotContain("list_sailfold_actions", connector);
     }
 
     /// <summary>Tools a Lens refuses to a member as a whole are not offered to that member.</summary>
@@ -211,7 +211,7 @@ public class ChatToolSelectorTests
     }
 
     /// <summary>
-    /// Writes the chosen tools for the questions in <c>GUARDIANEYE_SELECT_QUESTIONS</c> to <c>GUARDIANEYE_SELECT_OUT</c>, for
+    /// Writes the chosen tools for the questions in <c>SAILFOLD_SELECT_QUESTIONS</c> to <c>SAILFOLD_SELECT_OUT</c>, for
     /// <c>scripts/chat-eval</c>. Does nothing unless both are set.
     /// </summary>
     [Fact]

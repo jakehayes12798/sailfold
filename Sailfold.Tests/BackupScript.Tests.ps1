@@ -36,7 +36,7 @@ try {
     Set-Content -LiteralPath (Join-Path $attachments 'videos/synthetic.bin') -Value 'synthetic'
     function Invoke-Backup([string[]]$Extra) {
         Remove-Item -LiteralPath $calls -Force -ErrorAction SilentlyContinue
-        $text = & pwsh -NoProfile -File (Join-Path $scripts 'backup-guardianeye.ps1') -Remote 'synthetic:backups' -PgBin $bin `
+        $text = & pwsh -NoProfile -File (Join-Path $scripts 'backup-sailfold.ps1') -Remote 'synthetic:backups' -PgBin $bin `
             -LocalDir (Join-Path $temp 'dumps') -LogDir (Join-Path $temp 'logs') -DocumentRoot (Join-Path $temp 'none') -AttachmentRoot $attachments @Extra 2>&1 | Out-String
         [pscustomobject]@{ Code = $LASTEXITCODE; Text = $text; Calls = "$(Get-Content -LiteralPath $calls -Raw -ErrorAction SilentlyContinue)" }
     }
@@ -53,7 +53,7 @@ try {
     Assert-True ($failed.Calls -notmatch 'delete synthetic:backups/db-monthly') "nothing monthly is pruned after a failed upload: $($failed.Calls)"
 
     # The default attachment folder is on D:, which a host may not have (no Linux host does).
-    $attachments = 'Q:\GuardianEye\attachments'
+    $attachments = 'Q:\Sailfold\attachments'
     $noDrive = Invoke-Backup
     Assert-True ($noDrive.Code -eq 0 -and $noDrive.Text -like '*Off-site OK*') "a missing attachment drive does not fail the run: $($noDrive.Text)"
     Assert-True ($noDrive.Text -like '*WARNING: no attached photos folder at*-AttachmentRoot*') "the missing photos folder is reported: $($noDrive.Text)"

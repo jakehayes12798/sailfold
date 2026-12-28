@@ -13,7 +13,7 @@
 .PARAMETER MaximumBackupAgeHours
   The off-site backup is stale when its last success is older than this.
 .PARAMETER BackupLogPath
-  The backup log. Defaults to guardianeye-backup.log under -LogDir. -NoBackup skips the backup.
+  The backup log. Defaults to sailfold-backup.log under -LogDir. -NoBackup skips the backup.
 .PARAMETER Register
   Registers a task that runs this check every five minutes as the current user, whether or not they are signed in, and exit.
   Needs an elevated prompt.
@@ -35,8 +35,8 @@ param(
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 . (Join-Path $PSScriptRoot 'host-backup-log.ps1')
 $ErrorActionPreference = 'Stop'
-$taskName = 'GuardianEye host watch'
-if (-not $BackupLogPath) { $BackupLogPath = Join-Path $LogDir 'guardianeye-backup.log' }
+$taskName = 'Sailfold host watch'
+if (-not $BackupLogPath) { $BackupLogPath = Join-Path $LogDir 'sailfold-backup.log' }
 
 if ($Unregister) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -56,7 +56,7 @@ if ($Register) {
     # S4U runs without a stored password and without a console window flashing every five minutes.
     $principal = New-ScheduledTaskPrincipal -UserId "$([Environment]::UserDomainName)\$([Environment]::UserName)" -LogonType S4U -RunLevel Limited
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-        -Description 'Storage and service status for GuardianEye alerts' -Force | Out-Null
+        -Description 'Storage and service status for Sailfold alerts' -Force | Out-Null
     Write-SailfoldHost "Registered '$taskName' (every 5 minutes, runs as the current user)."
     return
 }

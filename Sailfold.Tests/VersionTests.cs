@@ -105,9 +105,9 @@ public class VersionTests
     [Fact]
     public void The_version_tool_is_available_to_read_and_write_accounts_but_not_to_unknown_ones()
     {
-        Assert.True(GatewayPolicy.Allows("read", "get_guardianeye_version"));
-        Assert.True(GatewayPolicy.Allows("write", "get_guardianeye_version"));
-        Assert.False(GatewayPolicy.Allows(null, "get_guardianeye_version"));
+        Assert.True(GatewayPolicy.Allows("read", "get_sailfold_version"));
+        Assert.True(GatewayPolicy.Allows("write", "get_sailfold_version"));
+        Assert.False(GatewayPolicy.Allows(null, "get_sailfold_version"));
     }
 
     /// <summary>The pet FHIR export is available only to authenticated read or write accounts.</summary>

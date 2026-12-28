@@ -60,7 +60,7 @@ public static class LabResultRows
     /// <summary>The most rows one call accepts.</summary>
     public const int MaxRows = 500;
 
-    private const string Extensions = "https://guardianeye.local/fhir/StructureDefinition/";
+    private const string Extensions = "https://sailfold.local/fhir/StructureDefinition/";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {

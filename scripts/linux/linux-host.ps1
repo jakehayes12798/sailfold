@@ -1,8 +1,8 @@
 # Shared by the Linux host scripts in this folder. Verified by Sailfold.Tests/LinuxHost.Tests.ps1, not yet on a real Linux host.
 
 function Assert-SailfoldLinux {
-    # The tests set $global:GuardianEyeLinuxTestHost and replace sudo, so the scripts can run on any operating system without changing it.
-    if ($IsLinux -or $global:GuardianEyeLinuxTestHost) {
+    # The tests set $global:SailfoldLinuxTestHost and replace sudo, so the scripts can run on any operating system without changing it.
+    if ($IsLinux -or $global:SailfoldLinuxTestHost) {
         if ([Environment]::UserName -ceq 'root') { throw 'Run this as your own user, not root or with sudo: your User Secrets and Bitwarden token are read from your account. The script calls sudo itself where it needs to.' }
         return
     }
@@ -15,10 +15,10 @@ function Assert-SailfoldLinuxPath {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Path)
 
     if ($Path -cnotmatch '^(/[A-Za-z0-9._-]+){2,}/?$' -or ($Path -split '/') -contains '..') {
-        throw "-$Name '$Path' must be an absolute path at least two folders deep, using only letters, digits, '.', '_', '-' and '/' (for example /srv/guardianeye/documents). Choose another folder."
+        throw "-$Name '$Path' must be an absolute path at least two folders deep, using only letters, digits, '.', '_', '-' and '/' (for example /srv/sailfold/documents). Choose another folder."
     }
     if ($Path -cmatch '^/(home|root)(/|$)') {
-        throw "-$Name '$Path' is inside a user's home folder, which the gateway service cannot read (ProtectHome). Choose a folder such as /srv/guardianeye or /opt/guardianeye."
+        throw "-$Name '$Path' is inside a user's home folder, which the gateway service cannot read (ProtectHome). Choose a folder such as /srv/sailfold or /opt/sailfold."
     }
 }
 
@@ -72,7 +72,7 @@ function Install-SailfoldRootFile {
         [string]$Mode = '0644'
     )
 
-    $temp = [IO.Directory]::CreateTempSubdirectory('guardianeye-')
+    $temp = [IO.Directory]::CreateTempSubdirectory('sailfold-')
     try {
         $file = Join-Path $temp.FullName 'content'
         [IO.File]::WriteAllText($file, $Content.Replace("`r`n", "`n"))

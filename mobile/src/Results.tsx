@@ -15,6 +15,8 @@ export type Item = {
   /** True when `value` warns that the row is not a fact. */
   flagged?: boolean;
   action?: React.ReactNode;
+  /** The pet a row shows. A picture card is keyed by it, so filtering cannot hand one pet's photo to another. */
+  petId?: string;
   /** Shows the row as its own card; names the picture when there is no photo. */
   picture?: string;
   /** Loads the picture card's photo, when there is one. */
@@ -189,7 +191,7 @@ function Query({
         {shown?.map((row, index) =>
           row.picture ? (
             <PictureCard
-              key={index}
+              key={row.petId ?? index}
               title={row.title}
               detail={row.detail}
               placeholder={row.picture}

@@ -158,24 +158,24 @@ public sealed partial class GatewayRouteTests
                         Web = new { StaticRoot = app },
                     },
                     // Nothing listens on port 1, so no route and no background worker can reach a database.
-                    ["GuardianEye:Database:ConnectionString"] = "Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=1",
-                    ["GuardianEye:Documents:Root"] = Path.Combine(folder, "documents"),
-                    ["GuardianEye:Logging:FilePath"] = Path.Combine(folder, "gateway.log"),
-                    ["GuardianEye:SmartHome:AllowedOrigins:0"] = "http://homeassistant.test:8123",
-                    ["GuardianEye:SmartHome:Owner"] = "https://idp.test/|alex",
-                    ["GuardianEye:SmartHome:TokenProjectId"] = "synthetic-project",
+                    ["Sailfold:Database:ConnectionString"] = "Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=1",
+                    ["Sailfold:Documents:Root"] = Path.Combine(folder, "documents"),
+                    ["Sailfold:Logging:FilePath"] = Path.Combine(folder, "gateway.log"),
+                    ["Sailfold:SmartHome:AllowedOrigins:0"] = "http://homeassistant.test:8123",
+                    ["Sailfold:SmartHome:Owner"] = "https://idp.test/|alex",
+                    ["Sailfold:SmartHome:TokenProjectId"] = "synthetic-project",
                 }
             )
         );
 
-        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "GuardianEye.Gateway.dll")])
+        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "Sailfold.Gateway.dll")])
         {
             WorkingDirectory = folder,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
         foreach (var name in start.Environment.Keys.ToList())
-            if (name.StartsWith("GuardianEye", StringComparison.OrdinalIgnoreCase)
+            if (name.StartsWith("Sailfold", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("Gateway", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("BWS_", StringComparison.OrdinalIgnoreCase))
                 start.Environment.Remove(name);
@@ -183,7 +183,7 @@ public sealed partial class GatewayRouteTests
         start.Environment["APPDATA"] = folder;
         start.Environment["HOME"] = folder;
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
-        start.Environment["GUARDIANEYE_GATEWAY_CONFIG"] = settings;
+        start.Environment["SAILFOLD_GATEWAY_CONFIG"] = settings;
 
         var output = log = new StringBuilder();
         var process = new Process { StartInfo = start };
