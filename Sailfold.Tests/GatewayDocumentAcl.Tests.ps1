@@ -30,6 +30,14 @@ try {
     $rootGrant = $grants[(Split-Path -Leaf $root)]
     if ($rootGrant -ne 'R') { throw "The document root must stay read-only for the service, got '$rootGrant'." }
 
+    # A host where nothing has created the document folder yet: the service could not create it itself.
+    $fresh = Join-Path $root 'fresh-documents'
+    Set-GatewayDocumentFolderAcl -DocumentRoot $fresh -InteractiveAccount 'SYNTHETIC\owner' -ServiceAccount 'SYNTHETIC\service'
+    foreach ($sub in 'Pending', 'Processed', 'health', 'recordings') {
+        if (-not (Test-Path (Join-Path $fresh $sub))) { throw "A missing document root must be created with '$sub'." }
+    }
+    if ($grants['fresh-documents'] -ne 'R') { throw "A new document root must be granted to the service read-only, got '$($grants['fresh-documents'])'." }
+
     # The service writes only its own log folder; the folder above holds the backup and Lens logs.
     $logs = Join-Path $root 'logs'
     Set-GatewayLogFolderAcl -LogDir $logs -InteractiveAccount 'SYNTHETIC\owner' -ServiceAccount 'SYNTHETIC\service'

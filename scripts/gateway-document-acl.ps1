@@ -2,6 +2,12 @@
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 
+function Test-SailfoldDriveMissing {
+    param([Parameter(Mandatory)][string]$Path)
+    $drive = Split-Path -Qualifier $Path -ErrorAction SilentlyContinue
+    [bool]($drive -and -not (Test-Path "$drive\"))
+}
+
 function Set-GatewayDocumentFolderAcl {
     [CmdletBinding()]
     param(
@@ -10,7 +16,11 @@ function Set-GatewayDocumentFolderAcl {
         [Parameter(Mandatory)][string]$ServiceAccount
     )
 
-    if (-not (Test-Path $DocumentRoot)) { return }
+    if (Test-SailfoldDriveMissing $DocumentRoot) {
+        Write-SailfoldWarning "Document storage is unavailable: the drive of the document folder '$DocumentRoot' does not exist. Re-run with -DocumentRoot set to a folder on a drive this computer has."
+        return
+    }
+    # A missing root is created below: the service cannot create it, and one made later would give it read access only.
     # The gateway changes these whether or not a health portal is configured: deleting a person's Health Lens data (ADR-0011) removes
     # stored originals from health and import copies from Pending and Processed, and a portal sign-in it finishes imports into all three.
     # Call recordings: the local Lens imports them and the gateway deletes them when asked from the phone.
@@ -55,8 +65,8 @@ function Set-GatewayAttachmentFolderAcl {
         [Parameter(Mandatory)][string]$ServiceAccount
     )
 
-    $drive = Split-Path -Qualifier $AttachmentRoot -ErrorAction SilentlyContinue
-    if ($drive -and -not (Test-Path "$drive\")) {
+    if (Test-SailfoldDriveMissing $AttachmentRoot) {
+        $drive = Split-Path -Qualifier $AttachmentRoot
         Write-SailfoldWarning "Attached photos are off: drive $drive of the attachment folder '$AttachmentRoot' does not exist. Re-run with -AttachmentRoot set to a folder on a drive this computer has."
         return
     }

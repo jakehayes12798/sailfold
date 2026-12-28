@@ -47,6 +47,8 @@ Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.p
 
 `republish-all.ps1` needs an elevated terminal. Before it stops anything it checks that the Secrets Manager IDs the Gateway needs are set, searching Bitwarden by name for missing ones; `-RepromptAllSecrets` re-enters them. It interrupts the Gateway while it runs. Take a backup before a migration that changes existing data. If a migration fails, leave the Gateway stopped until the schema and recovery plan are checked, because earlier schemas may already have migrated. `-SkipGateway` and `-SkipLenses` skip migrations.
 
+On a Windows host installed before the folders above the program and log folders were protected, run `install-gateway-service.ps1` or `republish-all.ps1` elevated once before publishing a Lens from an unelevated terminal; until then the publisher cannot set those permissions and stops with that instruction.
+
 Lens publishing swaps a fresh build into place. If Windows blocks the swap, close connected MCP clients and retry. Reconnect with `/mcp` afterwards.
 
 ## Common jobs
@@ -149,7 +151,7 @@ Administrators can ask `get_storage_status` for free space, top-level folder siz
 2. Run `.\scripts\republish-all.ps1` elevated. It registers the `Sailfold host watch` task (`watch-host.ps1`), which runs every five minutes as you and writes `host-status.json` beside the Gateway log.
 3. Turn on [notifications](notifications.md) as an administrator.
 
-Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them.
+Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them. With a log folder other than `C:\Dev\logs`, add `-LogDir` naming its `gateway` subfolder.
 
 ### Check stored files for damage
 
