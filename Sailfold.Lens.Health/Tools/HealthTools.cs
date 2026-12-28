@@ -1370,7 +1370,7 @@ public partial class HealthTools(
     [
         McpServerTool(Name = "get_health_access_log", ReadOnly = true),
         Description(
-            "Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first."
+            "Shows who has looked at the signed-in person's data (and their children's) in every area, such as health records, call recordings, finances and vehicles, including refused attempts, newest first. Each row names its domain."
         )
     ]
     public Task<string> GetHealthAccessLog(int limit = 25) =>
@@ -1380,28 +1380,17 @@ public partial class HealthTools(
             if (caller.PersonId is not { } me)
                 throw new UnauthorizedAccessException("This login is not linked to a person.");
             await using var core = await coreFactory.CreateDbContextAsync();
-            var children = await AccessService
-                .ActiveGuardianships(core)
-                .Where(g => g.GuardianId == me)
-                .Select(g => g.ChildId)
-                .ToListAsync();
-            var mine = children.Append(me).Cast<Guid?>().ToList();
             var names = await core
                 .DataSubjects.AsNoTracking()
                 .ToDictionaryAsync(s => s.Id, s => s.DisplayName);
-            var rows = await core
-                .AccessLog.AsNoTracking()
-                // The admin explorer (ADR-0006) logs under the table it read, so its reads are included by tool name.
-                .Where(l => (l.Domain == AccessService.Domain || l.Tool == HouseholdAccess.AdminExplorerTool) && mine.Contains(l.SubjectId))
-                .OrderByDescending(l => l.At)
-                .Take(Math.Clamp(limit, 1, 200))
-                .ToListAsync();
+            var rows = await HouseholdAccess.ReadAccessLogAsync(core, me, Math.Clamp(limit, 1, 200));
             return Ser(
                 rows.Select(l => new
                 {
                     at = l.At,
                     records = l.SubjectId is { } s ? names.GetValueOrDefault(s) : null,
                     viewedBy = l.CallerPersonId is { } c ? names.GetValueOrDefault(c) : l.Actor,
+                    domain = l.Domain,
                     tool = l.Tool,
                     table = l.Tool == HouseholdAccess.AdminExplorerTool ? l.Domain : null,
                     outcome = l.Outcome,

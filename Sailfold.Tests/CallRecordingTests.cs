@@ -484,6 +484,18 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
             svc.ListAsync(new RecordingQuery(owner.Name, null, null, null))
         );
         var delete = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(recordingId));
+        Assert.Null(await svc.ReadAudioAsync(recordingId));
+        Assert.Null(await svc.ReadAudioAsync(recordingId, web: true));
+        await Assert.ThrowsAsync<ToolException>(() => svc.ReadTranscriptAsync(recordingId));
+        var attachments = new AttachmentStore(
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            [new CallRecordingAttachmentTargets(svc)],
+            root,
+            new DocumentFiles(RandomNumberGenerator.GetBytes(32))
+        );
+        await Assert.ThrowsAsync<ToolException>(() =>
+            attachments.AddAsync(CallRecordingAttachmentTargets.Kind, recordingId, "a.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 0, 0], null)
+        );
 
         Assert.Contains("only a person and their guardians", import.Message);
         Assert.Equal(import.Message, list.Message);
@@ -502,6 +514,10 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("import_call_recording", denied);
         Assert.Contains("list_call_recordings", denied);
         Assert.Contains("delete_call_recording", denied);
+        Assert.Contains("play_call_recording", denied);
+        Assert.Contains("web_call_recording_playback", denied);
+        Assert.Contains("read_call_recording_transcript", denied);
+        Assert.Contains("add_attachment", denied);
         Assert.NotNull(await core.CallRecordings.FindAsync(recordingId));
     }
 
