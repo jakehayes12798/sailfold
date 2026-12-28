@@ -417,6 +417,8 @@ builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AlertRules>();
 builder.Services.AddHostedService<AlertRuleWorker>();
+builder.Services.AddSingleton<RecordPruning>();
+builder.Services.AddHostedService<RecordPruningWorker>();
 builder.Services.AddTransient<HealthTools>();
 builder.Services.AddSingleton<SetupVerification>();
 builder.Services.AddApiDocs();

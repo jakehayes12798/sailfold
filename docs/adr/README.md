@@ -29,3 +29,4 @@ This baseline was consolidated once, when the public repository started.
 | 0021 | [Commitments, app usage and vehicles have explicit owners, and membership grants no access](0021-household-lenses.md) |
 | 0022 | [Canonical discoveries have recipient-specific inbox entries (proposed, not built)](0022-canonical-discoveries-and-recipient-inbox-entries.md) |
 | 0023 | [Smart home control is opt-in per device and confirmed on a gateway page](0023-smart-home-control-is-opt-in-per-device.md) |
+| 0024 | [Old operational records are removed after a set period](0024-operational-records-are-pruned.md) |
