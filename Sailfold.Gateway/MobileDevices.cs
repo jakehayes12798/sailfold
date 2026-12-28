@@ -67,18 +67,18 @@ public sealed record MobileSession(Guid AccountId, Guid PersonId, Guid Id)
         // A concurrent first launch creates only one row. Revoked rows remain tombstones.
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.mobile_session (id,person_id,account_id,login_hash,session_hash,platform,label,last_seen)
+            INSERT INTO mobile.session (id,person_id,account_id,login_hash,session_hash,platform,label,last_seen)
             VALUES ({id},{account.PersonId},{account.Id},{loginHash},{digest},{os},{os},now())
             ON CONFLICT (login_hash,session_hash) DO UPDATE SET last_seen=now()
-            WHERE mobile_session.account_id=EXCLUDED.account_id AND mobile_session.revoked_at IS NULL AND mobile_session.person_id=EXCLUDED.person_id
-              AND mobile_session.last_seen < now() - interval '1 minute'
+            WHERE session.account_id=EXCLUDED.account_id AND session.revoked_at IS NULL AND session.person_id=EXCLUDED.person_id
+              AND session.last_seen < now() - interval '1 minute'
             """,
             ct
         );
         var current = await db
             .Database.SqlQuery<Guid>(
                 $"""
-                SELECT id AS "Value" FROM core.mobile_session
+                SELECT id AS "Value" FROM mobile.session
                 WHERE account_id={account.Id} AND person_id={account.PersonId} AND session_hash={digest} AND revoked_at IS NULL
                 """
             )
@@ -147,7 +147,7 @@ public sealed class MobileDevices(
             var devices = await db
                 .Database.SqlQuery<Device>(
                     $"""
-                    SELECT id AS "Id",label AS "Label",platform AS "Platform",last_seen AS "LastSeen" FROM core.mobile_session
+                    SELECT id AS "Id",label AS "Label",platform AS "Platform",last_seen AS "LastSeen" FROM mobile.session
                     WHERE account_id={caller.AccountId} AND person_id={caller.PersonId} AND revoked_at IS NULL
                     ORDER BY last_seen DESC
                     """
@@ -185,7 +185,7 @@ public sealed class MobileDevices(
             await using var db = await factory.CreateDbContextAsync(ct);
             var changed = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.mobile_session SET label={label.Trim()}
+                UPDATE mobile.session SET label={label.Trim()}
                 WHERE id={id} AND person_id={caller.PersonId} AND account_id={caller.AccountId} AND revoked_at IS NULL
                 """,
                 ct
@@ -207,7 +207,7 @@ public sealed class MobileDevices(
             await using var db = await factory.CreateDbContextAsync(ct);
             var changed = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.mobile_session SET revoked_at=now()
+                UPDATE mobile.session SET revoked_at=now()
                 WHERE id={id} AND person_id={caller.PersonId} AND account_id={caller.AccountId} AND revoked_at IS NULL
                 """,
                 ct

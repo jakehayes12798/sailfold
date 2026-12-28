@@ -621,7 +621,7 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
         Assert.Equal(HttpStatusCode.OK, (await host.Request(HttpMethod.Get, Route, null, null, revoked)).StatusCode);
         await using (var core = fx.Core())
             await core.Database.ExecuteSqlAsync(
-                $"""UPDATE core.mobile_session SET revoked_at=now() WHERE account_id IN (SELECT id FROM core.person_account WHERE login={writer.Login})""");
+                $"""UPDATE mobile.session SET revoked_at=now() WHERE account_id IN (SELECT id FROM core.person_account WHERE login={writer.Login})""");
         await Refused(HttpStatusCode.Unauthorized, null, revoked);
 
         // Browsers: no CSRF proof, a wrong one, another site's request, and a read-only member with a right one.

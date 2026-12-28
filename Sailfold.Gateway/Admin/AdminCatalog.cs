@@ -1,3 +1,4 @@
+using Sailfold.Data;
 using Npgsql;
 
 namespace Sailfold.Gateway.Admin;
@@ -50,7 +51,7 @@ internal sealed class AdminTable
 internal static class AdminCatalog
 {
     /// <summary>The only schemas the explorer reads. Each holds household tables.</summary>
-    internal static readonly string[] Schemas = ["core", "finance", "health", "pets", "smarthome", "vehicles", "wellness"];
+    internal static readonly string[] Schemas = [.. DatabaseSchemas.Household];
 
     internal static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 

@@ -3,41 +3,41 @@
 # A new column fails AdminExplorerTests until it is added here; mark anything that can sign in, unlock or impersonate with !.
 core.access_grant id subject_id grantee_id domain includes_sensitive level created_at created_by expires_at revoked_at revoked_by note updated_at
 core.access_log id created_at caller_person_id actor subject_id domain tool outcome count origin request_id
-core.activity_notification_preference account_id person_id care_reminders quiet_start quiet_end time_zone daily_limit created_at updated_at
-core.activity_read_receipt account_id person_id event_id revision created_at updated_at
-core.activity_snooze account_id person_id event_id until created_at updated_at
+notifications.activity_preference account_id person_id care_reminders quiet_start quiet_end time_zone daily_limit created_at updated_at
+notifications.activity_read_receipt account_id person_id event_id revision created_at updated_at
+notifications.activity_snooze account_id person_id event_id until created_at updated_at
 core.attachment id subject_id domain record_kind record_id file_name content_type sha256 size_bytes storage_path caption created_at added_by updated_at
 core.attachment_audit id created_at attachment_id subject_id action sha256 caller_person_id actor origin request_id
-core.call_recording id subject_id file_name content_type sha256 size_bytes duration_seconds storage_path counterparty called_at direction captured_how source consent_note notes expires_on created_at imported_by updated_at
-core.call_recording_audit id created_at recording_id subject_id action sha256 size_bytes caller_person_id actor origin request_id
-core.call_recording_transcript recording_id text engine_version model language generated_at created_at updated_at
+calls.recording id subject_id file_name content_type sha256 size_bytes duration_seconds storage_path counterparty called_at direction captured_how source consent_note notes expires_on created_at imported_by updated_at
+calls.audit id created_at recording_id subject_id action sha256 size_bytes caller_person_id actor origin request_id
+calls.transcript recording_id text engine_version model language generated_at created_at updated_at
 core.care_reminder id subject_id domain event_key item_kind item_display due_on due_date_is_manual opted_in status updated_at created_at
-core.commitment id owner_person_id title title_key due_on status visibility shared_with created_at updated_at
-core.commitment_event id commitment_id actor_person_id action due_on visibility created_at
-core.confirmed_action_proposal id account_id person_id session_id action resource_version !hash !idempotency_key created_at expires_at receipt_id completed_at outcome updated_at
-core.connected_mailbox id owner_person_id alias is_shared !token_secret_id connected_at created_at updated_at
-core.host_alert id key active body changed_at raised_at created_at updated_at
-core.host_alert_delivery registration_id alert_id revision person_id sent_at created_at updated_at
-core.watch_list_entry id title title_key kind year added_by_person_id created_at updated_at
+commitments.commitment id owner_person_id title title_key due_on status visibility shared_with created_at updated_at
+commitments.event id commitment_id actor_person_id action due_on visibility created_at
+mobile.confirmed_action_proposal id account_id person_id session_id action resource_version !hash !idempotency_key created_at expires_at receipt_id completed_at outcome updated_at
+mail.mailbox id owner_person_id alias is_shared !token_secret_id connected_at created_at updated_at
+notifications.host_alert id key active body changed_at raised_at created_at updated_at
+notifications.host_alert_delivery registration_id alert_id revision person_id sent_at created_at updated_at
+media.watch_list_entry id title title_key kind year added_by_person_id created_at updated_at
 core.data_subject id kind display_name created_at updated_at
 core.fact_claim id subject_id lens fact_key value source_kind claim_type claim_status source asserted_at actor_subject_id source_document_id is_effective supersedes_id created_at updated_at
 core.fact_conflict id subject_id lens fact_key existing_claim_id incoming_claim_id created_at resolved_at resolution resolved_claim_id resolved_by updated_at
-core.goal id owner_person_id title title_key target unit period weekdays time_zone starts_on ends_on archived_on created_at created_by updated_at
-core.goal_check_in id goal_id date amount note evidence created_at recorded_by supersedes_id is_superseded is_removal updated_at
-core.goal_pause id goal_id starts_on ends_on created_at updated_at
-core.goal_share id goal_id grantee_person_id created_at created_by revoked_at revoked_by updated_at
+goals.goal id owner_person_id title title_key target unit period weekdays time_zone starts_on ends_on archived_on created_at created_by updated_at
+goals.check_in id goal_id date amount note evidence created_at recorded_by supersedes_id is_superseded is_removal updated_at
+goals.pause id goal_id starts_on ends_on created_at updated_at
+goals.share id goal_id grantee_person_id created_at created_by revoked_at revoked_by updated_at
 core.grant_event id created_at grant_id action subject_id grantee_id domain includes_sensitive actor_person_id actor origin request_id note
 core.guardianship id guardian_id child_id starts_on ends_on created_at updated_at
 core.household id name created_at updated_at
-core.mobile_session id person_id account_id !session_hash platform label last_seen revoked_at !login_hash created_at updated_at
-core.monitor_event sequence version person_id account_id session_id state operation interval_days created_at last_check
-core.connected_service id name name_key subtitle url icon_key sort_order is_enabled created_at updated_at
-core.inbound_event id delivery_id type title detail url occurred_at created_at updated_at
-core.inbound_webhook id !token_hash !secret_hash !sealed_signing_key issued_at created_at updated_at
-core.named_location id owner_person_id name latitude longitude is_shared created_at updated_at
+mobile.session id person_id account_id !session_hash platform label last_seen revoked_at !login_hash created_at updated_at
+mobile.monitor_event sequence version person_id account_id session_id state operation interval_days created_at last_check
+integrations.connected_service id name name_key subtitle url icon_key sort_order is_enabled created_at updated_at
+integrations.inbound_event id delivery_id type title detail url occurred_at created_at updated_at
+integrations.inbound_webhook id !token_hash !secret_hash !sealed_signing_key issued_at created_at updated_at
+weather.location id owner_person_id name latitude longitude is_shared created_at updated_at
 core.person_account id login person_id created_at updated_at
-core.push_delivery registration_id event_id revision person_id sent_at created_at updated_at
-core.push_registration id person_id account_id session_id provider !token permission_granted updated_at !p256dh !auth web_session_id signed_in_at created_at
+notifications.push_delivery registration_id event_id revision person_id sent_at created_at updated_at
+notifications.push_registration id person_id account_id session_id provider !token permission_granted updated_at !p256dh !auth web_session_id signed_in_at created_at
 core.source_document id subject_id domain file_name content_type sha256 size_bytes storage_path created_at notes updated_at
 finance.account id subject_id plaid_item_id plaid_account_id name official_name mask type subtype current_balance available_balance iso_currency_code updated_at created_at
 finance.change_log id created_at action kind record_id subject_id before after actor origin request_id

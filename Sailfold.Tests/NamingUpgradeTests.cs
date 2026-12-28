@@ -34,8 +34,8 @@ public sealed class NamingUpgradeTests
 
             foreach (var table in new[]
             {
-                "core.household", "core.data_subject", "core.person_account", "core.mobile_session", "core.access_log",
-                "core.monitor_event", "core.fact_claim", "health.provider", "health.connection", "health.change_log",
+                "core.household", "core.data_subject", "core.person_account", "mobile.session", "core.access_log",
+                "mobile.monitor_event", "core.fact_claim", "health.provider", "health.connection", "health.change_log",
                 "finance.plaid_item", "finance.account", "finance.ingest_run", "finance.transaction", "pets.pet", "pets.pet_alias",
                 "vehicles.vehicle", "smarthome.connection", "wellness.usage_device", "wellness.usage_day", "bills.observations",
             })

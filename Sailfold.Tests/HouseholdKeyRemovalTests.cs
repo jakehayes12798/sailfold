@@ -18,9 +18,9 @@ namespace Sailfold.Tests;
 /// </summary>
 public sealed class HouseholdKeyRemovalTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private const string Schemas = "('core', 'finance', 'health', 'pets', 'smarthome', 'vehicles', 'wellness')";
+    private static readonly string Schemas = $"('{string.Join("', '", DatabaseSchemas.Household)}')";
 
-    private const string Leftovers = $"""
+    private static readonly string Leftovers = $"""
         SELECT 'column ' || table_schema || '.' || table_name || '.' || column_name
         FROM information_schema.columns
         WHERE table_schema IN {Schemas} AND lower(replace(column_name, '_', '')) = 'householdid'
@@ -78,7 +78,7 @@ public sealed class HouseholdKeyRemovalTests(DbFixture fx) : IClassFixture<DbFix
 
             Assert.Empty(await Column(old, Leftovers));
             Assert.Equal(["Synthetic person"], await Column(old, "SELECT display_name FROM core.data_subject"));
-            Assert.Equal(["watch"], await Column(old, "SELECT key FROM core.host_alert"));
+            Assert.Equal(["watch"], await Column(old, "SELECT key FROM notifications.host_alert"));
         }
         finally
         {

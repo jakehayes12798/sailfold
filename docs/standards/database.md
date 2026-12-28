@@ -12,6 +12,10 @@ Rules for the PostgreSQL schemas, tables and columns. `DatabaseNamingTests` chec
 
 C# property names stay PascalCase. `DatabaseNaming.Apply`, called last in every `OnModelCreating`, maps them to columns. Raw SQL read into a C# record with `SqlQuery<T>` aliases each column to the property name (`account_id AS "AccountId"`).
 
+## Schemas
+
+`core` holds only what two or more areas share. A table one area uses lives in that area's schema (`goals.goal`, `calls.recording`). A new schema is added to `DatabaseSchemas` and to the grants in `scripts/sql/gateway-role.sql`; tests fail until both name it.
+
 ## Time
 
 - An instant is `timestamptz`. A calendar day with no time is `date`.

@@ -7,17 +7,19 @@ DO $$ BEGIN
 END $$;
 ALTER ROLE __ROLE__ LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '__PASSWORD__';
 GRANT CONNECT ON DATABASE "__DB__" TO __ROLE__;
-GRANT USAGE ON SCHEMA core, pets, health, finance, smarthome, vehicles, wellness TO __ROLE__;
+GRANT USAGE ON SCHEMA core, goals, commitments, calls, notifications, mobile, integrations, mail, media, weather, pets, health, finance,
+    smarthome, vehicles, wellness TO __ROLE__;
 DO $$ DECLARE t record; BEGIN
-  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'pets', 'health', 'finance', 'smarthome', 'vehicles', 'wellness') LOOP
+  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'goals', 'commitments', 'calls', 'notifications', 'mobile', 'integrations', 'mail', 'media',
+      'weather', 'pets', 'health', 'finance', 'smarthome', 'vehicles', 'wellness') LOOP
     EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
     IF t.tablename LIKE '\_\_ef\_migrations%' THEN
       EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
       CONTINUE;
     END IF;
     -- The append-only logs, matched by schema and table, so a same-named table in another schema is not treated as one.
-    IF t.schemaname || '.' || t.tablename IN ('core.access_log', 'core.attachment_audit', 'core.call_recording_audit',
-        'core.commitment_event', 'core.grant_event', 'core.monitor_event', 'finance.change_log', 'health.change_log', 'pets.change_log') THEN
+    IF t.schemaname || '.' || t.tablename IN ('core.access_log', 'core.attachment_audit', 'calls.audit',
+        'commitments.event', 'core.grant_event', 'mobile.monitor_event', 'finance.change_log', 'health.change_log', 'pets.change_log') THEN
       EXECUTE format('GRANT SELECT, INSERT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
     ELSE
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
@@ -39,16 +41,16 @@ GRANT DELETE ON pets.pet_alias TO __ROLE__;
 GRANT DELETE ON finance.credit_report TO __ROLE__;
 GRANT DELETE ON finance.liability TO __ROLE__;
 GRANT DELETE ON vehicles.vehicle_driver TO __ROLE__;
-GRANT DELETE ON core.call_recording TO __ROLE__;
+GRANT DELETE ON calls.recording TO __ROLE__;
 -- Removing an attached photo (ADR-0012).
 GRANT DELETE ON core.attachment TO __ROLE__;
-GRANT DELETE ON core.connected_mailbox TO __ROLE__;
-GRANT DELETE ON core.watch_list_entry TO __ROLE__;
-GRANT DELETE ON core.named_location TO __ROLE__;
-GRANT DELETE ON core.push_registration TO __ROLE__;
-GRANT DELETE ON core.push_delivery TO __ROLE__;
+GRANT DELETE ON mail.mailbox TO __ROLE__;
+GRANT DELETE ON media.watch_list_entry TO __ROLE__;
+GRANT DELETE ON weather.location TO __ROLE__;
+GRANT DELETE ON notifications.push_registration TO __ROLE__;
+GRANT DELETE ON notifications.push_delivery TO __ROLE__;
 -- Releasing a host alert's claim when the provider could not take it.
-GRANT DELETE ON core.host_alert_delivery TO __ROLE__;
+GRANT DELETE ON notifications.host_alert_delivery TO __ROLE__;
 -- Deleting one phone's app usage (ADR-0021).
 GRANT DELETE ON wellness.usage_day, wellness.usage_app TO __ROLE__;
 -- Removing old operational records (ADR-0024); the function is the only way the append-only logs lose rows.

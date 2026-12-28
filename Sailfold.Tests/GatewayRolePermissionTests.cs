@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using Sailfold.Data;
+
 namespace Sailfold.Tests;
 
 /// <summary>Verifies least-privilege database grants in the Gateway service installer.</summary>
@@ -46,7 +49,7 @@ public sealed class GatewayRolePermissionTests
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
         );
         var installer = RoleSql(repositoryRoot);
-        const string grant = "GRANT DELETE ON core.call_recording TO __ROLE__;";
+        const string grant = "GRANT DELETE ON calls.recording TO __ROLE__;";
 
         var revokeIndex = installer.IndexOf(
             "REVOKE ALL ON %I.%I FROM __ROLE__",
@@ -55,7 +58,7 @@ public sealed class GatewayRolePermissionTests
         var grantIndex = installer.IndexOf(grant, StringComparison.Ordinal);
 
         Assert.True(grantIndex > revokeIndex && revokeIndex >= 0);
-        Assert.Contains("'core.call_recording_audit',", installer, StringComparison.Ordinal);
+        Assert.Contains("'calls.audit',", installer, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "GRANT DELETE ON core TO __ROLE__",
             installer,
@@ -94,14 +97,14 @@ public sealed class GatewayRolePermissionTests
 
         Assert.Contains("GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("GRANT DELETE ON core.access_log", installer, StringComparison.Ordinal);
-        Assert.DoesNotContain("GRANT DELETE ON core.monitor_event", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("GRANT DELETE ON mobile.monitor_event", installer, StringComparison.Ordinal);
     }
 
     /// <summary>Confirms the service role can release a push delivery claim and drop a shared phone's earlier enrollment.</summary>
     [Theory]
-    [InlineData("core.push_registration")]
-    [InlineData("core.push_delivery")]
-    [InlineData("core.host_alert_delivery")]
+    [InlineData("notifications.push_registration")]
+    [InlineData("notifications.push_delivery")]
+    [InlineData("notifications.host_alert_delivery")]
     [InlineData("wellness.usage_day, wellness.usage_app")]
     public void Installer_grants_the_push_deletes_dispatch_and_enrollment_need(string table)
     {
@@ -164,6 +167,33 @@ public sealed class GatewayRolePermissionTests
                 || line.Contains("DELETE", StringComparison.Ordinal)
         );
     }
+
+    /// <summary>Confirms the role script grants use of, and table privileges in, every schema the Gateway reads and writes.</summary>
+    [Fact]
+    public void Installer_covers_every_household_schema()
+    {
+        var installer = RoleSql(RepositoryRoot());
+        var usage = Regex.Match(installer, @"GRANT USAGE ON SCHEMA ([^;]*?) TO __ROLE__;").Groups[1].Value;
+        var loop = Regex.Match(installer, @"FROM pg_tables WHERE schemaname IN \(([^)]*)\) LOOP").Groups[1].Value;
+
+        Assert.Equal(DatabaseSchemas.Household.Order(StringComparer.Ordinal), Names(usage));
+        Assert.Equal(DatabaseSchemas.Household.Order(StringComparer.Ordinal), Names(loop));
+    }
+
+    /// <summary>Confirms the role script's append-only list is the one the database model uses.</summary>
+    [Fact]
+    public void Installer_only_appends_to_every_append_only_table()
+    {
+        var list = Regex.Match(RoleSql(RepositoryRoot()), @"t\.tablename IN \(([^)]*)\) THEN").Groups[1].Value;
+
+        Assert.Equal(DatabaseNaming.AppendOnlyTables.Order(StringComparer.Ordinal), Names(list));
+    }
+
+    private static IEnumerable<string> Names(string list) =>
+        list.Split(',').Select(name => name.Trim().Trim('\'')).Order(StringComparer.Ordinal);
+
+    private static string RepositoryRoot() =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 
     private static string RoleSql(string repositoryRoot) =>
         File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "sql", "gateway-role.sql"));

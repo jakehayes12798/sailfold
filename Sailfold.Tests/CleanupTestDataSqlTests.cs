@@ -65,11 +65,11 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             WITH session AS (
-                INSERT INTO core.mobile_session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
+                INSERT INTO mobile.session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
                 SELECT gen_random_uuid(), person_id, id, gen_random_uuid()::text, 'android', 'Synthetic phone', now(), decode('00', 'hex')
                 FROM core.person_account WHERE person_id = @p0
                 RETURNING id, person_id, account_id)
-            INSERT INTO core.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
+            INSERT INTO mobile.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
             SELECT gen_random_uuid(), person_id, coalesce(nullif(@p1, '00000000-0000-0000-0000-000000000000'::uuid), account_id), id, 'active', 'enable', 1, now() FROM session
             """,
             person,
@@ -445,11 +445,11 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             WITH session AS (
-                INSERT INTO core.mobile_session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
+                INSERT INTO mobile.session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
                 SELECT gen_random_uuid(), person_id, id, @p1, 'android', 'Synthetic phone', now(), decode('00', 'hex')
                 FROM core.person_account WHERE person_id = @p0
                 RETURNING id, person_id, account_id)
-            INSERT INTO core.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
+            INSERT INTO mobile.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
             SELECT gen_random_uuid(), person_id, account_id, id, 'active', 'enable', 1, now() FROM session
             """,
             monitored.Id,
@@ -476,7 +476,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         Assert.Contains("health system connection", results[connected][2]);
         Assert.Contains("sharing grant", results[granting][2]);
         Assert.Contains("append-only", results[monitored.Id][2]);
-        Assert.Contains("commitment_event", results[committed][2]);
+        Assert.Contains("on table \"event\"", results[committed][2]);
     }
 
     /// <summary>
@@ -524,10 +524,10 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.monitor_event WHERE person_id = @p0),
-                   (SELECT count(*) FROM core.monitor_event WHERE person_id = @p1),
-                   (SELECT count(*) FROM core.monitor_event WHERE person_id = @p2),
-                   (SELECT count(*) FROM core.monitor_event WHERE person_id = @p3),
+            SELECT (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p0),
+                   (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p1),
+                   (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p2),
+                   (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p3),
                    (SELECT count(*) FROM core.data_subject WHERE id = @p0),
                    (SELECT total FROM cleanup_count WHERE subject_id = @p0 AND record = 'reminder monitor events')
             """,
@@ -586,9 +586,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             check,
             """
-            SELECT (SELECT count(*) FROM core.monitor_event WHERE person_id = @p0),
+            SELECT (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p0),
                    (SELECT string_agg(tgenabled::text, '') FROM pg_trigger
-                    WHERE tgrelid = 'core.monitor_event'::regclass AND NOT tgisinternal)
+                    WHERE tgrelid = 'mobile.monitor_event'::regclass AND NOT tgisinternal)
             """,
             person
         );
@@ -639,8 +639,8 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
     }
 
     private const string EventsOf = """
-        SELECT (SELECT count(*) FROM core.monitor_event WHERE person_id = @p0),
-               (SELECT count(*) FROM core.monitor_event WHERE person_id = @p1)
+        SELECT (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p0),
+               (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p1)
         """;
 
     /// <summary>Update, delete and truncate of the monitor history are all refused.</summary>
@@ -653,9 +653,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         foreach (
             var sql in new[]
             {
-                $"UPDATE core.monitor_event SET operation = 'x' WHERE person_id = '{person}'",
-                $"DELETE FROM core.monitor_event WHERE person_id = '{person}'",
-                "TRUNCATE core.monitor_event",
+                $"UPDATE mobile.monitor_event SET operation = 'x' WHERE person_id = '{person}'",
+                $"DELETE FROM mobile.monitor_event WHERE person_id = '{person}'",
+                "TRUNCATE mobile.monitor_event",
             }
         )
         {
@@ -824,8 +824,8 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             SELECT (SELECT count(*) FROM core.data_subject WHERE id IN (@p0, @p1)),
-                   (SELECT count(*) FROM core.goal WHERE owner_person_id = @p0),
-                   (SELECT count(*) FROM core.goal_share AS s JOIN core.goal AS g ON g.id = s.goal_id
+                   (SELECT count(*) FROM goals.goal WHERE owner_person_id = @p0),
+                   (SELECT count(*) FROM goals.share AS s JOIN goals.goal AS g ON g.id = s.goal_id
                     WHERE g.owner_person_id = @p2)
             """,
             owner,
@@ -956,10 +956,10 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             "core.household",
             "health.provider",
             // The launcher entries name no person.
-            "core.connected_service",
+            "integrations.connected_service",
             // The inbound webhook and its events name no person.
-            "core.inbound_webhook",
-            "core.inbound_event",
+            "integrations.inbound_webhook",
+            "integrations.inbound_event",
             "pets.clinic",
             // The household's Home Assistant link and its reads of it; neither names a person.
             "smarthome.connection",
@@ -968,11 +968,11 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             "smarthome.control_event",
             "core.access_log",
             "core.grant_event",
-            "core.monitor_event",
-            "core.commitment_event",
-            "core.call_recording_audit",
+            "mobile.monitor_event",
+            "commitments.event",
+            "calls.audit",
             // The home server's own state, which belongs to no person.
-            "core.host_alert",
+            "notifications.host_alert",
             "core.attachment_audit",
             "health.change_log",
             "finance.change_log",
@@ -995,12 +995,13 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             """
             SELECT schemaname || '.' || tablename
             FROM pg_tables
-            WHERE schemaname IN ('core', 'health', 'finance', 'pets', 'smarthome', 'vehicles', 'wellness') AND tablename <> '__ef_migrations_history'
+            WHERE schemaname = ANY(@p1) AND tablename <> '__ef_migrations_history'
               AND schemaname || '.' || tablename <> ALL(@p0)
               AND schemaname || '.' || tablename NOT IN (SELECT target FROM cleanup_step)
             ORDER BY 1
             """,
-            (object)notPerPerson
+            (object)notPerPerson,
+            DatabaseSchemas.Household.ToArray()
         );
         await transaction.RollbackAsync();
 

@@ -135,7 +135,7 @@ public sealed class BrowserSessionTests(DbFixture fx) : IClassFixture<DbFixture>
 
             var recorded = await db
                 .Database.SqlQuery<Decision>(
-                    $"""SELECT person_id AS "PersonId",account_id AS "AccountId",session_id AS "SessionId",created_at AS "At" FROM core.monitor_event WHERE version={approved}"""
+                    $"""SELECT person_id AS "PersonId",account_id AS "AccountId",session_id AS "SessionId",created_at AS "At" FROM mobile.monitor_event WHERE version={approved}"""
                 )
                 .SingleAsync();
             Assert.Equal((person.Id, account, session.Id), (recorded.PersonId, recorded.AccountId, recorded.SessionId));

@@ -198,7 +198,7 @@ public class NwsClientTests
             )
         );
 
-        Assert.Contains("GRANT DELETE ON core.named_location TO __ROLE__;", installer);
+        Assert.Contains("GRANT DELETE ON weather.location TO __ROLE__;", installer);
     }
 }
 

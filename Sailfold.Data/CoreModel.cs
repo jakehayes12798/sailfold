@@ -3,13 +3,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Sailfold.Data;
 
 /// <summary>
-/// The shared <c>core</c> schema mapping. <see cref="CoreDbContext"/> owns its migrations; Lens contexts
+/// The mapping of the tables <see cref="CoreDbContext"/> owns: the shared <c>core</c> schema and the platform
+/// schemas of <see cref="DatabaseSchemas">DatabaseSchemas</see>. Lens contexts
 /// include it with <paramref name="excludeFromMigrations"/> so they can declare foreign keys to it
 /// without generating its tables.
 /// </summary>
 public static class CoreModel
 {
-    public const string Schema = "core";
+    public const string Schema = DatabaseSchemas.Core;
 
     public static void Configure(ModelBuilder b, bool excludeFromMigrations)
     {
@@ -186,7 +187,7 @@ public static class CoreModel
             });
             b.Entity<ConnectedMailbox>(e =>
             {
-                e.ToTable("connected_mailbox", Schema);
+                e.ToTable("mailbox", DatabaseSchemas.Mail);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Alias).IsRequired().HasMaxLength(40);
                 e.Property(x => x.TokenSecretId).IsRequired().HasMaxLength(100);
@@ -207,7 +208,7 @@ public static class CoreModel
             });
             b.Entity<WatchListEntry>(e =>
             {
-                e.ToTable("watch_list_entry", Schema);
+                e.ToTable("watch_list_entry", DatabaseSchemas.Media);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Title).IsRequired().HasMaxLength(200);
                 e.Property(x => x.TitleKey).IsRequired().HasMaxLength(200);
@@ -229,7 +230,7 @@ public static class CoreModel
             });
             b.Entity<ConnectedService>(e =>
             {
-                e.ToTable("connected_service", Schema);
+                e.ToTable("connected_service", DatabaseSchemas.Integrations);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Name).IsRequired().HasMaxLength(ConnectedServiceStore.MaxName);
                 e.Property(x => x.NameKey).IsRequired().HasMaxLength(ConnectedServiceStore.MaxName);
@@ -240,7 +241,7 @@ public static class CoreModel
             });
             b.Entity<InboundWebhook>(e =>
             {
-                e.ToTable("inbound_webhook", Schema);
+                e.ToTable("inbound_webhook", DatabaseSchemas.Integrations);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.TokenHash).IsRequired();
                 e.Property(x => x.SecretHash).IsRequired();
@@ -248,7 +249,7 @@ public static class CoreModel
             });
             b.Entity<InboundEvent>(e =>
             {
-                e.ToTable("inbound_event", Schema);
+                e.ToTable("inbound_event", DatabaseSchemas.Integrations);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.DeliveryId).IsRequired().HasMaxLength(InboundWebhookStore.MaxDeliveryId);
                 e.Property(x => x.Type).IsRequired().HasMaxLength(40);
@@ -260,7 +261,7 @@ public static class CoreModel
             });
             b.Entity<NamedLocation>(e =>
             {
-                e.ToTable("named_location", Schema);
+                e.ToTable("location", DatabaseSchemas.Weather);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Name).IsRequired().HasMaxLength(40);
                 // Names are stored in lower case, so these keep one name per owner and one shared location per name.
@@ -280,7 +281,7 @@ public static class CoreModel
             });
             b.Entity<Commitment>(e =>
             {
-                e.ToTable("commitment", Schema);
+                e.ToTable("commitment", DatabaseSchemas.Commitments);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Title).IsRequired().HasMaxLength(200);
                 e.Property(x => x.TitleKey).IsRequired().HasMaxLength(200);
@@ -305,7 +306,7 @@ public static class CoreModel
             });
             b.Entity<CommitmentEvent>(e =>
             {
-                e.ToTable("commitment_event", Schema);
+                e.ToTable("event", DatabaseSchemas.Commitments);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Action).IsRequired().HasMaxLength(30);
                 e.Property(x => x.Visibility).IsRequired().HasMaxLength(20);
@@ -322,7 +323,7 @@ public static class CoreModel
             });
             b.Entity<CallRecording>(e =>
             {
-                e.ToTable("call_recording", Schema);
+                e.ToTable("recording", DatabaseSchemas.Calls);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.FileName).IsRequired().HasMaxLength(255);
                 e.Property(x => x.ContentType).IsRequired().HasMaxLength(100);
@@ -344,7 +345,7 @@ public static class CoreModel
             });
             b.Entity<RecordingTranscript>(e =>
             {
-                e.ToTable("call_recording_transcript", Schema);
+                e.ToTable("transcript", DatabaseSchemas.Calls);
                 e.HasKey(x => x.RecordingId);
                 e.Property(x => x.Text).IsRequired().HasMaxLength(24_000);
                 e.Property(x => x.EngineVersion).IsRequired().HasMaxLength(80);
@@ -358,7 +359,7 @@ public static class CoreModel
             });
             b.Entity<CallRecordingAuditEntry>(e =>
             {
-                e.ToTable("call_recording_audit", Schema);
+                e.ToTable("audit", DatabaseSchemas.Calls);
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Action).IsRequired().HasMaxLength(20);
                 e.Property(x => x.Sha256).IsRequired().HasMaxLength(64);
@@ -446,7 +447,7 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(
         GoalsModel.Configure(modelBuilder);
         modelBuilder.Entity<ConfirmedActionProposal>(entity =>
         {
-            entity.ToTable("confirmed_action_proposal", "core");
+            entity.ToTable("confirmed_action_proposal", DatabaseSchemas.Mobile);
             entity.Property(proposal => proposal.Action).HasMaxLength(80);
             entity.Property(proposal => proposal.Hash).HasMaxLength(64);
             entity.Property(proposal => proposal.Outcome).HasMaxLength(32);

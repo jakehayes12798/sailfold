@@ -20,7 +20,13 @@ The [database schema](database-schema.md) shows every table, column and relation
 
 | Schema | Contents |
 |---|---|
-| `core` | People, pets, sharing, documents, reminders, recordings, goals, audit |
+| `core` | What two or more areas share: the household, people and pets, sharing, documents, attachments, facts, reminders, audit |
+| `goals`, `commitments` | Goals and habits, household commitments |
+| `calls` | Call recordings and transcripts |
+| `notifications` | Push delivery, activity state, host alerts |
+| `mobile` | Phone sign-ins, reminder monitoring, confirmed actions |
+| `integrations` | Connected apps, the inbound webhook |
+| `mail`, `media`, `weather` | Mailboxes, the watch list, chosen places |
 | `pets` | Pet records |
 | `health` | People's records as FHIR R4, providers, connections |
 | `finance` | Accounts, transactions, credit reports |

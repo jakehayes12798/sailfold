@@ -270,16 +270,16 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         }
         using var caller = DbFixture.As(login);
 
-        var rows = Json(await Explorer().RowsAsync(new("core.connected_mailbox", Full: true, Filters: [new("owner_person_id", "eq", person.ToString())]), default));
+        var rows = Json(await Explorer().RowsAsync(new("mail.mailbox", Full: true, Filters: [new("owner_person_id", "eq", person.ToString())]), default));
         Assert.Equal(1, rows.GetProperty("total").GetInt64());
         Assert.DoesNotContain(secret, rows.GetRawText());
         Assert.Contains("token_secret_id", rows.GetProperty("hidden").EnumerateArray().Select(h => h.GetString()));
 
-        Assert.Equal(0, Json(await Explorer().RowsAsync(new("core.connected_mailbox", Search: secret), default)).GetProperty("total").GetInt64());
+        Assert.Equal(0, Json(await Explorer().RowsAsync(new("mail.mailbox", Search: secret), default)).GetProperty("total").GetInt64());
         foreach (var request in new AdminRowsRequest[]
         {
-            new("core.connected_mailbox", Sort: "token_secret_id"),
-            new("core.connected_mailbox", Filters: [new("token_secret_id", "contains", "synthetic")]),
+            new("mail.mailbox", Sort: "token_secret_id"),
+            new("mail.mailbox", Filters: [new("token_secret_id", "contains", "synthetic")]),
         })
             await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().RowsAsync(request, default));
     }
@@ -333,11 +333,11 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             await core.SaveChangesAsync();
         }
         using (DbFixture.As(admin.Login))
-            await Explorer().RowsAsync(new("core.connected_mailbox", Filters: [new("id", "eq", mailbox.ToString())]), default);
+            await Explorer().RowsAsync(new("mail.mailbox", Filters: [new("id", "eq", mailbox.ToString())]), default);
 
         await using var log = fx.Core();
         var entry = await log.AccessLog.SingleAsync(l => l.SubjectId == member.Id);
-        Assert.Equal(("core.connected_mailbox", HouseholdAccess.AdminExplorerTool, admin.Login, 1), (entry.Domain, entry.Tool, entry.Actor, entry.Count));
+        Assert.Equal(("mail.mailbox", HouseholdAccess.AdminExplorerTool, admin.Login, 1), (entry.Domain, entry.Tool, entry.Actor, entry.Count));
 
         using (DbFixture.As(member.Login))
             Assert.Contains(HouseholdAccess.AdminExplorerTool, await fx.Get<HealthTools>().GetHealthAccessLog());
@@ -481,11 +481,11 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         }
 
         using (DbFixture.As(admin.Login))
-            await Explorer().PageAsync(new("core.connected_mailbox", Filters: [new("id", "eq", mailbox.ToString())]), admin.Login, default);
+            await Explorer().PageAsync(new("mail.mailbox", Filters: [new("id", "eq", mailbox.ToString())]), admin.Login, default);
 
         await using var log = fx.Core();
         var entry = await log.AccessLog.SingleAsync(l => l.SubjectId == member.Id);
-        Assert.Equal(("core.connected_mailbox", HouseholdAccess.AdminExplorerTool, admin.Login, 1), (entry.Domain, entry.Tool, entry.Actor, entry.Count));
+        Assert.Equal(("mail.mailbox", HouseholdAccess.AdminExplorerTool, admin.Login, 1), (entry.Domain, entry.Tool, entry.Actor, entry.Count));
     }
 
     /// <summary>
@@ -612,13 +612,13 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
 
         using (DbFixture.As(admin.Login))
         {
-            var past = Json(await Explorer().RowsAsync(new("core.connected_mailbox", Page: 50, Search: alias), default));
+            var past = Json(await Explorer().RowsAsync(new("mail.mailbox", Page: 50, Search: alias), default));
             Assert.Equal((2, 0), (past.GetProperty("total").GetInt32(), past.GetProperty("rows").GetArrayLength()));
         }
 
         await using var log = fx.Core();
         var entry = await log.AccessLog.SingleAsync(l => l.SubjectId == member.Id);
-        Assert.Equal(("core.connected_mailbox", admin.Login, 2), (entry.Domain, entry.Actor, entry.Count));
+        Assert.Equal(("mail.mailbox", admin.Login, 2), (entry.Domain, entry.Actor, entry.Count));
     }
 
     /// <summary>The catalog and status answer, and every listed table can be read and searched.</summary>

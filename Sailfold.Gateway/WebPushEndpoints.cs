@@ -121,7 +121,7 @@ internal static class WebPushEndpoints
                         ? 0
                         : await db.Database.ExecuteSqlAsync(
                             $"""
-                            DELETE FROM core.push_registration
+                            DELETE FROM notifications.push_registration
                             WHERE provider={PushDispatcher.WebPush} AND account_id={session.AccountId}
                               AND token={removal.Endpoint}
                             """,
@@ -167,7 +167,7 @@ internal static class WebPushEndpoints
         // Matching keys show the caller holds this browser's subscription, not just its address.
         await db.Database.ExecuteSqlAsync(
             $"""
-            DELETE FROM core.push_registration
+            DELETE FROM notifications.push_registration
             WHERE provider={PushDispatcher.WebPush} AND token={endpoint} AND p256dh={key} AND auth={auth}
               AND account_id<>{session.AccountId}
             """,
@@ -176,7 +176,7 @@ internal static class WebPushEndpoints
         if (!subscription.Enable)
             return await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.push_registration SET web_session_id={session.Id},signed_in_at={signedIn}
+                UPDATE notifications.push_registration SET web_session_id={session.Id},signed_in_at={signedIn}
                 WHERE provider={PushDispatcher.WebPush} AND token={endpoint} AND p256dh={key} AND auth={auth}
                   AND account_id={session.AccountId} AND person_id={session.PersonId}
                 """,
@@ -184,7 +184,7 @@ internal static class WebPushEndpoints
             ) > 0;
         var saved = await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.push_registration
+            INSERT INTO notifications.push_registration
                 (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,web_session_id,signed_in_at)
             SELECT {Guid.NewGuid()},a.person_id,a.id,{PushDispatcher.WebPush},{endpoint},true,now(),{key},{auth},{session.Id},{signedIn}
             FROM core.person_account a WHERE a.id={session.AccountId} AND a.person_id={session.PersonId}
@@ -212,7 +212,7 @@ internal static class WebPushEndpoints
             await using var db = await factory.CreateDbContextAsync(context.RequestAborted);
             await db.Database.ExecuteSqlAsync(
                 $"""
-                DELETE FROM core.push_registration
+                DELETE FROM notifications.push_registration
                 WHERE provider={PushDispatcher.WebPush} AND web_session_id={session}
                 """,
                 context.RequestAborted
@@ -223,7 +223,7 @@ internal static class WebPushEndpoints
             // Sign-out must still end the session. The web app also unsubscribes the browser, which stops delivery.
             Log.Error(
                 ex,
-                "Sign-out could not remove this browser's push subscription from core.push_registration. Check the database connection and the Gateway role's grants; if the browser did not unsubscribe itself, that browser keeps receiving until 30 days pass without a sign-in there."
+                "Sign-out could not remove this browser's push subscription from notifications.push_registration. Check the database connection and the Gateway role's grants; if the browser did not unsubscribe itself, that browser keeps receiving until 30 days pass without a sign-in there."
             );
         }
     }

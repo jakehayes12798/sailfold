@@ -17,7 +17,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228060244_ApplyNamingStandard";
+    public override string LastMigrationId => "20261228151401_SplitCoreSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -422,7 +422,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SubjectId", "CalledAt");
 
-                b.ToTable("call_recording", "core");
+                b.ToTable("recording", "calls");
             });
 
         modelBuilder.Entity("Sailfold.Data.CallRecordingAuditEntry", b =>
@@ -488,7 +488,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SubjectId");
 
-                b.ToTable("call_recording_audit", "core");
+                b.ToTable("audit", "calls");
             });
 
         modelBuilder.Entity("Sailfold.Data.CareReminder", b =>
@@ -640,7 +640,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
-                b.ToTable("commitment", "core");
+                b.ToTable("commitment", "commitments");
             });
 
         modelBuilder.Entity("Sailfold.Data.CommitmentEvent", b =>
@@ -684,7 +684,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CommitmentId", "At");
 
-                b.ToTable("commitment_event", "core");
+                b.ToTable("event", "commitments");
             });
 
         modelBuilder.Entity("Sailfold.Data.ConfirmedActionProposal", b =>
@@ -755,7 +755,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("confirmed_action_proposal", "core");
+                b.ToTable("confirmed_action_proposal", "mobile");
             });
 
         modelBuilder.Entity("Sailfold.Data.ConnectedMailbox", b =>
@@ -810,7 +810,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OwnerPersonId", "Alias")
                     .IsUnique();
 
-                b.ToTable("connected_mailbox", "core");
+                b.ToTable("mailbox", "mail");
             });
 
         modelBuilder.Entity("Sailfold.Data.ConnectedService", b =>
@@ -873,7 +873,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("NameKey")
                     .IsUnique();
 
-                b.ToTable("connected_service", "core");
+                b.ToTable("connected_service", "integrations");
             });
 
         modelBuilder.Entity("Sailfold.Data.DataSubject", b =>
@@ -1173,7 +1173,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("archived_on IS NULL");
 
-                b.ToTable("goal", "core");
+                b.ToTable("goal", "goals");
             });
 
         modelBuilder.Entity("Sailfold.Data.GoalCheckIn", b =>
@@ -1245,7 +1245,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("evidence IS NOT NULL AND NOT is_superseded AND NOT is_removal");
 
-                b.ToTable("goal_check_in", "core");
+                b.ToTable("check_in", "goals");
             });
 
         modelBuilder.Entity("Sailfold.Data.GoalPause", b =>
@@ -1283,7 +1283,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("GoalId");
 
-                b.ToTable("goal_pause", "core");
+                b.ToTable("pause", "goals");
             });
 
         modelBuilder.Entity("Sailfold.Data.GoalShare", b =>
@@ -1331,7 +1331,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("revoked_at IS NULL");
 
-                b.ToTable("goal_share", "core");
+                b.ToTable("share", "goals");
             });
 
         modelBuilder.Entity("Sailfold.Data.GrantEvent", b =>
@@ -1533,7 +1533,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ReceivedAt");
 
-                b.ToTable("inbound_event", "core");
+                b.ToTable("inbound_event", "integrations");
             });
 
         modelBuilder.Entity("Sailfold.Data.InboundWebhook", b =>
@@ -1578,7 +1578,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TokenHash")
                     .IsUnique();
 
-                b.ToTable("inbound_webhook", "core");
+                b.ToTable("inbound_webhook", "integrations");
             });
 
         modelBuilder.Entity("Sailfold.Data.NamedLocation", b =>
@@ -1629,7 +1629,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OwnerPersonId", "Name")
                     .IsUnique();
 
-                b.ToTable("named_location", "core");
+                b.ToTable("location", "weather");
             });
 
         modelBuilder.Entity("Sailfold.Data.PersonAccount", b =>
@@ -1716,7 +1716,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("RecordingId");
 
-                b.ToTable("call_recording_transcript", "core");
+                b.ToTable("transcript", "calls");
             });
 
         modelBuilder.Entity("Sailfold.Data.SourceDocument", b =>
@@ -1840,7 +1840,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
-                b.ToTable("watch_list_entry", "core");
+                b.ToTable("watch_list_entry", "media");
             });
 
         modelBuilder.Entity("Sailfold.Data.AccessGrant", b =>
