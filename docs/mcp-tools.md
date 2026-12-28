@@ -60,6 +60,8 @@ Adding an attached photo or video (`POST /api/v1/attachments` and `/api/v1/attac
 
 Changing the server address the Android app connects to has no tool: it is a setting stored on the phone itself. An MCP client is repointed by adding its connector again.
 
+Releasing a phone's health and app usage owner (**Release this phone** in the Android app) has no tool: the claim is stored on the phone itself.
+
 The web app's local chat (`/api/v1/web/chat`) has no tool: an assistant connected over MCP already asks questions with the read tools, so a tool would only duplicate it.
 
 Browser notification enrollment (`/api/v1/web/push`) has no tool: it needs the browser itself, which holds the subscription and asks for permission.
