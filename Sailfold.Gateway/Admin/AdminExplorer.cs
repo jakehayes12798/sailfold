@@ -213,7 +213,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                     : primary.Any(c => c.Visible) ? primary.Where(c => c.Visible)
                     : shown.Where(c => c.Queryable).Take(1);
                 ordering.AddRange(ties.Where(c => c.Name != request.Sort).Select(c => (c, false)));
-                var order = ordering.Select(o => $"t.{AdminCatalog.Quote(o.Column.Name)} {(o.Descending ? "DESC" : "ASC")}").ToList();
+                var order = ordering.Select(o => $"{Ordered(o.Column)} {(o.Descending ? "DESC" : "ASC")}").ToList();
 
                 var offset = request.Page * request.Size;
                 var condition = where;
@@ -244,7 +244,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                 // The ordering values are read whole and unshortened; they only ever leave inside the encrypted cursor.
                 var positionColumn = select.Count;
                 if (keyset is not null && unique)
-                    select.AddRange(ordering.Select(o => $"t.{AdminCatalog.Quote(o.Column.Name)}::text"));
+                    select.AddRange(ordering.Select(o => $"({Ordered(o.Column)})::text"));
                 // A cursor page reads one row more than it returns, to say whether another page follows.
                 var sql = $"SELECT {(select.Count == 0 ? "NULL" : string.Join(", ", select))} FROM {table.Sql} t{condition}"
                     + (order.Count == 0 ? "" : " ORDER BY " + string.Join(", ", order))
@@ -410,9 +410,10 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
         foreach (var filter in filters)
         {
             var column = Queryable(table, filter.Column, "filter on");
-            var name = "t." + AdminCatalog.Quote(column.Name);
+            var name = Compared(column);
             if (filter.Op is "null" or "notnull")
             {
+                name = "t." + AdminCatalog.Quote(column.Name);
                 conditions.Add($"{name} IS {(filter.Op == "null" ? "" : "NOT ")}NULL");
                 continue;
             }
@@ -436,13 +437,27 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
             var search = request.Search.Trim();
             if (search.Length > MaxText)
                 throw new AdminRequestException($"The search text is {search.Length} characters. Use at most {MaxText}.");
-            var searched = table.Columns.Where(c => c.Queryable).Select(c => $"t.{AdminCatalog.Quote(c.Name)}::text ILIKE @search").ToList();
+            var searched = table.Columns.Where(c => c.Queryable).Select(c => $"({Compared(c)})::text ILIKE @search").ToList();
             conditions.Add(searched.Count == 0 ? "false" : "(" + string.Join(" OR ", searched) + ")");
             if (searched.Count > 0)
                 parameters.Add(new NpgsqlParameter<string>("search", Pattern(search)));
         }
         return conditions.Count == 0 ? "" : " WHERE " + string.Join(" AND ", conditions);
     }
+
+    /// <summary>
+    /// The SQL for a column's value wherever it decides which rows match. Text that looks like it holds a credential counts
+    /// as null, so that matching follows what <see cref="Show">Show</see> returns.
+    /// </summary>
+    private static string Compared(AdminColumn column)
+    {
+        var name = "t." + AdminCatalog.Quote(column.Name);
+        return column.IsText ? $"CASE WHEN {name}::text ~* '{AdminColumnPolicy.SecretHint}' THEN NULL ELSE {name} END" : name;
+    }
+
+    /// <summary>The SQL a column is ordered by. A key stays as stored, so that it still tells rows apart.</summary>
+    private static string Ordered(AdminColumn column) =>
+        column.PrimaryKey ? "t." + AdminCatalog.Quote(column.Name) : Compared(column);
 
     /// <summary>
     /// The condition for rows that follow the given values in this ordering. PostgreSQL sorts nulls last ascending and first
@@ -458,7 +473,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
         var equal = new List<string>();
         foreach (var ((column, descending), value) in ordering.Zip(values))
         {
-            var name = "t." + AdminCatalog.Quote(column.Name);
+            var name = Ordered(column);
             string same;
             string? beyond;
             if (value is null)
