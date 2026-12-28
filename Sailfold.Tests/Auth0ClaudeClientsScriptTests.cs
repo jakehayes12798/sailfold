@@ -87,6 +87,38 @@ public sealed class Auth0ClaudeClientsScriptTests
         Assert.Contains("other.example.invalid", output);
     }
 
+    /// <summary>Claude uses its published identity only when the tenant advertises CIMD and allows public clients.</summary>
+    [Theory]
+    [InlineData(true, new[] { "none" }, "yes")]
+    [InlineData(true, new[] { "client_secret_post" }, "no")]
+    [InlineData(false, new[] { "none" }, "no")]
+    public async Task Published_identity_needs_both_metadata_values(bool cimd, string[] methods, string usable)
+    {
+        var (exitCode, output) = await CheckMetadataAsync(cimd, methods);
+
+        Assert.True(exitCode == 0, output);
+        Assert.Contains($"Claude identity: {usable}", output);
+        Assert.DoesNotContain("/confidential_client", output);
+    }
+
+    /// <summary>A tenant that lists private_key_jwt may be given Claude's second identity, so the script names it.</summary>
+    [Fact]
+    public async Task Private_key_jwt_names_the_second_identity()
+    {
+        var (exitCode, output) = await CheckMetadataAsync(true, ["none", "private_key_jwt"]);
+
+        Assert.True(exitCode == 0, output);
+        Assert.Contains("https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client", output);
+    }
+
+    private static Task<(int ExitCode, string Output)> CheckMetadataAsync(bool cimd, string[] methods) =>
+        RunAsync(
+            "-MetadataJsonPath",
+            JsonSerializer.Serialize(
+                new { client_id_metadata_document_supported = cimd, token_endpoint_auth_methods_supported = methods }
+            )
+        );
+
     private static Task<(int ExitCode, string Output)> CheckRefusalAsync(
         int status,
         string body,
