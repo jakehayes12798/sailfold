@@ -159,7 +159,6 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Finance();
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = person.Id,
             ItemId = "item-" + Uid(),
             AccessTokenSecretId = "secret-" + Uid(),
@@ -194,7 +193,6 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
             .ToList();
         await fx.Get<FinanceIngestor>()
             .RunAsync(
-                item.HouseholdId,
                 item.SubjectId,
                 item.Id,
                 new SyncPage(rows, [], [], "cursor-" + Uid(), false),
@@ -400,7 +398,6 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = reader.Id,
                     Domain = "finance",

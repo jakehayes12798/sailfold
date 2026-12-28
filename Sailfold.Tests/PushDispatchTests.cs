@@ -117,7 +117,6 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         await fx.Get<CareReminderService>()
             .EnsureAsync(
                 new(
-                    fx.HouseholdId,
                     personId,
                     "health",
                     $"synthetic-push-{Guid.NewGuid():N}",
@@ -306,7 +305,6 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         await Enroll("next-" + Guid.NewGuid().ToString("N"));
         var pet = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = "Synthetic push pet " + Guid.NewGuid().ToString("N")[..8],
         };
@@ -318,7 +316,6 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         var reminder = await fx.Get<CareReminderService>()
             .EnsureAsync(
                 new(
-                    fx.HouseholdId,
                     pet.Id,
                     "pets",
                     $"synthetic-push-{Guid.NewGuid():N}",

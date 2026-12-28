@@ -126,7 +126,6 @@ public sealed class WebRecordingEndpointTests(DbFixture fx) : IClassFixture<DbFi
         Assert.Equal(HttpStatusCode.NotFound, await Play());
         var grant = new AccessGrant
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = owner.Id,
             GranteeId = viewer.Id,
             Domain = CallRecordingService.Domain,
@@ -203,7 +202,6 @@ public sealed class WebRecordingEndpointTests(DbFixture fx) : IClassFixture<DbFi
         core.PersonAccounts.Add(
             new PersonAccount
             {
-                HouseholdId = fx.HouseholdId,
                 Login = login,
                 PersonId = person.Id,
             }

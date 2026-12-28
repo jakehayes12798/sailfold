@@ -108,7 +108,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var provider = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Epic-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -116,7 +115,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         var secret = await store.CreateAsync("t", refresh, default);
         var conn = new HealthConnection
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = person.Id,
             ProviderId = provider.Id,
             FhirBase = Base,
@@ -466,7 +464,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var provider = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Epic-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -492,7 +489,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
                     new HttpClient(epic),
                     Base,
                     Tokens("a", "first-refresh"),
-                    fx.HouseholdId,
                     person,
                     provider,
                     default
@@ -524,7 +520,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
                 new HttpClient(epic),
                 Base,
                 Tokens("a", null),
-                fx.HouseholdId,
                 person,
                 provider,
                 default
@@ -535,7 +530,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
             new HttpClient(epic),
             Base,
             Tokens("tok-" + Guid.NewGuid().ToString("N"), "r1"),
-            fx.HouseholdId,
             person,
             provider,
             default
@@ -612,7 +606,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
                 new HttpClient(epic),
                 Base,
                 Tokens("tok-" + Guid.NewGuid().ToString("N"), "r1"),
-                fx.HouseholdId,
                 person,
                 provider,
                 default,
@@ -644,7 +637,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
                 new HttpClient(epic),
                 Base,
                 Tokens("tok-" + Guid.NewGuid().ToString("N"), "r-new"),
-                fx.HouseholdId,
                 person,
                 provider,
                 default

@@ -20,7 +20,6 @@ public class PlaidItem
         status is Disconnected or DisconnectPending;
 
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
 
     /// <summary>Plaid's own id for this Item.</summary>
@@ -46,7 +45,6 @@ public class PlaidItem
 public class FinanceAccount
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public Guid PlaidItemId { get; set; }
 
@@ -73,8 +71,6 @@ public class InvestmentHolding
     /// <summary>Row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person whose account holds the position.</summary>
     public Guid SubjectId { get; set; }
@@ -125,7 +121,6 @@ public class InvestmentHolding
 public class FinanceTransaction
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public Guid FinanceAccountId { get; set; }
     public string PlaidTransactionId { get; set; } = "";
@@ -151,7 +146,6 @@ public class FinanceTransaction
 public class IngestRun
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public Guid PlaidItemId { get; set; }
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -171,8 +165,6 @@ public class FinanceChangeLogEntry
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The owning household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
     public string Action { get; set; } = "";
     public string Kind { get; set; } = "";

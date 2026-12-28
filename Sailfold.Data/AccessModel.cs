@@ -22,7 +22,7 @@ public static class AccessModel
             Table(e, "person_account");
             e.HasKey(x => x.Id);
             e.Property(x => x.Login).IsRequired().HasMaxLength(400);
-            e.HasIndex(x => new { x.HouseholdId, x.Login }).IsUnique();
+            e.HasIndex(x => x.Login).IsUnique();
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.PersonId)
@@ -80,9 +80,6 @@ public static class AccessModel
         {
             Table(e, "access_log");
             e.HasKey(x => x.Id);
-            e.Property(x => x.HouseholdId)
-                .ValueGeneratedOnAdd()
-                .HasDefaultValueSql("core.current_household_id()");
             e.Property(x => x.Actor).IsRequired().HasMaxLength(400);
             e.Property(x => x.Domain).IsRequired().HasMaxLength(50);
             e.Property(x => x.Tool).IsRequired().HasMaxLength(100);

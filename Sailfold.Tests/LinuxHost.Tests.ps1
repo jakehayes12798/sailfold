@@ -150,7 +150,7 @@ try {
     $global:geSql.Clear()
     $output = & $database -Backup *>&1 | Out-String
     Assert-True ($output -like '*GuardianEye__Database__BackupConnectionStringSecretId=00000000-0000-0000-0000-000000000009*') 'the backup secret id is given for backup.env'
-    Assert-True (($global:geSql -join "`n") -match 'BYPASSRLS') 'the shared backup role SQL is run'
+    Assert-True (($global:geSql -join "`n") -match 'guardianeye_backup LOGIN .* NOBYPASSRLS') 'the shared backup role SQL is run'
 
     if ($IsLinux -and (Get-Command systemd-analyze -ErrorAction SilentlyContinue)) {
         $values = @{ USER = 'root'; INSTALL_DIR = '/tmp'; DOTNET = '/bin/true'; BWS_DIR = '/usr/bin'; CONFIG_FILE = '/etc/hostname'; LOG_DIR = '/tmp'; DOCUMENT_ROOT = '/tmp'; ATTACHMENT_ROOT = '/tmp' }

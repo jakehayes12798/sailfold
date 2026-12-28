@@ -32,8 +32,6 @@ public sealed class Commitment
     /// <summary>Gets or sets the commitment id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person who is responsible for it and controls who sees it.</summary>
     public Guid OwnerPersonId { get; set; }
@@ -69,8 +67,6 @@ public sealed class CommitmentEvent
     /// <summary>Gets or sets the entry id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the commitment the entry is about.</summary>
     public Guid CommitmentId { get; set; }

@@ -248,10 +248,8 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >()
                 .CreateDbContextAsync();
-            var householdId = await core.Households.Select(h => h.Id).FirstAsync();
             var provider = await Sailfold.Lens.Health.Services.ProviderLookup.RequireAsync(
                 health,
-                householdId,
                 providerName
             );
             var secretId = Arg(args, "--health-secret-id");
@@ -266,7 +264,6 @@ try
                 clientSecret,
                 8765,
                 Console.WriteLine,
-                householdId,
                 who.Id,
                 provider,
                 CancellationToken.None,
@@ -378,10 +375,8 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >()
                 .CreateDbContextAsync();
-            var hh = await core.Households.Select(h => h.Id).FirstAsync();
             var provider = await Sailfold.Lens.Health.Services.ProviderLookup.RequireAsync(
                 health,
-                hh,
                 providerName
             );
             var oneOff = new Sailfold.Lens.Health.Services.HealthSystemConnector(
@@ -392,7 +387,7 @@ try
                 documentRoot,
                 new Sailfold.Lens.Health.Services.BwsRefreshTokenStore("")
             );
-            var imported = await oneOff.ImportAsync(hh, who.Id, provider, fetched);
+            var imported = await oneOff.ImportAsync(who.Id, provider, fetched);
             foreach (var w in imported.Warnings)
                 Console.WriteLine("Warning: " + w);
             var (added, updated, skipped) = (imported.Added, imported.Updated, imported.Skipped);

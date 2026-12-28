@@ -108,7 +108,6 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         {
             var child = new Sailfold.Data.DataSubject
             {
-                HouseholdId = fixture.HouseholdId,
                 Kind = Sailfold.Data.DataSubjectKind.Person,
                 DisplayName = $"Synthetic dependent {Guid.NewGuid():N}",
             };
@@ -117,7 +116,6 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
                 .Add(
                     new()
                     {
-                        HouseholdId = fixture.HouseholdId,
                         GuardianId = guardian.Id,
                         ChildId = child.Id,
                         StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),

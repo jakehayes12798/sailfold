@@ -185,8 +185,8 @@ internal static class WebPushEndpoints
         var saved = await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO core.push_registration
-                ("Id","HouseholdId","PersonId","AccountId","Provider","Token","PermissionGranted","UpdatedAt","P256dh","Auth","WebSessionId","SignedInAt")
-            SELECT {Guid.NewGuid()},a."HouseholdId",a."PersonId",a."Id",{PushDispatcher.WebPush},{endpoint},true,now(),{key},{auth},{session.Id},{signedIn}
+                ("Id","PersonId","AccountId","Provider","Token","PermissionGranted","UpdatedAt","P256dh","Auth","WebSessionId","SignedInAt")
+            SELECT {Guid.NewGuid()},a."PersonId",a."Id",{PushDispatcher.WebPush},{endpoint},true,now(),{key},{auth},{session.Id},{signedIn}
             FROM core.person_account a WHERE a."Id"={session.AccountId} AND a."PersonId"={session.PersonId}
             ON CONFLICT ("Token") WHERE "Provider"='webpush' DO UPDATE SET "P256dh"=EXCLUDED."P256dh","Auth"=EXCLUDED."Auth",
                 "PersonId"=EXCLUDED."PersonId","WebSessionId"=EXCLUDED."WebSessionId","SignedInAt"=EXCLUDED."SignedInAt","UpdatedAt"=now()

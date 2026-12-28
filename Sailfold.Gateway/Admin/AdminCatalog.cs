@@ -49,14 +49,14 @@ internal sealed class AdminTable
 /// <summary>The tables of the household schemas, read from the PostgreSQL catalog.</summary>
 internal static class AdminCatalog
 {
-    /// <summary>The only schemas the explorer reads. Each holds household tables that row-level security scopes (ADR-0002).</summary>
+    /// <summary>The only schemas the explorer reads. Each holds household tables.</summary>
     internal static readonly string[] Schemas = ["core", "finance", "health", "pets", "smarthome", "vehicles", "wellness"];
 
     internal static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
     /// <summary>
-    /// Reads the tables this database role may select from. A table without enforced row-level security is left out, so a new
-    /// table can never show another household's rows.
+    /// Reads the tables this database role may select from, and the views that run with the caller's rights. A column that
+    /// AdminColumns.txt does not list is never read.
     /// </summary>
     /// <param name="connection">An open connection.</param>
     /// <param name="ct">Cancels the queries.</param>
@@ -70,7 +70,7 @@ internal static class AdminCatalog
             SELECT n.nspname, c.relname, c.relkind IN ('v', 'm')
             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = ANY(@schemas) AND c.relname <> '__ef_migrations_history'
-              AND (c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relforcerowsecurity
+              AND (c.relkind IN ('r', 'p')
                    OR c.relkind = 'v' AND 'security_invoker=true' = ANY(c.reloptions))
               AND has_table_privilege(c.oid, 'SELECT')
             ORDER BY 1, 2

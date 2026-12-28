@@ -61,7 +61,6 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         using var core = fx.Core();
         var pet = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = "Pet-" + Guid.NewGuid().ToString("N")[..8],
         };
@@ -82,7 +81,6 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = guardian,
                 ChildId = child,
                 StartsOn = Today.AddDays(-1),
@@ -97,7 +95,6 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         core.AccessGrants.Add(
             new AccessGrant
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = subject,
                 GranteeId = grantee,
                 Domain = domain,
@@ -659,7 +656,6 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         using var core = fx.Core();
         var unlinked = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Person,
             DisplayName = Guid.NewGuid().ToString(),
         };

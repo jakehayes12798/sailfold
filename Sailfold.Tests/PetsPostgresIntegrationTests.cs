@@ -131,16 +131,6 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
             Tools.GetPetRecord(petId: Guid.NewGuid())
         );
         Assert.Contains("not found in this household. Use list_pets", unknown.Message);
-
-        await using var otherScope = fx.Pets();
-        await otherScope.Database.OpenConnectionAsync();
-        await otherScope.Database.ExecuteSqlAsync(
-            $"SELECT set_config('guardianeye.household_id', {Guid.NewGuid().ToString()}, false)"
-        );
-        var hidden = await Assert.ThrowsAsync<ToolException>(() =>
-            PetLookup.FindPetByIdAsync(otherScope, ids[cat])
-        );
-        Assert.Contains("not found in this household. Use list_pets", hidden.Message);
     }
 
     /// <summary>Checks that the default reply leaves out lab values and empty fields but keeps correction ids.</summary>
@@ -229,7 +219,6 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
     {
         var subject = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = Unique("CascadePet"),
         };
@@ -289,8 +278,8 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         await File.WriteAllTextAsync(Path.Combine(pending, secondName), content);
 
         var store = fx.Get<DocumentStore>();
-        var first = await store.ImportAsync(fx.HouseholdId, null, "pets", firstName, null);
-        var second = await store.ImportAsync(fx.HouseholdId, null, "pets", secondName, null);
+        var first = await store.ImportAsync(null, "pets", firstName, null);
+        var second = await store.ImportAsync(null, "pets", secondName, null);
 
         Assert.False(first.AlreadyImported);
         Assert.True(second.AlreadyImported);
@@ -299,7 +288,7 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Equal(
             1,
             await db.SourceDocuments.CountAsync(d =>
-                d.HouseholdId == fx.HouseholdId && d.Sha256 == first.Document.Sha256
+                d.Sha256 == first.Document.Sha256
             )
         );
     }

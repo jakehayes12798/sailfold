@@ -353,7 +353,6 @@ public sealed partial class MailboxService(
         CancellationToken ct
     )
     {
-        var household = await core.Households.Select(h => h.Id).FirstAsync(ct);
         var existing = await core.ConnectedMailboxes.FirstOrDefaultAsync(
             m =>
                 m.Alias == p.Alias
@@ -373,7 +372,6 @@ public sealed partial class MailboxService(
                 core.ConnectedMailboxes.Add(
                     new ConnectedMailbox
                     {
-                        HouseholdId = household,
                         OwnerPersonId = p.PersonId,
                         Alias = p.Alias,
                         IsShared = p.Shared,

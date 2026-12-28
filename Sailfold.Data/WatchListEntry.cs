@@ -8,8 +8,6 @@ public sealed class WatchListEntry
     /// <summary>The entry's id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household the list belongs to.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The title as the member first wrote it.</summary>
     public string Title { get; set; } = "";

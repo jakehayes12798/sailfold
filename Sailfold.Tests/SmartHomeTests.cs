@@ -512,7 +512,6 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = new DateOnly(2020, 1, 1),

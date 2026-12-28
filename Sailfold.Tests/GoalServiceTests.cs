@@ -220,7 +220,6 @@ public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = new DateOnly(2020, 1, 1),

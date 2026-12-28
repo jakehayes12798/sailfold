@@ -9,8 +9,6 @@ public sealed class ConnectedService
     /// <summary>The service's id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that uses it.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The name shown in the launcher.</summary>
     public string Name { get; set; } = "";

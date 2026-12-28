@@ -303,7 +303,7 @@ jobs:
           filter="$(dotnet test Sailfold.slnx --configuration Release --no-build --list-tests | python3 .github/scripts/shard_filter.py ${{ matrix.shard }} ${{ strategy.job-total }})"
           dotnet test Sailfold.slnx --configuration Release --no-build --filter "$filter" --logger "console;verbosity=normal" --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
 
-      - name: Test the backup role can dump past row-level security
+      - name: Test the backup role can dump every table and write none
         if: matrix.shard == 1
         shell: pwsh
         run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container (docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | Select-Object -First 1)

@@ -439,7 +439,6 @@ public partial class HealthTools(
                 ? previous
                 : new HealthResource
                 {
-                    HouseholdId = subject.HouseholdId,
                     SubjectId = subject.Id,
                     ResourceType = type!,
                     FhirId = node["id"]!.GetValue<string>(),
@@ -474,7 +473,6 @@ public partial class HealthTools(
                 );
         var assertion = await FactClaims.AssertAsync(
             core,
-            subject.HouseholdId,
             subject.Id,
             "health",
             key,
@@ -743,7 +741,6 @@ public partial class HealthTools(
                     .ToLowerInvariant();
                 var resource = new HealthResource
                 {
-                    HouseholdId = conflict.HouseholdId,
                     SubjectId = conflict.SubjectId,
                     ResourceType = type!,
                     FhirId = node["id"]!.GetValue<string>(),
@@ -1538,9 +1535,8 @@ public partial class HealthTools(
                 throw new ArgumentException(
                     "A provider needs a name. Retry with the organization's full name, for example 'Example Community Health'."
                 );
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
-            var households = await db.Providers.Where(p => p.HouseholdId == hh).ToListAsync();
+            var households = await db.Providers.ToListAsync();
             var wantedName = ProviderNameMatcher.Normalize(name);
             var existing = households.FirstOrDefault(p =>
                 p.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)
@@ -1557,7 +1553,6 @@ public partial class HealthTools(
             {
                 existing = new Provider
                 {
-                    HouseholdId = hh,
                     Name = name.Trim(),
                     Kind = kind,
                     DefaultSensitivity = defaultSensitivity,
@@ -1618,13 +1613,12 @@ public partial class HealthTools(
                 throw new UnauthorizedAccessException(
                     "This login is not linked to a person, so it cannot change providers. Sign in as a household member and retry."
                 );
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
             await using var tx = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.RepeatableRead
             );
-            var source = await ProviderLookup.RequireAsync(db, hh, from);
-            var target = await ProviderLookup.RequireAsync(db, hh, into);
+            var source = await ProviderLookup.RequireAsync(db, from);
+            var target = await ProviderLookup.RequireAsync(db, into);
             if (source.Id == target.Id)
                 throw new ToolException(
                     $"'{from}' and '{into}' are the same provider ('{source.Name}', id {source.Id}), so there is nothing to merge. Give two different providers."
@@ -1672,7 +1666,6 @@ public partial class HealthTools(
             await using var coreTx = await core.Database.BeginTransactionAsync();
             var carried = await CarryProviderIdentitiesAsync(
                 core,
-                hh,
                 movedSubjects,
                 source.Id,
                 target.Id,
@@ -1701,7 +1694,6 @@ public partial class HealthTools(
                 // commit fails after it, the retry finds the core rows already moved and carries nothing twice.
                 await CarryProviderIdentitiesAsync(
                     core,
-                    hh,
                     movedSubjects,
                     source.Id,
                     target.Id,
@@ -1754,12 +1746,11 @@ public partial class HealthTools(
                 throw new UnauthorizedAccessException(
                     "This login is not linked to a person, so it cannot change providers. Sign in as a household member and retry."
                 );
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
             await using var tx = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.RepeatableRead
             );
-            var found = await ProviderLookup.RequireAsync(db, hh, provider);
+            var found = await ProviderLookup.RequireAsync(db, provider);
             await DemandProviderManagementAsync(db, caller, "delete_health_provider", found.Id);
             var usage = await ProviderUsageAsync(db, found.Id);
             if (usage.Resources + usage.IngestRuns + usage.Connections > 0)
@@ -1830,7 +1821,6 @@ public partial class HealthTools(
         int Claims
     )> CarryProviderIdentitiesAsync(
         CoreDbContext core,
-        Guid householdId,
         IEnumerable<Guid> subjects,
         Guid fromProviderId,
         Guid toProviderId,
@@ -1843,7 +1833,6 @@ public partial class HealthTools(
         {
             var result = await CareReminderService.RekeyEventsAsync(
                 core,
-                householdId,
                 ReminderDomain,
                 ProviderIdentities.ReminderKeyPrefix(subject, fromProviderId),
                 ProviderIdentities.ReminderKeyPrefix(subject, toProviderId),
@@ -1856,7 +1845,6 @@ public partial class HealthTools(
         foreach (var kind in ProviderIdentities.ClaimSourceKinds)
             claims += await FactClaims.RekeySourcesAsync(
                 core,
-                householdId,
                 "health",
                 ProviderIdentities.ClaimSourcePrefix(kind, fromProviderId),
                 ProviderIdentities.ClaimSourcePrefix(kind, toProviderId),
@@ -1896,12 +1884,11 @@ public partial class HealthTools(
                 throw new UnauthorizedAccessException("This login is not linked to a person.");
             await using var core = await coreFactory.CreateDbContextAsync();
             var subject = await PersonByName(core, person, me);
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
             Provider prov;
             try
             {
-                prov = await ProviderLookup.RequireAsync(db, hh, provider);
+                prov = await ProviderLookup.RequireAsync(db, provider);
             }
             catch (ToolException ex)
             {
@@ -1913,7 +1900,6 @@ public partial class HealthTools(
                     "Only a person, or their guardian, can import their records."
                 );
             var result = await importer.ImportAsync(
-                hh,
                 subject.Id,
                 prov,
                 sensitivity,

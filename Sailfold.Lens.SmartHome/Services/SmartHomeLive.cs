@@ -29,7 +29,6 @@ public sealed class SmartHomeLive(
     private const int MaxQueued = 10_000;
 
     private sealed record Target(
-        Guid HouseholdId,
         Guid ConnectionId,
         string Origin,
         string SecretId,
@@ -146,7 +145,6 @@ public sealed class SmartHomeLive(
             ? (null, changed)
             : (
                 new Target(
-                    connection.HouseholdId,
                     connection.Id,
                     connection.Origin,
                     secretId,
@@ -162,7 +160,6 @@ public sealed class SmartHomeLive(
         await using var db = await factory.CreateDbContextAsync(ct);
         var run = new SmartHomeSyncRun
         {
-            HouseholdId = target.HouseholdId,
             ConnectionId = target.ConnectionId,
             Actor = AuditContext.Current.Actor,
             StartedAt = Now(),

@@ -20,7 +20,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Provider-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = sensitivity,
         };
@@ -61,7 +60,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var prov = await NewProvider();
         var id = Uid("obs");
         var first = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -74,7 +72,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
 
         // The same content again (a different file name, same bytes) adds nothing.
         var again = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -87,7 +84,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
 
         // A changed observation with the same id is a new version; the old one is superseded, not overwritten.
         var changed = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -130,7 +126,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
 
         await Assert.ThrowsAnyAsync<Exception>(async () =>
             await Importer.ImportAsync(
-                fx.HouseholdId,
                 owner.Id,
                 prov,
                 "standard",
@@ -154,7 +149,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var standard = await NewProvider();
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             standard,
             "standard",
@@ -163,7 +157,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var psych = await NewProvider(Sensitivity.Sensitive);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             psych,
             "standard",
@@ -196,7 +189,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var prov = await NewProvider();
         var result = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -218,7 +210,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var prov = await NewProvider();
         var content = Bundle("Hypertension", obsId: "shared-" + Guid.NewGuid().ToString("N")[..6]);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             a.Id,
             prov,
             "standard",
@@ -227,7 +218,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         await Assert.ThrowsAsync<ToolException>(async () =>
             await Importer.ImportAsync(
-                fx.HouseholdId,
                 b.Id,
                 prov,
                 "standard",
@@ -244,11 +234,11 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var prov = await NewProvider();
         foreach (var bad in new[] { "..\\x.json", "../x.json", "C:\\x.json", "sub/x.json", "" })
             await Assert.ThrowsAsync<ArgumentException>(async () =>
-                await Importer.ImportAsync(fx.HouseholdId, owner.Id, prov, "standard", bad, null)
+                await Importer.ImportAsync(owner.Id, prov, "standard", bad, null)
             );
         Pending("x.exe", "nope");
         await Assert.ThrowsAsync<ToolException>(async () =>
-            await Importer.ImportAsync(fx.HouseholdId, owner.Id, prov, "standard", "x.exe", null)
+            await Importer.ImportAsync(owner.Id, prov, "standard", "x.exe", null)
         );
     }
 
@@ -260,7 +250,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var stranger = fx.NewPerson();
         var prov = await NewProvider();
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -328,7 +317,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
             Entry("Condition", "Unstated condition", "")
         );
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -375,7 +363,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var friend = fx.NewPerson();
         var prov = await NewProvider(Sensitivity.Sensitive);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",

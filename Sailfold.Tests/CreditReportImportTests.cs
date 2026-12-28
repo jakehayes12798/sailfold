@@ -443,7 +443,6 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             core.AccessGrants.AddRange(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person.Id,
                     GranteeId = standardShare.Id,
                     Domain = "finance",
@@ -451,7 +450,6 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person.Id,
                     GranteeId = sensitiveShare.Id,
                     Domain = "finance",
@@ -500,7 +498,6 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             db.CreditReports.Add(
                 new CreditReport
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person.Id,
                     Bureau = "Equifax",
                     ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-90),

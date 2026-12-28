@@ -228,7 +228,6 @@ public class WeatherServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = guardian,
                 ChildId = child.Id,
                 StartsOn = new DateOnly(2020, 1, 1),

@@ -5,17 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Lens.Pets.Services;
 
-/// <summary>Finds the household and a pet by name the same way for every Pets tool and service.</summary>
+/// <summary>Finds a pet by name the same way for every Pets tool and service.</summary>
 public static class PetLookup
 {
-    /// <summary>Gets the household the Lens runs for.</summary>
-    /// <param name="db">The pets context.</param>
-    /// <returns>The oldest household visible to the session.</returns>
-    /// <exception cref="ToolException">No household exists yet; run the Pets Lens with <c>--migrate</c>.</exception>
-    internal static async Task<Sailfold.Data.Household> HouseholdAsync(PetsDbContext db) =>
-        await db.Households.OrderBy(h => h.CreatedAt).FirstOrDefaultAsync()
-        ?? throw new ToolException("No household exists. Run the Pets Lens with --migrate first.");
-
     /// <summary>Finds a pet by its name or one of its aliases, ignoring case.</summary>
     /// <param name="db">The pets context.</param>
     /// <param name="name">The pet's name or alias.</param>

@@ -251,7 +251,6 @@ public sealed class HealthConnectTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Sailfold.Data.Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -335,7 +334,6 @@ public sealed class HealthConnectTests(DbFixture fx) : IClassFixture<DbFixture>
                     .Range(0, count)
                     .Select(i => new HealthResource
                     {
-                        HouseholdId = fx.HouseholdId,
                         SubjectId = owner.Id,
                         ResourceType = "Observation",
                         SourceType = "tracker",

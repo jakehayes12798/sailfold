@@ -177,7 +177,6 @@ public class LabOrderTests(DbFixture fixture) : IClassFixture<DbFixture>
                 bundle.Replace("Patient/x", "Patient/" + me.Id.ToString("N"))
             );
             await importer.ImportAsync(
-                fixture.HouseholdId,
                 me.Id,
                 provider,
                 Sensitivity.Standard,

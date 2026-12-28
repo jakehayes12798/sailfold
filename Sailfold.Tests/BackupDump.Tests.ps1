@@ -10,7 +10,7 @@ function Get-DumpFailure([string]$Body) {
 try {
     if ($null -ne (Get-DumpFailure 'exit 0')) { throw 'A successful dump must not throw.' }
     $rls = Get-DumpFailure "Write-Error 'query would be affected by row-level security policy'; exit 1"
-    if ($rls -notlike '*exit 1*row-level security policy*setup-backup-role.ps1*') { throw "The row-level security failure lost its cause or next step: $rls" }
+    if ($rls -notlike '*exit 1*row-level security policy*postgresql-upgrade.md*') { throw "The row-level security failure lost its cause or next step: $rls" }
     $other = Get-DumpFailure "Write-Error 'connection refused'; exit 2"
     if ($other -notlike '*exit 2*connection refused*PostgreSQL is running*') { throw "The failure lost its cause or next step: $other" }
     Write-Output 'Backup dump checks passed.'

@@ -22,7 +22,6 @@ public sealed class FinanceIngestor(
 {
     /// <summary>Applies one complete transaction batch and records its history and provenance.</summary>
     public async Task<IngestRun> RunAsync(
-        Guid householdId,
         Guid subjectId,
         Guid plaidItemId,
         SyncPage page,
@@ -35,7 +34,6 @@ public sealed class FinanceIngestor(
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var run = await ApplyAsync(
             db,
-            householdId,
             subjectId,
             plaidItemId,
             page,
@@ -50,7 +48,6 @@ public sealed class FinanceIngestor(
 
     internal async Task<IngestRun> ApplyAsync(
         FinanceDbContext db,
-        Guid householdId,
         Guid subjectId,
         Guid plaidItemId,
         SyncPage page,
@@ -63,7 +60,6 @@ public sealed class FinanceIngestor(
     {
         var run = new IngestRun
         {
-            HouseholdId = householdId,
             SubjectId = subjectId,
             PlaidItemId = plaidItemId,
             Actor = actor,
@@ -74,14 +70,14 @@ public sealed class FinanceIngestor(
 
         var who = AuditContext.Current;
         foreach (var a in accounts)
-            await UpsertAccountAsync(db, householdId, subjectId, plaidItemId, a, actor, who, ct);
+            await UpsertAccountAsync(db, subjectId, plaidItemId, a, actor, who, ct);
         await db.SaveChangesAsync(ct);
 
         var accountIdByPlaidId = await db
             .Accounts.Where(a => a.PlaidItemId == plaidItemId)
             .ToDictionaryAsync(a => a.PlaidAccountId, a => a.Id, ct);
 
-        await MergeTransactionsAsync(db, householdId, subjectId, run, accountIdByPlaidId, page, ct);
+        await MergeTransactionsAsync(db, subjectId, run, accountIdByPlaidId, page, ct);
 
         if (holdings is not null)
             await MergeHoldingsAsync(db, run, accountIdByPlaidId, holdings, actor, who, ct);
@@ -114,7 +110,6 @@ public sealed class FinanceIngestor(
                 );
                 await FactClaims.AssertAsync(
                     core,
-                    householdId,
                     subjectId,
                     "finance",
                     $"account|{account.PlaidAccountId}",
@@ -156,7 +151,6 @@ public sealed class FinanceIngestor(
                 );
                 await FactClaims.AssertAsync(
                     core,
-                    householdId,
                     subjectId,
                     "finance",
                     $"transaction|{transaction.PlaidTransactionId}",
@@ -172,8 +166,7 @@ public sealed class FinanceIngestor(
                 var source = $"portal:{plaidItemId}:{removedId}";
                 var importedClaim = await core.FactClaims.FirstOrDefaultAsync(
                     c =>
-                        c.HouseholdId == householdId
-                        && c.SubjectId == subjectId
+                        c.SubjectId == subjectId
                         && c.Lens == "finance"
                         && c.FactKey == $"transaction|{removedId}"
                         && c.Source == source
@@ -226,7 +219,6 @@ public sealed class FinanceIngestor(
 
     private static async Task UpsertAccountAsync(
         FinanceDbContext db,
-        Guid householdId,
         Guid subjectId,
         Guid plaidItemId,
         SourceAccount a,
@@ -244,7 +236,6 @@ public sealed class FinanceIngestor(
             db.Accounts.Add(
                 new FinanceAccount
                 {
-                    HouseholdId = householdId,
                     SubjectId = subjectId,
                     PlaidItemId = plaidItemId,
                     PlaidAccountId = a.AccountId,
@@ -349,7 +340,6 @@ public sealed class FinanceIngestor(
             var isNew = !existing.TryGetValue(key, out var row);
             row ??= new InvestmentHolding
             {
-                HouseholdId = run.HouseholdId,
                 SubjectId = run.SubjectId,
                 FinanceAccountId = key.Item1,
                 PlaidSecurityId = first.SecurityId,
@@ -423,7 +413,6 @@ public sealed class FinanceIngestor(
     /// </summary>
     private static async Task MergeTransactionsAsync(
         FinanceDbContext db,
-        Guid householdId,
         Guid subjectId,
         IngestRun run,
         IReadOnlyDictionary<string, Guid> accountIdByPlaidId,
@@ -456,7 +445,6 @@ public sealed class FinanceIngestor(
             }
             return new FinanceTransaction
             {
-                HouseholdId = householdId,
                 SubjectId = subjectId,
                 FinanceAccountId = accountId,
                 PlaidTransactionId = s.TransactionId,

@@ -36,12 +36,6 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return new Caller(caller.Login, caller.PersonId, caller.Name);
     }
 
-    public async Task<Guid> HouseholdIdAsync()
-    {
-        await using var core = await coreFactory.CreateDbContextAsync();
-        return await core.Households.Select(h => h.Id).FirstAsync();
-    }
-
     public static async Task<Reach> ReachAsync(CoreDbContext core, Guid caller, Guid subject)
     {
         if (caller == subject)

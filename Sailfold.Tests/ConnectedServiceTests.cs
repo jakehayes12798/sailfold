@@ -150,44 +150,6 @@ public sealed class ConnectedServiceTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Equal(["Gamma", "Alpha", "Beta"], await Names());
     }
 
-    /// <summary>Another household's entry is not listed, changed or reordered, and a login outside this household gets nothing.</summary>
-    [DbFact]
-    public async Task Another_household_is_neither_read_nor_changed()
-    {
-        var person = await EmptyListAsync();
-        // Sorts after every random household id, so sessions keep choosing the fixture's household.
-        var otherHousehold = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
-        var theirs = new ConnectedService { HouseholdId = otherHousehold, Name = "Theirs", NameKey = "theirs", Url = Address };
-        var outsider = "https://test.example/|test|outsider";
-        await using var other = fx.Core();
-        await other.Database.OpenConnectionAsync();
-        await other.Database.ExecuteSqlAsync($"SELECT set_config('guardianeye.household_id', {otherHousehold.ToString()}, false)");
-        var subject = new DataSubject { HouseholdId = otherHousehold, Kind = DataSubjectKind.Person, DisplayName = "Synthetic outsider" };
-        other.Households.Add(new Household { Id = otherHousehold, Name = "Synthetic other household" });
-        other.DataSubjects.Add(subject);
-        other.PersonAccounts.Add(new PersonAccount { HouseholdId = otherHousehold, Login = outsider, PersonId = subject.Id });
-        other.ConnectedServices.Add(theirs);
-        await other.SaveChangesAsync();
-
-        using (DbFixture.As(person.Login))
-        {
-            Assert.Empty(await Store.ListAsync());
-            var update = await Assert.ThrowsAsync<ToolException>(() => Store.UpdateAsync(theirs.Id.ToString(), url: "https://changed.example.test/"));
-            Assert.Contains("no connected service with id", update.Message);
-            await Assert.ThrowsAsync<ToolException>(() => Store.ReorderAsync([theirs.Id.ToString()]));
-            // The same name is free here: the other household's entry is not a duplicate.
-            Assert.False((await Store.AddAsync("Theirs")).AlreadyListed);
-        }
-        using (DbFixture.As(outsider))
-        {
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store.ListAsync());
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store.AddAsync("Intruder"));
-        }
-
-        var kept = await other.ConnectedServices.AsNoTracking().SingleAsync(s => s.HouseholdId == otherHousehold);
-        Assert.Equal((Address, 0), (kept.Url, kept.SortOrder));
-    }
-
     /// <summary>The tools answer with the shape the apps read, and pass a refusal's words to the caller.</summary>
     [DbFact]
     public async Task Tools_return_the_list_and_the_refusal()

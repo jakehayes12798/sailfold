@@ -12,6 +12,7 @@ public partial class InitialVehicles : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
         migrationBuilder.EnsureSchema(name: "vehicles");
 
         migrationBuilder.CreateTable(

@@ -65,7 +65,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 PersonId = owner.Id,
                 Login = owner.Login,
-                HouseholdId = fx.HouseholdId,
             }
         );
         await db.SaveChangesAsync();
@@ -148,7 +147,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var session = Assert.IsType<MobileSession>(await Check(caller.Login, "activity-read"));
         var pet = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = "Synthetic household pet " + Guid.NewGuid().ToString("N")[..8],
         };
@@ -158,17 +156,17 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             await db.SaveChangesAsync();
         }
         var service = fx.Get<CareReminderService>();
-        var own = await service.EnsureAsync(ActivityReminder(fx.HouseholdId, caller.Id, "health"));
+        var own = await service.EnsureAsync(ActivityReminder(caller.Id, "health"));
         var privateEvent = await service.EnsureAsync(
-            ActivityReminder(fx.HouseholdId, otherMember.Id, "health")
+            ActivityReminder(otherMember.Id, "health")
         );
-        var petEvent = await service.EnsureAsync(ActivityReminder(fx.HouseholdId, pet.Id, "pets"));
+        var petEvent = await service.EnsureAsync(ActivityReminder(pet.Id, "pets"));
         var mismatchedEvent = await service.EnsureAsync(
-            ActivityReminder(fx.HouseholdId, otherMember.Id, "pets")
+            ActivityReminder(otherMember.Id, "pets")
         );
         // Household pet reminders are shared, so the feed can also hold undated rows from other tests.
         var undatedEvent = await service.EnsureAsync(
-            ActivityReminder(fx.HouseholdId, pet.Id, "pets") with
+            ActivityReminder(pet.Id, "pets") with
             {
                 DueOn = null,
             }
@@ -236,7 +234,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "activity-replay"));
         var reminders = fx.Get<CareReminderService>();
-        var source = ActivityReminder(fx.HouseholdId, owner.Id, "health");
+        var source = ActivityReminder(owner.Id, "health");
         var first = await reminders.EnsureAsync(source);
         var tool = new ActivityTools(
             fx.Get<IDbContextFactory<CoreDbContext>>(),
@@ -294,9 +292,8 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("a person entered this due date", manual);
     }
 
-    private static CareDueEvent ActivityReminder(Guid householdId, Guid subjectId, string lens) =>
+    private static CareDueEvent ActivityReminder(Guid subjectId, string lens) =>
         new(
-            householdId,
             subjectId,
             lens,
             $"synthetic-source-{Guid.NewGuid():N}",
@@ -314,10 +311,9 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var one = Assert.IsType<MobileSession>(await Check(first.Login, "read-state"));
         var two = Assert.IsType<MobileSession>(await Check(second.Login, "read-state"));
         var privateEvent = await fx.Get<CareReminderService>()
-            .EnsureAsync(ActivityReminder(fx.HouseholdId, second.Id, "health"));
+            .EnsureAsync(ActivityReminder(second.Id, "health"));
         var pet = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = "Synthetic receipt pet " + Guid.NewGuid().ToString("N")[..8],
         };
@@ -326,7 +322,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             seed.DataSubjects.Add(pet);
             await seed.SaveChangesAsync();
         }
-        var source = ActivityReminder(fx.HouseholdId, pet.Id, "pets");
+        var source = ActivityReminder(pet.Id, "pets");
         var shared = await fx.Get<CareReminderService>().EnsureAsync(source);
         var context = ContextFor(one);
         var tool = new ActivityTools(fx.Get<IDbContextFactory<CoreDbContext>>(), context);
@@ -563,7 +559,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var guardianship = new Guardianship
         {
-            HouseholdId = fx.HouseholdId,
             GuardianId = owner.Id,
             ChildId = child.Id,
             StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -577,7 +572,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         CreditReport Report(Guid subject) =>
             new()
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = subject,
                 Bureau = CreditReportBureaus.Equifax,
                 ReportDate = new DateOnly(2025, 1, 15),
@@ -835,7 +829,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var reminders = fx.Get<CareReminderService>();
         Task<CareReminder> Remind(string key) =>
             reminders.EnsureAsync(
-                ActivityReminder(fx.HouseholdId, owner.Id, "health") with
+                ActivityReminder(owner.Id, "health") with
                 {
                     EventKey = key + owner.Id,
                 }

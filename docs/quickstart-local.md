@@ -72,7 +72,7 @@ The first returns `status: ok` and the last returns an empty list. The token las
 
 ## Run the tests
 
-Database tests are skipped unless `GUARDIANEYE_TEST_DB` names a scratch database whose name contains `test`. [`create-test-database.ps1`](../scripts/create-test-database.ps1) reads the real database's connection string from Bitwarden, so without Bitwarden set the variable yourself, using a role that has `CREATEDB` and neither `SUPERUSER` nor `BYPASSRLS`:
+Database tests are skipped unless `GUARDIANEYE_TEST_DB` names a scratch database whose name contains `test`. [`create-test-database.ps1`](../scripts/create-test-database.ps1) reads the real database's connection string from Bitwarden, so without Bitwarden set the variable yourself, using a role that has `CREATEDB` and not `SUPERUSER`:
 
 ```powershell
 $env:GUARDIANEYE_TEST_DB = 'Host=127.0.0.1;Database=sailfold_test;Username=sailfold_test_runner;Password=replace_with_that_password'

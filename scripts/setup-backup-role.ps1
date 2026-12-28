@@ -3,8 +3,8 @@
   Creates the read-only PostgreSQL role the backup uses and records where its connection string is kept.
 
 .DESCRIPTION
-  Creates 'guardianeye_backup' (scripts/sql/backup-role.sql): it can read every row, including rows behind row-level
-  security, and cannot write. Asks once for the 'postgres' password. On first run it generates a password, puts the
+  Creates 'guardianeye_backup' (scripts/sql/backup-role.sql): it can read every row and
+  cannot write. Asks once for the 'postgres' password. On first run it generates a password, puts the
   connection string on the clipboard for a Bitwarden Secrets Manager secret in the HOST project (never the gateway
   project), and saves that secret's id in the user environment variable
   GuardianEye__Database__BackupConnectionStringSecretId. A re-run reapplies the role's rights and keeps the password;

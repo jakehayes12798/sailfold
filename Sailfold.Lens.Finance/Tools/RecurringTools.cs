@@ -220,7 +220,6 @@ public sealed class RecurringTools(
             {
                 decision = new RecurringDecision
                 {
-                    HouseholdId = await access.HouseholdIdAsync(),
                     SubjectId = subject.Id,
                     SeriesId = id,
                 };

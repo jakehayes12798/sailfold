@@ -99,7 +99,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
                 ? own
                 : await health.Providers.AsNoTracking().SingleAsync(p => p.Id == shared);
             var result = await importer.ImportAsync(
-                fx.HouseholdId,
                 person.Id,
                 provider,
                 Sensitivity.Standard,
@@ -122,7 +121,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         health.HealthConnections.Add(
             new HealthConnection
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person.Id,
                 ProviderId = own.Id,
                 FhirBase = "https://fhir.example.test",
@@ -149,7 +147,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         FactClaim Claim(bool effective, Guid? supersedes) =>
             new()
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person.Id,
                 Lens = "health",
                 FactKey = "synthetic-" + person.Id,
@@ -167,7 +164,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         core.FactConflicts.Add(
             new FactConflict
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person.Id,
                 Lens = "health",
                 FactKey = first.FactKey,
@@ -179,7 +175,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         await fx.Get<CareReminderService>()
             .EnsureAsync(
                 new CareDueEvent(
-                    fx.HouseholdId,
                     person.Id,
                     "health",
                     "synthetic-" + person.Id,
@@ -425,7 +420,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = today.AddDays(-10),
@@ -434,7 +428,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = former.Id,
                     ChildId = child.Id,
                     StartsOn = today.AddDays(-10),
@@ -444,7 +437,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = child.Id,
                     GranteeId = reader.Id,
                     Domain = "health",
@@ -612,7 +604,6 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
             health.SourceDocuments.Add(
                 new SourceDocument
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = other.Id,
                     Domain = "health",
                     FileName = "again.txt",

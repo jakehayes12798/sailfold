@@ -62,7 +62,6 @@ public partial class HealthTools
             var providers = await db
                 .Providers.AsNoTracking()
                 .ToDictionaryAsync(p => p.Id, p => p.Name);
-            var householdId = await access.HouseholdIdAsync();
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var current = rows.Where(r => r.IsCurrent).ToList();
             var orders = new List<object>();
@@ -81,7 +80,7 @@ public partial class HealthTools
                 CareReminder? reminder = null;
                 if (open && linked.Count == 0)
                     reminder = await ReminderStore.EnsureAsync(
-                        ToDueEvent(order, ExplicitDueDate(order.Resource), householdId)
+                        ToDueEvent(order, ExplicitDueDate(order.Resource))
                     );
                 var deadline = reminder?.DueOn ?? details.PerformBy ?? details.ExpiresOn;
                 var needsFollowUp =

@@ -22,7 +22,6 @@ public sealed class HouseholdPeople(CoreDbContext db)
             return null;
         var person = new DataSubject
         {
-            HouseholdId = await HouseholdIdAsync(ct),
             Kind = DataSubjectKind.Person,
             DisplayName = name,
         };
@@ -65,9 +64,8 @@ public sealed class HouseholdPeople(CoreDbContext db)
     )
     {
         var person = await FindPersonAsync(personName, ct);
-        var householdId = await HouseholdIdAsync(ct);
         var existing = await db.PersonAccounts.FirstOrDefaultAsync(
-            a => a.HouseholdId == householdId && a.Login == login,
+            a => a.Login == login,
             ct
         );
         if (existing is not null && existing.PersonId != person.Id)
@@ -78,7 +76,6 @@ public sealed class HouseholdPeople(CoreDbContext db)
             db.PersonAccounts.Add(
                 new PersonAccount
                 {
-                    HouseholdId = householdId,
                     Login = login,
                     PersonId = person.Id,
                 }
@@ -99,7 +96,6 @@ public sealed class HouseholdPeople(CoreDbContext db)
         db.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = await HouseholdIdAsync(ct),
                 GuardianId = guardian.Id,
                 ChildId = child.Id,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -117,9 +113,6 @@ public sealed class HouseholdPeople(CoreDbContext db)
         ?? throw new InvalidOperationException(
             $"No person named '{name}'. Add them first with --add-person."
         );
-
-    private Task<Guid> HouseholdIdAsync(CancellationToken ct) =>
-        db.Households.Select(h => h.Id).FirstAsync(ct);
 
     private static string RequireName(string name) =>
         name?.Trim() is { Length: > 0 } n ? n : throw new ArgumentException("A name is required.");

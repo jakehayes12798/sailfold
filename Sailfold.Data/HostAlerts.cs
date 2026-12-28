@@ -37,32 +37,28 @@ public sealed class HostAlerts(
     )
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
-        var households = (await AdministratorsAsync(db, cancellationToken))
-            .Select(a => a.HouseholdId)
-            .Distinct();
+        if (!(await AdministratorsAsync(db, cancellationToken)).Any())
+            return;
         var at = now.ToUniversalTime();
-        foreach (var household in households)
-        {
-            if (active)
-                await db.Database.ExecuteSqlAsync(
-                    $"""
-                    INSERT INTO core.host_alert ("Id","HouseholdId","Key","Active","Body","ChangedAt","RaisedAt")
-                    VALUES ({Guid.NewGuid()},{household},{key},true,{problem},{at},{at})
-                    ON CONFLICT ("HouseholdId","Key") DO UPDATE
-                    SET "Active"=true,"Body"=EXCLUDED."Body","ChangedAt"=EXCLUDED."ChangedAt","RaisedAt"=EXCLUDED."RaisedAt"
-                    WHERE NOT host_alert."Active"
-                    """,
-                    cancellationToken
-                );
-            else
-                await db.Database.ExecuteSqlAsync(
-                    $"""
-                    UPDATE core.host_alert SET "Active"=false,"Body"={recovery},"ChangedAt"={at}
-                    WHERE "HouseholdId"={household} AND "Key"={key} AND "Active"
-                    """,
-                    cancellationToken
-                );
-        }
+        if (active)
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO core.host_alert ("Id","Key","Active","Body","ChangedAt","RaisedAt")
+                VALUES ({Guid.NewGuid()},{key},true,{problem},{at},{at})
+                ON CONFLICT ("Key") DO UPDATE
+                SET "Active"=true,"Body"=EXCLUDED."Body","ChangedAt"=EXCLUDED."ChangedAt","RaisedAt"=EXCLUDED."RaisedAt"
+                WHERE NOT host_alert."Active"
+                """,
+                cancellationToken
+            );
+        else
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE core.host_alert SET "Active"=false,"Body"={recovery},"ChangedAt"={at}
+                WHERE "Key"={key} AND "Active"
+                """,
+                cancellationToken
+            );
     }
 
     /// <summary>
@@ -88,7 +84,7 @@ public sealed class HostAlerts(
                 .Database.SqlQuery<Quiet>(
                     $"""
                     SELECT "QuietStart","QuietEnd","TimeZone" FROM core.activity_notification_preference
-                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId} AND "HouseholdId"={account.HouseholdId}
+                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId}
                     """
                 )
                 .SingleOrDefaultAsync(cancellationToken);
@@ -101,7 +97,7 @@ public sealed class HostAlerts(
                 .Database.SqlQuery<Alert>(
                     $"""
                     SELECT "Id","Active","Body","ChangedAt","RaisedAt" FROM core.host_alert
-                    WHERE "HouseholdId"={account.HouseholdId} ORDER BY "ChangedAt"
+                    ORDER BY "ChangedAt"
                     """
                 )
                 .ToListAsync(cancellationToken);
@@ -111,8 +107,8 @@ public sealed class HostAlerts(
                 // The claim keeps repeated passes from notifying twice.
                 var claimed = await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO core.host_alert_delivery ("RegistrationId","AlertId","Revision","HouseholdId","PersonId","SentAt")
-                    SELECT {device.Id},{alert.Id},{alert.ChangedAt},{account.HouseholdId},{account.PersonId},{now.ToUniversalTime()}
+                    INSERT INTO core.host_alert_delivery ("RegistrationId","AlertId","Revision","PersonId","SentAt")
+                    SELECT {device.Id},{alert.Id},{alert.ChangedAt},{account.PersonId},{now.ToUniversalTime()}
                     WHERE {alert.Active} OR EXISTS (
                         SELECT 1 FROM core.host_alert_delivery
                         WHERE "RegistrationId"={device.Id} AND "AlertId"={alert.Id} AND "Revision"={alert.RaisedAt})

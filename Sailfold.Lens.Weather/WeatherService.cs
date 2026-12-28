@@ -186,7 +186,6 @@ public sealed partial class WeatherService(
             );
         var location = new NamedLocation
         {
-            HouseholdId = await core.Households.Select(h => h.Id).FirstAsync(ct),
             OwnerPersonId = me,
             Name = wanted,
             Latitude = latitude,

@@ -72,14 +72,13 @@ public sealed class MonitorTools(
     internal static Task<int> AppendAsync(
         CoreDbContext db,
         MemberSession caller,
-        Guid householdId,
         Entry entry,
         CancellationToken ct
     ) =>
         db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.monitor_event ("Version","HouseholdId","PersonId","AccountId","SessionId","State","Operation","IntervalDays","At","LastCheck")
-            VALUES ({entry.Version},{householdId},{caller.PersonId},{caller.AccountId},{caller.Id},{entry.State},{entry.Operation},{entry.IntervalDays},{entry.At},{entry.LastCheck})
+            INSERT INTO core.monitor_event ("Version","PersonId","AccountId","SessionId","State","Operation","IntervalDays","At","LastCheck")
+            VALUES ({entry.Version},{caller.PersonId},{caller.AccountId},{caller.Id},{entry.State},{entry.Operation},{entry.IntervalDays},{entry.At},{entry.LastCheck})
             """,
             ct
         );
@@ -233,7 +232,6 @@ public sealed class MonitorTools(
         await AppendAsync(
             db,
             caller,
-            account.HouseholdId,
             new(next, state, operation, days, now, last),
             ct
         );

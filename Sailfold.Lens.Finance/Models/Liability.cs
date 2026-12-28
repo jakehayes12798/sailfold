@@ -6,8 +6,6 @@ public sealed class Liability
     /// <summary>The stable ID used to look up this liability.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns this record.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person whose debt is recorded.</summary>
     public Guid SubjectId { get; set; }
@@ -47,8 +45,6 @@ public sealed class LiabilityObservation
     /// <summary>The ID used to resolve an ambiguous observation.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns this observation.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person whose debt was observed.</summary>
     public Guid SubjectId { get; set; }

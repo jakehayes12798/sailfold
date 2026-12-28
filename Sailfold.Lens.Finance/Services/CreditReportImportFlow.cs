@@ -100,7 +100,6 @@ public sealed class CreditReportImportFlow
                 subject.Id,
                 subject.Name,
                 caller,
-                await _access.HouseholdIdAsync(),
                 AuditContext.Current
             ),
             expiresAt
@@ -172,7 +171,6 @@ public sealed class CreditReportImportFlow
                     activeLink.SubjectId,
                     activeLink.SubjectName,
                     activeLink.Caller,
-                    activeLink.HouseholdId,
                     activeLink.Audit,
                     parsed.DetectedBureau!,
                     parsed.DetectedReportDate,
@@ -290,7 +288,6 @@ public sealed class CreditReportImportFlow
             {
                 report = new CreditReport
                 {
-                    HouseholdId = activeDraft.HouseholdId,
                     SubjectId = activeDraft.SubjectId,
                     Bureau = canonicalBureau,
                     ReportDate = asOf,
@@ -496,7 +493,7 @@ public sealed class CreditReportImportFlow
         var report = await db
             .CreditReports.AsNoTracking()
             .SingleOrDefaultAsync(
-                row => row.Id == reportId && row.HouseholdId == owner.HouseholdId,
+                row => row.Id == reportId,
                 ct
             );
         return (
@@ -574,14 +571,12 @@ public sealed class CreditReportImportFlow
         Guid subjectId,
         string subjectName,
         Caller caller,
-        Guid householdId,
         AuditContext.Identity audit
     )
     {
         public Guid SubjectId { get; } = subjectId;
         public string SubjectName { get; } = subjectName;
         public Caller Caller { get; } = caller;
-        public Guid HouseholdId { get; } = householdId;
         public AuditContext.Identity Audit { get; } = audit;
         public SemaphoreSlim Gate { get; } = new(1, 1);
     }
@@ -590,7 +585,6 @@ public sealed class CreditReportImportFlow
         Guid subjectId,
         string subjectName,
         Caller caller,
-        Guid householdId,
         AuditContext.Identity audit,
         string bureau,
         DateOnly? reportDate,
@@ -602,7 +596,6 @@ public sealed class CreditReportImportFlow
         public Guid SubjectId { get; } = subjectId;
         public string SubjectName { get; } = subjectName;
         public Caller Caller { get; } = caller;
-        public Guid HouseholdId { get; } = householdId;
         public AuditContext.Identity Audit { get; } = audit;
         public string Bureau { get; } = bureau;
         public DateOnly? ReportDate { get; } = reportDate;

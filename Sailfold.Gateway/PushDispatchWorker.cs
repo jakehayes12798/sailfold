@@ -14,8 +14,6 @@ internal sealed record PushSweepResult(int Events, int Sent, int QuietHours, int
 /// Periodically offers recently changed or newly unsnoozed care reminders to <see cref="PushDispatcher">PushDispatcher</see>.
 /// Polling covers every writer of the reminder table, including the Lenses' own processes, and it delivers events held
 /// by quiet hours on the first pass after they end. The delivery ledger keeps repeated passes from notifying twice.
-/// Every database read goes through the context factory, whose connection interceptor sets the household id that
-/// row-level security requires.
 /// </summary>
 internal sealed class PushDispatchWorker(
     IDbContextFactory<CoreDbContext> factory,

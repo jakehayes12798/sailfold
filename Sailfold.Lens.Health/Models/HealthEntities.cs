@@ -16,7 +16,6 @@ public static class Sensitivity
 public class Provider
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public string Name { get; set; } = "";
     public string? Kind { get; set; }
     public string DefaultSensitivity { get; set; } = Sensitivity.Standard;
@@ -34,7 +33,6 @@ public class HealthConnection
     public const string NeedsReconnect = "needs-reconnect";
 
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public Guid ProviderId { get; set; }
     public string FhirBase { get; set; } = "";
@@ -62,7 +60,6 @@ public class HealthConnection
 public class HealthResource
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public string ResourceType { get; set; } = "";
     public string FhirId { get; set; } = "";
@@ -107,7 +104,6 @@ public class HealthResource
 public class IngestRun
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public Guid? ProviderId { get; set; }
     public Guid? SourceDocumentId { get; set; }
@@ -130,8 +126,6 @@ public class HealthChangeLogEntry
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The owning household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
     public string Action { get; set; } = "";
     public string Kind { get; set; } = "";
@@ -153,8 +147,6 @@ public class HealthDataDeletion
     /// <summary>Gets or sets the deletion identifier.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person whose data was deleted.</summary>
     public Guid SubjectId { get; set; }

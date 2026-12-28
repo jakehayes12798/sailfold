@@ -9,8 +9,6 @@ public sealed class ConnectedMailbox
     /// <summary>The mailbox's id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household the mailbox belongs to.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person who connected it.</summary>
     public Guid OwnerPersonId { get; set; }

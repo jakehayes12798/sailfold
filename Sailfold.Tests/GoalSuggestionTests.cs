@@ -53,7 +53,6 @@ public sealed class GoalSuggestionTests(DbFixture fx) : IClassFixture<DbFixture>
         var device = new UsageDevice
         {
             Id = Guid.NewGuid(),
-            HouseholdId = fx.HouseholdId,
             SubjectId = person,
             Access = "granted",
             TimeZone = "Etc/UTC",
@@ -66,7 +65,6 @@ public sealed class GoalSuggestionTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 DeviceId = device.Id,
                 Date = new DateOnly(2026, 3, day),
-                HouseholdId = fx.HouseholdId,
                 SubjectId = person,
                 StartsAt = at,
                 EndsAt = at.AddDays(1),
@@ -81,7 +79,6 @@ public sealed class GoalSuggestionTests(DbFixture fx) : IClassFixture<DbFixture>
                         DeviceId = device.Id,
                         Date = new DateOnly(2026, 3, day),
                         Package = App,
-                        HouseholdId = fx.HouseholdId,
                         SubjectId = person,
                         Seconds = seconds,
                     },

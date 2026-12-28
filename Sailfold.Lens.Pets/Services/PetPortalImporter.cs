@@ -110,7 +110,6 @@ public static class PetPortalImporter
     /// <summary>Validates a portal snapshot, retains it as a source document and adds the records that are not already held.</summary>
     /// <param name="db">The pets database context.</param>
     /// <param name="documents">The private document store that keeps the snapshot.</param>
-    /// <param name="household">The household that owns the pet.</param>
     /// <param name="pet">The pet the records belong to.</param>
     /// <param name="recordsJson">The snapshot as JSON.</param>
     /// <returns>Counts of imported and skipped records and the source document id.</returns>
@@ -119,7 +118,6 @@ public static class PetPortalImporter
         PetsDbContext db,
         CoreDbContext core,
         DocumentStore documents,
-        Sailfold.Data.Household household,
         Pet pet,
         string recordsJson
     )
@@ -135,7 +133,6 @@ public static class PetPortalImporter
         var normalizedJson = JsonSerializer.Serialize(normalized, JsonOptions);
         var content = System.Text.Encoding.UTF8.GetBytes(normalizedJson);
         var (document, alreadyImported) = await documents.ImportJsonAsync(
-            household.Id,
             pet.SubjectId,
             "shepherd-pet-portal-import.json",
             content,
@@ -159,7 +156,6 @@ public static class PetPortalImporter
             db.Visits.Add(visit);
             await PetFactClaims.AssertAsync(
                 core,
-                household.Id,
                 pet.SubjectId,
                 visit.Id,
                 visit,
@@ -184,7 +180,6 @@ public static class PetPortalImporter
             db.Measurements.Add(measurement);
             await PetFactClaims.AssertAsync(
                 core,
-                household.Id,
                 pet.SubjectId,
                 measurement.Id,
                 measurement,
@@ -218,7 +213,6 @@ public static class PetPortalImporter
             db.Vaccinations.Add(vaccination);
             await PetFactClaims.AssertAsync(
                 core,
-                household.Id,
                 pet.SubjectId,
                 vaccination.Id,
                 vaccination,

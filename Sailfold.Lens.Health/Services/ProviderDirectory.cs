@@ -100,11 +100,9 @@ public sealed class ProviderDirectory(
         if (people.Count == 0)
             return new ProviderOverview([], []);
 
-        var householdId = await access.HouseholdIdAsync();
         await using var db = await healthFactory.CreateDbContextAsync();
         var providers = await db
             .Providers.AsNoTracking()
-            .Where(p => p.HouseholdId == householdId)
             .OrderBy(p => p.Name)
             .ToListAsync();
         var byId = providers.ToDictionary(p => p.Id);

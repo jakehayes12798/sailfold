@@ -35,13 +35,8 @@ public static class CoreModel
             e.HasKey(x => x.Id);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.DisplayName).IsRequired().HasMaxLength(200);
-            e.HasOne(x => x.Household)
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new
                 {
-                    x.HouseholdId,
                     x.Kind,
                     x.DisplayName,
                 })
@@ -61,15 +56,11 @@ public static class CoreModel
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.Property(x => x.Sha256).IsRequired().HasMaxLength(64);
             e.Property(x => x.StoragePath).IsRequired().HasMaxLength(1000);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
                 .OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.HouseholdId, x.Sha256 }).IsUnique();
+            e.HasIndex(x => x.Sha256).IsUnique();
         });
 
         b.Entity<CareReminder>(e =>
@@ -91,7 +82,6 @@ public static class CoreModel
                 .HasDefaultValue(CareReminder.Active);
             e.HasIndex(x => new
                 {
-                    x.HouseholdId,
                     x.Domain,
                     x.EventKey,
                 })
@@ -102,10 +92,6 @@ public static class CoreModel
                 x.SubjectId,
                 x.DueOn,
             });
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -140,13 +126,8 @@ public static class CoreModel
                     .IsUnique()
                     .HasFilter("\"IsEffective\"");
                 e.HasIndex(x => x.ActorSubjectId);
-                e.HasIndex(x => x.HouseholdId);
                 e.HasIndex(x => x.SupersedesId);
                 e.HasIndex(x => x.SourceDocumentId);
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.SubjectId)
@@ -178,15 +159,10 @@ public static class CoreModel
                     x.FactKey,
                     x.ResolvedAt,
                 });
-                e.HasIndex(x => x.HouseholdId);
                 e.HasIndex(x => x.ExistingClaimId);
                 e.HasIndex(x => x.IncomingClaimId);
                 e.HasIndex(x => x.ResolvedClaimId);
                 e.HasIndex(x => x.ResolvedBy);
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<FactClaim>()
                     .WithMany()
                     .HasForeignKey(x => x.ExistingClaimId)
@@ -217,18 +193,13 @@ public static class CoreModel
                 // Aliases are stored in lower case, so these keep one name per owner and one shared mailbox per name.
                 e.HasIndex(x => new
                     {
-                        x.HouseholdId,
                         x.OwnerPersonId,
                         x.Alias,
                     })
                     .IsUnique();
-                e.HasIndex(x => new { x.HouseholdId, x.Alias })
+                e.HasIndex(x => x.Alias)
                     .IsUnique()
                     .HasFilter("\"IsShared\"");
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.OwnerPersonId)
@@ -244,7 +215,6 @@ public static class CoreModel
                 // One entry per title, kind and year (no year counts as a year of its own).
                 e.HasIndex(x => new
                     {
-                        x.HouseholdId,
                         x.TitleKey,
                         x.Kind,
                         x.Year,
@@ -252,10 +222,6 @@ public static class CoreModel
                     .IsUnique()
                     .AreNullsDistinct(false);
                 e.HasIndex(x => x.AddedByPersonId);
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.AddedByPersonId)
@@ -270,11 +236,7 @@ public static class CoreModel
                 e.Property(x => x.Subtitle).HasMaxLength(ConnectedServiceStore.MaxSubtitle);
                 e.Property(x => x.Url).HasMaxLength(ConnectedServiceStore.MaxUrl);
                 e.Property(x => x.IconKey).IsRequired().HasMaxLength(30);
-                e.HasIndex(x => new { x.HouseholdId, x.NameKey }).IsUnique();
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(x => x.NameKey).IsUnique();
             });
             b.Entity<InboundWebhook>(e =>
             {
@@ -282,12 +244,7 @@ public static class CoreModel
                 e.HasKey(x => x.Id);
                 e.Property(x => x.TokenHash).IsRequired();
                 e.Property(x => x.SecretHash).IsRequired();
-                e.HasIndex(x => x.HouseholdId).IsUnique();
                 e.HasIndex(x => x.TokenHash).IsUnique();
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
             });
             b.Entity<InboundEvent>(e =>
             {
@@ -298,12 +255,8 @@ public static class CoreModel
                 e.Property(x => x.Title).IsRequired().HasMaxLength(InboundWebhookStore.MaxTitle);
                 e.Property(x => x.Detail).HasMaxLength(InboundWebhookStore.MaxDetail);
                 e.Property(x => x.Url).HasMaxLength(InboundWebhookStore.MaxUrl);
-                e.HasIndex(x => new { x.HouseholdId, x.DeliveryId }).IsUnique();
-                e.HasIndex(x => new { x.HouseholdId, x.ReceivedAt });
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(x => x.DeliveryId).IsUnique();
+                e.HasIndex(x => x.ReceivedAt);
             });
             b.Entity<NamedLocation>(e =>
             {
@@ -313,18 +266,13 @@ public static class CoreModel
                 // Names are stored in lower case, so these keep one name per owner and one shared location per name.
                 e.HasIndex(x => new
                     {
-                        x.HouseholdId,
                         x.OwnerPersonId,
                         x.Name,
                     })
                     .IsUnique();
-                e.HasIndex(x => new { x.HouseholdId, x.Name })
+                e.HasIndex(x => x.Name)
                     .IsUnique()
                     .HasFilter("\"IsShared\"");
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.OwnerPersonId)
@@ -342,7 +290,6 @@ public static class CoreModel
                 // One open commitment per owner, title and due date (no date counts as a date of its own).
                 e.HasIndex(x => new
                     {
-                        x.HouseholdId,
                         x.OwnerPersonId,
                         x.TitleKey,
                         x.DueOn,
@@ -351,10 +298,6 @@ public static class CoreModel
                     .AreNullsDistinct(false)
                     .HasFilter("\"Status\" = 'open'");
                 e.HasIndex(x => x.OwnerPersonId);
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.OwnerPersonId)
@@ -367,12 +310,7 @@ public static class CoreModel
                 e.Property(x => x.Action).IsRequired().HasMaxLength(30);
                 e.Property(x => x.Visibility).IsRequired().HasMaxLength(20);
                 e.HasIndex(x => new { x.CommitmentId, x.At });
-                e.HasIndex(x => x.HouseholdId);
                 e.HasIndex(x => x.ActorPersonId);
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<Commitment>()
                     .WithMany()
                     .HasForeignKey(x => x.CommitmentId)
@@ -397,12 +335,8 @@ public static class CoreModel
                 e.Property(x => x.ConsentNote).IsRequired().HasMaxLength(500);
                 e.Property(x => x.Notes).HasMaxLength(2000);
                 e.Property(x => x.ImportedBy).IsRequired().HasMaxLength(400);
-                e.HasIndex(x => new { x.HouseholdId, x.Sha256 }).IsUnique();
+                e.HasIndex(x => x.Sha256).IsUnique();
                 e.HasIndex(x => new { x.SubjectId, x.CalledAt });
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.SubjectId)
@@ -433,10 +367,6 @@ public static class CoreModel
                 e.Property(x => x.RequestId).IsRequired().HasMaxLength(100);
                 e.HasIndex(x => x.RecordingId);
                 e.HasIndex(x => x.SubjectId);
-                e.HasOne<Household>()
-                    .WithMany()
-                    .HasForeignKey(x => x.HouseholdId)
-                    .OnDelete(DeleteBehavior.Restrict);
             });
         }
     }

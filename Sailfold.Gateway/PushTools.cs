@@ -62,8 +62,8 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
             await using var db = await factory.CreateDbContextAsync(ct);
             var stored = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.push_registration ("Id","HouseholdId","PersonId","AccountId","SessionId","Provider","Token","PermissionGranted","UpdatedAt")
-                SELECT {Guid.NewGuid()},s."HouseholdId",s."PersonId",s."AccountId",s."Id",{provider},{token},{permissionGranted},now()
+                INSERT INTO core.push_registration ("Id","PersonId","AccountId","SessionId","Provider","Token","PermissionGranted","UpdatedAt")
+                SELECT {Guid.NewGuid()},s."PersonId",s."AccountId",s."Id",{provider},{token},{permissionGranted},now()
                 FROM core.mobile_session s
                 WHERE s."Id"={session.Id} AND s."AccountId"={session.AccountId} AND s."PersonId"={session.PersonId} AND s."RevokedAt" IS NULL
                 ON CONFLICT ("SessionId") DO UPDATE SET "Provider"=EXCLUDED."Provider","Token"=EXCLUDED."Token",

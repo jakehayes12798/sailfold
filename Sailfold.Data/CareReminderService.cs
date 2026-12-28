@@ -47,18 +47,17 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
         await using var db = await coreFactory.CreateDbContextAsync(cancellationToken);
         if (
             !await db.DataSubjects.AnyAsync(
-                x => x.Id == dueEvent.SubjectId && x.HouseholdId == dueEvent.HouseholdId,
+                x => x.Id == dueEvent.SubjectId,
                 cancellationToken
             )
         )
             throw new ArgumentException(
-                $"Subject '{dueEvent.SubjectId}' is not part of household '{dueEvent.HouseholdId}'. Correct the source mapping and retry.",
+                $"Subject '{dueEvent.SubjectId}' does not exist. Correct the source mapping and retry.",
                 nameof(dueEvent)
             );
         var row = await db.CareReminders.FirstOrDefaultAsync(
             x =>
-                x.HouseholdId == dueEvent.HouseholdId
-                && x.Domain == dueEvent.Domain
+                x.Domain == dueEvent.Domain
                 && x.EventKey == dueEvent.EventKey,
             cancellationToken
         );
@@ -66,7 +65,6 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
         {
             row = new CareReminder
             {
-                HouseholdId = dueEvent.HouseholdId,
                 SubjectId = dueEvent.SubjectId,
                 Domain = dueEvent.Domain,
                 EventKey = dueEvent.EventKey,
@@ -109,8 +107,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 .CareReminders.AsNoTracking()
                 .FirstOrDefaultAsync(
                     x =>
-                        x.HouseholdId == dueEvent.HouseholdId
-                        && x.Domain == dueEvent.Domain
+                        x.Domain == dueEvent.Domain
                         && x.EventKey == dueEvent.EventKey,
                     cancellationToken
                 );
@@ -126,7 +123,6 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// due date, opt-in and lifecycle state. Used when a source Lens renames the identity its records hang from.
     /// </summary>
     /// <param name="db">The core context; the caller owns its transaction.</param>
-    /// <param name="householdId">The household that owns the reminders.</param>
     /// <param name="domain">The source Lens name.</param>
     /// <param name="oldPrefix">The current start of the event keys to move.</param>
     /// <param name="newPrefix">The start the keys should have afterwards.</param>
@@ -138,7 +134,6 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// </returns>
     public static async Task<ReminderRekeyResult> RekeyEventsAsync(
         CoreDbContext db,
-        Guid householdId,
         string domain,
         string oldPrefix,
         string newPrefix,
@@ -153,14 +148,13 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 nameof(oldPrefix)
             );
         var moving = db.CareReminders.Where(x =>
-            x.HouseholdId == householdId && x.Domain == domain && x.EventKey.StartsWith(oldPrefix)
+            x.Domain == domain && x.EventKey.StartsWith(oldPrefix)
         );
         var matching = await moving.CountAsync(cancellationToken);
         var clashes = await moving.CountAsync(
             old =>
                 db.CareReminders.Any(other =>
-                    other.HouseholdId == old.HouseholdId
-                    && other.Domain == old.Domain
+                    other.Domain == old.Domain
                     && other.EventKey == newPrefix + old.EventKey.Substring(oldPrefix.Length)
                 ),
             cancellationToken

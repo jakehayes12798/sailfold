@@ -54,7 +54,6 @@ public sealed class SmartHomeSync(
 
         var run = new SmartHomeSyncRun
         {
-            HouseholdId = connection.HouseholdId,
             ConnectionId = connection.Id,
             Actor = AuditContext.Current.Actor,
             StartedAt = Now(),
@@ -291,7 +290,6 @@ public sealed class SmartHomeSync(
                 db.States.Add(
                     new SmartHomeStateChange
                     {
-                        HouseholdId = entity.HouseholdId,
                         EntityId = entity.Id,
                         SubjectId = entity.SubjectId,
                         State = state.State,

@@ -55,12 +55,12 @@ To save a result, `\copy (SELECT ...) TO 'C:/path/private/out.csv' CSV HEADER` o
 
 ## Roles
 
-The database hides rows by household, so what you see depends on the role:
+Every role that can read a table reads all of its rows. What differs is whether it can write:
 
 | Role | A hand query returns | Can it write |
 |---|---|---|
 | `guardianeye_backup` (use this) | Every row | No |
-| `guardianeye`, `guardianeye_gateway` | Nothing from most tables until a household ID is set | Yes |
+| `guardianeye`, `guardianeye_gateway` | Every row of the tables they are granted | Yes |
 | `postgres` | Every row | Yes, with no safety net |
 
 The apps' sharing rules live in the application, not the database, so no hand query applies them. Never edit records by hand; it skips validation, history and audit.

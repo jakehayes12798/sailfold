@@ -200,7 +200,6 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
                 core.AccessGrants.Add(
                     new AccessGrant
                     {
-                        HouseholdId = fx.HouseholdId,
                         SubjectId = owner.Id,
                         GranteeId = granteeId,
                         Domain = AccessService.Domain,
@@ -268,7 +267,6 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var report = new CreditReport
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = personId,
             Bureau = CreditReportBureaus.Experian,
             ReportDate = date,

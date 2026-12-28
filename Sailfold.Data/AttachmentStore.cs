@@ -335,13 +335,8 @@ public sealed class AttachmentStore(
             return new AttachmentAdded(Details(existing), true);
         }
         await StoreFileAsync(() => keepFile(relative));
-        var household = await core
-            .DataSubjects.Where(s => s.Id == target.SubjectId)
-            .Select(s => s.HouseholdId)
-            .SingleAsync();
         var row = new Attachment
         {
-            HouseholdId = household,
             SubjectId = target.SubjectId,
             Domain = target.Domain,
             RecordKind = target.RecordKind,
@@ -869,7 +864,6 @@ public sealed class AttachmentStore(
         core.AttachmentAudit.Add(
             new AttachmentAuditEntry
             {
-                HouseholdId = row.HouseholdId,
                 AttachmentId = row.Id,
                 SubjectId = row.SubjectId,
                 Action = action,

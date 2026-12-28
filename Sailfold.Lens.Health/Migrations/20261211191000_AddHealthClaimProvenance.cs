@@ -1,3 +1,4 @@
+using Sailfold.Data;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -9,7 +10,9 @@ namespace Sailfold.Lens.Health.Migrations;
 [Migration("20261211191000_AddHealthClaimProvenance")]
 public partial class AddHealthClaimProvenance : Migration
 {
-    protected override void Up(MigrationBuilder migrationBuilder) =>
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
         migrationBuilder.Sql(
             """
             ALTER TABLE health.resource ADD COLUMN "SourceKind" varchar(30) NOT NULL DEFAULT 'provider';
@@ -40,23 +43,45 @@ public partial class AddHealthClaimProvenance : Migration
                 WHERE r."ResourceType" NOT IN ('List', 'DocumentReference', 'Provenance')
             )
             SELECT *, (precedence = 1) AS is_effective FROM facts;
-            INSERT INTO core.fact_claim ("Id", "HouseholdId", "SubjectId", "Lens", "FactKey", "Value", "SourceKind", "ClaimType", "ClaimStatus", "Source", "AssertedAt", "ActorSubjectId", "SourceDocumentId", "IsEffective", "SupersedesId")
-            SELECT c.claim_id, r."HouseholdId", r."SubjectId", 'health', c.fact_key, c.fact_value, c.source_kind, 'fact', CASE WHEN c.is_effective THEN 'active' ELSE 'superseded' END, c.source, c.asserted_at, NULL, r."SourceDocumentId", c.is_effective, NULL
-            FROM ge_health_claims c JOIN health.resource r ON r."Id" = c.resource_id;
-            INSERT INTO core.fact_conflict ("Id", "HouseholdId", "SubjectId", "Lens", "FactKey", "ExistingClaimId", "IncomingClaimId", "OpenedAt")
-            SELECT gen_random_uuid(), current.household_id, current.subject_id, 'health', current.fact_key, current.claim_id, competing.claim_id, now()
-            FROM ge_health_claims current JOIN ge_health_claims competing
-              ON competing.subject_id = current.subject_id AND competing.fact_key = current.fact_key
-             AND competing.claim_id <> current.claim_id AND competing.source <> current.source
-             AND (competing.fact_value - 'id' - 'meta' - 'subject' - 'patient' - 'informationSource' - 'asserter' - 'dateAsserted' - 'recordedDate' - 'reportOrigin' - 'primarySource')
-                 <> (current.fact_value - 'id' - 'meta' - 'subject' - 'patient' - 'informationSource' - 'asserter' - 'dateAsserted' - 'recordedDate' - 'reportOrigin' - 'primarySource')
-            WHERE current.is_current AND current.is_effective
-              AND competing.is_current AND NOT competing.is_effective;
+            -- Core's later removal of the household ID runs before this on a new database, so the core tables may not have it.
+            DO $legacy$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'core' AND table_name = 'fact_claim' AND column_name = 'HouseholdId') THEN
+                    INSERT INTO core.fact_claim ("Id", "HouseholdId", "SubjectId", "Lens", "FactKey", "Value", "SourceKind", "ClaimType", "ClaimStatus", "Source", "AssertedAt", "ActorSubjectId", "SourceDocumentId", "IsEffective", "SupersedesId")
+                    SELECT c.claim_id, r."HouseholdId", r."SubjectId", 'health', c.fact_key, c.fact_value, c.source_kind, 'fact', CASE WHEN c.is_effective THEN 'active' ELSE 'superseded' END, c.source, c.asserted_at, NULL, r."SourceDocumentId", c.is_effective, NULL
+                    FROM ge_health_claims c JOIN health.resource r ON r."Id" = c.resource_id;
+                    INSERT INTO core.fact_conflict ("Id", "HouseholdId", "SubjectId", "Lens", "FactKey", "ExistingClaimId", "IncomingClaimId", "OpenedAt")
+                    SELECT gen_random_uuid(), current.household_id, current.subject_id, 'health', current.fact_key, current.claim_id, competing.claim_id, now()
+                    FROM ge_health_claims current JOIN ge_health_claims competing
+                      ON competing.subject_id = current.subject_id AND competing.fact_key = current.fact_key
+                     AND competing.claim_id <> current.claim_id AND competing.source <> current.source
+                     AND (competing.fact_value - 'id' - 'meta' - 'subject' - 'patient' - 'informationSource' - 'asserter' - 'dateAsserted' - 'recordedDate' - 'reportOrigin' - 'primarySource')
+                         <> (current.fact_value - 'id' - 'meta' - 'subject' - 'patient' - 'informationSource' - 'asserter' - 'dateAsserted' - 'recordedDate' - 'reportOrigin' - 'primarySource')
+                    WHERE current.is_current AND current.is_effective
+                      AND competing.is_current AND NOT competing.is_effective;
+                ELSE
+                    INSERT INTO core.fact_claim ("Id", "SubjectId", "Lens", "FactKey", "Value", "SourceKind", "ClaimType", "ClaimStatus", "Source", "AssertedAt", "ActorSubjectId", "SourceDocumentId", "IsEffective", "SupersedesId")
+                    SELECT c.claim_id, r."SubjectId", 'health', c.fact_key, c.fact_value, c.source_kind, 'fact', CASE WHEN c.is_effective THEN 'active' ELSE 'superseded' END, c.source, c.asserted_at, NULL, r."SourceDocumentId", c.is_effective, NULL
+                    FROM ge_health_claims c JOIN health.resource r ON r."Id" = c.resource_id;
+                    INSERT INTO core.fact_conflict ("Id", "SubjectId", "Lens", "FactKey", "ExistingClaimId", "IncomingClaimId", "OpenedAt")
+                    SELECT gen_random_uuid(), current.subject_id, 'health', current.fact_key, current.claim_id, competing.claim_id, now()
+                    FROM ge_health_claims current JOIN ge_health_claims competing
+                      ON competing.subject_id = current.subject_id AND competing.fact_key = current.fact_key
+                     AND competing.claim_id <> current.claim_id AND competing.source <> current.source
+                     AND (competing.fact_value - 'id' - 'meta' - 'subject' - 'patient' - 'informationSource' - 'asserter' - 'dateAsserted' - 'recordedDate' - 'reportOrigin' - 'primarySource')
+                         <> (current.fact_value - 'id' - 'meta' - 'subject' - 'patient' - 'informationSource' - 'asserter' - 'dateAsserted' - 'recordedDate' - 'reportOrigin' - 'primarySource')
+                    WHERE current.is_current AND current.is_effective
+                      AND competing.is_current AND NOT competing.is_effective;
+                END IF;
+            END
+            $legacy$;
             UPDATE health.resource r SET "FactClaimId" = c.claim_id FROM ge_health_claims c WHERE c.resource_id = r."Id";
             CREATE UNIQUE INDEX ix_health_resource_fact_claim ON health.resource ("FactClaimId") WHERE "FactClaimId" IS NOT NULL;
             CREATE INDEX ix_health_resource_subject_source_asserted ON health.resource ("SubjectId", "SourceKind", "AssertedAt");
             """
         );
+    }
 
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql(

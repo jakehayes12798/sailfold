@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   Needs a PostgreSQL superuser (default "postgres") to create and drop the scratch database; the password is asked
-  once and never stored. The live database is only read (as the superuser, so row-level security hides nothing). Works in Windows PowerShell 5.1 and PowerShell 7.
+  once and never stored. The live database is only read (as the superuser). Works in Windows PowerShell 5.1 and PowerShell 7.
 #>
 [CmdletBinding()]
 param(
@@ -73,7 +73,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'pg_restore reported errors.' }
 
     $restored = Get-RowCounts $PostgresAdmin $adminPass $Scratch
-    # Counted as the superuser: row-level security hides rows from the application role.
+    # Counted as the superuser, which can read every table.
     $live = Get-RowCounts $PostgresAdmin $adminPass $liveDb
 
     Write-SailfoldHost ''

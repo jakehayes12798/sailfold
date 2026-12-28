@@ -81,12 +81,36 @@ internal static partial class ScratchDatabases
         }
     }
 
+    /// <summary>Creates a database with no tables, for a test that applies migrations itself. Drop it with <see cref="Drop">Drop</see>.</summary>
+    /// <param name="scratchConnectionString">The connection string named by GUARDIANEYE_TEST_DB.</param>
+    /// <returns>A connection string for the new database.</returns>
+    /// <exception cref="InvalidOperationException">The role cannot create databases.</exception>
+    public static string CreateEmpty(string scratchConnectionString)
+    {
+        var scratch = new NpgsqlConnectionStringBuilder(scratchConnectionString).Database!;
+        lock (Gate)
+        {
+            try
+            {
+                if (_runLock is null)
+                    TakeRunLock(scratchConnectionString, scratch);
+                var name = Name(scratch, RunId, (++_clones).ToString());
+                Execute($"CREATE DATABASE {Quote(name)}");
+                return For(scratchConnectionString, name);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+            {
+                throw new InvalidOperationException(CannotCreate(scratch, ex.MessageText), ex);
+            }
+        }
+    }
+
     /// <summary>What to tell someone whose test role may not create databases.</summary>
     /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
     /// <param name="cause">PostgreSQL's message.</param>
     /// <returns>The error message.</returns>
     internal static string CannotCreate(string scratch, string cause) =>
-        $"Could not create a database for a test class from '{scratch}': {cause}. Each database test class gets its own database, so the role in {DbFactAttribute.Variable} needs CREATEDB (and neither SUPERUSER nor BYPASSRLS). Next step: run scripts/create-test-database.ps1 -Run, which sets up such a role, or point {DbFactAttribute.Variable} at one. Never add CREATEDB to the application's role.";
+        $"Could not create a database for a test class from '{scratch}': {cause}. Each database test class gets its own database, so the role in {DbFactAttribute.Variable} needs CREATEDB (and not SUPERUSER). Next step: run scripts/create-test-database.ps1 -Run, which sets up such a role, or point {DbFactAttribute.Variable} at one. Never add CREATEDB to the application's role.";
 
     /// <summary>Drops a database made by <see cref="Create">Create</see>.</summary>
     /// <param name="connectionString">The connection string <see cref="Create">Create</see> returned.</param>

@@ -19,7 +19,6 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
         await using var db = fx.Health();
         var prov = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = (healthSystem ?? "Epic") + "-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -129,7 +128,7 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
             SmartFhirSync.ToBundle(resources)
         );
         return await fx.Get<HealthImporter>()
-            .ImportAsync(fx.HouseholdId, subject, prov, "standard", name, "Epic FHIR sync");
+            .ImportAsync(subject, prov, "standard", name, "Epic FHIR sync");
     }
 
     /// <summary>Two observations with the same code and day remain separate facts when their effective times differ.</summary>
@@ -409,7 +408,6 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
                 Doc(status).Replace("EPICDOC", "p-" + id)
             );
             await importer.ImportAsync(
-                fx.HouseholdId,
                 owner.Id,
                 prov,
                 "standard",

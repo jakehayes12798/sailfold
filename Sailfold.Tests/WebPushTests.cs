@@ -267,8 +267,8 @@ public sealed class WebPushDispatchTests(DbFixture fx) : IClassFixture<DbFixture
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.activity_notification_preference ("AccountId","PersonId","HouseholdId","CareReminders","TimeZone")
-            VALUES ({session.AccountId},{session.PersonId},{fx.HouseholdId},true,'UTC')
+            INSERT INTO core.activity_notification_preference ("AccountId","PersonId","CareReminders","TimeZone")
+            VALUES ({session.AccountId},{session.PersonId},true,'UTC')
             """
         );
         return new(person.Id, person.Login, session);
@@ -285,7 +285,6 @@ public sealed class WebPushDispatchTests(DbFixture fx) : IClassFixture<DbFixture
             await fx.Get<CareReminderService>()
                 .EnsureAsync(
                     new(
-                        fx.HouseholdId,
                         personId,
                         "health",
                         $"synthetic-web-push-{Guid.NewGuid():N}",

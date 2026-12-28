@@ -69,8 +69,7 @@ internal sealed class AdminRequestException(string message, int status = StatusC
 }
 
 /// <summary>
-/// Reads the household database for the admin explorer (ADR-0006): inside a read-only transaction, on a connection scoped to
-/// the household by row-level security, with identifiers taken only from the catalog and every value a parameter. Before an
+/// Reads the household database for the admin explorer (ADR-0006): inside a read-only transaction, with identifiers taken only from the catalog and every value a parameter. Before an
 /// answer leaves, the read is written to the access log, against each person whose records it holds.
 /// </summary>
 internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, IDataProtectionProvider protection)
@@ -562,7 +561,6 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
         (object Answer, int Count) result;
         await using (var db = await factory.CreateDbContextAsync(ct))
         {
-            // Opening through EF runs the interceptor that scopes the connection to the household (ADR-0002).
             await db.Database.OpenConnectionAsync(ct);
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             await using var transaction = await BeginReadOnlyAsync(connection, ct);

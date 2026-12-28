@@ -102,8 +102,7 @@ public sealed class PetCareShares(
                 );
             }
             if (
-                pet.Subject?.HouseholdId != owner.HouseholdId
-                || pet.Subject.Kind != DataSubjectKind.Pet
+                pet.Subject?.Kind != DataSubjectKind.Pet
             )
                 throw new ToolException(
                     $"Pet selection {index + 1} is outside your household. Select only pets in list_pets and retry."
@@ -119,7 +118,6 @@ public sealed class PetCareShares(
         var now = clock.GetUtcNow();
         var share = new PetCareShare
         {
-            HouseholdId = owner.HouseholdId,
             CreatedBy = owner.Id,
             PetIds = ids.ToArray(),
             CredentialHash = Hash(credential),
@@ -149,7 +147,7 @@ public sealed class PetCareShares(
         var owner = await RequireOwnerAsync(ownerLogin);
         await using var db = await petsFactory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var query = db.CareShares.Where(s => s.Id == shareId && s.HouseholdId == owner.HouseholdId);
+        var query = db.CareShares.Where(s => s.Id == shareId);
         var now = clock.GetUtcNow();
         var changed = await query
             .Where(s => s.RevokedAt == null)
@@ -197,8 +195,7 @@ public sealed class PetCareShares(
                 s.ExpiresAt,
                 Pets = db
                     .Pets.Where(p =>
-                        s.PetIds.Contains(p.SubjectId) && p.Subject!.HouseholdId == s.HouseholdId
-                    )
+                        s.PetIds.Contains(p.SubjectId))
                     .OrderBy(p => p.Subject!.DisplayName)
                     .Select(p => new SharedPetCare(
                         p.Subject!.DisplayName,

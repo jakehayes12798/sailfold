@@ -82,7 +82,7 @@ public sealed class ActivityTools(
                 SELECT receipt."EventId" AS "Value" FROM core.activity_read_receipt receipt
                 JOIN core.care_reminder current ON current."Id" = receipt."EventId"
                 WHERE receipt."AccountId"={account.Id} AND receipt."PersonId"={account.PersonId}
-                  AND receipt."HouseholdId"={account.HouseholdId} AND receipt."Revision"=current."UpdatedAt"
+                  AND receipt."Revision"=current."UpdatedAt"
                 """
             );
             var visible =
@@ -253,8 +253,8 @@ public sealed class ActivityTools(
             var until = DateTimeOffset.UtcNow.AddHours(hours);
             var stored = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_snooze ("HouseholdId","AccountId","PersonId","EventId","Until")
-                VALUES ({account.HouseholdId},{account.Id},{account.PersonId},{eventId},{until})
+                INSERT INTO core.activity_snooze ("AccountId","PersonId","EventId","Until")
+                VALUES ({account.Id},{account.PersonId},{eventId},{until})
                 ON CONFLICT ("AccountId","EventId") DO UPDATE SET "Until"=EXCLUDED."Until"
                 WHERE activity_snooze."PersonId"=EXCLUDED."PersonId"
                 """,
@@ -303,8 +303,8 @@ public sealed class ActivityTools(
 
             var stored = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_read_receipt ("HouseholdId","AccountId","PersonId","EventId","Revision")
-                SELECT {account.HouseholdId},{account.Id},{account.PersonId},event."Id",event."UpdatedAt"
+                INSERT INTO core.activity_read_receipt ("AccountId","PersonId","EventId","Revision")
+                SELECT {account.Id},{account.PersonId},event."Id",event."UpdatedAt"
                 FROM core.care_reminder event WHERE event."Id"={eventId} AND event."UpdatedAt"={revision}
                 ON CONFLICT ("AccountId","EventId") DO UPDATE SET "Revision"=EXCLUDED."Revision"
                 WHERE activity_read_receipt."PersonId"=EXCLUDED."PersonId"
@@ -351,7 +351,7 @@ public sealed class ActivityTools(
                     $"""
                     SELECT "CareReminders","QuietStart","QuietEnd","TimeZone","DailyLimit"
                     FROM core.activity_notification_preference
-                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId} AND "HouseholdId"={account.HouseholdId}
+                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId}
                     """
                 )
                 .SingleOrDefaultAsync(ct);
@@ -417,8 +417,8 @@ public sealed class ActivityTools(
                 .Database.SqlQuery<NotificationPreferences>(
                     $"""
                     INSERT INTO core.activity_notification_preference
-                        ("HouseholdId","AccountId","PersonId","CareReminders","QuietStart","QuietEnd","TimeZone","DailyLimit")
-                    VALUES ({account.HouseholdId},{account.Id},{account.PersonId},{careReminders},{quietStart},{quietEnd},{timeZone},NULLIF({dailyLimit}::integer,0))
+                        ("AccountId","PersonId","CareReminders","QuietStart","QuietEnd","TimeZone","DailyLimit")
+                    VALUES ({account.Id},{account.PersonId},{careReminders},{quietStart},{quietEnd},{timeZone},NULLIF({dailyLimit}::integer,0))
                     ON CONFLICT ("AccountId") DO UPDATE SET "CareReminders"=EXCLUDED."CareReminders",
                         "QuietStart"=EXCLUDED."QuietStart", "QuietEnd"=EXCLUDED."QuietEnd", "TimeZone"=EXCLUDED."TimeZone",
                         "DailyLimit"=CASE WHEN {dailyLimit}::integer IS NULL

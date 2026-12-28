@@ -46,8 +46,6 @@ public sealed class CallRecording
     /// <summary>Gets or sets the stable recording identifier.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the owning household identifier.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person or pet the call concerns.</summary>
     public Guid SubjectId { get; set; }
@@ -119,8 +117,6 @@ public sealed class CallRecordingAuditEntry
     /// <summary>Gets or sets when the action happened.</summary>
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Gets or sets the owning household identifier.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the recording the action was about. It is not a foreign key, because the recording may be deleted.</summary>
     public Guid RecordingId { get; set; }

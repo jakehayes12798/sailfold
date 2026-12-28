@@ -39,7 +39,6 @@ public sealed class VehiclesDbContext(DbContextOptions<VehiclesDbContext> option
         {
             e.ToTable("vehicle", Schema);
             e.HasKey(x => x.Id);
-            Household(e.Property(x => x.HouseholdId));
             e.Property(x => x.Name).IsRequired().HasMaxLength(100);
             e.Property(x => x.NameKey).IsRequired().HasMaxLength(100);
             e.Property(x => x.Make).HasMaxLength(100);
@@ -56,7 +55,6 @@ public sealed class VehiclesDbContext(DbContextOptions<VehiclesDbContext> option
         {
             e.ToTable("vehicle_driver", Schema);
             e.HasKey(x => new { x.VehicleId, x.PersonId });
-            Household(e.Property(x => x.HouseholdId));
             e.HasIndex(x => x.PersonId);
             e.HasOne<Vehicle>().WithMany().HasForeignKey(x => x.VehicleId);
             e.HasOne<DataSubject>()
@@ -120,15 +118,11 @@ public sealed class VehiclesDbContext(DbContextOptions<VehiclesDbContext> option
         });
     }
 
-    private static void Household(PropertyBuilder<Guid> property) =>
-        property.ValueGeneratedOnAdd().HasDefaultValueSql("core.current_household_id()");
-
     private static void Record<T>(EntityTypeBuilder<T> e, string table)
         where T : VehicleRecord
     {
         e.ToTable(table, Schema);
         e.HasKey(x => x.Id);
-        Household(e.Property(x => x.HouseholdId));
         e.Property(x => x.Source).IsRequired().HasMaxLength(20);
         e.HasOne<Vehicle>()
             .WithMany()

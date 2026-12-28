@@ -24,7 +24,6 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         public HashSet<string> PrimaryKey { get; } = [];
         public HashSet<string> Unique { get; } = [];
         public List<string> UniqueKeys { get; } = [];
-        public bool RowSecurity { get; set; }
         public bool AppendOnly { get; set; }
     }
 
@@ -57,7 +56,6 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         await using (var command = source.CreateCommand(
             $"""
             SELECT n.nspname || '.' || c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
-                   c.relrowsecurity AND c.relforcerowsecurity,
                    EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname LIKE '%no\_update\_or\_delete')
             FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -70,7 +68,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
             {
                 var name = reader.GetString(0);
                 if (!tables.TryGetValue(name, out var table))
-                    tables[name] = table = new Table { RowSecurity = reader.GetBoolean(4), AppendOnly = reader.GetBoolean(5) };
+                    tables[name] = table = new Table { AppendOnly = reader.GetBoolean(4) };
                 table.Columns.Add(new Column(reader.GetString(1), ShortType(reader.GetString(2)), reader.GetBoolean(3)));
             }
 
@@ -136,7 +134,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
                 var child = reader.GetString(0);
                 var columns = reader.GetFieldValue<string[]>(2);
                 var required = columns.All(x => tables[child].Columns.Single(column => column.Name == x).Required);
-                var oneToOne = uniqueSets.Any(u => u.Table == child && u.Columns.All(columns.Contains));
+                var oneToOne = uniqueSets.Any(u => u.Table == child && u.Columns.Length > 0 && u.Columns.All(columns.Contains));
                 keys.Add(new ForeignKey(child, reader.GetString(1), columns, required, oneToOne));
             }
 
@@ -152,14 +150,14 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         text.Append("# Database schema\n\n");
         text.Append("Generated from a freshly migrated database by `DatabaseSchemaDocumentTests`. Do not edit it by hand: after a schema change, set ");
         text.Append($"`{UpdateVariable}=1`, run that test against a scratch database and commit the result. The test fails while this file is out of date.\n\n");
-        text.Append("Diagrams show key columns and foreign keys. Lines to `core.household` are left out, because almost every table has one. ");
+        text.Append("Diagrams show key columns and foreign keys. ");
         text.Append("Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. ");
-        text.Append("`RLS` means row-level security is enabled and forced; `append-only` means triggers refuse updates and deletes.\n");
+        text.Append("`append-only` means triggers refuse updates and deletes.\n");
 
         foreach (var schema in tables.Keys.GroupBy(SchemaOf))
         {
             text.Append($"\n## {schema.Key}\n\n```mermaid\nerDiagram\n");
-            var links = keys.Where(k => SchemaOf(k.Child) == schema.Key && k.Parent != "core.household").ToList();
+            var links = keys.Where(k => SchemaOf(k.Child) == schema.Key).ToList();
             foreach (var name in schema)
             {
                 var table = tables[name];
@@ -189,8 +187,8 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
 
     private static void AppendTable(StringBuilder text, string name, Table table, List<ForeignKey> keys)
     {
-        var rules = new[] { table.RowSecurity ? "RLS" : null, table.AppendOnly ? "append-only" : null }.OfType<string>();
-        text.Append($"\n<details>\n<summary><code>{name}</code>{string.Concat(rules.Select(rule => " · " + rule))}</summary>\n\n");
+        var rules = table.AppendOnly ? " · append-only" : "";
+        text.Append($"\n<details>\n<summary><code>{name}</code>{rules}</summary>\n\n");
         text.Append("| Column | Type | Nullable | Key | References |\n|---|---|---|---|---|\n");
         foreach (var column in table.Columns)
         {

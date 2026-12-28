@@ -6,8 +6,6 @@ public sealed class UsageDevice
     /// <summary>Gets or sets the random identifier the phone generated for this install.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>Gets or sets the household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person the phone belongs to.</summary>
     public Guid SubjectId { get; set; }
@@ -40,8 +38,6 @@ public sealed class UsageDay
     /// <summary>Gets or sets the local calendar date on the device.</summary>
     public DateOnly Date { get; set; }
 
-    /// <summary>Gets or sets the household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person the usage belongs to.</summary>
     public Guid SubjectId { get; set; }
@@ -80,8 +76,6 @@ public sealed class AppUsage
     /// <summary>Gets or sets the Android package name, which stays the app's identity if it is renamed or removed.</summary>
     public string Package { get; set; } = "";
 
-    /// <summary>Gets or sets the household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person the usage belongs to.</summary>
     public Guid SubjectId { get; set; }

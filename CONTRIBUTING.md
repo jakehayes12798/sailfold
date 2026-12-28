@@ -28,7 +28,7 @@ dotnet build Sailfold.slnx
 
 To run the Gateway without any outside account, see [Run it locally](docs/quickstart-local.md).
 
-Database tests run against a scratch database named by the `GUARDIANEYE_TEST_DB` connection string; without it they are skipped. `scripts\create-test-database.ps1 -Run` recreates one empty and runs the tests (`-Reuse` keeps its contents). Each test class runs in its own database cloned from a migrated template, so the role needs `CREATEDB` and neither `SUPERUSER` nor `BYPASSRLS`. Use `IClassFixture<DbFixture>` for a new database test class, and do not give it rows another class wrote. The database name must contain `test`, because the tests create synthetic records that cannot be cleaned out of a real store.
+Database tests run against a scratch database named by the `GUARDIANEYE_TEST_DB` connection string; without it they are skipped. `scripts\create-test-database.ps1 -Run` recreates one empty and runs the tests (`-Reuse` keeps its contents). Each test class runs in its own database cloned from a migrated template, so the role needs `CREATEDB` and not `SUPERUSER`. Use `IClassFixture<DbFixture>` for a new database test class, and do not give it rows another class wrote. The database name must contain `test`, because the tests create synthetic records that cannot be cleaned out of a real store.
 
 The web app (`web/`) uses `npm ci`, `npm test` and `npm run build`. The [mobile app](mobile/README.md) and [shared package](packages/shared/README.md) use pnpm.
 

@@ -6,8 +6,6 @@ public class CreditReport
     /// <summary>GuardianEye's identifier for this report.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns this report.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person whose report was uploaded.</summary>
     public Guid SubjectId { get; set; }

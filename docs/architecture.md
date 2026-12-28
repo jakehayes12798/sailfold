@@ -41,7 +41,7 @@ The server instructions tell clients to show the exact operation, target and eff
 
 ## Data
 
-Each household has its own database, with a schema per area and row-level security on household tables. Source files, recordings, photos and videos are stored outside the database, addressed by hash and encrypted when a key is configured ([encryption](document-encryption.md)). Record changes and reads of another person's records are written to append-only logs. The service connects as a limited role that cannot alter the schema.
+Each household has its own database, with a schema per area. Source files, recordings, photos and videos are stored outside the database, addressed by hash and encrypted when a key is configured ([encryption](document-encryption.md)). Record changes and reads of another person's records are written to append-only logs. The service connects as a limited role that cannot alter the schema.
 
 The install runs the Gateway as a Windows service (or a systemd unit) under a limited account; see [operations](operations.md) and the [quickstart](quickstart.md).
 

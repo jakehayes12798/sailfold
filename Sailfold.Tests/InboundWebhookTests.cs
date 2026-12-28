@@ -397,9 +397,9 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
         var subject = "google-oauth2|svc-" + Guid.NewGuid().ToString("N")[..8];
         var member = new Member(subject, $"{Issuer}|{subject}");
         using var core = fx.Core();
-        var person = new DataSubject { HouseholdId = fx.HouseholdId, Kind = DataSubjectKind.Person, DisplayName = "Svc-" + subject[^8..] };
+        var person = new DataSubject { Kind = DataSubjectKind.Person, DisplayName = "Svc-" + subject[^8..] };
         core.DataSubjects.Add(person);
-        core.PersonAccounts.Add(new PersonAccount { HouseholdId = fx.HouseholdId, Login = member.Login, PersonId = person.Id });
+        core.PersonAccounts.Add(new PersonAccount { Login = member.Login, PersonId = person.Id });
         core.SaveChanges();
         return member;
     }

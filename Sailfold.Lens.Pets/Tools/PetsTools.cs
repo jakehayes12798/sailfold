@@ -229,7 +229,6 @@ public partial class PetsTools(
                 .Where(p => p.Status == "Active")
                 .ToListAsync();
             var names = activePets.ToDictionary(p => p.SubjectId, p => p.Subject!.DisplayName);
-            var householdId = (await Household(db)).Id;
             var scheduledEventKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (
                 var vaccine in latest.Where(v =>
@@ -240,7 +239,6 @@ public partial class PetsTools(
                 scheduledEventKeys.Add($"vaccination:{vaccine.Id:N}");
                 await reminders.EnsureAsync(
                     new CareDueEvent(
-                        householdId,
                         vaccine.PetId,
                         Domain,
                         $"vaccination:{vaccine.Id:N}",
@@ -264,7 +262,6 @@ public partial class PetsTools(
                 scheduledEventKeys.Add($"medication:{medication.Id:N}");
                 await reminders.EnsureAsync(
                     new CareDueEvent(
-                        householdId,
                         medication.PetId,
                         Domain,
                         $"medication:{medication.Id:N}",
@@ -375,11 +372,9 @@ public partial class PetsTools(
     ) => ToolErrors.RunAsync("add_pet", async () =>
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             await EnsureNamesFree(db, [name, .. aliases ?? []], exceptPetId: null);
             var subject = new DataSubject
             {
-                HouseholdId = household.Id,
                 Kind = DataSubjectKind.Pet,
                 DisplayName = name,
             };
@@ -762,10 +757,8 @@ public partial class PetsTools(
     ) => ToolErrors.RunAsync("import_document", async () =>
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             Guid? subjectId = pet is null ? null : (await FindPet(db, pet)).SubjectId;
             var (doc, already) = await documents.ImportAsync(
-                household.Id,
                 subjectId,
                 Domain,
                 fileName,
@@ -800,14 +793,12 @@ public partial class PetsTools(
     ) => ToolErrors.RunAsync("import_pet_portal_records", async () =>
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             var p = await FindPet(db, pet);
             await using var core = await coreFactory.CreateDbContextAsync();
             var result = await PetPortalImporter.ImportAsync(
                 db,
                 core,
                 documents,
-                household,
                 p,
                 recordsJson
             );
@@ -843,7 +834,6 @@ public partial class PetsTools(
         var subject = await core.DataSubjects.FirstAsync(s => s.Id == petId);
         await PetFactClaims.AssertAsync(
             core,
-            subject.HouseholdId,
             petId,
             recordId,
             value,
@@ -868,8 +858,6 @@ public partial class PetsTools(
         string.IsNullOrWhiteSpace(s) ? null
         : Guid.TryParse(s, out var g) ? g
         : throw new ArgumentException($"'{s}' is not a valid id.");
-
-    private static Task<Household> Household(PetsDbContext db) => PetLookup.HouseholdAsync(db);
 
     /// <summary>Throws if any of the names is already the name or an alias of a different pet.</summary>
     private static async Task EnsureNamesFree(

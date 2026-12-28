@@ -128,8 +128,6 @@ public class ChangeLogEntry
     public Guid Id { get; set; } = Guid.NewGuid();
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>The owning household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>"update" or "delete".</summary>
     public string Action { get; set; } = "";
@@ -243,8 +241,6 @@ public class Clinic
     /// <summary>The clinic's id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household the clinic belongs to.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The clinic's name as the household writes it.</summary>
     public string Name { get; set; } = "";

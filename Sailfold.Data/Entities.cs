@@ -22,8 +22,6 @@ public enum DataSubjectKind
 public class DataSubject
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
-    public Household? Household { get; set; }
     public DataSubjectKind Kind { get; set; }
     public string DisplayName { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -36,7 +34,6 @@ public class DataSubject
 public class SourceDocument
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid? SubjectId { get; set; }
     public string Domain { get; set; } = "";
     public string FileName { get; set; } = "";
@@ -54,7 +51,6 @@ public class SourceDocument
 public class PersonAccount
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public string Login { get; set; } = "";
     public Guid PersonId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -64,7 +60,6 @@ public class PersonAccount
 public class Guardianship
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid GuardianId { get; set; }
     public Guid ChildId { get; set; }
     public DateOnly StartsOn { get; set; }
@@ -76,7 +71,6 @@ public class Guardianship
 public class AccessGrant
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid HouseholdId { get; set; }
     public Guid SubjectId { get; set; }
     public Guid GranteeId { get; set; }
     public string Domain { get; set; } = "";
@@ -117,8 +111,6 @@ public class AccessLogEntry
     public Guid Id { get; set; } = Guid.NewGuid();
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>The owning household, supplied by the scoped database session.</summary>
-    public Guid HouseholdId { get; set; }
 
     public Guid? CallerPersonId { get; set; }
     public string Actor { get; set; } = "";
@@ -137,8 +129,6 @@ public class FactClaim
     /// <summary>Gets or sets the unique claim identifier.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the owning household identifier.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the subject whose fact is asserted.</summary>
     public Guid SubjectId { get; set; }
@@ -186,8 +176,6 @@ public class FactConflict
     /// <summary>Gets or sets the unique conflict identifier.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household that owns the conflict.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the subject whose claims disagree.</summary>
     public Guid SubjectId { get; set; }

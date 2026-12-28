@@ -446,10 +446,9 @@ public sealed class HealthSystemSignIn(
                 );
             }
 
-        var householdId = await access.HouseholdIdAsync();
         Provider provider;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
-            provider = await ProviderLookup.RequireAsync(db, householdId, providerName, ct);
+            provider = await ProviderLookup.RequireAsync(db, providerName, ct);
 
         var origin = system.FhirBase.TrimEnd('/');
         string? clientId;
@@ -584,7 +583,6 @@ public sealed class HealthSystemSignIn(
         var ct = limit.Token;
         SmartFhirSync.SmartTokens tokens;
         Provider provider;
-        Guid householdId;
         try
         {
             // The person or guardian must still be allowed to connect this person now, not only when the link was made.
@@ -600,7 +598,6 @@ public sealed class HealthSystemSignIn(
                         HealthCallbackKind.Failed,
                         "That sign-in is no longer allowed. Ask your assistant to start again."
                     );
-            householdId = await access.HouseholdIdAsync();
             await using (var db = await healthFactory.CreateDbContextAsync(ct))
                 provider = await db
                     .Providers.AsNoTracking()
@@ -666,7 +663,6 @@ public sealed class HealthSystemSignIn(
                 http,
                 pending.FhirBase,
                 tokens,
-                householdId,
                 pending.SubjectId,
                 provider,
                 ct,
