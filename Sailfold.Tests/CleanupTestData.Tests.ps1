@@ -43,6 +43,17 @@ try {
     $otherDbReadable = { param($file) (Get-DumpDatabaseName -ListOutput @(';     dbname: other_db')) -ceq 'sailfold' }
     Assert-That ($null -eq (Get-RecentBackup -Dir $root -MaxAgeHours 24 -IsReadable $otherDbReadable)) 'A dump of a different database was accepted as the backup.'
 
+    # Test-DumpReadable itself applies that comparison, shown with a stand-in pg_restore that lists a fixed header and succeeds.
+    $listing = Join-Path $root 'fake-pg-restore.ps1'
+    Set-Content -LiteralPath $listing -Value @'
+';     dbname: sailfold'
+exit 0
+'@
+    $dump = Join-Path $root 'sailfold-good.dump'
+    Assert-That (Test-DumpReadable -PgRestore $listing -Path $dump -Database 'sailfold') 'A readable dump of the target database was refused.'
+    Assert-That (-not (Test-DumpReadable -PgRestore $listing -Path $dump -Database 'other_db')) 'A readable dump of a different database was accepted.'
+    Assert-That (-not (Test-DumpReadable -PgRestore $listing -Path $dump -Database 'Sailfold')) 'A database name differing only in case was accepted.'
+
     # The apply decision: no -Apply never commits, only the exact database name does.
     Assert-That ((Resolve-ApplyDecision -Apply $false -Typed 'sailfold' -Database 'sailfold') -eq 'DryRunOnly') 'A dry run was allowed to commit.'
     Assert-That ((Resolve-ApplyDecision -Apply $true -Typed '' -Database 'sailfold') -eq 'Cancelled') 'An empty confirmation was accepted.'

@@ -11,45 +11,7 @@ test("the shared colors are the ones in the Sailfold tokens", () => {
   assert.deepEqual(themes, tokens);
 });
 
-function luminance(hex) {
-  const [r, g, b] = [1, 3, 5].map((start) => {
-    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-function contrast(first, second) {
-  const [high, low] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-  return (high + 0.05) / (low + 0.05);
-}
-
-// Every text color on every background the mobile app puts it on.
-const text = {
-  ink: ["canvas", "surface", "sunk"],
-  muted: ["canvas", "surface", "sunk"],
-  accent: ["canvas", "surface", "sunk", "accentSoft"],
-  onAccent: ["accent"],
-  attention: ["canvas", "attentionSoft"],
-  success: ["successSoft"],
-  danger: ["canvas", "surface", "dangerSoft"],
-  info: ["infoSoft"],
-  onFeature: ["feature"],
-  onFeatureMuted: ["feature"],
-};
-
-test("text meets WCAG AA in light and dark, and control, focus and error outlines meet 3 to 1", () => {
-  for (const [name, palette] of Object.entries(themes)) {
-    for (const [color, backgrounds] of Object.entries(text))
-      for (const background of backgrounds)
-        assert.ok(
-          contrast(palette[color], palette[background]) >= 4.5,
-          `${name} ${color} on ${background} is ${contrast(palette[color], palette[background]).toFixed(2)}:1`,
-        );
-    for (const background of ["canvas", "surface"])
-      for (const color of ["control", "accent", "danger"])
-        assert.ok(contrast(palette[color], palette[background]) >= 3, `${name} ${color} border on ${background}`);
-  }
-});
+// Contrast is checked in one place, SailfoldContrastTests, over tokens.json, which the test above holds the palette to.
 
 const now = new Date(2026, 11, 23, 9);
 

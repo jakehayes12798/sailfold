@@ -124,7 +124,7 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
             + bad
             + "}]}";
 
-        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(async () =>
             await Importer.ImportAsync(
                 owner.Id,
                 prov,
@@ -133,6 +133,8 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
                 null
             )
         );
+        // 22001 is PostgreSQL's "value too long", so the import failed for the reason this test sets up.
+        Assert.Equal("22001", Assert.IsType<Npgsql.PostgresException>(failure.InnerException).SqlState);
 
         await using var db = fx.Health();
         var run = await db.IngestRuns.SingleAsync(r => r.ProviderId == prov.Id);

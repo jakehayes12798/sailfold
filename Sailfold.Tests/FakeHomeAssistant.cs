@@ -65,9 +65,10 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             {
                 await SendTextAsync(socket, text);
             }
-            // The client is expected to hang up on what it refuses, possibly before all of it is sent.
+            // The client is expected to hang up on what it refuses, possibly before all of it is sent. The WebSocket
+            // reports a write cut off that way as a cancellation wrapping the disposed response; no token is passed here.
             catch (Exception ex)
-                when (ex is WebSocketException or ObjectDisposedException or IOException) { }
+                when (ex is WebSocketException or ObjectDisposedException or IOException or OperationCanceledException) { }
             finally
             {
                 sending.Release();
@@ -163,7 +164,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             {
                 SendAsync(socket, message).GetAwaiter().GetResult();
             }
-            catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException)
+            catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException or OperationCanceledException)
             {
                 _subscribers.TryRemove(socket, out _);
             }
