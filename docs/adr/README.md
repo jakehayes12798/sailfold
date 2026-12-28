@@ -31,3 +31,4 @@ This baseline was consolidated once, when the public repository started.
 | 0023 | [Smart home control is opt-in per device and confirmed on a gateway page](0023-smart-home-control-is-opt-in-per-device.md) |
 | 0024 | [Old operational records are removed after a set period](0024-operational-records-are-pruned.md) |
 | 0025 | [A database holds one household, so records carry no household key](0025-one-database-needs-no-household-key.md) |
+| 0026 | [A sign-in or upload link is finished in the requester's web session](0026-finish-sign-in-links-in-the-requesters-web-session.md) |

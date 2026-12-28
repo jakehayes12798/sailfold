@@ -137,7 +137,17 @@ public sealed record PendingHealthSignIn(
     bool PublicClient,
     string? TrustedAuthorizationHost,
     DateTimeOffset ExpiresAt
-);
+)
+{
+    /// <summary>The display name of the person whose record is connected.</summary>
+    public string PersonName { get; init; } = "";
+
+    /// <summary>The provider's name.</summary>
+    public string ProviderName { get; init; } = "";
+
+    /// <summary>The portal's sign-in address, given only to the requester's browser.</summary>
+    public string AuthorizeUrl { get; init; } = "";
+}
 
 /// <summary>What became of a state value that came back from the portal.</summary>
 public enum StateLookup
@@ -204,6 +214,24 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
         _pending[entry.State] = entry;
         return entry;
     }
+
+    /// <summary>Records what the Gateway's own page shows for a pending sign-in.</summary>
+    /// <param name="pending">The sign-in returned by <c>Add</c>.</param>
+    /// <param name="personName">Whose record it connects.</param>
+    /// <param name="providerName">The provider.</param>
+    /// <param name="authorizeUrl">The portal's sign-in address.</param>
+    public void Present(PendingHealthSignIn pending, string personName, string providerName, string authorizeUrl) =>
+        _pending.TryUpdate(
+            pending.State,
+            pending with { PersonName = personName, ProviderName = providerName, AuthorizeUrl = authorizeUrl },
+            pending
+        );
+
+    /// <summary>A live sign-in, without consuming it.</summary>
+    /// <param name="state">The one-use state.</param>
+    /// <returns>The sign-in, or <see langword="null"/> when it is unknown, used or expired.</returns>
+    public PendingHealthSignIn? Find(string? state) =>
+        Peek(state) == StateLookup.Pending && _pending.TryGetValue(state!, out var pending) ? pending : null;
 
     /// <summary>Whether a value is a live sign-in, one that was used or timed out, or not ours. Does not consume it.</summary>
     public StateLookup Peek(string? state)
@@ -543,9 +571,17 @@ public sealed class HealthSystemSignIn(
             offlineAccess: true,
             supportedScopes: smart.ScopesSupported
         );
+        store.Present(pending, subject.Name, provider.Name, url);
         await access.LogAsync(caller, subject.Id, "start_health_connection", "allowed", 0);
-        return (url, subject.Name, provider.Name, pending.ExpiresAt);
+        // The caller gets Sailfold's own page, never the portal address: that page requires the requester's web session.
+        var page = new Uri(options.RedirectUri!).GetLeftPart(UriPartial.Authority);
+        return ($"{page}/health-systems/connect?state={pending.State}", subject.Name, provider.Name, pending.ExpiresAt);
     }
+
+    /// <summary>The pending sign-in behind a link, for the Gateway's page. Does not consume it.</summary>
+    /// <param name="state">The state from the link.</param>
+    /// <returns>The sign-in, or <see langword="null"/> when it is unknown, used or expired.</returns>
+    public PendingHealthSignIn? Find(string? state) => store.Find(state);
 
     /// <summary>
     /// Finishes a sign-in the portal has returned. Never throws for a bad or unknown state and never puts a token, code or secret in the
@@ -554,7 +590,8 @@ public sealed class HealthSystemSignIn(
     public async Task<HealthCallbackResult> CompleteAsync(
         string? state,
         string? code,
-        string? error
+        string? error,
+        Guid? browserPersonId
     )
     {
         var seen = store.Peek(state);
@@ -566,6 +603,16 @@ public sealed class HealthSystemSignIn(
                 HealthCallbackKind.Expired,
                 "This sign-in link has expired or was already used. Ask your assistant for a new one."
             );
+        if (browserPersonId != pending.CallerPersonId)
+        {
+            Log.Warning(
+                "Health portal sign-in returned to a browser that is not signed in as the person who asked, so nothing was stored"
+            );
+            return new HealthCallbackResult(
+                HealthCallbackKind.Failed,
+                "Nothing was connected, because this browser is not signed in as the person who asked for the link. Ask your assistant for a new link, then open it in a browser signed in to your own Sailfold web app."
+            );
+        }
         if (error is not null || string.IsNullOrEmpty(code))
         {
             Log.Warning(
@@ -675,6 +722,11 @@ public sealed class HealthSystemSignIn(
                 HealthCallbackKind.Connected,
                 "Signed in. Your record is connected. You can close this tab."
             );
+        }
+        catch (HealthPatientMismatchException ex)
+        {
+            Log.Warning("Health portal sign-in was refused: {Reason}", ex.Message);
+            return new HealthCallbackResult(HealthCallbackKind.Failed, ex.Message);
         }
         catch (Exception ex)
         {

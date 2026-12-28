@@ -349,14 +349,17 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var started = await s.Web.StartAsync("me", provider.Name, "example-health");
 
         Assert.Equal(name, started.Person);
-        Assert.StartsWith(Base + "/auth?", started.Url);
-        var q = Query(started.Url);
+        // The caller gets Sailfold's own page; only that page hands the portal address to the requester's browser.
+        Assert.StartsWith("https://host.example/health-systems/connect?state=", started.Url);
+        var portal = s.Web.Find(Query(started.Url)["state"])!.AuthorizeUrl;
+        Assert.StartsWith(Base + "/auth?", portal);
+        var q = Query(portal);
         Assert.Equal("client-1", q["client_id"]);
         Assert.Equal(Redirect, q["redirect_uri"]);
         Assert.Equal("S256", q["code_challenge_method"]);
         Assert.Contains("offline_access", q["scope"]);
         Assert.Equal(Base, q["aud"]);
-        Assert.DoesNotContain("the-client-secret", started.Url);
+        Assert.DoesNotContain("the-client-secret", portal);
         Assert.False(q.ContainsKey("code_verifier"));
         Assert.Equal(StateLookup.Pending, s.Store.Peek(q["state"]));
         Assert.True(
@@ -613,7 +616,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         using var _ = DbFixture.As(login);
         var started = await s.Web.StartAsync("me", provider.Name, "example-health");
-        var q = Query(started.Url);
+        var q = Query(s.Web.Find(Query(started.Url)["state"])!.AuthorizeUrl);
         return (s, me, provider, q["state"], q["code_challenge"]);
     }
 
@@ -923,6 +926,25 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Empty(s.Server.TokenRequests);
         await using var db = fx.Health();
         Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == child));
+    }
+
+    /// <summary>A browser that is not the requester's finishes nothing, whether it is signed in as someone else or not at all.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_sign_in_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var (s, person, _, state, _) = await Started();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+
+        var result = await s.Web.CompleteAsync(state, "synthetic-code", null, browser);
+
+        Assert.Equal(HealthCallbackKind.Failed, result.Kind);
+        Assert.Contains("not signed in as the person who asked", result.Message);
+        Assert.Empty(s.Server.TokenRequests);
+        Assert.Empty(s.Tokens.Values);
+        await using var db = fx.Health();
+        Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == person));
     }
 
     [DbFact]

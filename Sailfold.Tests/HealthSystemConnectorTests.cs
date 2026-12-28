@@ -143,6 +143,34 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
             store
         );
 
+    /// <summary>A reconnect that signs in another patient leaves the saved token and connection as they were.</summary>
+    [DbFact]
+    public async Task A_reconnect_that_signs_in_a_different_patient_is_refused_and_changes_nothing()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, person) = await Connection(store, "synthetic-old-token");
+        await using var db = fx.Health();
+        var provider = await db.Providers.AsNoTracking().FirstAsync(p => p.Id == conn.ProviderId);
+        var server = new Epic(_ => Granted("unused", "unused"));
+
+        var error = await Assert.ThrowsAsync<HealthPatientMismatchException>(() =>
+            Connector(store).CompleteConnectionAsync(
+                new HttpClient(server),
+                Base,
+                new SmartFhirSync.SmartTokens("synthetic-access", "synthetic-new-token", "pat2", default),
+                person,
+                provider,
+                default
+            )
+        );
+
+        Assert.Contains("different patient", error.Message);
+        Assert.DoesNotContain("pat2", error.Message);
+        Assert.Equal("synthetic-old-token", store.Values[conn.RefreshTokenSecretId]);
+        Assert.Equal("pat1", (await Reload(conn.Id)).PatientFhirId);
+    }
+
     private async Task<HealthConnection> Reload(Guid id)
     {
         await using var db = fx.Health();

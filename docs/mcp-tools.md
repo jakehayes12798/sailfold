@@ -52,7 +52,7 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 | `set_activity_notification_preferences` | Remote, write accounts, phone and web app sessions only | Save your own care reminder notification choices; quiet hours are two distinct local minutes of day or both null. dailyLimit caps notifications per 24 hours (1 to 100, 0 for no limit, omit to keep the saved value). |
 | `set_attachment_caption` | Remote, write accounts | Sets or clears the caption of one attached photo or video (at most 500 characters). |
 | `snooze_activity_event` | Remote, write accounts, phone and web app sessions only | Snooze one activity event's notifications for your own account for 1 to 720 hours, or send 0 to end the snooze. |
-| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. |
+| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. The person who asked opens it while signed in to the web app. |
 | `update_connected_service` | Remote, write accounts | Changes one app in the household's launcher, or disables or enables it. |
 | `verify_sailfold_setup` | Remote, write accounts | Reports pass or fail and next steps for the Sailfold installation, without including credentials or household records. |
 

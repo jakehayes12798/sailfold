@@ -12,6 +12,16 @@ public sealed record HealthImportSummary(
     IReadOnlyList<string> Warnings
 );
 
+/// <summary>The portal signed in a different patient from the one the connection was made for.</summary>
+public sealed class HealthPatientMismatchException : InvalidOperationException
+{
+    /// <summary>Creates the refusal with its fixed message, which names no patient.</summary>
+    public HealthPatientMismatchException()
+        : base(
+            "Nothing was changed, because the health system signed in a different patient from the one this connection was made for. Start again and choose the same patient at the portal. If the saved connection itself is wrong, ask the household administrator to remove it before connecting again."
+        ) { }
+}
+
 /// <summary>The outcome of refreshing one connection.</summary>
 public sealed record SmartFhirSyncResult(
     Guid ConnectionId,
@@ -186,6 +196,9 @@ public sealed class HealthSystemConnector(
             }
             else
             {
+                // Checked before the token is saved, so a refused sign-in leaves the connection as it was.
+                if (!string.Equals(existing.PatientFhirId, patient, StringComparison.Ordinal))
+                    throw new HealthPatientMismatchException();
                 await store.WriteAsync(existing.RefreshTokenSecretId, refresh, ct);
                 existing.FhirBase = fhirBase;
                 existing.PatientFhirId = patient;
@@ -345,6 +358,10 @@ public sealed class HealthSystemConnector(
                 saved,
                 ct
             );
+            if (tokens.Patient is { } signedIn && !string.Equals(signedIn, conn.PatientFhirId, StringComparison.Ordinal))
+                throw new SmartFhirSync.HealthReconnectRequiredException(
+                    new HealthPatientMismatchException().Message
+                );
             if (tokens.Refresh is { } next && next != saved)
             {
                 try

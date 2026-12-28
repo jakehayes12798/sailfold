@@ -728,6 +728,9 @@ foreach (
         })
         .AllowAnonymous();
 
+// A health connection link opens this page first; going on to the portal needs the requester's web session.
+app.MapHealthConnectPage();
+
 // The health system app registers an HTTPS redirect. A sign-in started from chat (start_health_connection) is finished here, and only when the
 // state is one the server issued, once, before it expires. Anything else is the local --health-connect sign-in: the browser (on the same PC) is
 // handed on to its listener. The target is fixed, so it cannot be used to redirect anywhere else; the code in the query is useless without the
@@ -737,7 +740,8 @@ app.MapGet("/health-systems/callback", async (HttpContext c, HealthSystemSignIn 
         var result = await healthSignIn.CompleteAsync(
             c.Request.Query["state"],
             c.Request.Query["code"],
-            c.Request.Query["error"].FirstOrDefault()
+            c.Request.Query["error"].FirstOrDefault(),
+            RequesterSession.Bound(c, HealthConnectPage.Flow, c.Request.Query["state"])
         );
         if (result.Kind == HealthCallbackKind.NotOurs)
             return Results.Redirect("http://localhost:8765/callback" + c.Request.QueryString.Value);
@@ -755,27 +759,11 @@ app.MapGet("/health-systems/callback", async (HttpContext c, HealthSystemSignIn 
 // Connected Google mailboxes and the public privacy page.
 app.MapMailboxPages();
 
-// Plaid Link: a link started from chat (start_plaid_link) is opened on this hosted page by a one-use state, and the page posts Plaid's
-// one-time public token back to /plaid/callback. /plaid/webhook is Plaid's own call, accepted only with a valid signed Plaid-Verification
-// header. All three are anonymous (the browser and Plaid carry no login) and rate limited; pages and replies carry no token, code or secret.
-app.MapGet("/plaid/link", (HttpContext c, PlaidWebLink plaid) =>
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-        var state = c.Request.Query["state"].FirstOrDefault();
-        return plaid.LinkTokenFor(state) is { } token
-            ? Results.Content(
-                PlaidLinkPage.Render(state!, token, (string)c.Items[WebHosting.CspNonceKey]!),
-                "text/html; charset=utf-8"
-            )
-            : Results.Content(
-                "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">This link has expired or was already used. Ask your assistant for a new one.</p>",
-                "text/html; charset=utf-8",
-                statusCode: StatusCodes.Status400BadRequest
-            );
-    })
-    .AllowAnonymous()
-    .RequireRateLimiting("plaid-link");
+// Plaid Link: a link started from chat (start_plaid_link) is opened on a hosted page by a one-use state, and the page posts Plaid's
+// one-time public token back to /plaid/callback. Opening Plaid and finishing both need the requester's web session. /plaid/webhook is
+// Plaid's own call, accepted only with a valid signed Plaid-Verification header. All are rate limited; pages and replies carry no
+// secret.
+app.MapPlaidLinkPage();
 app.MapPost("/plaid/callback", async (HttpContext c, PlaidWebLink plaid) =>
     {
         c.Response.Headers.CacheControl = "no-store";
@@ -813,7 +801,8 @@ app.MapPost("/plaid/callback", async (HttpContext c, PlaidWebLink plaid) =>
             body?.State,
             body?.PublicToken,
             body?.InstitutionName,
-            body?.Accounts
+            body?.Accounts,
+            await RequesterSession.PersonAsync(c)
         );
         return Results.Json(
             new { message = result.Message },
@@ -859,6 +848,28 @@ app.MapGet("/finance/credit-report/import", (HttpContext c) =>
     })
     .AllowAnonymous()
     .RequireRateLimiting("credit-report-import");
+app.MapPost("/finance/credit-report/recipient", async (HttpContext c, CreditReportImportFlow flow) =>
+    {
+        c.Response.Headers.CacheControl = "no-store";
+        var state = c.Request.HasFormContentType
+            ? (await c.Request.ReadFormAsync(c.RequestAborted))["state"].FirstOrDefault()
+            : null;
+        try
+        {
+            var name = flow.Recipient(state, await RequesterSession.PersonAsync(c));
+            return Results.Json(new { message = RequesterSession.SavedTo(name) });
+        }
+        catch (CreditReportImportException exception)
+        {
+            return Results.Json(
+                new { message = exception.Message },
+                statusCode: StatusCodes.Status400BadRequest
+            );
+        }
+    })
+    .AllowAnonymous()
+    .WithMetadata(new RequestSizeLimitAttribute(4 * 1024))
+    .RequireRateLimiting("credit-report-import");
 var creditReportUploads = new CreditReportUploadSlots(2);
 app.MapPost("/finance/credit-report/preview", async (HttpContext c, CreditReportImportFlow flow) =>
     {
@@ -868,16 +879,17 @@ app.MapPost("/finance/credit-report/preview", async (HttpContext c, CreditReport
         IDisposable? slot = null;
         try
         {
+            var person = await RequesterSession.PersonAsync(c);
             var (state, pdf) = await CreditReportUploadReader.ReadAsync(
                 c.Request,
                 token =>
                 {
-                    flow.RequireActiveUploadLink(token);
+                    flow.RequireActiveUploadLink(token, person);
                     slot = creditReportUploads.Enter();
                 },
                 c.RequestAborted
             );
-            var preview = await flow.PreviewAsync(state, pdf);
+            var preview = await flow.PreviewAsync(state, pdf, person);
             return Results.Content(
                 CreditReportImportPage.Preview(preview),
                 "text/html; charset=utf-8"
@@ -907,9 +919,10 @@ app.MapPost("/finance/credit-report/confirm", async (HttpContext c, CreditReport
         c.Response.Headers["Referrer-Policy"] = "no-referrer";
         try
         {
+            var person = await RequesterSession.PersonAsync(c);
             var form = await CreditReportConfirmationForm.ReadAsync(
                 c.Request,
-                flow.RequireActiveReviewDraft,
+                token => flow.RequireActiveReviewDraft(token, person),
                 c.RequestAborted
             );
             if (!string.Equals(form["reviewed"].FirstOrDefault(), "true", StringComparison.Ordinal))
@@ -958,7 +971,8 @@ app.MapPost("/finance/credit-report/confirm", async (HttpContext c, CreditReport
                 form["draftToken"].FirstOrDefault(),
                 form["bureau"].FirstOrDefault(),
                 reportDate,
-                pages
+                pages,
+                person
             );
             var message = result.WasDuplicate
                 ? $"This report was already saved. No duplicate was created (report id: {result.ReportId})."
