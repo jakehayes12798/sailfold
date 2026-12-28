@@ -32,7 +32,8 @@ public sealed class SetupScriptTests
                 File.WriteAllText(
                     path,
                     tool == "bws"
-                        ? $"#!/bin/sh\necho '{{\"value\":\"{SecretValue}\"}}'\n"
+                        // The wizard prints the version, so only "secret get" may answer with the value.
+                        ? $"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'bws 0.0.0'; else echo '{{\"value\":\"{SecretValue}\"}}'; fi\n"
                         : "#!/bin/sh\nexit 0\n"
                 );
                 File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
