@@ -13,6 +13,7 @@ if (-not $IsLinux) {
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('ge-backup-' + [guid]::NewGuid().ToString('N'))
 $savedPassword = $env:PGPASSWORD
 $savedPath = $env:PATH
+$savedMonthlyExit = $env:STUB_MONTHLY_EXIT
 try {
     $bin = Join-Path $temp 'bin'
     New-Item -ItemType Directory -Force $bin | Out-Null
@@ -20,7 +21,7 @@ try {
     $stubs = @{
         'pg_dump'    = 'for last; do :; done; echo synthetic > "$last"'
         'pg_restore' = 'exit 0'
-        'rclone'     = "if [ `"`$1`" = listremotes ]; then echo 'synthetic:'; elif [ `"`$1`" = about ]; then echo '{`"free`":100000000000}'; else echo `"`$*`" >> '$calls'; fi"
+        'rclone'     = "if [ `"`$1`" = listremotes ]; then echo 'synthetic:'; elif [ `"`$1`" = about ]; then echo '{`"free`":100000000000}'; else echo `"`$*`" >> '$calls'; case `"`$*`" in `"copy `"*db-monthly*) exit `${STUB_MONTHLY_EXIT:-0};; esac; fi"
     }
     foreach ($name in $stubs.Keys) {
         $path = Join-Path $bin $name
@@ -43,6 +44,13 @@ try {
     $good = Invoke-Backup
     Assert-True ($good.Code -eq 0 -and $good.Text -like '*Off-site OK*') "a good run: $($good.Text)"
     Assert-True ($good.Calls -match 'synthetic:backups/db ' -and $good.Calls -match 'synthetic:backups/attachments/videos ') "uploads: $($good.Calls)"
+    Assert-True ($good.Calls -match 'copy \S+\.dump synthetic:backups/db-monthly ' -and $good.Text -like '*Monthly copy kept*') "the monthly copy: $($good.Calls)"
+
+    $env:STUB_MONTHLY_EXIT = '1'
+    $failed = Invoke-Backup
+    $env:STUB_MONTHLY_EXIT = $savedMonthlyExit
+    Assert-True ($failed.Code -eq 1 -and $failed.Text -like '*FAILED:*monthly copy*' -and $failed.Text -notlike '*Off-site OK*') "a failed monthly upload fails the run: $($failed.Text)"
+    Assert-True ($failed.Calls -notmatch 'delete synthetic:backups/db-monthly') "nothing monthly is pruned after a failed upload: $($failed.Calls)"
 
     # The default attachment folder is on D:, which a host may not have (no Linux host does).
     $attachments = 'Q:\GuardianEye\attachments'
@@ -55,6 +63,7 @@ try {
 } finally {
     $env:PGPASSWORD = $savedPassword
     $env:PATH = $savedPath
+    $env:STUB_MONTHLY_EXIT = $savedMonthlyExit
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }
 exit 0

@@ -115,7 +115,7 @@ public sealed class HealthDataDeletionService(
     /// <summary>What is kept after a deletion, and why, in plain words.</summary>
     public const string KeptStatement =
         "Kept: the access and change logs (who, when, what kind and how many, with record content removed), so there is a history of who did what. "
-        + "Existing backups are not edited: database backups age out on the normal rotation (by default 14 local copies and 30 days off-site), "
+        + "Existing backups are not edited: database backups age out on the normal rotation (by default 14 local copies and 30 days off-site, plus one monthly off-site copy kept for 12 months), "
         + "but document files and attached photos and videos already copied off-site are not removed automatically and stay there, encrypted, until the household owner deletes them. "
         + "Also kept: the person's name and sign-in, call recordings (delete them with delete_call_recording), goals and habits, weather locations (remove them with remove_weather_location), records about other people, "
         + "anything already sent to an AI service or exported, and the patient portal's own records.";

@@ -26,7 +26,7 @@ The same bytes are stored once per household. Importing them again adds nothing,
 
 ## Consent, retention and deletion
 
-Recording laws differ and some require every party to agree; GuardianEye does not decide this. A recording without a consent note is stored as `unknown` and is not blocked. A recording may carry `ExpiresOn`, which flags it `Expired`; nothing deletes it automatically. `delete_call_recording` removes audio, metadata and transcript, leaving an audit row. Backups keep older copies until they rotate out.
+Recording laws differ and some require every party to agree; GuardianEye does not decide this. A recording without a consent note is stored as `unknown` and is not blocked. A recording may carry `ExpiresOn`, which flags it `Expired`; nothing deletes it automatically. `delete_call_recording` removes audio, metadata and transcript, leaving an audit row. Backups keep older copies until they rotate out: audio already copied off-site stays until you remove it, and database dumps can hold the deleted details for 12 months.
 
 ## Call recording transcription
 
