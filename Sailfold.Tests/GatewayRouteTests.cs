@@ -148,11 +148,10 @@ public sealed partial class GatewayRouteTests
         var app = Directory.CreateDirectory(Path.Combine(folder, "webapp")).FullName;
         File.WriteAllText(Path.Combine(app, "index.html"), $"<!doctype html><title>{AppMarker}</title>");
         var address = $"http://127.0.0.1:{AdminExplorerGateTests.FreePort()}";
-        var settings = Path.Combine(folder, "gateway.json");
-        File.WriteAllText(
-            settings,
-            JsonSerializer.Serialize(
-                new Dictionary<string, object>
+        client = Client(address);
+        return Launch(
+            folder,
+            new Dictionary<string, object>
                 {
                     ["Gateway"] = new
                     {
@@ -169,9 +168,35 @@ public sealed partial class GatewayRouteTests
                     ["Sailfold:SmartHome:AllowedOrigins:0"] = "http://homeassistant.test:8123",
                     ["Sailfold:SmartHome:Owner"] = "https://idp.test/|alex",
                     ["Sailfold:SmartHome:TokenProjectId"] = "synthetic-project",
-                }
-            )
+                },
+            "Development",
+            out log
         );
+    }
+
+    /// <summary>A client for one Gateway address that hands redirects back to the test.</summary>
+    /// <param name="address">The address the Gateway listens on.</param>
+    /// <returns>The client, which the caller disposes.</returns>
+    internal static HttpClient Client(string address) =>
+        new(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(address) };
+
+    /// <summary>Starts the built Gateway as its own process, reading only the given settings and variables.</summary>
+    /// <param name="folder">An empty folder for the settings file, used as the working directory and user profile.</param>
+    /// <param name="values">The settings, written to the file named by SAILFOLD_GATEWAY_CONFIG.</param>
+    /// <param name="environment">The ASPNETCORE_ENVIRONMENT value.</param>
+    /// <param name="log">The process output, filled as it arrives. Lock it before reading while the process runs.</param>
+    /// <param name="variables">Further environment variables for the process.</param>
+    /// <returns>The started process, which the caller stops and disposes.</returns>
+    internal static Process Launch(
+        string folder,
+        Dictionary<string, object> values,
+        string environment,
+        out StringBuilder log,
+        params (string Name, string Value)[] variables
+    )
+    {
+        var settings = Path.Combine(folder, "gateway.json");
+        File.WriteAllText(settings, JsonSerializer.Serialize(values));
 
         var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "Sailfold.Gateway.dll")])
         {
@@ -182,13 +207,16 @@ public sealed partial class GatewayRouteTests
         foreach (var name in start.Environment.Keys.ToList())
             if (name.StartsWith("Sailfold", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("Gateway", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Authentication", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("BWS_", StringComparison.OrdinalIgnoreCase))
                 start.Environment.Remove(name);
         // Points User Secrets at the empty folder, so a developer's real settings are not read.
         start.Environment["APPDATA"] = folder;
         start.Environment["HOME"] = folder;
-        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+        start.Environment["ASPNETCORE_ENVIRONMENT"] = environment;
         start.Environment["SAILFOLD_GATEWAY_CONFIG"] = settings;
+        foreach (var (name, value) in variables)
+            start.Environment[name] = value;
 
         var output = log = new StringBuilder();
         var process = new Process { StartInfo = start };
@@ -197,11 +225,15 @@ public sealed partial class GatewayRouteTests
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(address) };
         return process;
     }
 
-    private static async Task Ready(Process gateway, HttpClient client, StringBuilder log)
+    /// <summary>Waits until the Gateway answers /healthz, or fails with its output.</summary>
+    /// <param name="gateway">The started process.</param>
+    /// <param name="client">A client for its address.</param>
+    /// <param name="log">The output collected so far.</param>
+    /// <returns>A task that completes when the Gateway is ready.</returns>
+    internal static async Task Ready(Process gateway, HttpClient client, StringBuilder log)
     {
         for (var deadline = DateTime.UtcNow.AddMinutes(1); DateTime.UtcNow < deadline && !gateway.HasExited; await Task.Delay(200))
         {
