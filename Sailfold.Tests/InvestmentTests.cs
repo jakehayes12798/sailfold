@@ -269,7 +269,7 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
     [DbFact]
     public async Task A_failing_bank_does_not_stop_the_other_banks_or_hide_their_results()
     {
-        var person = fx.NewPerson("Saver");
+        var person = fx.NewPerson("Investor");
         using var scope = DbFixture.As(person.Login);
         var source = Reset();
         foreach (var bank in new[] { "First Synthetic Bank", "Second Synthetic Bank" })
