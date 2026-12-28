@@ -56,7 +56,7 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 - After a reboot: check `Get-Service GuardianEyeGateway` and the public `/healthz`.
 - Check an installation without changing it: ask a write-level account to run `verify_guardianeye_setup`, or run `dotnet run --project Sailfold.Gateway -- --verify-setup` on the host.
 - Version: ask `get_guardianeye_version` or read the `GuardianEye starting:` log line. `vYYYY.MM.DD-3-g<sha>` means three changes after that release; `-dirty` means uncommitted changes.
-- Delete a person's health data: `delete_health_data` shows counts first and needs confirmation; only the person or their active guardian can do it. Local backups rotate out (14 local, 30 days off-site by default), but document files already copied off-site are not pruned, so remove them by hand. After restoring an older backup, delete again.
+- Delete a person's health data: `delete_health_data` shows counts first and needs confirmation; only the person or their active guardian can do it. Database backups rotate out (by default 14 local copies and 30 days off-site), but one off-site dump per month is kept for 12 months, so deleted data can remain in backups for 12 months. Document files already copied off-site are not pruned at all, so remove them by hand. After restoring an older backup, delete again.
 
 ### Upgrading past the household key removal
 
@@ -109,7 +109,11 @@ One-time rclone setup: install rclone, create a `drive` remote and a `crypt` rem
 .\scripts\restore-test.ps1                   # expect RESTORE TEST PASSED
 ```
 
-Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days. A good run ends with `Off-site OK` in the log; a line with `FAILED:` says why.
+Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days.
+
+The first run of each month to get that far also keeps its dump in the remote's `db-monthly` folder, and copies there older than 12 months are removed. If that upload fails the run is reported failed and the next run tries again. Data deleted from Sailfold can therefore remain in backups for 12 months. Google Drive also holds removed files in its trash for up to 30 more days unless you empty it.
+
+A good run ends with `Off-site OK` in the log; a line with `FAILED:` says why.
 
 Attached videos are copied last and only while `-VideoReserveGB` (default 10) stays free on the target, so they cannot block the database backup. When they do not fit the run is reported failed. Partial video uploads are not backed up.
 
