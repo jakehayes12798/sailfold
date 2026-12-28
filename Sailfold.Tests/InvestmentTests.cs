@@ -267,6 +267,36 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
     }
 
     [DbFact]
+    public async Task A_failing_bank_does_not_stop_the_other_banks_or_hide_their_results()
+    {
+        var person = fx.NewPerson("Saver");
+        using var scope = DbFixture.As(person.Login);
+        var source = Reset();
+        foreach (var bank in new[] { "First Synthetic Bank", "Second Synthetic Bank" })
+        {
+            source.Accounts.Clear();
+            source.Accounts.Add(Account("dep-" + Guid.NewGuid().ToString("N")[..10], 5m, "Depository"));
+            source.Pages.Enqueue(new SyncPage([], [], [], "linked", false));
+            Assert.Equal(PlaidCallbackKind.Connected, (await Link(person.Login, false, bank)).Kind);
+        }
+        source.Pages.Enqueue(new SyncPage([], [], [], "synced", false));
+        source.FailOnCall = source.Calls + 1;
+        source.FailOnCallWith = new FinanceSourceException("INTERNAL_SERVER_ERROR", "synthetic-sensitive");
+
+        var synced = await fx.Get<FinanceTools>().SyncFinanceItem();
+
+        var entries = JsonDocument.Parse(synced).RootElement.GetProperty("synced").EnumerateArray().ToList();
+        Assert.Equal(
+            ["active", "failed"],
+            entries.Select(e => e.GetProperty("status").GetString()!.ToLowerInvariant()).Order()
+        );
+        var failed = entries.Single(e => e.GetProperty("status").GetString() == "failed");
+        Assert.Equal("bank", failed.GetProperty("kind").GetString());
+        Assert.Contains("Reference ", failed.GetProperty("error").GetString());
+        Assert.DoesNotContain("synthetic-sensitive", synced);
+    }
+
+    [DbFact]
     public async Task Turning_investments_off_stops_holdings_requests_and_keeps_the_snapshot()
     {
         var linked = await Linked();

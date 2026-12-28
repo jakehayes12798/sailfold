@@ -39,7 +39,7 @@ public class BillReport
     public string Message { get; set; } = "";
 
     /// <summary>
-    /// When this report was produced.
+    /// When this report was produced, in UTC.
     /// </summary>
-    public DateTime FetchedAt { get; set; } = DateTime.Now;
+    public DateTime FetchedAt { get; set; } = DateTime.UtcNow;
 }

@@ -40,6 +40,7 @@ public class BillsOrchestratorTests
         Assert.Equal(12.50m, results[1].AmountDue);
         Assert.Contains("PostgreSQL bill history is unavailable", results[1].Message);
         Assert.False(results[2].Success);
+        Assert.Equal(["FirstEnergy", "Synthetic bill", "Synthetic provider"], results.Select(r => r.Name));
         Assert.Contains("failed during login", results[2].Message);
         Assert.DoesNotContain("synthetic-sensitive", results[2].Message);
         Assert.Contains(logger.Messages, line => line.Contains("FirstEnergy:Username"));
@@ -84,6 +85,22 @@ public class BillsOrchestratorTests
         Assert.Contains("browser could not start", result.Message);
         Assert.DoesNotContain("synthetic-sensitive", result.Message);
         Assert.DoesNotContain(logger.Messages, line => line.Contains("synthetic-sensitive"));
+    }
+
+    [Fact]
+    public void OnlyRealProvidersShipAndTheyKeepTheirStoredHistoryKeys()
+    {
+        var sources = typeof(BillsOrchestrator)
+            .Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && typeof(IBillSource).IsAssignableFrom(t))
+            .Select(t => t.Name)
+            .Order();
+        Assert.Equal(["FamilyMobileBillSource", "FirstEnergyBillSource"], sources);
+        var firstEnergy = new FirstEnergyBillSource(NullLogger<FirstEnergyBillSource>.Instance, Config);
+        Assert.Equal(("FirstEnergy", "FirstEnergyBillSource"), (firstEnergy.Name, firstEnergy.HistoryKey));
+        var familyMobile = new FamilyMobileBillSource(NullLogger<FamilyMobileBillSource>.Instance, Config);
+        Assert.Equal(("FamilyMobile", "FamilyMobileBillSource"), (familyMobile.Name, familyMobile.HistoryKey));
+        Assert.Equal(DateTimeKind.Utc, new BillReport().FetchedAt.Kind);
     }
 
     private static IPlaywright FakePlaywright()
@@ -140,6 +157,10 @@ public class BillsOrchestratorTests
 
     private class SuccessfulSource : IBillSource
     {
+        public string Name => "Synthetic provider";
+
+        public string HistoryKey => GetType().Name;
+
         public virtual Task LoginAsync(IPage page) => Task.CompletedTask;
 
         public Task<BillReport> FetchBillDataAsync(IPage page) =>

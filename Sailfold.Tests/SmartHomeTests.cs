@@ -284,6 +284,10 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
             (2, 19, 21, 20),
             (history.Trend!.Count, history.Trend.Min, history.Trend.Max, history.Trend.Mean)
         );
+        Assert.False(history.TrendTruncated);
+        Get<SmartHomeQueries>().MaxTrendRows = 1;
+        var capped = await HistoryAsync(_owner.Login, entity);
+        Assert.Equal((true, 1, 2), (capped.TrendTruncated, capped.Trend!.Count, capped.Total));
         var reading = Assert.Single(await CurrentAsync(_owner.Login));
         Assert.Equal(("21", "ok", false), (reading.State, reading.Condition, reading.Stale));
         Assert.Contains(_hub.Requests, r =>

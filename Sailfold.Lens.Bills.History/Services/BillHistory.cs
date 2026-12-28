@@ -42,6 +42,16 @@ public sealed class BillHistory(NpgsqlDataSource database)
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         await command.ExecuteNonQueryAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await RemoveExampleBillsAsync(cancellationToken);
+    }
+
+    /// <summary>Removes the made-up bills that an earlier release's demonstration source stored beside real ones.</summary>
+    private async Task RemoveExampleBillsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand(
+            "DELETE FROM bills.observations WHERE source = 'ExampleBillSource'"
+        );
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>Saves a successful observation or returns the last stored bill alongside a failed refresh status.</summary>

@@ -811,13 +811,13 @@ public sealed class PlaidWebLink(
                 )
                 .ToList();
         var results = new List<SyncSummary>();
-        // Banks first, and a failed investment sync is reported in its own entry, so investments never hold up bank syncing.
+        // Banks first. A failed sync is reported in its own entry, so one connection never holds up the others or hides their results.
         foreach (var item in items.OrderBy(i => i.Investments))
             try
             {
                 results.Add(await SyncAsync(item.Id, ct));
             }
-            catch (Exception ex) when (item.Investments && HasRecordedSyncFailure(ex))
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 results.Add(
                     new SyncSummary(
@@ -826,7 +826,7 @@ public sealed class PlaidWebLink(
                         0,
                         0,
                         "failed",
-                        true,
+                        item.Investments,
                         GetSafeSyncFailure(ex)
                     )
                 );
