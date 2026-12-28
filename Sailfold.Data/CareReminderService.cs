@@ -19,14 +19,43 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
             );
     }
 
+    /// <summary>
+    /// Returns the reminder for each source event, for a read. With <paramref name="persist"/> the stored rows are created or
+    /// brought up to date first, so their ids can be used to opt in, complete or dismiss. Without it nothing is written: each
+    /// reminder is what <see cref="EnsureAsync">EnsureAsync</see> would store, and one that was never stored has the id
+    /// <see cref="Guid.Empty">Guid.Empty</see>.
+    /// </summary>
+    /// <param name="dueEvents">The source events; a repeated domain and event key is returned once.</param>
+    /// <param name="persist">True only for a caller who may change these reminders.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>Reminders ordered by due date and item name.</returns>
+    /// <exception cref="ArgumentException">An event has an invalid domain or missing identity.</exception>
+    public async Task<IReadOnlyList<CareReminder>> ReadForSourcesAsync(
+        IEnumerable<CareDueEvent> dueEvents,
+        bool persist,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = new List<CareReminder>();
+        foreach (var dueEvent in dueEvents.DistinctBy(x => (x.Domain, x.EventKey)))
+            rows.Add(await SynchronizeAsync(dueEvent, persist, cancellationToken));
+        return rows.OrderBy(x => x.DueOn).ThenBy(x => x.ItemDisplay, StringComparer.Ordinal).ToList();
+    }
+
     /// <summary>Creates one reminder for a source event or updates its current source details without duplicating it.</summary>
     /// <param name="dueEvent">The source event to synchronize.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The stored reminder.</returns>
     /// <exception cref="ArgumentException">The event has an invalid domain or missing identity.</exception>
-    public async Task<CareReminder> EnsureAsync(
+    public Task<CareReminder> EnsureAsync(
         CareDueEvent dueEvent,
         CancellationToken cancellationToken = default
+    ) => SynchronizeAsync(dueEvent, persist: true, cancellationToken);
+
+    private async Task<CareReminder> SynchronizeAsync(
+        CareDueEvent dueEvent,
+        bool persist,
+        CancellationToken cancellationToken
     )
     {
         if (
@@ -72,6 +101,8 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 ItemDisplay = dueEvent.ItemDisplay,
                 DueOn = dueEvent.DueOn,
             };
+            if (!persist)
+                row.Id = Guid.Empty;
             db.CareReminders.Add(row);
         }
         else if (
@@ -96,6 +127,8 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
             }
             row.UpdatedAt = DateTimeOffset.UtcNow;
         }
+        if (!persist)
+            return row; // the context is discarded unsaved
         try
         {
             await db.SaveChangesAsync(cancellationToken);

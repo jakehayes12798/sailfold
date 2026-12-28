@@ -58,7 +58,8 @@ internal static class GatewayToolFilters
                 using var auditScope = AuditContext.Begin(
                     who,
                     "remote",
-                    http?.TraceIdentifier ?? Guid.NewGuid().ToString("N")
+                    http?.TraceIdentifier ?? Guid.NewGuid().ToString("N"),
+                    mayWrite: access == "write"
                 );
                 var outcome = await next(ctx, ct);
                 // Audit: who called what and whether it worked. Arguments and results are deliberately not logged.

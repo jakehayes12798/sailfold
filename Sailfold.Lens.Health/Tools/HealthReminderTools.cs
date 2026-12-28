@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Health.Models;
@@ -32,18 +33,13 @@ public partial class HealthTools
             var (subject, caller) = await access.ResolveAsync(person, "get_health_reminders");
             var resources = await ReminderSources(subject);
             var sourceRecordCount = resources.Count;
-            foreach (var resource in resources)
-            {
-                var dueOn = ExplicitDueDate(resource.Resource);
-                await ReminderStore.EnsureAsync(ToDueEvent(resource, dueOn));
-            }
-            var rows = await ReminderStore.ListAsync(ReminderDomain, [subject.Id]);
-            var currentEventKeys = resources.Select(EventKey).ToHashSet(StringComparer.Ordinal);
+            var rows = await ReminderStore.ReadForSourcesAsync(
+                resources.Select(r => ToDueEvent(r, ExplicitDueDate(r.Resource))),
+                await MayStoreRemindersAsync(caller, subject)
+            );
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var horizon = today.AddDays(days);
-            var visible = rows.Where(r =>
-                    currentEventKeys.Contains(r.EventKey) && r.DueOn is { } due && due <= horizon
-                )
+            var visible = rows.Where(r => r.DueOn is { } due && due <= horizon)
                 .ToList();
             await access.LogReadAsync(
                 caller,
@@ -54,7 +50,7 @@ public partial class HealthTools
             return Ser(
                 visible.Select(r => new
                 {
-                    id = r.Id,
+                    id = StoredId(r),
                     person = subject.Name,
                     item = r.ItemDisplay,
                     kind = r.ItemKind,
@@ -316,6 +312,13 @@ public partial class HealthTools
             );
         }
     }
+
+    // A read stores reminder rows only for a caller who could also change them.
+    private async Task<bool> MayStoreRemindersAsync(Caller caller, AccessibleSubject subject) =>
+        AuditContext.Current.MayWrite && await CanManageAsync(caller, subject);
+
+    private static Guid? StoredId(CareReminder reminder) =>
+        reminder.Id == Guid.Empty ? null : reminder.Id;
 
     private async Task<bool> CanManageAsync(Caller caller, AccessibleSubject subject)
     {

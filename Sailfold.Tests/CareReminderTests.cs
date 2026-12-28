@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Health.Models;
@@ -652,6 +653,59 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             "Synthetic reminder validation item",
             dueOn
         );
+    }
+
+    /// <summary>Reading reminders stores nothing for a caller who may not change them.</summary>
+    [DbFact]
+    public async Task Reading_reminders_writes_nothing_for_a_caller_who_cannot_change_them()
+    {
+        var owner = fx.NewPerson("ReadOnlyReminder");
+        var viewer = fx.NewPerson("ReadOnlyViewer");
+        var due = DateOnly.FromDateTime(DateTime.Today.AddDays(3));
+        await AddHealthResource(
+            owner.Id,
+            "MedicationRequest",
+            "Synthetic medication",
+            $$"""{"resourceType":"MedicationRequest","id":"read-only-med","nextDueOn":"{{due:yyyy-MM-dd}}"}"""
+        );
+        var access = fx.Get<AccessService>();
+        using (DbFixture.As(owner.Login))
+            await access.CreateGrantAsync(
+                await access.GetCallerAsync(),
+                owner.Id,
+                viewer.Id,
+                false,
+                null,
+                null
+            );
+        var health = fx.Get<Sailfold.Lens.Health.Tools.HealthTools>();
+        var petName = $"ReadOnlyPet-{Guid.NewGuid():N}";
+        var pets = fx.Get<Sailfold.Lens.Pets.Tools.PetsTools>();
+        await pets.AddPet(petName, "Dog");
+        await pets.RecordMedication(petName, "Synthetic course", nextDueOn: due.ToString("yyyy-MM-dd"));
+
+        using (DbFixture.As(viewer.Login))
+        {
+            using var list = JsonDocument.Parse(await health.GetHealthReminders(owner.Name));
+            var row = Assert.Single(list.RootElement.EnumerateArray());
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("id").ValueKind);
+            Assert.Equal("upcoming", row.GetProperty("status").GetString());
+        }
+        using (AuditContext.Begin(owner.Login, "test", "read-level", mayWrite: false))
+        {
+            await health.GetHealthReminders("me");
+            using var list = JsonDocument.Parse(await pets.GetUpcomingDue());
+            var row = Assert.Single(
+                list.RootElement.EnumerateArray(),
+                x => x.GetProperty("pet").GetString() == petName
+            );
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("id").ValueKind);
+        }
+
+        await using var core = fx.Core();
+        Assert.False(await core.CareReminders.AnyAsync(x => x.SubjectId == owner.Id));
+        Assert.False(await core.CareReminders.AnyAsync(x => x.ItemDisplay == "Synthetic course"
+            && core.DataSubjects.Any(s => s.Id == x.SubjectId && s.DisplayName == petName)));
     }
 
     private async Task<Guid> AddHealthResource(

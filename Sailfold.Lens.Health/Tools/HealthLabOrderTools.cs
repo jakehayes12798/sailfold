@@ -64,6 +64,7 @@ public partial class HealthTools
                 .ToDictionaryAsync(p => p.Id, p => p.Name);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var current = rows.Where(r => r.IsCurrent).ToList();
+            var mayStore = await MayStoreRemindersAsync(caller, subject);
             var orders = new List<object>();
             foreach (
                 var order in current
@@ -79,9 +80,12 @@ public partial class HealthTools
                 var details = LabOrders.Details(document.RootElement);
                 CareReminder? reminder = null;
                 if (open && linked.Count == 0)
-                    reminder = await ReminderStore.EnsureAsync(
-                        ToDueEvent(order, ExplicitDueDate(order.Resource))
-                    );
+                    reminder = (
+                        await ReminderStore.ReadForSourcesAsync(
+                            [ToDueEvent(order, ExplicitDueDate(order.Resource))],
+                            mayStore
+                        )
+                    )[0];
                 var deadline = reminder?.DueOn ?? details.PerformBy ?? details.ExpiresOn;
                 var needsFollowUp =
                     reminder is { Status: CareReminder.Active }
@@ -124,7 +128,7 @@ public partial class HealthTools
                             type = r.ResourceType,
                             test = r.Display,
                         }),
-                        followUpReminderId = reminder?.Id,
+                        followUpReminderId = reminder is null ? null : StoredId(reminder),
                         followUp = reminder?.Status,
                         needsFollowUp,
                         provider = order.ProviderId is { } p
