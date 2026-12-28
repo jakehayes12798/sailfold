@@ -514,7 +514,7 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("import_call_recording", denied);
         Assert.Contains("list_call_recordings", denied);
         Assert.Contains("delete_call_recording", denied);
-        Assert.Contains("play_call_recording", denied);
+        Assert.Contains("mobile_call_recording_playback", denied);
         Assert.Contains("web_call_recording_playback", denied);
         Assert.Contains("read_call_recording_transcript", denied);
         Assert.Contains("add_attachment", denied);
