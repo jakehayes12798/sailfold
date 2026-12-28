@@ -16,7 +16,7 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228052737_RemoveHouseholdId";
+    public override string LastMigrationId => "20261228060255_ApplyNamingStandard";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -31,58 +31,77 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<DateTimeOffset>("AddedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<string>("AddedBy")
                     .IsRequired()
                     .HasMaxLength(400)
-                    .HasColumnType("character varying(400)");
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("added_by");
 
                 b.Property<string>("Caption")
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("caption");
 
                 b.Property<string>("ContentType")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("content_type");
 
                 b.Property<string>("Domain")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("domain");
 
                 b.Property<string>("FileName")
                     .IsRequired()
                     .HasMaxLength(255)
-                    .HasColumnType("character varying(255)");
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("file_name");
 
                 b.Property<Guid>("RecordId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("record_id");
 
                 b.Property<string>("RecordKind")
                     .IsRequired()
                     .HasMaxLength(30)
-                    .HasColumnType("character varying(30)");
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("record_kind");
 
                 b.Property<string>("Sha256")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("sha256");
 
                 b.Property<long>("SizeBytes")
-                    .HasColumnType("bigint");
+                    .HasColumnType("bigint")
+                    .HasColumnName("size_bytes");
 
                 b.Property<string>("StoragePath")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("storage_path");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
 
@@ -103,44 +122,54 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<string>("Action")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("action");
 
                 b.Property<string>("Actor")
                     .IsRequired()
                     .HasMaxLength(400)
-                    .HasColumnType("character varying(400)");
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("actor");
 
                 b.Property<DateTimeOffset>("At")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<Guid>("AttachmentId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("attachment_id");
 
                 b.Property<Guid?>("CallerPersonId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("caller_person_id");
 
                 b.Property<string>("Origin")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("origin");
 
                 b.Property<string>("RequestId")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("request_id");
 
                 b.Property<string>("Sha256")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("sha256");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
 
                 b.HasKey("Id");
 
@@ -158,51 +187,68 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("now()");
 
                 b.Property<string>("Domain")
                     .IsRequired()
                     .HasMaxLength(30)
-                    .HasColumnType("character varying(30)");
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("domain");
 
                 b.Property<bool>("DueDateIsManual")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("boolean")
-                    .HasDefaultValue(false);
+                    .HasDefaultValue(false)
+                    .HasColumnName("due_date_is_manual");
 
                 b.Property<DateOnly?>("DueOn")
-                    .HasColumnType("date");
+                    .HasColumnType("date")
+                    .HasColumnName("due_on");
 
                 b.Property<string>("EventKey")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("event_key");
 
                 b.Property<string>("ItemDisplay")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("item_display");
 
                 b.Property<string>("ItemKind")
                     .IsRequired()
                     .HasMaxLength(40)
-                    .HasColumnType("character varying(40)");
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("item_kind");
 
                 b.Property<bool>("OptedIn")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("opted_in");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
-                    .HasDefaultValue("active");
+                    .HasDefaultValue("active")
+                    .HasColumnName("status");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
 
                 b.HasKey("Id");
 
@@ -223,27 +269,32 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<string>("DisplayName")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
-
-                b.Property<Guid?>("HouseholdId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("display_name");
 
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
-
-                b.HasIndex("HouseholdId");
 
                 b.HasIndex("Kind", "DisplayName")
                     .IsUnique();
@@ -258,15 +309,24 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
 
@@ -280,44 +340,60 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<string>("ContentType")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("content_type");
 
                 b.Property<string>("Domain")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("domain");
 
                 b.Property<string>("FileName")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("file_name");
 
                 b.Property<DateTimeOffset>("ImportedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<string>("Notes")
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasColumnName("notes");
 
                 b.Property<string>("Sha256")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("sha256");
 
                 b.Property<long>("SizeBytes")
-                    .HasColumnType("bigint");
+                    .HasColumnType("bigint")
+                    .HasColumnName("size_bytes");
 
                 b.Property<string>("StoragePath")
                     .IsRequired()
                     .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("storage_path");
 
                 b.Property<Guid?>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
 
@@ -336,47 +412,58 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<string>("Action")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("action");
 
                 b.Property<string>("Actor")
                     .IsRequired()
                     .HasMaxLength(400)
-                    .HasColumnType("character varying(400)");
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("actor");
 
                 b.Property<string>("After")
-                    .HasColumnType("jsonb");
+                    .HasColumnType("jsonb")
+                    .HasColumnName("after");
 
                 b.Property<DateTimeOffset>("At")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<string>("Before")
-                    .HasColumnType("jsonb");
+                    .HasColumnType("jsonb")
+                    .HasColumnName("before");
 
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("kind");
 
                 b.Property<string>("Origin")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("origin");
 
                 b.Property<Guid>("RecordId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("record_id");
 
                 b.Property<string>("RequestId")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("request_id");
 
                 b.Property<Guid?>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
 
                 b.HasKey("Id");
 
@@ -389,60 +476,86 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<string>("ClientId")
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("client_id");
 
                 b.Property<string>("ClientSecretId")
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("client_secret_id");
 
                 b.Property<DateTimeOffset>("ConnectedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("connected_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("now()");
 
                 b.Property<string>("FhirBase")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("fhir_base");
 
                 b.Property<string>("LastError")
                     .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("last_error");
 
                 b.Property<DateTimeOffset?>("LastSyncedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_synced_at");
 
                 b.Property<string>("PatientFhirId")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("patient_fhir_id");
 
                 b.Property<Guid>("ProviderId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("provider_id");
 
                 b.Property<bool>("PublicClient")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("public_client");
 
                 b.Property<string>("RefreshTokenSecretId")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("refresh_token_secret_id");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
-                    .HasDefaultValue("active");
+                    .HasDefaultValue("active")
+                    .HasColumnName("status");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
 
                 b.Property<string>("TrustedAuthorizationHost")
                     .HasMaxLength(253)
-                    .HasColumnType("character varying(253)");
+                    .HasColumnType("character varying(253)")
+                    .HasColumnName("trusted_authorization_host");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
 
@@ -451,34 +564,47 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SubjectId", "ProviderId")
                     .IsUnique();
 
-                b.ToTable("health_connection", "health");
+                b.ToTable("connection", "health");
             });
 
         modelBuilder.Entity("Sailfold.Lens.Health.Models.HealthDataDeletion", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<DateTimeOffset>("At")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<DateTimeOffset?>("CompletedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
 
                 b.Property<string>("Counts")
                     .IsRequired()
-                    .HasColumnType("jsonb");
+                    .HasColumnType("jsonb")
+                    .HasColumnName("counts");
 
                 b.Property<string>("Pending")
                     .IsRequired()
-                    .HasColumnType("jsonb");
+                    .HasColumnType("jsonb")
+                    .HasColumnName("pending");
 
                 b.Property<Guid>("RequestedBy")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
 
@@ -491,111 +617,143 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<DateTimeOffset>("AssertedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("asserted_at");
 
                 b.Property<string>("ClaimStatus")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
-                    .HasDefaultValue("current");
+                    .HasDefaultValue("current")
+                    .HasColumnName("claim_status");
 
                 b.Property<string>("Code")
                     .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("code");
 
                 b.Property<string>("CodeSystem")
                     .HasMaxLength(300)
-                    .HasColumnType("character varying(300)");
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("code_system");
 
                 b.Property<string>("ContentHash")
                     .IsRequired()
                     .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("content_hash");
 
                 b.Property<string>("Display")
                     .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("display");
 
                 b.Property<DateTimeOffset?>("EffectiveAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("effective_at");
 
                 b.Property<Guid?>("FactClaimId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("fact_claim_id");
 
                 b.Property<string>("FhirId")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("fhir_id");
 
                 b.Property<Guid?>("IngestRunId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("ingest_run_id");
 
                 b.Property<DateTimeOffset>("IngestedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<bool>("IsCurrent")
-                    .HasColumnType("boolean");
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_current");
 
                 b.Property<string>("MappingVersion")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("mapping_version");
 
                 b.Property<Guid?>("ProviderId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("provider_id");
 
                 b.Property<Guid?>("ReporterId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("reporter_id");
 
                 b.Property<string>("Resource")
                     .IsRequired()
-                    .HasColumnType("jsonb");
+                    .HasColumnType("jsonb")
+                    .HasColumnName("resource");
 
                 b.Property<string>("ResourceType")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("resource_type");
 
                 b.Property<string>("Sensitivity")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
-                    .HasDefaultValue("standard");
+                    .HasDefaultValue("standard")
+                    .HasColumnName("sensitivity");
 
                 b.Property<Guid?>("SourceDocumentId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_document_id");
 
                 b.Property<string>("SourceKind")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
-                    .HasDefaultValue("provider");
+                    .HasDefaultValue("provider")
+                    .HasColumnName("source_kind");
 
                 b.Property<string>("SourceRecordId")
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("source_record_id");
 
                 b.Property<string>("SourceType")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
-                    .HasDefaultValue("document");
+                    .HasDefaultValue("document")
+                    .HasColumnName("source_type");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
 
                 b.Property<DateTimeOffset?>("SupersededAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("superseded_at");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.Property<int>("Version")
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
 
                 b.HasKey("Id");
 
@@ -626,53 +784,79 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<string>("Actor")
                     .IsRequired()
                     .HasMaxLength(400)
-                    .HasColumnType("character varying(400)");
+                    .HasColumnType("character varying(400)")
+                    .HasColumnName("actor");
 
                 b.Property<int>("Added")
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("added");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("now()");
 
                 b.Property<DateTimeOffset?>("FinishedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
 
                 b.Property<string>("MapperVersion")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("mapper_version");
 
                 b.Property<string>("Outcome")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("character varying(20)");
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("outcome");
 
                 b.Property<Guid?>("ProviderId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("provider_id");
 
                 b.Property<int>("Skipped")
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("skipped");
 
                 b.Property<Guid?>("SourceDocumentId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_document_id");
 
                 b.Property<DateTimeOffset>("StartedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
 
                 b.Property<Guid>("SubjectId")
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("subject_id");
 
                 b.Property<int>("Unsupported")
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("unsupported");
 
                 b.Property<int>("Updated")
-                    .HasColumnType("integer");
+                    .HasColumnType("integer")
+                    .HasColumnName("updated");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.Property<string>("Warnings")
                     .IsRequired()
-                    .HasColumnType("jsonb");
+                    .HasColumnType("jsonb")
+                    .HasColumnName("warnings");
 
                 b.HasKey("Id");
 
@@ -685,30 +869,42 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
                 b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
                 b.Property<string>("DefaultSensitivity")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
-                    .HasDefaultValue("standard");
+                    .HasDefaultValue("standard")
+                    .HasColumnName("default_sensitivity");
 
                 b.Property<string>("Kind")
                     .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("kind");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
 
                 b.Property<string>("Notes")
                     .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)");
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("notes");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("now()");
 
                 b.HasKey("Id");
 
@@ -734,15 +930,6 @@ partial class HealthDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SubjectId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
-            });
-
-        modelBuilder.Entity("Sailfold.Data.DataSubject", b =>
-            {
-                b.HasOne("Sailfold.Data.Household", "Household")
-                    .WithMany()
-                    .HasForeignKey("HouseholdId");
-
-                b.Navigation("Household");
             });
 
         modelBuilder.Entity("Sailfold.Data.SourceDocument", b =>

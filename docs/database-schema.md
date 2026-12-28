@@ -2,7 +2,7 @@
 
 Generated from a freshly migrated database by `DatabaseSchemaDocumentTests`. Do not edit it by hand: after a schema change, set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run that test against a scratch database and commit the result. The test fails while this file is out of date.
 
-Diagrams show key columns and foreign keys. Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. `append-only` means triggers refuse updates and deletes.
+Diagrams show key columns and foreign keys. Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `record_kind` with `record_id`) has no line. `append-only` means triggers refuse updates and deletes.
 
 ## bills
 
@@ -24,8 +24,8 @@ erDiagram
 | `amount` | numeric |  |  |  |
 | `due_date` | date | yes |  |  |
 | `payment_url` | text |  |  |  |
-| `first_fetched_at` | timestamptz |  |  |  |
-| `fetched_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 Unique: `(source, amount, due_date)`
 
@@ -36,225 +36,225 @@ Unique: `(source, amount, due_date)`
 ```mermaid
 erDiagram
     core_access_grant["core.access_grant"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid GranteeId FK
+        uuid id PK
+        uuid subject_id FK
+        uuid grantee_id FK
     }
     core_access_log["core.access_log"] {
-        uuid Id PK
+        uuid id PK
     }
     core_activity_notification_preference["core.activity_notification_preference"] {
-        uuid AccountId PK, FK
-        uuid PersonId FK
+        uuid account_id PK, FK
+        uuid person_id FK
     }
     core_activity_read_receipt["core.activity_read_receipt"] {
-        uuid AccountId PK, FK
-        uuid PersonId FK
-        uuid EventId PK, FK
+        uuid account_id PK, FK
+        uuid person_id FK
+        uuid event_id PK, FK
     }
     core_activity_snooze["core.activity_snooze"] {
-        uuid AccountId PK, FK
-        uuid PersonId FK
-        uuid EventId PK, FK
+        uuid account_id PK, FK
+        uuid person_id FK
+        uuid event_id PK, FK
     }
     core_attachment["core.attachment"] {
-        uuid Id PK
-        uuid SubjectId FK
+        uuid id PK
+        uuid subject_id FK
     }
     core_attachment_audit["core.attachment_audit"] {
-        uuid Id PK
+        uuid id PK
     }
     core_call_recording["core.call_recording"] {
-        uuid Id PK
-        uuid SubjectId FK
-        varchar Sha256 UK
+        uuid id PK
+        uuid subject_id FK
+        varchar sha256 UK
     }
     core_call_recording_audit["core.call_recording_audit"] {
-        uuid Id PK
+        uuid id PK
     }
     core_call_recording_transcript["core.call_recording_transcript"] {
-        uuid RecordingId PK, FK
+        uuid recording_id PK, FK
     }
     core_care_reminder["core.care_reminder"] {
-        uuid Id PK
-        uuid SubjectId FK
+        uuid id PK
+        uuid subject_id FK
     }
     core_commitment["core.commitment"] {
-        uuid Id PK
-        uuid OwnerPersonId FK
+        uuid id PK
+        uuid owner_person_id FK
     }
     core_commitment_event["core.commitment_event"] {
-        uuid Id PK
-        uuid CommitmentId FK
-        uuid ActorPersonId FK
+        uuid id PK
+        uuid commitment_id FK
+        uuid actor_person_id FK
     }
     core_confirmed_action_proposal["core.confirmed_action_proposal"] {
-        uuid Id PK
+        uuid id PK
     }
     core_connected_mailbox["core.connected_mailbox"] {
-        uuid Id PK
-        uuid OwnerPersonId FK
+        uuid id PK
+        uuid owner_person_id FK
     }
     core_connected_service["core.connected_service"] {
-        uuid Id PK
-        varchar NameKey UK
+        uuid id PK
+        varchar name_key UK
     }
     core_data_subject["core.data_subject"] {
-        uuid Id PK
+        uuid id PK
     }
     core_fact_claim["core.fact_claim"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid ActorSubjectId FK
-        uuid SourceDocumentId FK
-        uuid SupersedesId FK
+        uuid id PK
+        uuid subject_id FK
+        uuid actor_subject_id FK
+        uuid source_document_id FK
+        uuid supersedes_id FK
     }
     core_fact_conflict["core.fact_conflict"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid ExistingClaimId FK
-        uuid IncomingClaimId FK
-        uuid ResolvedClaimId FK
-        uuid ResolvedBy FK
+        uuid id PK
+        uuid subject_id FK
+        uuid existing_claim_id FK
+        uuid incoming_claim_id FK
+        uuid resolved_claim_id FK
+        uuid resolved_by FK
     }
     core_goal["core.goal"] {
-        uuid Id PK
-        uuid OwnerPersonId FK
+        uuid id PK
+        uuid owner_person_id FK
     }
     core_goal_check_in["core.goal_check_in"] {
-        uuid Id PK
-        uuid GoalId FK
-        uuid SupersedesId FK, UK
+        uuid id PK
+        uuid goal_id FK
+        uuid supersedes_id FK, UK
     }
     core_goal_pause["core.goal_pause"] {
-        uuid Id PK
-        uuid GoalId FK
+        uuid id PK
+        uuid goal_id FK
     }
     core_goal_share["core.goal_share"] {
-        uuid Id PK
-        uuid GoalId FK
-        uuid GranteePersonId FK
+        uuid id PK
+        uuid goal_id FK
+        uuid grantee_person_id FK
     }
     core_grant_event["core.grant_event"] {
-        uuid Id PK
+        uuid id PK
     }
     core_guardianship["core.guardianship"] {
-        uuid Id PK
-        uuid GuardianId FK
-        uuid ChildId FK
+        uuid id PK
+        uuid guardian_id FK
+        uuid child_id FK
     }
     core_host_alert["core.host_alert"] {
-        uuid Id PK
-        varchar Key UK
+        uuid id PK
+        varchar key UK
     }
     core_host_alert_delivery["core.host_alert_delivery"] {
-        uuid RegistrationId PK, FK
-        uuid AlertId PK, FK
-        timestamptz Revision PK
-        uuid PersonId FK
+        uuid registration_id PK, FK
+        uuid alert_id PK, FK
+        timestamptz revision PK
+        uuid person_id FK
     }
     core_household["core.household"] {
-        uuid Id PK
+        uuid id PK
     }
     core_inbound_event["core.inbound_event"] {
-        uuid Id PK
-        varchar DeliveryId UK
+        uuid id PK
+        varchar delivery_id UK
     }
     core_inbound_webhook["core.inbound_webhook"] {
-        uuid Id PK
-        bytea TokenHash UK
+        uuid id PK
+        bytea token_hash UK
     }
     core_mobile_session["core.mobile_session"] {
-        uuid Id PK
-        uuid PersonId FK
-        uuid AccountId FK
+        uuid id PK
+        uuid person_id FK
+        uuid account_id FK
     }
     core_monitor_event["core.monitor_event"] {
-        bigint Sequence PK
-        uuid Version UK
-        uuid PersonId FK
+        bigint sequence PK
+        uuid version UK
+        uuid person_id FK
     }
     core_named_location["core.named_location"] {
-        uuid Id PK
-        uuid OwnerPersonId FK
+        uuid id PK
+        uuid owner_person_id FK
     }
     core_person_account["core.person_account"] {
-        uuid Id PK
-        varchar Login UK
-        uuid PersonId FK
+        uuid id PK
+        varchar login UK
+        uuid person_id FK
     }
     core_push_delivery["core.push_delivery"] {
-        uuid RegistrationId PK, FK
-        uuid EventId PK, FK
-        timestamptz Revision PK
-        uuid PersonId FK
+        uuid registration_id PK, FK
+        uuid event_id PK, FK
+        timestamptz revision PK
+        uuid person_id FK
     }
     core_push_registration["core.push_registration"] {
-        uuid Id PK
-        uuid PersonId FK
-        uuid AccountId FK
-        uuid SessionId FK, UK
+        uuid id PK
+        uuid person_id FK
+        uuid account_id FK
+        uuid session_id FK, UK
     }
     core_source_document["core.source_document"] {
-        uuid Id PK
-        uuid SubjectId FK
-        varchar Sha256 UK
+        uuid id PK
+        uuid subject_id FK
+        varchar sha256 UK
     }
     core_watch_list_entry["core.watch_list_entry"] {
-        uuid Id PK
-        uuid AddedByPersonId FK
+        uuid id PK
+        uuid added_by_person_id FK
     }
-    core_data_subject ||--o{ core_access_grant : "GranteeId"
-    core_data_subject ||--o{ core_access_grant : "SubjectId"
-    core_data_subject ||--o{ core_activity_notification_preference : "PersonId"
-    core_person_account ||--o| core_activity_notification_preference : "AccountId"
-    core_care_reminder ||--o{ core_activity_read_receipt : "EventId"
-    core_data_subject ||--o{ core_activity_read_receipt : "PersonId"
-    core_person_account ||--o{ core_activity_read_receipt : "AccountId"
-    core_care_reminder ||--o{ core_activity_snooze : "EventId"
-    core_data_subject ||--o{ core_activity_snooze : "PersonId"
-    core_person_account ||--o{ core_activity_snooze : "AccountId"
-    core_data_subject ||--o{ core_attachment : "SubjectId"
-    core_call_recording ||--o| core_call_recording_transcript : "RecordingId"
-    core_data_subject ||--o{ core_call_recording : "SubjectId"
-    core_data_subject ||--o{ core_care_reminder : "SubjectId"
-    core_commitment ||--o{ core_commitment_event : "CommitmentId"
-    core_data_subject ||--o{ core_commitment_event : "ActorPersonId"
-    core_data_subject ||--o{ core_commitment : "OwnerPersonId"
-    core_data_subject ||--o{ core_connected_mailbox : "OwnerPersonId"
-    core_data_subject |o--o{ core_fact_claim : "ActorSubjectId"
-    core_data_subject ||--o{ core_fact_claim : "SubjectId"
-    core_fact_claim |o--o{ core_fact_claim : "SupersedesId"
-    core_source_document |o--o{ core_fact_claim : "SourceDocumentId"
-    core_data_subject |o--o{ core_fact_conflict : "ResolvedBy"
-    core_data_subject ||--o{ core_fact_conflict : "SubjectId"
-    core_fact_claim ||--o{ core_fact_conflict : "ExistingClaimId"
-    core_fact_claim ||--o{ core_fact_conflict : "IncomingClaimId"
-    core_fact_claim |o--o{ core_fact_conflict : "ResolvedClaimId"
-    core_goal_check_in |o--o| core_goal_check_in : "SupersedesId"
-    core_goal ||--o{ core_goal_check_in : "GoalId"
-    core_goal ||--o{ core_goal_pause : "GoalId"
-    core_data_subject ||--o{ core_goal_share : "GranteePersonId"
-    core_goal ||--o{ core_goal_share : "GoalId"
-    core_data_subject ||--o{ core_goal : "OwnerPersonId"
-    core_data_subject ||--o{ core_guardianship : "ChildId"
-    core_data_subject ||--o{ core_guardianship : "GuardianId"
-    core_data_subject ||--o{ core_host_alert_delivery : "PersonId"
-    core_host_alert ||--o{ core_host_alert_delivery : "AlertId"
-    core_push_registration ||--o{ core_host_alert_delivery : "RegistrationId"
-    core_data_subject ||--o{ core_mobile_session : "PersonId"
-    core_person_account |o--o{ core_mobile_session : "AccountId"
-    core_data_subject ||--o{ core_monitor_event : "PersonId"
-    core_data_subject ||--o{ core_named_location : "OwnerPersonId"
-    core_data_subject ||--o{ core_person_account : "PersonId"
-    core_care_reminder ||--o{ core_push_delivery : "EventId"
-    core_data_subject ||--o{ core_push_delivery : "PersonId"
-    core_push_registration ||--o{ core_push_delivery : "RegistrationId"
-    core_data_subject ||--o{ core_push_registration : "PersonId"
-    core_mobile_session |o--o| core_push_registration : "SessionId"
-    core_person_account ||--o{ core_push_registration : "AccountId"
-    core_data_subject |o--o{ core_source_document : "SubjectId"
-    core_data_subject ||--o{ core_watch_list_entry : "AddedByPersonId"
+    core_data_subject ||--o{ core_access_grant : "grantee_id"
+    core_data_subject ||--o{ core_access_grant : "subject_id"
+    core_data_subject ||--o{ core_activity_notification_preference : "person_id"
+    core_person_account ||--o| core_activity_notification_preference : "account_id"
+    core_care_reminder ||--o{ core_activity_read_receipt : "event_id"
+    core_data_subject ||--o{ core_activity_read_receipt : "person_id"
+    core_person_account ||--o{ core_activity_read_receipt : "account_id"
+    core_care_reminder ||--o{ core_activity_snooze : "event_id"
+    core_data_subject ||--o{ core_activity_snooze : "person_id"
+    core_person_account ||--o{ core_activity_snooze : "account_id"
+    core_data_subject ||--o{ core_attachment : "subject_id"
+    core_call_recording ||--o| core_call_recording_transcript : "recording_id"
+    core_data_subject ||--o{ core_call_recording : "subject_id"
+    core_data_subject ||--o{ core_care_reminder : "subject_id"
+    core_commitment ||--o{ core_commitment_event : "commitment_id"
+    core_data_subject ||--o{ core_commitment_event : "actor_person_id"
+    core_data_subject ||--o{ core_commitment : "owner_person_id"
+    core_data_subject ||--o{ core_connected_mailbox : "owner_person_id"
+    core_data_subject |o--o{ core_fact_claim : "actor_subject_id"
+    core_data_subject ||--o{ core_fact_claim : "subject_id"
+    core_fact_claim |o--o{ core_fact_claim : "supersedes_id"
+    core_source_document |o--o{ core_fact_claim : "source_document_id"
+    core_data_subject |o--o{ core_fact_conflict : "resolved_by"
+    core_data_subject ||--o{ core_fact_conflict : "subject_id"
+    core_fact_claim ||--o{ core_fact_conflict : "existing_claim_id"
+    core_fact_claim ||--o{ core_fact_conflict : "incoming_claim_id"
+    core_fact_claim |o--o{ core_fact_conflict : "resolved_claim_id"
+    core_goal_check_in |o--o| core_goal_check_in : "supersedes_id"
+    core_goal ||--o{ core_goal_check_in : "goal_id"
+    core_goal ||--o{ core_goal_pause : "goal_id"
+    core_data_subject ||--o{ core_goal_share : "grantee_person_id"
+    core_goal ||--o{ core_goal_share : "goal_id"
+    core_data_subject ||--o{ core_goal : "owner_person_id"
+    core_data_subject ||--o{ core_guardianship : "child_id"
+    core_data_subject ||--o{ core_guardianship : "guardian_id"
+    core_data_subject ||--o{ core_host_alert_delivery : "person_id"
+    core_host_alert ||--o{ core_host_alert_delivery : "alert_id"
+    core_push_registration ||--o{ core_host_alert_delivery : "registration_id"
+    core_data_subject ||--o{ core_mobile_session : "person_id"
+    core_person_account |o--o{ core_mobile_session : "account_id"
+    core_data_subject ||--o{ core_monitor_event : "person_id"
+    core_data_subject ||--o{ core_named_location : "owner_person_id"
+    core_data_subject ||--o{ core_person_account : "person_id"
+    core_care_reminder ||--o{ core_push_delivery : "event_id"
+    core_data_subject ||--o{ core_push_delivery : "person_id"
+    core_push_registration ||--o{ core_push_delivery : "registration_id"
+    core_data_subject ||--o{ core_push_registration : "person_id"
+    core_mobile_session |o--o| core_push_registration : "session_id"
+    core_person_account ||--o{ core_push_registration : "account_id"
+    core_data_subject |o--o{ core_source_document : "subject_id"
+    core_data_subject ||--o{ core_watch_list_entry : "added_by_person_id"
 ```
 
 <details>
@@ -262,18 +262,19 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `GranteeId` | uuid |  | FK | `core.data_subject` |
-| `Domain` | varchar(50) |  |  |  |
-| `IncludesSensitive` | boolean |  |  |  |
-| `Level` | varchar(20) |  |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
-| `CreatedBy` | uuid | yes |  |  |
-| `ExpiresAt` | timestamptz | yes |  |  |
-| `RevokedAt` | timestamptz | yes |  |  |
-| `RevokedBy` | uuid | yes |  |  |
-| `Note` | varchar(1000) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `grantee_id` | uuid |  | FK | `core.data_subject` |
+| `domain` | varchar(50) |  |  |  |
+| `includes_sensitive` | boolean |  |  |  |
+| `level` | varchar(20) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `created_by` | uuid | yes |  |  |
+| `expires_at` | timestamptz | yes |  |  |
+| `revoked_at` | timestamptz | yes |  |  |
+| `revoked_by` | uuid | yes |  |  |
+| `note` | varchar(1000) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -282,17 +283,17 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `CallerPersonId` | uuid | yes |  |  |
-| `Actor` | varchar(400) |  |  |  |
-| `SubjectId` | uuid | yes |  |  |
-| `Domain` | varchar(50) |  |  |  |
-| `Tool` | varchar(100) |  |  |  |
-| `Outcome` | varchar(20) |  |  |  |
-| `Count` | integer |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `caller_person_id` | uuid | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `subject_id` | uuid | yes |  |  |
+| `domain` | varchar(50) |  |  |  |
+| `tool` | varchar(100) |  |  |  |
+| `outcome` | varchar(20) |  |  |  |
+| `count` | integer |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
 
 </details>
 
@@ -301,13 +302,15 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `AccountId` | uuid |  | PK, FK | `core.person_account` |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `CareReminders` | boolean |  |  |  |
-| `QuietStart` | integer | yes |  |  |
-| `QuietEnd` | integer | yes |  |  |
-| `TimeZone` | varchar(100) |  |  |  |
-| `DailyLimit` | integer | yes |  |  |
+| `account_id` | uuid |  | PK, FK | `core.person_account` |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `care_reminders` | boolean |  |  |  |
+| `quiet_start` | integer | yes |  |  |
+| `quiet_end` | integer | yes |  |  |
+| `time_zone` | varchar(100) |  |  |  |
+| `daily_limit` | integer | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -316,10 +319,12 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `AccountId` | uuid |  | PK, FK | `core.person_account` |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `EventId` | uuid |  | PK, FK | `core.care_reminder` |
-| `Revision` | timestamptz |  |  |  |
+| `account_id` | uuid |  | PK, FK | `core.person_account` |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
+| `revision` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -328,10 +333,12 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `AccountId` | uuid |  | PK, FK | `core.person_account` |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `EventId` | uuid |  | PK, FK | `core.care_reminder` |
-| `Until` | timestamptz |  |  |  |
+| `account_id` | uuid |  | PK, FK | `core.person_account` |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
+| `until` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -340,21 +347,22 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Domain` | varchar(50) |  |  |  |
-| `RecordKind` | varchar(30) |  |  |  |
-| `RecordId` | uuid |  |  |  |
-| `FileName` | varchar(255) |  |  |  |
-| `ContentType` | varchar(100) |  |  |  |
-| `Sha256` | varchar(64) |  |  |  |
-| `SizeBytes` | bigint |  |  |  |
-| `StoragePath` | varchar(200) |  |  |  |
-| `Caption` | varchar(500) | yes |  |  |
-| `AddedAt` | timestamptz |  |  |  |
-| `AddedBy` | varchar(400) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `domain` | varchar(50) |  |  |  |
+| `record_kind` | varchar(30) |  |  |  |
+| `record_id` | uuid |  |  |  |
+| `file_name` | varchar(255) |  |  |  |
+| `content_type` | varchar(100) |  |  |  |
+| `sha256` | varchar(64) |  |  |  |
+| `size_bytes` | bigint |  |  |  |
+| `storage_path` | varchar(200) |  |  |  |
+| `caption` | varchar(500) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `added_by` | varchar(400) |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("RecordKind", "RecordId", "Sha256")`
+Unique: `(record_kind, record_id, sha256)`
 
 </details>
 
@@ -363,16 +371,16 @@ Unique: `("RecordKind", "RecordId", "Sha256")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `AttachmentId` | uuid |  |  |  |
-| `SubjectId` | uuid |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `Sha256` | varchar(64) |  |  |  |
-| `CallerPersonId` | uuid | yes |  |  |
-| `Actor` | varchar(400) |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `attachment_id` | uuid |  |  |  |
+| `subject_id` | uuid |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `sha256` | varchar(64) |  |  |  |
+| `caller_person_id` | uuid | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
 
 </details>
 
@@ -381,26 +389,27 @@ Unique: `("RecordKind", "RecordId", "Sha256")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `FileName` | varchar(255) |  |  |  |
-| `ContentType` | varchar(100) |  |  |  |
-| `Sha256` | varchar(64) |  | UK |  |
-| `SizeBytes` | bigint |  |  |  |
-| `DurationSeconds` | integer | yes |  |  |
-| `StoragePath` | varchar(1000) |  |  |  |
-| `Counterparty` | varchar(200) | yes |  |  |
-| `CalledAt` | timestamptz | yes |  |  |
-| `Direction` | varchar(20) |  |  |  |
-| `CapturedHow` | varchar(30) |  |  |  |
-| `Source` | varchar(200) | yes |  |  |
-| `ConsentNote` | varchar(500) |  |  |  |
-| `Notes` | varchar(2000) | yes |  |  |
-| `ExpiresOn` | date | yes |  |  |
-| `ImportedAt` | timestamptz |  |  |  |
-| `ImportedBy` | varchar(400) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `file_name` | varchar(255) |  |  |  |
+| `content_type` | varchar(100) |  |  |  |
+| `sha256` | varchar(64) |  | UK |  |
+| `size_bytes` | bigint |  |  |  |
+| `duration_seconds` | integer | yes |  |  |
+| `storage_path` | varchar(1000) |  |  |  |
+| `counterparty` | varchar(200) | yes |  |  |
+| `called_at` | timestamptz | yes |  |  |
+| `direction` | varchar(20) |  |  |  |
+| `captured_how` | varchar(30) |  |  |  |
+| `source` | varchar(200) | yes |  |  |
+| `consent_note` | varchar(500) |  |  |  |
+| `notes` | varchar(2000) | yes |  |  |
+| `expires_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `imported_by` | varchar(400) |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Sha256")`
+Unique: `(sha256)`
 
 </details>
 
@@ -409,17 +418,17 @@ Unique: `("Sha256")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `RecordingId` | uuid |  |  |  |
-| `SubjectId` | uuid |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `Sha256` | varchar(64) |  |  |  |
-| `SizeBytes` | bigint |  |  |  |
-| `CallerPersonId` | uuid | yes |  |  |
-| `Actor` | varchar(400) |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `recording_id` | uuid |  |  |  |
+| `subject_id` | uuid |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `sha256` | varchar(64) |  |  |  |
+| `size_bytes` | bigint |  |  |  |
+| `caller_person_id` | uuid | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
 
 </details>
 
@@ -428,12 +437,14 @@ Unique: `("Sha256")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `RecordingId` | uuid |  | PK, FK | `core.call_recording` |
-| `Text` | varchar(24000) |  |  |  |
-| `EngineVersion` | varchar(80) |  |  |  |
-| `Model` | varchar(120) |  |  |  |
-| `Language` | varchar(16) | yes |  |  |
-| `GeneratedAt` | timestamptz |  |  |  |
+| `recording_id` | uuid |  | PK, FK | `core.call_recording` |
+| `text` | varchar(24000) |  |  |  |
+| `engine_version` | varchar(80) |  |  |  |
+| `model` | varchar(120) |  |  |  |
+| `language` | varchar(16) | yes |  |  |
+| `generated_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -442,19 +453,20 @@ Unique: `("Sha256")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Domain` | varchar(30) |  |  |  |
-| `EventKey` | varchar(500) |  |  |  |
-| `ItemKind` | varchar(40) |  |  |  |
-| `ItemDisplay` | varchar(500) |  |  |  |
-| `DueOn` | date | yes |  |  |
-| `DueDateIsManual` | boolean |  |  |  |
-| `OptedIn` | boolean |  |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `UpdatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `domain` | varchar(30) |  |  |  |
+| `event_key` | varchar(500) |  |  |  |
+| `item_kind` | varchar(40) |  |  |  |
+| `item_display` | varchar(500) |  |  |  |
+| `due_on` | date | yes |  |  |
+| `due_date_is_manual` | boolean |  |  |  |
+| `opted_in` | boolean |  |  |  |
+| `status` | varchar(20) |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
 
-Unique: `("Domain", "EventKey")`
+Unique: `(domain, event_key)`
 
 </details>
 
@@ -463,17 +475,18 @@ Unique: `("Domain", "EventKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
-| `Title` | varchar(200) |  |  |  |
-| `TitleKey` | varchar(200) |  |  |  |
-| `DueOn` | date | yes |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `Visibility` | varchar(20) |  |  |  |
-| `SharedWith` | uuid[] |  |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `title` | varchar(200) |  |  |  |
+| `title_key` | varchar(200) |  |  |  |
+| `due_on` | date | yes |  |  |
+| `status` | varchar(20) |  |  |  |
+| `visibility` | varchar(20) |  |  |  |
+| `shared_with` | uuid[] |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("OwnerPersonId", "TitleKey", "DueOn")` where `(("Status")::text = 'open'::text)`
+Unique: `(owner_person_id, title_key, due_on)` where `((status)::text = 'open'::text)`
 
 </details>
 
@@ -482,13 +495,13 @@ Unique: `("OwnerPersonId", "TitleKey", "DueOn")` where `(("Status")::text = 'ope
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `CommitmentId` | uuid |  | FK | `core.commitment` |
-| `ActorPersonId` | uuid |  | FK | `core.data_subject` |
-| `Action` | varchar(30) |  |  |  |
-| `DueOn` | date | yes |  |  |
-| `Visibility` | varchar(20) |  |  |  |
-| `At` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `commitment_id` | uuid |  | FK | `core.commitment` |
+| `actor_person_id` | uuid |  | FK | `core.data_subject` |
+| `action` | varchar(30) |  |  |  |
+| `due_on` | date | yes |  |  |
+| `visibility` | varchar(20) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -497,19 +510,20 @@ Unique: `("OwnerPersonId", "TitleKey", "DueOn")` where `(("Status")::text = 'ope
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `AccountId` | uuid |  |  |  |
-| `PersonId` | uuid |  |  |  |
-| `SessionId` | uuid |  |  |  |
-| `Action` | varchar(80) |  |  |  |
-| `ResourceVersion` | uuid |  |  |  |
-| `Hash` | varchar(64) |  |  |  |
-| `IdempotencyKey` | uuid |  |  |  |
-| `PreparedAt` | timestamptz |  |  |  |
-| `ExpiresAt` | timestamptz |  |  |  |
-| `ReceiptId` | uuid | yes |  |  |
-| `CompletedAt` | timestamptz | yes |  |  |
-| `Outcome` | varchar(32) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `account_id` | uuid |  |  |  |
+| `person_id` | uuid |  |  |  |
+| `session_id` | uuid |  |  |  |
+| `action` | varchar(80) |  |  |  |
+| `resource_version` | uuid |  |  |  |
+| `hash` | varchar(64) |  |  |  |
+| `idempotency_key` | uuid |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `expires_at` | timestamptz |  |  |  |
+| `receipt_id` | uuid | yes |  |  |
+| `completed_at` | timestamptz | yes |  |  |
+| `outcome` | varchar(32) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -518,14 +532,16 @@ Unique: `("OwnerPersonId", "TitleKey", "DueOn")` where `(("Status")::text = 'ope
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
-| `Alias` | varchar(40) |  |  |  |
-| `IsShared` | boolean |  |  |  |
-| `TokenSecretId` | varchar(100) |  |  |  |
-| `ConnectedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `alias` | varchar(40) |  |  |  |
+| `is_shared` | boolean |  |  |  |
+| `token_secret_id` | varchar(100) |  |  |  |
+| `connected_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Alias")` where `"IsShared"`; `("OwnerPersonId", "Alias")`
+Unique: `(alias)` where `is_shared`; `(owner_person_id, alias)`
 
 </details>
 
@@ -534,16 +550,18 @@ Unique: `("Alias")` where `"IsShared"`; `("OwnerPersonId", "Alias")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Name` | varchar(60) |  |  |  |
-| `NameKey` | varchar(60) |  | UK |  |
-| `Subtitle` | varchar(120) | yes |  |  |
-| `Url` | varchar(500) | yes |  |  |
-| `IconKey` | varchar(30) |  |  |  |
-| `SortOrder` | integer |  |  |  |
-| `IsEnabled` | boolean |  |  |  |
+| `id` | uuid |  | PK |  |
+| `name` | varchar(60) |  |  |  |
+| `name_key` | varchar(60) |  | UK |  |
+| `subtitle` | varchar(120) | yes |  |  |
+| `url` | varchar(500) | yes |  |  |
+| `icon_key` | varchar(30) |  |  |  |
+| `sort_order` | integer |  |  |  |
+| `is_enabled` | boolean |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("NameKey")`
+Unique: `(name_key)`
 
 </details>
 
@@ -552,12 +570,13 @@ Unique: `("NameKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Kind` | varchar(20) |  |  |  |
-| `DisplayName` | varchar(200) |  |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `kind` | varchar(20) |  |  |  |
+| `display_name` | varchar(200) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Kind", "DisplayName")`
+Unique: `(kind, display_name)`
 
 </details>
 
@@ -566,22 +585,24 @@ Unique: `("Kind", "DisplayName")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Lens` | varchar(50) |  |  |  |
-| `FactKey` | varchar(500) |  |  |  |
-| `Value` | jsonb |  |  |  |
-| `SourceKind` | varchar(30) |  |  |  |
-| `ClaimType` | varchar(30) |  |  |  |
-| `ClaimStatus` | varchar(20) |  |  |  |
-| `Source` | varchar(500) |  |  |  |
-| `AssertedAt` | timestamptz |  |  |  |
-| `ActorSubjectId` | uuid | yes | FK | `core.data_subject` |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
-| `IsEffective` | boolean |  |  |  |
-| `SupersedesId` | uuid | yes | FK | `core.fact_claim` |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `lens` | varchar(50) |  |  |  |
+| `fact_key` | varchar(500) |  |  |  |
+| `value` | jsonb |  |  |  |
+| `source_kind` | varchar(30) |  |  |  |
+| `claim_type` | varchar(30) |  |  |  |
+| `claim_status` | varchar(20) |  |  |  |
+| `source` | varchar(500) |  |  |  |
+| `asserted_at` | timestamptz |  |  |  |
+| `actor_subject_id` | uuid | yes | FK | `core.data_subject` |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `is_effective` | boolean |  |  |  |
+| `supersedes_id` | uuid | yes | FK | `core.fact_claim` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("SubjectId", "Lens", "FactKey")` where `"IsEffective"`
+Unique: `(subject_id, lens, fact_key)` where `is_effective`
 
 </details>
 
@@ -590,17 +611,18 @@ Unique: `("SubjectId", "Lens", "FactKey")` where `"IsEffective"`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Lens` | varchar(50) |  |  |  |
-| `FactKey` | varchar(500) |  |  |  |
-| `ExistingClaimId` | uuid |  | FK | `core.fact_claim` |
-| `IncomingClaimId` | uuid |  | FK | `core.fact_claim` |
-| `OpenedAt` | timestamptz |  |  |  |
-| `ResolvedAt` | timestamptz | yes |  |  |
-| `Resolution` | varchar(30) | yes |  |  |
-| `ResolvedClaimId` | uuid | yes | FK | `core.fact_claim` |
-| `ResolvedBy` | uuid | yes | FK | `core.data_subject` |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `lens` | varchar(50) |  |  |  |
+| `fact_key` | varchar(500) |  |  |  |
+| `existing_claim_id` | uuid |  | FK | `core.fact_claim` |
+| `incoming_claim_id` | uuid |  | FK | `core.fact_claim` |
+| `created_at` | timestamptz |  |  |  |
+| `resolved_at` | timestamptz | yes |  |  |
+| `resolution` | varchar(30) | yes |  |  |
+| `resolved_claim_id` | uuid | yes | FK | `core.fact_claim` |
+| `resolved_by` | uuid | yes | FK | `core.data_subject` |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -609,22 +631,23 @@ Unique: `("SubjectId", "Lens", "FactKey")` where `"IsEffective"`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
-| `Title` | varchar(200) |  |  |  |
-| `TitleKey` | varchar(200) |  |  |  |
-| `Target` | numeric(18,4) |  |  |  |
-| `Unit` | varchar(40) |  |  |  |
-| `Period` | varchar(10) |  |  |  |
-| `Weekdays` | integer |  |  |  |
-| `TimeZone` | varchar(100) |  |  |  |
-| `StartsOn` | date |  |  |  |
-| `EndsOn` | date | yes |  |  |
-| `ArchivedOn` | date | yes |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
-| `CreatedBy` | varchar(400) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `title` | varchar(200) |  |  |  |
+| `title_key` | varchar(200) |  |  |  |
+| `target` | numeric(18,4) |  |  |  |
+| `unit` | varchar(40) |  |  |  |
+| `period` | varchar(10) |  |  |  |
+| `weekdays` | integer |  |  |  |
+| `time_zone` | varchar(100) |  |  |  |
+| `starts_on` | date |  |  |  |
+| `ends_on` | date | yes |  |  |
+| `archived_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `created_by` | varchar(400) |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("OwnerPersonId", "TitleKey")` where `("ArchivedOn" IS NULL)`
+Unique: `(owner_person_id, title_key)` where `(archived_on IS NULL)`
 
 </details>
 
@@ -633,19 +656,20 @@ Unique: `("OwnerPersonId", "TitleKey")` where `("ArchivedOn" IS NULL)`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `GoalId` | uuid |  | FK | `core.goal` |
-| `Date` | date |  |  |  |
-| `Amount` | numeric(18,4) |  |  |  |
-| `Note` | varchar(1000) | yes |  |  |
-| `RecordedAt` | timestamptz |  |  |  |
-| `RecordedBy` | varchar(400) |  |  |  |
-| `SupersedesId` | uuid | yes | FK, UK | `core.goal_check_in` |
-| `IsSuperseded` | boolean |  |  |  |
-| `IsRemoval` | boolean |  |  |  |
-| `Evidence` | varchar(300) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `goal_id` | uuid |  | FK | `core.goal` |
+| `date` | date |  |  |  |
+| `amount` | numeric(18,4) |  |  |  |
+| `note` | varchar(1000) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `recorded_by` | varchar(400) |  |  |  |
+| `supersedes_id` | uuid | yes | FK, UK | `core.goal_check_in` |
+| `is_superseded` | boolean |  |  |  |
+| `is_removal` | boolean |  |  |  |
+| `evidence` | varchar(300) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("GoalId", "Date", "Evidence")` where `(("Evidence" IS NOT NULL) AND (NOT "IsSuperseded") AND (NOT "IsRemoval"))`; `("SupersedesId")`
+Unique: `(goal_id, date, evidence)` where `((evidence IS NOT NULL) AND (NOT is_superseded) AND (NOT is_removal))`; `(supersedes_id)`
 
 </details>
 
@@ -654,10 +678,12 @@ Unique: `("GoalId", "Date", "Evidence")` where `(("Evidence" IS NOT NULL) AND (N
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `GoalId` | uuid |  | FK | `core.goal` |
-| `StartsOn` | date |  |  |  |
-| `EndsOn` | date | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `goal_id` | uuid |  | FK | `core.goal` |
+| `starts_on` | date |  |  |  |
+| `ends_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -666,15 +692,16 @@ Unique: `("GoalId", "Date", "Evidence")` where `(("Evidence" IS NOT NULL) AND (N
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `GoalId` | uuid |  | FK | `core.goal` |
-| `GranteePersonId` | uuid |  | FK | `core.data_subject` |
-| `CreatedAt` | timestamptz |  |  |  |
-| `CreatedBy` | uuid |  |  |  |
-| `RevokedAt` | timestamptz | yes |  |  |
-| `RevokedBy` | uuid | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `goal_id` | uuid |  | FK | `core.goal` |
+| `grantee_person_id` | uuid |  | FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `created_by` | uuid |  |  |  |
+| `revoked_at` | timestamptz | yes |  |  |
+| `revoked_by` | uuid | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
+Unique: `(goal_id, grantee_person_id)` where `(revoked_at IS NULL)`
 
 </details>
 
@@ -683,19 +710,19 @@ Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `GrantId` | uuid |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `SubjectId` | uuid |  |  |  |
-| `GranteeId` | uuid |  |  |  |
-| `Domain` | varchar(50) |  |  |  |
-| `IncludesSensitive` | boolean |  |  |  |
-| `ActorPersonId` | uuid | yes |  |  |
-| `Actor` | varchar(400) |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
-| `Note` | varchar(1000) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `grant_id` | uuid |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `subject_id` | uuid |  |  |  |
+| `grantee_id` | uuid |  |  |  |
+| `domain` | varchar(50) |  |  |  |
+| `includes_sensitive` | boolean |  |  |  |
+| `actor_person_id` | uuid | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
+| `note` | varchar(1000) | yes |  |  |
 
 </details>
 
@@ -704,12 +731,13 @@ Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `GuardianId` | uuid |  | FK | `core.data_subject` |
-| `ChildId` | uuid |  | FK | `core.data_subject` |
-| `StartsOn` | date |  |  |  |
-| `EndsOn` | date | yes |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `guardian_id` | uuid |  | FK | `core.data_subject` |
+| `child_id` | uuid |  | FK | `core.data_subject` |
+| `starts_on` | date |  |  |  |
+| `ends_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -718,14 +746,16 @@ Unique: `("GoalId", "GranteePersonId")` where `("RevokedAt" IS NULL)`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Key` | varchar(100) |  | UK |  |
-| `Active` | boolean |  |  |  |
-| `Body` | varchar(200) |  |  |  |
-| `ChangedAt` | timestamptz |  |  |  |
-| `RaisedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `key` | varchar(100) |  | UK |  |
+| `active` | boolean |  |  |  |
+| `body` | varchar(200) |  |  |  |
+| `changed_at` | timestamptz |  |  |  |
+| `raised_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Key")`
+Unique: `(key)`
 
 </details>
 
@@ -734,11 +764,13 @@ Unique: `("Key")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `RegistrationId` | uuid |  | PK, FK | `core.push_registration` |
-| `AlertId` | uuid |  | PK, FK | `core.host_alert` |
-| `Revision` | timestamptz |  | PK |  |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `SentAt` | timestamptz |  |  |  |
+| `registration_id` | uuid |  | PK, FK | `core.push_registration` |
+| `alert_id` | uuid |  | PK, FK | `core.host_alert` |
+| `revision` | timestamptz |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `sent_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -747,9 +779,10 @@ Unique: `("Key")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Name` | varchar(200) |  |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `name` | varchar(200) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 Unique: `((true))`
 
@@ -760,16 +793,17 @@ Unique: `((true))`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `DeliveryId` | varchar(200) |  | UK |  |
-| `Type` | varchar(40) |  |  |  |
-| `Title` | varchar(200) |  |  |  |
-| `Detail` | varchar(1000) | yes |  |  |
-| `Url` | varchar(500) | yes |  |  |
-| `OccurredAt` | timestamptz |  |  |  |
-| `ReceivedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `delivery_id` | varchar(200) |  | UK |  |
+| `type` | varchar(40) |  |  |  |
+| `title` | varchar(200) |  |  |  |
+| `detail` | varchar(1000) | yes |  |  |
+| `url` | varchar(500) | yes |  |  |
+| `occurred_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("DeliveryId")`
+Unique: `(delivery_id)`
 
 </details>
 
@@ -778,13 +812,15 @@ Unique: `("DeliveryId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `TokenHash` | bytea |  | UK |  |
-| `SecretHash` | bytea |  |  |  |
-| `SealedSigningKey` | bytea | yes |  |  |
-| `IssuedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `token_hash` | bytea |  | UK |  |
+| `secret_hash` | bytea |  |  |  |
+| `sealed_signing_key` | bytea | yes |  |  |
+| `issued_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("TokenHash")`; `((true))`
+Unique: `((true))`; `(token_hash)`
 
 </details>
 
@@ -793,17 +829,19 @@ Unique: `("TokenHash")`; `((true))`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `AccountId` | uuid | yes | FK | `core.person_account` |
-| `SessionHash` | text |  |  |  |
-| `Platform` | text |  |  |  |
-| `Label` | varchar(48) |  |  |  |
-| `LastSeen` | timestamptz |  |  |  |
-| `RevokedAt` | timestamptz | yes |  |  |
-| `LoginHash` | bytea |  |  |  |
+| `id` | uuid |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `account_id` | uuid | yes | FK | `core.person_account` |
+| `session_hash` | text |  |  |  |
+| `platform` | text |  |  |  |
+| `label` | varchar(48) |  |  |  |
+| `last_seen` | timestamptz |  |  |  |
+| `revoked_at` | timestamptz | yes |  |  |
+| `login_hash` | bytea |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("AccountId", "SessionHash")`; `("LoginHash", "SessionHash")`
+Unique: `(account_id, session_hash)`; `(login_hash, session_hash)`
 
 </details>
 
@@ -812,18 +850,18 @@ Unique: `("AccountId", "SessionHash")`; `("LoginHash", "SessionHash")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Sequence` | bigint |  | PK |  |
-| `Version` | uuid |  | UK |  |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `AccountId` | uuid |  |  |  |
-| `SessionId` | uuid |  |  |  |
-| `State` | text |  |  |  |
-| `Operation` | text |  |  |  |
-| `IntervalDays` | integer |  |  |  |
-| `At` | timestamptz |  |  |  |
-| `LastCheck` | timestamptz | yes |  |  |
+| `sequence` | bigint |  | PK |  |
+| `version` | uuid |  | UK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `account_id` | uuid |  |  |  |
+| `session_id` | uuid |  |  |  |
+| `state` | text |  |  |  |
+| `operation` | text |  |  |  |
+| `interval_days` | integer |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `last_check` | timestamptz | yes |  |  |
 
-Unique: `("Version")`
+Unique: `(version)`
 
 </details>
 
@@ -832,15 +870,16 @@ Unique: `("Version")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
-| `Name` | varchar(40) |  |  |  |
-| `Latitude` | float8 |  |  |  |
-| `Longitude` | float8 |  |  |  |
-| `IsShared` | boolean |  |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `name` | varchar(40) |  |  |  |
+| `latitude` | float8 |  |  |  |
+| `longitude` | float8 |  |  |  |
+| `is_shared` | boolean |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Name")` where `"IsShared"`; `("OwnerPersonId", "Name")`
+Unique: `(name)` where `is_shared`; `(owner_person_id, name)`
 
 </details>
 
@@ -849,12 +888,13 @@ Unique: `("Name")` where `"IsShared"`; `("OwnerPersonId", "Name")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Login` | varchar(400) |  | UK |  |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `login` | varchar(400) |  | UK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Login")`
+Unique: `(login)`
 
 </details>
 
@@ -863,11 +903,13 @@ Unique: `("Login")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `RegistrationId` | uuid |  | PK, FK | `core.push_registration` |
-| `EventId` | uuid |  | PK, FK | `core.care_reminder` |
-| `Revision` | timestamptz |  | PK |  |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `SentAt` | timestamptz |  |  |  |
+| `registration_id` | uuid |  | PK, FK | `core.push_registration` |
+| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
+| `revision` | timestamptz |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `sent_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -876,20 +918,21 @@ Unique: `("Login")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PersonId` | uuid |  | FK | `core.data_subject` |
-| `AccountId` | uuid |  | FK | `core.person_account` |
-| `SessionId` | uuid | yes | FK, UK | `core.mobile_session` |
-| `Provider` | varchar(10) |  |  |  |
-| `Token` | varchar(4096) | yes |  |  |
-| `PermissionGranted` | boolean |  |  |  |
-| `UpdatedAt` | timestamptz |  |  |  |
-| `P256dh` | varchar(100) | yes |  |  |
-| `Auth` | varchar(50) | yes |  |  |
-| `WebSessionId` | uuid | yes |  |  |
-| `SignedInAt` | timestamptz | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `account_id` | uuid |  | FK | `core.person_account` |
+| `session_id` | uuid | yes | FK, UK | `core.mobile_session` |
+| `provider` | varchar(10) |  |  |  |
+| `token` | varchar(4096) | yes |  |  |
+| `permission_granted` | boolean |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+| `p256dh` | varchar(100) | yes |  |  |
+| `auth` | varchar(50) | yes |  |  |
+| `web_session_id` | uuid | yes |  |  |
+| `signed_in_at` | timestamptz | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
 
-Unique: `("SessionId")`; `("Token")` where `(("Provider")::text = 'webpush'::text)`
+Unique: `(session_id)`; `(token)` where `((provider)::text = 'webpush'::text)`
 
 </details>
 
@@ -898,18 +941,19 @@ Unique: `("SessionId")`; `("Token")` where `(("Provider")::text = 'webpush'::tex
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid | yes | FK | `core.data_subject` |
-| `Domain` | varchar(50) |  |  |  |
-| `FileName` | varchar(500) |  |  |  |
-| `ContentType` | varchar(100) |  |  |  |
-| `Sha256` | varchar(64) |  | UK |  |
-| `SizeBytes` | bigint |  |  |  |
-| `StoragePath` | varchar(1000) |  |  |  |
-| `ImportedAt` | timestamptz |  |  |  |
-| `Notes` | text | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid | yes | FK | `core.data_subject` |
+| `domain` | varchar(50) |  |  |  |
+| `file_name` | varchar(500) |  |  |  |
+| `content_type` | varchar(100) |  |  |  |
+| `sha256` | varchar(64) |  | UK |  |
+| `size_bytes` | bigint |  |  |  |
+| `storage_path` | varchar(1000) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `notes` | text | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Sha256")`
+Unique: `(sha256)`
 
 </details>
 
@@ -918,15 +962,16 @@ Unique: `("Sha256")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Title` | varchar(200) |  |  |  |
-| `TitleKey` | varchar(200) |  |  |  |
-| `Kind` | varchar(10) |  |  |  |
-| `Year` | integer | yes |  |  |
-| `AddedByPersonId` | uuid |  | FK | `core.data_subject` |
-| `AddedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `title` | varchar(200) |  |  |  |
+| `title_key` | varchar(200) |  |  |  |
+| `kind` | varchar(10) |  |  |  |
+| `year` | integer | yes |  |  |
+| `added_by_person_id` | uuid |  | FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("TitleKey", "Kind", "Year")`
+Unique: `(title_key, kind, year)`
 
 </details>
 
@@ -935,69 +980,69 @@ Unique: `("TitleKey", "Kind", "Year")`
 ```mermaid
 erDiagram
     finance_account["finance.account"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid PlaidItemId FK
-        varchar PlaidAccountId UK
+        uuid id PK
+        uuid subject_id FK
+        uuid plaid_item_id FK
+        varchar plaid_account_id UK
     }
     finance_change_log["finance.change_log"] {
-        uuid Id PK
+        uuid id PK
     }
     finance_credit_report["finance.credit_report"] {
-        uuid Id PK
-        uuid SubjectId FK
-    }
-    finance_finance_transaction["finance.finance_transaction"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid FinanceAccountId FK
-        uuid IngestRunId FK
+        uuid id PK
+        uuid subject_id FK
     }
     finance_ingest_run["finance.ingest_run"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid PlaidItemId FK
+        uuid id PK
+        uuid subject_id FK
+        uuid plaid_item_id FK
     }
     finance_investment_holding["finance.investment_holding"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid FinanceAccountId FK
+        uuid id PK
+        uuid subject_id FK
+        uuid finance_account_id FK
     }
     finance_liability["finance.liability"] {
-        uuid Id PK
-        uuid SubjectId FK
+        uuid id PK
+        uuid subject_id FK
     }
     finance_liability_observation["finance.liability_observation"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid CreditReportId FK
-        uuid LiabilityId FK
+        uuid id PK
+        uuid subject_id FK
+        uuid credit_report_id FK
+        uuid liability_id FK
     }
     finance_plaid_item["finance.plaid_item"] {
-        uuid Id PK
-        uuid SubjectId FK
-        varchar ItemId UK
+        uuid id PK
+        uuid subject_id FK
+        varchar item_id UK
     }
     finance_recurring_decision["finance.recurring_decision"] {
-        uuid Id PK
-        uuid SubjectId FK
+        uuid id PK
+        uuid subject_id FK
+    }
+    finance_transaction["finance.transaction"] {
+        uuid id PK
+        uuid subject_id FK
+        uuid finance_account_id FK
+        uuid ingest_run_id FK
     }
     core_data_subject["core.data_subject"]
-    core_data_subject ||--o{ finance_account : "SubjectId"
-    finance_plaid_item ||--o{ finance_account : "PlaidItemId"
-    core_data_subject ||--o{ finance_credit_report : "SubjectId"
-    core_data_subject ||--o{ finance_finance_transaction : "SubjectId"
-    finance_account ||--o{ finance_finance_transaction : "FinanceAccountId"
-    finance_ingest_run ||--o{ finance_finance_transaction : "IngestRunId"
-    core_data_subject ||--o{ finance_ingest_run : "SubjectId"
-    finance_plaid_item ||--o{ finance_ingest_run : "PlaidItemId"
-    core_data_subject ||--o{ finance_investment_holding : "SubjectId"
-    finance_account ||--o{ finance_investment_holding : "FinanceAccountId"
-    finance_credit_report ||--o{ finance_liability_observation : "CreditReportId, SubjectId"
-    finance_liability |o--o{ finance_liability_observation : "LiabilityId, SubjectId"
-    core_data_subject ||--o{ finance_liability : "SubjectId"
-    core_data_subject ||--o{ finance_plaid_item : "SubjectId"
-    core_data_subject ||--o{ finance_recurring_decision : "SubjectId"
+    core_data_subject ||--o{ finance_account : "subject_id"
+    finance_plaid_item ||--o{ finance_account : "plaid_item_id"
+    core_data_subject ||--o{ finance_credit_report : "subject_id"
+    core_data_subject ||--o{ finance_ingest_run : "subject_id"
+    finance_plaid_item ||--o{ finance_ingest_run : "plaid_item_id"
+    core_data_subject ||--o{ finance_investment_holding : "subject_id"
+    finance_account ||--o{ finance_investment_holding : "finance_account_id"
+    finance_credit_report ||--o{ finance_liability_observation : "credit_report_id, subject_id"
+    finance_liability |o--o{ finance_liability_observation : "liability_id, subject_id"
+    core_data_subject ||--o{ finance_liability : "subject_id"
+    core_data_subject ||--o{ finance_plaid_item : "subject_id"
+    core_data_subject ||--o{ finance_recurring_decision : "subject_id"
+    core_data_subject ||--o{ finance_transaction : "subject_id"
+    finance_account ||--o{ finance_transaction : "finance_account_id"
+    finance_ingest_run ||--o{ finance_transaction : "ingest_run_id"
 ```
 
 <details>
@@ -1005,21 +1050,22 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `PlaidItemId` | uuid |  | FK | `finance.plaid_item` |
-| `PlaidAccountId` | varchar(100) |  | UK |  |
-| `Name` | varchar(200) |  |  |  |
-| `OfficialName` | varchar(200) | yes |  |  |
-| `Mask` | varchar(20) | yes |  |  |
-| `Type` | varchar(50) |  |  |  |
-| `Subtype` | varchar(50) | yes |  |  |
-| `CurrentBalance` | numeric(18,2) | yes |  |  |
-| `AvailableBalance` | numeric(18,2) | yes |  |  |
-| `IsoCurrencyCode` | varchar(10) | yes |  |  |
-| `UpdatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `plaid_item_id` | uuid |  | FK | `finance.plaid_item` |
+| `plaid_account_id` | varchar(100) |  | UK |  |
+| `name` | varchar(200) |  |  |  |
+| `official_name` | varchar(200) | yes |  |  |
+| `mask` | varchar(20) | yes |  |  |
+| `type` | varchar(50) |  |  |  |
+| `subtype` | varchar(50) | yes |  |  |
+| `current_balance` | numeric(18,2) | yes |  |  |
+| `available_balance` | numeric(18,2) | yes |  |  |
+| `iso_currency_code` | varchar(10) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
 
-Unique: `("PlaidAccountId")`
+Unique: `(plaid_account_id)`
 
 </details>
 
@@ -1028,17 +1074,17 @@ Unique: `("PlaidAccountId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `Kind` | varchar(50) |  |  |  |
-| `RecordId` | uuid |  |  |  |
-| `SubjectId` | uuid | yes |  |  |
-| `Before` | jsonb | yes |  |  |
-| `After` | jsonb | yes |  |  |
-| `Actor` | varchar(400) |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `kind` | varchar(50) |  |  |  |
+| `record_id` | uuid |  |  |  |
+| `subject_id` | uuid | yes |  |  |
+| `before` | jsonb | yes |  |  |
+| `after` | jsonb | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
 
 </details>
 
@@ -1047,47 +1093,20 @@ Unique: `("PlaidAccountId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Bureau` | varchar(20) |  |  |  |
-| `ReportDate` | date |  |  |  |
-| `PageCount` | integer |  |  |  |
-| `ImportedAt` | timestamptz |  |  |  |
-| `ContentHash` | varchar(64) |  |  |  |
-| `ExtractedPages` | jsonb |  |  |  |
-| `StructuredSections` | jsonb |  |  |  |
-| `LiabilitiesIndexed` | boolean |  |  |  |
-| `SourcePdfSha256` | varchar(64) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `bureau` | varchar(20) |  |  |  |
+| `report_date` | date |  |  |  |
+| `page_count` | integer |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `content_hash` | varchar(64) |  |  |  |
+| `extracted_pages` | jsonb |  |  |  |
+| `structured_sections` | jsonb |  |  |  |
+| `liabilities_indexed` | boolean |  |  |  |
+| `source_pdf_sha256` | varchar(64) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Id", "SubjectId")`; `("SubjectId", "ContentHash")`
-
-</details>
-
-<details>
-<summary><code>finance.finance_transaction</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `FinanceAccountId` | uuid |  | FK | `finance.account` |
-| `PlaidTransactionId` | varchar(100) |  |  |  |
-| `Version` | integer |  |  |  |
-| `IsCurrent` | boolean |  |  |  |
-| `Amount` | numeric(18,2) |  |  |  |
-| `IsoCurrencyCode` | varchar(10) | yes |  |  |
-| `Date` | date |  |  |  |
-| `AuthorizedDate` | date | yes |  |  |
-| `MerchantName` | varchar(200) | yes |  |  |
-| `Name` | varchar(200) |  |  |  |
-| `CategoryPrimary` | varchar(100) | yes |  |  |
-| `CategoryDetailed` | varchar(100) | yes |  |  |
-| `Pending` | boolean |  |  |  |
-| `IngestRunId` | uuid |  | FK | `finance.ingest_run` |
-| `IngestedAt` | timestamptz |  |  |  |
-| `SupersededAt` | timestamptz | yes |  |  |
-
-Unique: `("PlaidTransactionId", "Version")`
+Unique: `(id, subject_id)`; `(subject_id, content_hash)`
 
 </details>
 
@@ -1096,17 +1115,19 @@ Unique: `("PlaidTransactionId", "Version")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `PlaidItemId` | uuid |  | FK | `finance.plaid_item` |
-| `StartedAt` | timestamptz |  |  |  |
-| `FinishedAt` | timestamptz | yes |  |  |
-| `Outcome` | varchar(20) |  |  |  |
-| `Added` | integer |  |  |  |
-| `Modified` | integer |  |  |  |
-| `Removed` | integer |  |  |  |
-| `Warnings` | jsonb |  |  |  |
-| `Actor` | varchar(400) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `plaid_item_id` | uuid |  | FK | `finance.plaid_item` |
+| `started_at` | timestamptz |  |  |  |
+| `finished_at` | timestamptz | yes |  |  |
+| `outcome` | varchar(20) |  |  |  |
+| `added` | integer |  |  |  |
+| `modified` | integer |  |  |  |
+| `removed` | integer |  |  |  |
+| `warnings` | jsonb |  |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1115,22 +1136,23 @@ Unique: `("PlaidTransactionId", "Version")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `FinanceAccountId` | uuid |  | FK | `finance.account` |
-| `PlaidSecurityId` | varchar(100) |  |  |  |
-| `Name` | varchar(200) | yes |  |  |
-| `Ticker` | varchar(50) | yes |  |  |
-| `SecurityType` | varchar(50) | yes |  |  |
-| `Quantity` | numeric(28,10) | yes |  |  |
-| `Price` | numeric(28,10) | yes |  |  |
-| `PriceAsOf` | date | yes |  |  |
-| `MarketValue` | numeric(18,2) | yes |  |  |
-| `IsoCurrencyCode` | varchar(10) | yes |  |  |
-| `UpdatedAt` | timestamptz |  |  |  |
-| `RemovedAt` | timestamptz | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `finance_account_id` | uuid |  | FK | `finance.account` |
+| `plaid_security_id` | varchar(100) |  |  |  |
+| `name` | varchar(200) | yes |  |  |
+| `ticker` | varchar(50) | yes |  |  |
+| `security_type` | varchar(50) | yes |  |  |
+| `quantity` | numeric(28,10) | yes |  |  |
+| `price` | numeric(28,10) | yes |  |  |
+| `price_as_of` | date | yes |  |  |
+| `market_value` | numeric(18,2) | yes |  |  |
+| `iso_currency_code` | varchar(10) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+| `removed_at` | timestamptz | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
 
-Unique: `("FinanceAccountId", "PlaidSecurityId")`
+Unique: `(finance_account_id, plaid_security_id)`
 
 </details>
 
@@ -1139,10 +1161,12 @@ Unique: `("FinanceAccountId", "PlaidSecurityId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Id", "SubjectId")`
+Unique: `(id, subject_id)`
 
 </details>
 
@@ -1151,15 +1175,17 @@ Unique: `("Id", "SubjectId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `finance.credit_report`, `finance.liability` |
-| `CreditReportId` | uuid |  | FK | `finance.credit_report` |
-| `SourcePosition` | integer |  |  |  |
-| `LiabilityId` | uuid | yes | FK | `finance.liability` |
-| `CreditorKey` | varchar(200) |  |  |  |
-| `Values` | jsonb |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `finance.credit_report`, `finance.liability` |
+| `credit_report_id` | uuid |  | FK | `finance.credit_report` |
+| `source_position` | integer |  |  |  |
+| `liability_id` | uuid | yes | FK | `finance.liability` |
+| `creditor_key` | varchar(200) |  |  |  |
+| `values` | jsonb |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("CreditReportId", "LiabilityId")`; `("CreditReportId", "SourcePosition")`
+Unique: `(credit_report_id, liability_id)`; `(credit_report_id, source_position)`
 
 </details>
 
@@ -1168,19 +1194,21 @@ Unique: `("CreditReportId", "LiabilityId")`; `("CreditReportId", "SourcePosition
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `ItemId` | varchar(100) |  | UK |  |
-| `AccessTokenSecretId` | varchar(100) |  |  |  |
-| `InstitutionName` | varchar(200) |  |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `Cursor` | varchar(2000) | yes |  |  |
-| `ConnectedAt` | timestamptz |  |  |  |
-| `LastSyncedAt` | timestamptz | yes |  |  |
-| `LastError` | varchar(1000) | yes |  |  |
-| `Investments` | boolean |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `item_id` | varchar(100) |  | UK |  |
+| `access_token_secret_id` | varchar(100) |  |  |  |
+| `institution_name` | varchar(200) |  |  |  |
+| `status` | varchar(20) |  |  |  |
+| `cursor` | varchar(2000) | yes |  |  |
+| `connected_at` | timestamptz |  |  |  |
+| `last_synced_at` | timestamptz | yes |  |  |
+| `last_error` | varchar(1000) | yes |  |  |
+| `investments` | boolean |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("ItemId")`
+Unique: `(item_id)`
 
 </details>
 
@@ -1189,17 +1217,47 @@ Unique: `("ItemId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `SeriesId` | varchar(32) |  |  |  |
-| `Status` | varchar(20) | yes |  |  |
-| `DisplayName` | varchar(100) | yes |  |  |
-| `Cadence` | varchar(20) | yes |  |  |
-| `CancelledOn` | date | yes |  |  |
-| `MergedIntoSeriesId` | varchar(32) | yes |  |  |
-| `UpdatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `series_id` | varchar(32) |  |  |  |
+| `status` | varchar(20) | yes |  |  |
+| `display_name` | varchar(100) | yes |  |  |
+| `cadence` | varchar(20) | yes |  |  |
+| `cancelled_on` | date | yes |  |  |
+| `merged_into_series_id` | varchar(32) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
 
-Unique: `("SubjectId", "SeriesId")`
+Unique: `(subject_id, series_id)`
+
+</details>
+
+<details>
+<summary><code>finance.transaction</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `finance_account_id` | uuid |  | FK | `finance.account` |
+| `plaid_transaction_id` | varchar(100) |  |  |  |
+| `version` | integer |  |  |  |
+| `is_current` | boolean |  |  |  |
+| `amount` | numeric(18,2) |  |  |  |
+| `iso_currency_code` | varchar(10) | yes |  |  |
+| `date` | date |  |  |  |
+| `authorized_date` | date | yes |  |  |
+| `merchant_name` | varchar(200) | yes |  |  |
+| `name` | varchar(200) |  |  |  |
+| `category_primary` | varchar(100) | yes |  |  |
+| `category_detailed` | varchar(100) | yes |  |  |
+| `pending` | boolean |  |  |  |
+| `ingest_run_id` | uuid |  | FK | `finance.ingest_run` |
+| `created_at` | timestamptz |  |  |  |
+| `superseded_at` | timestamptz | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(plaid_transaction_id, version)`
 
 </details>
 
@@ -1208,45 +1266,45 @@ Unique: `("SubjectId", "SeriesId")`
 ```mermaid
 erDiagram
     health_change_log["health.change_log"] {
-        uuid Id PK
+        uuid id PK
+    }
+    health_connection["health.connection"] {
+        uuid id PK
+        uuid subject_id FK
+        uuid provider_id FK
     }
     health_data_deletion["health.data_deletion"] {
-        uuid Id PK
-    }
-    health_health_connection["health.health_connection"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid ProviderId FK
+        uuid id PK
     }
     health_ingest_run["health.ingest_run"] {
-        uuid Id PK
-        uuid SubjectId FK
+        uuid id PK
+        uuid subject_id FK
     }
     health_provider["health.provider"] {
-        uuid Id PK
-        varchar Name UK
+        uuid id PK
+        varchar name UK
     }
     health_resource["health.resource"] {
-        uuid Id PK
-        uuid SubjectId FK
-        uuid ProviderId FK
-        uuid SourceDocumentId FK
-        uuid IngestRunId FK
-        uuid ReporterId FK
-        uuid FactClaimId FK
+        uuid id PK
+        uuid subject_id FK
+        uuid provider_id FK
+        uuid source_document_id FK
+        uuid ingest_run_id FK
+        uuid reporter_id FK
+        uuid fact_claim_id FK
     }
     core_data_subject["core.data_subject"]
     core_fact_claim["core.fact_claim"]
     core_source_document["core.source_document"]
-    core_data_subject ||--o{ health_health_connection : "SubjectId"
-    health_provider ||--o{ health_health_connection : "ProviderId"
-    core_data_subject ||--o{ health_ingest_run : "SubjectId"
-    core_data_subject |o--o{ health_resource : "ReporterId"
-    core_data_subject ||--o{ health_resource : "SubjectId"
-    core_fact_claim |o--o{ health_resource : "FactClaimId"
-    core_source_document |o--o{ health_resource : "SourceDocumentId"
-    health_ingest_run |o--o{ health_resource : "IngestRunId"
-    health_provider |o--o{ health_resource : "ProviderId"
+    core_data_subject ||--o{ health_connection : "subject_id"
+    health_provider ||--o{ health_connection : "provider_id"
+    core_data_subject ||--o{ health_ingest_run : "subject_id"
+    core_data_subject |o--o{ health_resource : "reporter_id"
+    core_data_subject ||--o{ health_resource : "subject_id"
+    core_fact_claim |o--o{ health_resource : "fact_claim_id"
+    core_source_document |o--o{ health_resource : "source_document_id"
+    health_ingest_run |o--o{ health_resource : "ingest_run_id"
+    health_provider |o--o{ health_resource : "provider_id"
 ```
 
 <details>
@@ -1254,17 +1312,43 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `Kind` | varchar(50) |  |  |  |
-| `RecordId` | uuid |  |  |  |
-| `SubjectId` | uuid | yes |  |  |
-| `Before` | jsonb | yes |  |  |
-| `After` | jsonb | yes |  |  |
-| `Actor` | varchar(400) |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `kind` | varchar(50) |  |  |  |
+| `record_id` | uuid |  |  |  |
+| `subject_id` | uuid | yes |  |  |
+| `before` | jsonb | yes |  |  |
+| `after` | jsonb | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
+
+</details>
+
+<details>
+<summary><code>health.connection</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `provider_id` | uuid |  | FK | `health.provider` |
+| `fhir_base` | varchar(500) |  |  |  |
+| `patient_fhir_id` | varchar(200) |  |  |  |
+| `refresh_token_secret_id` | varchar(100) |  |  |  |
+| `status` | varchar(20) |  |  |  |
+| `connected_at` | timestamptz |  |  |  |
+| `last_synced_at` | timestamptz | yes |  |  |
+| `last_error` | varchar(1000) | yes |  |  |
+| `client_secret_id` | varchar(100) | yes |  |  |
+| `client_id` | varchar(200) | yes |  |  |
+| `public_client` | boolean |  |  |  |
+| `trusted_authorization_host` | varchar(253) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(subject_id, provider_id)`
 
 </details>
 
@@ -1273,37 +1357,14 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  |  |  |
-| `RequestedBy` | uuid |  |  |  |
-| `At` | timestamptz |  |  |  |
-| `CompletedAt` | timestamptz | yes |  |  |
-| `Counts` | jsonb |  |  |  |
-| `Pending` | jsonb |  |  |  |
-
-</details>
-
-<details>
-<summary><code>health.health_connection</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `ProviderId` | uuid |  | FK | `health.provider` |
-| `FhirBase` | varchar(500) |  |  |  |
-| `PatientFhirId` | varchar(200) |  |  |  |
-| `RefreshTokenSecretId` | varchar(100) |  |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `ConnectedAt` | timestamptz |  |  |  |
-| `LastSyncedAt` | timestamptz | yes |  |  |
-| `LastError` | varchar(1000) | yes |  |  |
-| `ClientSecretId` | varchar(100) | yes |  |  |
-| `ClientId` | varchar(200) | yes |  |  |
-| `PublicClient` | boolean |  |  |  |
-| `TrustedAuthorizationHost` | varchar(253) | yes |  |  |
-
-Unique: `("SubjectId", "ProviderId")`
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  |  |  |
+| `requested_by` | uuid |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `completed_at` | timestamptz | yes |  |  |
+| `counts` | jsonb |  |  |  |
+| `pending` | jsonb |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1312,20 +1373,22 @@ Unique: `("SubjectId", "ProviderId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `ProviderId` | uuid | yes |  |  |
-| `SourceDocumentId` | uuid | yes |  |  |
-| `StartedAt` | timestamptz |  |  |  |
-| `FinishedAt` | timestamptz | yes |  |  |
-| `Outcome` | varchar(20) |  |  |  |
-| `Added` | integer |  |  |  |
-| `Updated` | integer |  |  |  |
-| `Skipped` | integer |  |  |  |
-| `Unsupported` | integer |  |  |  |
-| `Warnings` | jsonb |  |  |  |
-| `MapperVersion` | varchar(50) |  |  |  |
-| `Actor` | varchar(400) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `provider_id` | uuid | yes |  |  |
+| `source_document_id` | uuid | yes |  |  |
+| `started_at` | timestamptz |  |  |  |
+| `finished_at` | timestamptz | yes |  |  |
+| `outcome` | varchar(20) |  |  |  |
+| `added` | integer |  |  |  |
+| `updated` | integer |  |  |  |
+| `skipped` | integer |  |  |  |
+| `unsupported` | integer |  |  |  |
+| `warnings` | jsonb |  |  |  |
+| `mapper_version` | varchar(50) |  |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1334,14 +1397,15 @@ Unique: `("SubjectId", "ProviderId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Name` | varchar(200) |  | UK |  |
-| `Kind` | varchar(50) | yes |  |  |
-| `DefaultSensitivity` | varchar(20) |  |  |  |
-| `Notes` | varchar(2000) | yes |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `name` | varchar(200) |  | UK |  |
+| `kind` | varchar(50) | yes |  |  |
+| `default_sensitivity` | varchar(20) |  |  |  |
+| `notes` | varchar(2000) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("Name")`
+Unique: `(name)`
 
 </details>
 
@@ -1350,34 +1414,35 @@ Unique: `("Name")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `ResourceType` | varchar(50) |  |  |  |
-| `FhirId` | varchar(200) |  |  |  |
-| `Version` | integer |  |  |  |
-| `IsCurrent` | boolean |  |  |  |
-| `Resource` | jsonb |  |  |  |
-| `EffectiveAt` | timestamptz | yes |  |  |
-| `CodeSystem` | varchar(300) | yes |  |  |
-| `Code` | varchar(100) | yes |  |  |
-| `Display` | varchar(500) | yes |  |  |
-| `Sensitivity` | varchar(20) |  |  |  |
-| `ProviderId` | uuid | yes | FK | `health.provider` |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
-| `IngestRunId` | uuid | yes | FK | `health.ingest_run` |
-| `SourceRecordId` | varchar(200) | yes |  |  |
-| `ContentHash` | varchar(64) |  |  |  |
-| `MappingVersion` | varchar(50) |  |  |  |
-| `IngestedAt` | timestamptz |  |  |  |
-| `SupersededAt` | timestamptz | yes |  |  |
-| `SourceKind` | varchar(30) |  |  |  |
-| `SourceType` | varchar(30) |  |  |  |
-| `ReporterId` | uuid | yes | FK | `core.data_subject` |
-| `AssertedAt` | timestamptz |  |  |  |
-| `ClaimStatus` | varchar(20) |  |  |  |
-| `FactClaimId` | uuid | yes | FK | `core.fact_claim` |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `resource_type` | varchar(50) |  |  |  |
+| `fhir_id` | varchar(200) |  |  |  |
+| `version` | integer |  |  |  |
+| `is_current` | boolean |  |  |  |
+| `resource` | jsonb |  |  |  |
+| `effective_at` | timestamptz | yes |  |  |
+| `code_system` | varchar(300) | yes |  |  |
+| `code` | varchar(100) | yes |  |  |
+| `display` | varchar(500) | yes |  |  |
+| `sensitivity` | varchar(20) |  |  |  |
+| `provider_id` | uuid | yes | FK | `health.provider` |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `ingest_run_id` | uuid | yes | FK | `health.ingest_run` |
+| `source_record_id` | varchar(200) | yes |  |  |
+| `content_hash` | varchar(64) |  |  |  |
+| `mapping_version` | varchar(50) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `superseded_at` | timestamptz | yes |  |  |
+| `source_kind` | varchar(30) |  |  |  |
+| `source_type` | varchar(30) |  |  |  |
+| `reporter_id` | uuid | yes | FK | `core.data_subject` |
+| `asserted_at` | timestamptz |  |  |  |
+| `claim_status` | varchar(20) |  |  |  |
+| `fact_claim_id` | uuid | yes | FK | `core.fact_claim` |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("FactClaimId")` where `("FactClaimId" IS NOT NULL)`; `("SubjectId", "ContentHash")`
+Unique: `(fact_claim_id)` where `(fact_claim_id IS NOT NULL)`; `(subject_id, content_hash)`
 
 </details>
 
@@ -1386,76 +1451,76 @@ Unique: `("FactClaimId")` where `("FactClaimId" IS NOT NULL)`; `("SubjectId", "C
 ```mermaid
 erDiagram
     pets_care_share["pets.care_share"] {
-        uuid Id PK
-        uuid CreatedBy FK
-        varchar CredentialHash UK
+        uuid id PK
+        uuid created_by FK
+        varchar credential_hash UK
     }
     pets_change_log["pets.change_log"] {
-        uuid Id PK
+        uuid id PK
     }
     pets_clinic["pets.clinic"] {
-        uuid Id PK
-        varchar NameKey UK
+        uuid id PK
+        varchar name_key UK
     }
     pets_condition["pets.condition"] {
-        uuid Id PK
-        uuid PetId FK
-        uuid SourceDocumentId FK
+        uuid id PK
+        uuid pet_id FK
+        uuid source_document_id FK
     }
     pets_extraction_candidate["pets.extraction_candidate"] {
-        uuid Id PK
-        uuid PetId FK
-        uuid SourceDocumentId FK
+        uuid id PK
+        uuid pet_id FK
+        uuid source_document_id FK
     }
     pets_measurement["pets.measurement"] {
-        uuid Id PK
-        uuid PetId FK
-        uuid VisitId FK
-        uuid SourceDocumentId FK
+        uuid id PK
+        uuid pet_id FK
+        uuid visit_id FK
+        uuid source_document_id FK
     }
     pets_medication["pets.medication"] {
-        uuid Id PK
-        uuid PetId FK
-        uuid SourceDocumentId FK
+        uuid id PK
+        uuid pet_id FK
+        uuid source_document_id FK
     }
     pets_pet["pets.pet"] {
-        uuid SubjectId PK, FK
+        uuid subject_id PK, FK
     }
     pets_pet_alias["pets.pet_alias"] {
-        uuid Id PK
-        uuid PetId FK
-        text AliasKey UK
+        uuid id PK
+        uuid pet_id FK
+        text alias_key UK
     }
     pets_vaccination["pets.vaccination"] {
-        uuid Id PK
-        uuid PetId FK
-        uuid VisitId FK
-        uuid SourceDocumentId FK
+        uuid id PK
+        uuid pet_id FK
+        uuid visit_id FK
+        uuid source_document_id FK
     }
     pets_visit["pets.visit"] {
-        uuid Id PK
-        uuid PetId FK
-        uuid SourceDocumentId FK
+        uuid id PK
+        uuid pet_id FK
+        uuid source_document_id FK
     }
     core_data_subject["core.data_subject"]
     core_source_document["core.source_document"]
-    core_data_subject ||--o{ pets_care_share : "CreatedBy"
-    core_source_document |o--o{ pets_condition : "SourceDocumentId"
-    pets_pet ||--o{ pets_condition : "PetId"
-    core_source_document ||--o{ pets_extraction_candidate : "SourceDocumentId"
-    pets_pet ||--o{ pets_extraction_candidate : "PetId"
-    core_source_document |o--o{ pets_measurement : "SourceDocumentId"
-    pets_pet ||--o{ pets_measurement : "PetId"
-    pets_visit |o--o{ pets_measurement : "VisitId"
-    core_source_document |o--o{ pets_medication : "SourceDocumentId"
-    pets_pet ||--o{ pets_medication : "PetId"
-    pets_pet ||--o{ pets_pet_alias : "PetId"
-    core_data_subject ||--o| pets_pet : "SubjectId"
-    core_source_document |o--o{ pets_vaccination : "SourceDocumentId"
-    pets_pet ||--o{ pets_vaccination : "PetId"
-    pets_visit |o--o{ pets_vaccination : "VisitId"
-    core_source_document |o--o{ pets_visit : "SourceDocumentId"
-    pets_pet ||--o{ pets_visit : "PetId"
+    core_data_subject ||--o{ pets_care_share : "created_by"
+    core_source_document |o--o{ pets_condition : "source_document_id"
+    pets_pet ||--o{ pets_condition : "pet_id"
+    core_source_document ||--o{ pets_extraction_candidate : "source_document_id"
+    pets_pet ||--o{ pets_extraction_candidate : "pet_id"
+    core_source_document |o--o{ pets_measurement : "source_document_id"
+    pets_pet ||--o{ pets_measurement : "pet_id"
+    pets_visit |o--o{ pets_measurement : "visit_id"
+    core_source_document |o--o{ pets_medication : "source_document_id"
+    pets_pet ||--o{ pets_medication : "pet_id"
+    pets_pet ||--o{ pets_pet_alias : "pet_id"
+    core_data_subject ||--o| pets_pet : "subject_id"
+    core_source_document |o--o{ pets_vaccination : "source_document_id"
+    pets_pet ||--o{ pets_vaccination : "pet_id"
+    pets_visit |o--o{ pets_vaccination : "visit_id"
+    core_source_document |o--o{ pets_visit : "source_document_id"
+    pets_pet ||--o{ pets_visit : "pet_id"
 ```
 
 <details>
@@ -1463,15 +1528,16 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `CreatedBy` | uuid |  | FK | `core.data_subject` |
-| `PetIds` | uuid[] |  |  |  |
-| `CredentialHash` | varchar(64) |  | UK |  |
-| `CreatedAt` | timestamptz |  |  |  |
-| `ExpiresAt` | timestamptz |  |  |  |
-| `RevokedAt` | timestamptz | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `created_by` | uuid |  | FK | `core.data_subject` |
+| `pet_ids` | uuid[] |  |  |  |
+| `credential_hash` | varchar(64) |  | UK |  |
+| `created_at` | timestamptz |  |  |  |
+| `expires_at` | timestamptz |  |  |  |
+| `revoked_at` | timestamptz | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("CredentialHash")`
+Unique: `(credential_hash)`
 
 </details>
 
@@ -1480,17 +1546,17 @@ Unique: `("CredentialHash")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `At` | timestamptz |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `Kind` | varchar(30) |  |  |  |
-| `RecordId` | uuid |  |  |  |
-| `PetId` | uuid | yes |  |  |
-| `Before` | jsonb |  |  |  |
-| `After` | jsonb | yes |  |  |
-| `Actor` | varchar(300) |  |  |  |
-| `Origin` | varchar(20) |  |  |  |
-| `RequestId` | varchar(100) |  |  |  |
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `kind` | varchar(30) |  |  |  |
+| `record_id` | uuid |  |  |  |
+| `pet_id` | uuid | yes |  |  |
+| `before` | jsonb |  |  |  |
+| `after` | jsonb | yes |  |  |
+| `actor` | varchar(300) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
 
 </details>
 
@@ -1499,15 +1565,15 @@ Unique: `("CredentialHash")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Name` | varchar(200) |  |  |  |
-| `NameKey` | varchar(200) |  | UK |  |
-| `PortalAddress` | varchar(500) |  |  |  |
-| `PortalKind` | varchar(50) | yes |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
-| `UpdatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `name` | varchar(200) |  |  |  |
+| `name_key` | varchar(200) |  | UK |  |
+| `portal_address` | varchar(500) |  |  |  |
+| `portal_kind` | varchar(50) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("NameKey")`
+Unique: `(name_key)`
 
 </details>
 
@@ -1516,14 +1582,16 @@ Unique: `("NameKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `Name` | varchar(200) |  |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `OnsetOn` | date | yes |  |  |
-| `ResolvedOn` | date | yes |  |  |
-| `Notes` | text | yes |  |  |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `name` | varchar(200) |  |  |  |
+| `status` | varchar(20) |  |  |  |
+| `onset_on` | date | yes |  |  |
+| `resolved_on` | date | yes |  |  |
+| `notes` | text | yes |  |  |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1532,26 +1600,27 @@ Unique: `("NameKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `SourceDocumentId` | uuid |  | FK | `core.source_document` |
-| `Kind` | varchar(20) |  |  |  |
-| `CandidateKey` | varchar(64) |  |  |  |
-| `Page` | integer |  |  |  |
-| `Sequence` | integer |  |  |  |
-| `Excerpt` | varchar(600) |  |  |  |
-| `ProposedJson` | jsonb |  |  |  |
-| `ReviewedJson` | jsonb | yes |  |  |
-| `FlagsJson` | jsonb |  |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `RecordId` | uuid | yes |  |  |
-| `MatchedRecordId` | uuid | yes |  |  |
-| `ExtractedAt` | timestamptz |  |  |  |
-| `DecidedAt` | timestamptz | yes |  |  |
-| `DecidedBy` | varchar(300) | yes |  |  |
-| `DecisionNote` | varchar(500) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `source_document_id` | uuid |  | FK | `core.source_document` |
+| `kind` | varchar(20) |  |  |  |
+| `candidate_key` | varchar(64) |  |  |  |
+| `page` | integer |  |  |  |
+| `sequence` | integer |  |  |  |
+| `excerpt` | varchar(600) |  |  |  |
+| `proposed_json` | jsonb |  |  |  |
+| `reviewed_json` | jsonb | yes |  |  |
+| `flags_json` | jsonb |  |  |  |
+| `status` | varchar(20) |  |  |  |
+| `record_id` | uuid | yes |  |  |
+| `matched_record_id` | uuid | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `decided_at` | timestamptz | yes |  |  |
+| `decided_by` | varchar(300) | yes |  |  |
+| `decision_note` | varchar(500) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
+Unique: `(source_document_id, pet_id, candidate_key)`
 
 </details>
 
@@ -1560,16 +1629,18 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `Kind` | varchar(100) |  |  |  |
-| `Value` | numeric(14,4) |  |  |  |
-| `Unit` | varchar(30) | yes |  |  |
-| `ObservedOn` | date |  |  |  |
-| `ReferenceRange` | text | yes |  |  |
-| `Code` | varchar(50) | yes |  |  |
-| `VisitId` | uuid | yes | FK | `pets.visit` |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `kind` | varchar(100) |  |  |  |
+| `value` | numeric(14,4) |  |  |  |
+| `unit` | varchar(30) | yes |  |  |
+| `observed_on` | date |  |  |  |
+| `reference_range` | text | yes |  |  |
+| `code` | varchar(50) | yes |  |  |
+| `visit_id` | uuid | yes | FK | `pets.visit` |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1578,17 +1649,19 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `Name` | varchar(200) |  |  |  |
-| `Dose` | text | yes |  |  |
-| `Route` | text | yes |  |  |
-| `Frequency` | text | yes |  |  |
-| `StartedOn` | date | yes |  |  |
-| `EndedOn` | date | yes |  |  |
-| `Reason` | text | yes |  |  |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
-| `NextDueOn` | date | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `name` | varchar(200) |  |  |  |
+| `dose` | text | yes |  |  |
+| `route` | text | yes |  |  |
+| `frequency` | text | yes |  |  |
+| `started_on` | date | yes |  |  |
+| `ended_on` | date | yes |  |  |
+| `reason` | text | yes |  |  |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `next_due_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1597,21 +1670,23 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `SubjectId` | uuid |  | PK, FK | `core.data_subject` |
-| `Species` | varchar(50) |  |  |  |
-| `SpeciesCode` | varchar(50) | yes |  |  |
-| `Breed` | varchar(100) | yes |  |  |
-| `BreedCode` | varchar(50) | yes |  |  |
-| `ReproductiveStatus` | varchar(20) | yes |  |  |
-| `Sex` | varchar(30) | yes |  |  |
-| `Color` | varchar(100) | yes |  |  |
-| `BirthDate` | date | yes |  |  |
-| `BirthDateApproximate` | boolean |  |  |  |
-| `AcquiredOn` | date | yes |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `StatusDate` | date | yes |  |  |
-| `Microchip` | varchar(50) | yes |  |  |
-| `Notes` | text | yes |  |  |
+| `subject_id` | uuid |  | PK, FK | `core.data_subject` |
+| `species` | varchar(50) |  |  |  |
+| `species_code` | varchar(50) | yes |  |  |
+| `breed` | varchar(100) | yes |  |  |
+| `breed_code` | varchar(50) | yes |  |  |
+| `reproductive_status` | varchar(20) | yes |  |  |
+| `sex` | varchar(30) | yes |  |  |
+| `color` | varchar(100) | yes |  |  |
+| `birth_date` | date | yes |  |  |
+| `birth_date_approximate` | boolean |  |  |  |
+| `acquired_on` | date | yes |  |  |
+| `status` | varchar(20) |  |  |  |
+| `status_date` | date | yes |  |  |
+| `microchip` | varchar(50) | yes |  |  |
+| `notes` | text | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1620,12 +1695,14 @@ Unique: `("SourceDocumentId", "PetId", "CandidateKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `Alias` | varchar(200) |  |  |  |
-| `AliasKey` | text |  | UK |  |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `alias` | varchar(200) |  |  |  |
+| `alias_key` | text |  | UK |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("AliasKey")`
+Unique: `(alias_key)`
 
 </details>
 
@@ -1634,15 +1711,17 @@ Unique: `("AliasKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `Vaccine` | varchar(200) |  |  |  |
-| `AdministeredOn` | date |  |  |  |
-| `NextDueOn` | date | yes |  |  |
-| `LotNumber` | text | yes |  |  |
-| `Manufacturer` | text | yes |  |  |
-| `VisitId` | uuid | yes | FK | `pets.visit` |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `vaccine` | varchar(200) |  |  |  |
+| `administered_on` | date |  |  |  |
+| `next_due_on` | date | yes |  |  |
+| `lot_number` | text | yes |  |  |
+| `manufacturer` | text | yes |  |  |
+| `visit_id` | uuid | yes | FK | `pets.visit` |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1651,15 +1730,17 @@ Unique: `("AliasKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `PetId` | uuid |  | FK | `pets.pet` |
-| `Date` | date |  |  |  |
-| `Clinic` | varchar(200) | yes |  |  |
-| `Veterinarian` | varchar(200) | yes |  |  |
-| `Reason` | text | yes |  |  |
-| `Summary` | text | yes |  |  |
-| `Cost` | numeric(10,2) | yes |  |  |
-| `SourceDocumentId` | uuid | yes | FK | `core.source_document` |
+| `id` | uuid |  | PK |  |
+| `pet_id` | uuid |  | FK | `pets.pet` |
+| `date` | date |  |  |  |
+| `clinic` | varchar(200) | yes |  |  |
+| `veterinarian` | varchar(200) | yes |  |  |
+| `reason` | text | yes |  |  |
+| `summary` | text | yes |  |  |
+| `cost` | numeric(10,2) | yes |  |  |
+| `source_document_id` | uuid | yes | FK | `core.source_document` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1668,33 +1749,33 @@ Unique: `("AliasKey")`
 ```mermaid
 erDiagram
     smarthome_connection["smarthome.connection"] {
-        uuid Id PK
+        uuid id PK
     }
     smarthome_control_event["smarthome.control_event"] {
-        uuid Id PK
+        uuid id PK
     }
     smarthome_entity["smarthome.entity"] {
-        uuid Id PK
-        uuid ConnectionId FK
-        uuid SubjectId FK
+        uuid id PK
+        uuid connection_id FK
+        uuid subject_id FK
     }
     smarthome_state_change["smarthome.state_change"] {
-        uuid Id PK
-        uuid EntityId FK
-        uuid SubjectId FK
-        uuid SyncRunId FK
+        uuid id PK
+        uuid entity_id FK
+        uuid subject_id FK
+        uuid sync_run_id FK
     }
     smarthome_sync_run["smarthome.sync_run"] {
-        uuid Id PK
-        uuid ConnectionId FK
+        uuid id PK
+        uuid connection_id FK
     }
     core_data_subject["core.data_subject"]
-    core_data_subject |o--o{ smarthome_entity : "SubjectId"
-    smarthome_connection ||--o{ smarthome_entity : "ConnectionId"
-    core_data_subject |o--o{ smarthome_state_change : "SubjectId"
-    smarthome_entity ||--o{ smarthome_state_change : "EntityId"
-    smarthome_sync_run ||--o{ smarthome_state_change : "SyncRunId"
-    smarthome_connection ||--o{ smarthome_sync_run : "ConnectionId"
+    core_data_subject |o--o{ smarthome_entity : "subject_id"
+    smarthome_connection ||--o{ smarthome_entity : "connection_id"
+    core_data_subject |o--o{ smarthome_state_change : "subject_id"
+    smarthome_entity ||--o{ smarthome_state_change : "entity_id"
+    smarthome_sync_run ||--o{ smarthome_state_change : "sync_run_id"
+    smarthome_connection ||--o{ smarthome_sync_run : "connection_id"
 ```
 
 <details>
@@ -1702,20 +1783,22 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Origin` | varchar(300) |  |  |  |
-| `TokenSecretId` | varchar(100) | yes |  |  |
-| `Status` | varchar(20) |  |  |  |
-| `HubTimeZone` | varchar(100) | yes |  |  |
-| `HubVersion` | varchar(50) | yes |  |  |
-| `ConnectedBy` | varchar(400) |  |  |  |
-| `ConnectedAt` | timestamptz |  |  |  |
-| `DisconnectedAt` | timestamptz | yes |  |  |
-| `LastSyncAt` | timestamptz | yes |  |  |
-| `LastSuccessAt` | timestamptz | yes |  |  |
-| `LastError` | varchar(1000) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `origin` | varchar(300) |  |  |  |
+| `token_secret_id` | varchar(100) | yes |  |  |
+| `status` | varchar(20) |  |  |  |
+| `hub_time_zone` | varchar(100) | yes |  |  |
+| `hub_version` | varchar(50) | yes |  |  |
+| `connected_by` | varchar(400) |  |  |  |
+| `connected_at` | timestamptz |  |  |  |
+| `disconnected_at` | timestamptz | yes |  |  |
+| `last_sync_at` | timestamptz | yes |  |  |
+| `last_success_at` | timestamptz | yes |  |  |
+| `last_error` | varchar(1000) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `((true))` where `(("Status")::text <> 'disconnected'::text)`
+Unique: `((true))` where `((status)::text <> 'disconnected'::text)`
 
 </details>
 
@@ -1724,14 +1807,15 @@ Unique: `((true))` where `(("Status")::text <> 'disconnected'::text)`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `RequestId` | uuid |  |  |  |
-| `PersonId` | uuid |  |  |  |
-| `ExternalId` | varchar(255) |  |  |  |
-| `Action` | varchar(20) |  |  |  |
-| `Outcome` | varchar(20) |  |  |  |
-| `Detail` | varchar(1000) | yes |  |  |
-| `At` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `request_id` | uuid |  |  |  |
+| `person_id` | uuid |  |  |  |
+| `external_id` | varchar(255) |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `outcome` | varchar(20) |  |  |  |
+| `detail` | varchar(1000) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1740,27 +1824,29 @@ Unique: `((true))` where `(("Status")::text <> 'disconnected'::text)`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `ConnectionId` | uuid |  | FK | `smarthome.connection` |
-| `ExternalId` | varchar(255) |  |  |  |
-| `SubjectId` | uuid | yes | FK | `core.data_subject` |
-| `Active` | boolean |  |  |  |
-| `Name` | varchar(200) |  |  |  |
-| `Domain` | varchar(50) |  |  |  |
-| `State` | varchar(255) | yes |  |  |
-| `Attributes` | jsonb | yes |  |  |
-| `SourceChangedAt` | timestamptz | yes |  |  |
-| `SourceUpdatedAt` | timestamptz | yes |  |  |
-| `SourceReportedAt` | timestamptz | yes |  |  |
-| `RefreshedAt` | timestamptz | yes |  |  |
-| `Missing` | boolean |  |  |  |
-| `BaselineUpdatedAt` | timestamptz |  |  |  |
-| `HistorySyncedThrough` | timestamptz | yes |  |  |
-| `AllowedAt` | timestamptz |  |  |  |
-| `ControlEnabledAt` | timestamptz | yes |  |  |
-| `ControllerIds` | uuid[] |  |  |  |
+| `id` | uuid |  | PK |  |
+| `connection_id` | uuid |  | FK | `smarthome.connection` |
+| `external_id` | varchar(255) |  |  |  |
+| `subject_id` | uuid | yes | FK | `core.data_subject` |
+| `active` | boolean |  |  |  |
+| `name` | varchar(200) |  |  |  |
+| `domain` | varchar(50) |  |  |  |
+| `state` | varchar(255) | yes |  |  |
+| `attributes` | jsonb | yes |  |  |
+| `source_changed_at` | timestamptz | yes |  |  |
+| `source_updated_at` | timestamptz | yes |  |  |
+| `source_reported_at` | timestamptz | yes |  |  |
+| `refreshed_at` | timestamptz | yes |  |  |
+| `missing` | boolean |  |  |  |
+| `baseline_updated_at` | timestamptz |  |  |  |
+| `history_synced_through` | timestamptz | yes |  |  |
+| `allowed_at` | timestamptz |  |  |  |
+| `control_enabled_at` | timestamptz | yes |  |  |
+| `controller_ids` | uuid[] |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("ConnectionId", "ExternalId")`
+Unique: `(connection_id, external_id)`
 
 </details>
 
@@ -1769,17 +1855,18 @@ Unique: `("ConnectionId", "ExternalId")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `EntityId` | uuid |  | FK | `smarthome.entity` |
-| `SubjectId` | uuid | yes | FK | `core.data_subject` |
-| `State` | varchar(255) |  |  |  |
-| `Attributes` | jsonb |  |  |  |
-| `SourceChangedAt` | timestamptz |  |  |  |
-| `SourceUpdatedAt` | timestamptz |  |  |  |
-| `RecordedAt` | timestamptz |  |  |  |
-| `SyncRunId` | uuid |  | FK | `smarthome.sync_run` |
+| `id` | uuid |  | PK |  |
+| `entity_id` | uuid |  | FK | `smarthome.entity` |
+| `subject_id` | uuid | yes | FK | `core.data_subject` |
+| `state` | varchar(255) |  |  |  |
+| `attributes` | jsonb |  |  |  |
+| `source_changed_at` | timestamptz |  |  |  |
+| `source_updated_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `sync_run_id` | uuid |  | FK | `smarthome.sync_run` |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("EntityId", "SourceUpdatedAt")`
+Unique: `(entity_id, source_updated_at)`
 
 </details>
 
@@ -1788,14 +1875,16 @@ Unique: `("EntityId", "SourceUpdatedAt")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `ConnectionId` | uuid |  | FK | `smarthome.connection` |
-| `Actor` | varchar(400) |  |  |  |
-| `StartedAt` | timestamptz |  |  |  |
-| `FinishedAt` | timestamptz |  |  |  |
-| `Outcome` | varchar(20) |  |  |  |
-| `Added` | integer |  |  |  |
-| `Error` | varchar(1000) | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `connection_id` | uuid |  | FK | `smarthome.connection` |
+| `actor` | varchar(400) |  |  |  |
+| `started_at` | timestamptz |  |  |  |
+| `finished_at` | timestamptz |  |  |  |
+| `outcome` | varchar(20) |  |  |  |
+| `added` | integer |  |  |  |
+| `error` | varchar(1000) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1804,33 +1893,33 @@ Unique: `("EntityId", "SourceUpdatedAt")`
 ```mermaid
 erDiagram
     vehicles_odometer_reading["vehicles.odometer_reading"] {
-        uuid Id PK
-        uuid CorrectsId UK
-        uuid VehicleId FK
+        uuid id PK
+        uuid corrects_id UK
+        uuid vehicle_id FK
     }
     vehicles_renewal["vehicles.renewal"] {
-        uuid Id PK
-        uuid VehicleId FK
+        uuid id PK
+        uuid vehicle_id FK
     }
     vehicles_service_record["vehicles.service_record"] {
-        uuid Id PK
-        uuid VehicleId FK
+        uuid id PK
+        uuid vehicle_id FK
     }
     vehicles_vehicle["vehicles.vehicle"] {
-        uuid Id PK
-        uuid OwnerPersonId FK
+        uuid id PK
+        uuid owner_person_id FK
     }
     vehicles_vehicle_driver["vehicles.vehicle_driver"] {
-        uuid VehicleId PK, FK
-        uuid PersonId PK, FK
+        uuid vehicle_id PK, FK
+        uuid person_id PK, FK
     }
     core_data_subject["core.data_subject"]
-    vehicles_vehicle ||--o{ vehicles_odometer_reading : "VehicleId"
-    vehicles_vehicle ||--o{ vehicles_renewal : "VehicleId"
-    vehicles_vehicle ||--o{ vehicles_service_record : "VehicleId"
-    core_data_subject ||--o{ vehicles_vehicle_driver : "PersonId"
-    vehicles_vehicle ||--o{ vehicles_vehicle_driver : "VehicleId"
-    core_data_subject ||--o{ vehicles_vehicle : "OwnerPersonId"
+    vehicles_vehicle ||--o{ vehicles_odometer_reading : "vehicle_id"
+    vehicles_vehicle ||--o{ vehicles_renewal : "vehicle_id"
+    vehicles_vehicle ||--o{ vehicles_service_record : "vehicle_id"
+    core_data_subject ||--o{ vehicles_vehicle_driver : "person_id"
+    vehicles_vehicle ||--o{ vehicles_vehicle_driver : "vehicle_id"
+    core_data_subject ||--o{ vehicles_vehicle : "owner_person_id"
 ```
 
 <details>
@@ -1838,19 +1927,20 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `ReadOn` | date |  |  |  |
-| `Value` | integer |  |  |  |
-| `Confidence` | varchar(20) |  |  |  |
-| `CorrectsId` | uuid | yes | UK |  |
-| `CorrectionReason` | varchar(500) | yes |  |  |
-| `SupersededAt` | timestamptz | yes |  |  |
-| `VehicleId` | uuid |  | FK | `vehicles.vehicle` |
-| `Source` | varchar(20) |  |  |  |
-| `RecordedAt` | timestamptz |  |  |  |
-| `RecordedByPersonId` | uuid |  |  |  |
+| `id` | uuid |  | PK |  |
+| `read_on` | date |  |  |  |
+| `value` | integer |  |  |  |
+| `confidence` | varchar(20) |  |  |  |
+| `corrects_id` | uuid | yes | UK |  |
+| `correction_reason` | varchar(500) | yes |  |  |
+| `superseded_at` | timestamptz | yes |  |  |
+| `vehicle_id` | uuid |  | FK | `vehicles.vehicle` |
+| `source` | varchar(20) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `recorded_by_person_id` | uuid |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("CorrectsId")`; `("VehicleId", "ReadOn", "Value")` where `("SupersededAt" IS NULL)`
+Unique: `(corrects_id)`; `(vehicle_id, read_on, value)` where `(superseded_at IS NULL)`
 
 </details>
 
@@ -1859,18 +1949,19 @@ Unique: `("CorrectsId")`; `("VehicleId", "ReadOn", "Value")` where `("Superseded
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Kind` | varchar(30) |  |  |  |
-| `DueOn` | date |  |  |  |
-| `Note` | varchar(500) | yes |  |  |
-| `ClosedAt` | timestamptz | yes |  |  |
-| `ClosedAs` | varchar(20) | yes |  |  |
-| `VehicleId` | uuid |  | FK | `vehicles.vehicle` |
-| `Source` | varchar(20) |  |  |  |
-| `RecordedAt` | timestamptz |  |  |  |
-| `RecordedByPersonId` | uuid |  |  |  |
+| `id` | uuid |  | PK |  |
+| `kind` | varchar(30) |  |  |  |
+| `due_on` | date |  |  |  |
+| `note` | varchar(500) | yes |  |  |
+| `closed_at` | timestamptz | yes |  |  |
+| `closed_as` | varchar(20) | yes |  |  |
+| `vehicle_id` | uuid |  | FK | `vehicles.vehicle` |
+| `source` | varchar(20) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `recorded_by_person_id` | uuid |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("VehicleId", "Kind", "DueOn")` where `(("ClosedAs")::text IS DISTINCT FROM 'cancelled'::text)`
+Unique: `(vehicle_id, kind, due_on)` where `((closed_as)::text IS DISTINCT FROM 'cancelled'::text)`
 
 </details>
 
@@ -1879,26 +1970,27 @@ Unique: `("VehicleId", "Kind", "DueOn")` where `(("ClosedAs")::text IS DISTINCT 
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `Category` | varchar(30) |  |  |  |
-| `Description` | varchar(500) |  |  |  |
-| `DescriptionKey` | varchar(500) |  |  |  |
-| `PerformedOn` | date |  |  |  |
-| `Odometer` | integer | yes |  |  |
-| `Cost` | numeric(12,2) | yes |  |  |
-| `Currency` | varchar(3) | yes |  |  |
-| `Vendor` | varchar(200) | yes |  |  |
-| `NextDueOn` | date | yes |  |  |
-| `NextDueOdometer` | integer | yes |  |  |
-| `NextDueBasis` | varchar(20) | yes |  |  |
-| `VoidedAt` | timestamptz | yes |  |  |
-| `VoidReason` | varchar(500) | yes |  |  |
-| `VehicleId` | uuid |  | FK | `vehicles.vehicle` |
-| `Source` | varchar(20) |  |  |  |
-| `RecordedAt` | timestamptz |  |  |  |
-| `RecordedByPersonId` | uuid |  |  |  |
+| `id` | uuid |  | PK |  |
+| `category` | varchar(30) |  |  |  |
+| `description` | varchar(500) |  |  |  |
+| `description_key` | varchar(500) |  |  |  |
+| `performed_on` | date |  |  |  |
+| `odometer` | integer | yes |  |  |
+| `cost` | numeric(12,2) | yes |  |  |
+| `currency` | varchar(3) | yes |  |  |
+| `vendor` | varchar(200) | yes |  |  |
+| `next_due_on` | date | yes |  |  |
+| `next_due_odometer` | integer | yes |  |  |
+| `next_due_basis` | varchar(20) | yes |  |  |
+| `voided_at` | timestamptz | yes |  |  |
+| `void_reason` | varchar(500) | yes |  |  |
+| `vehicle_id` | uuid |  | FK | `vehicles.vehicle` |
+| `source` | varchar(20) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `recorded_by_person_id` | uuid |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("VehicleId", "PerformedOn", "Category", "DescriptionKey")` where `("VoidedAt" IS NULL)`
+Unique: `(vehicle_id, performed_on, category, description_key)` where `(voided_at IS NULL)`
 
 </details>
 
@@ -1907,18 +1999,19 @@ Unique: `("VehicleId", "PerformedOn", "Category", "DescriptionKey")` where `("Vo
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `OwnerPersonId` | uuid |  | FK | `core.data_subject` |
-| `Name` | varchar(100) |  |  |  |
-| `NameKey` | varchar(100) |  |  |  |
-| `Make` | varchar(100) | yes |  |  |
-| `Model` | varchar(100) | yes |  |  |
-| `ModelYear` | integer | yes |  |  |
-| `DistanceUnit` | varchar(2) |  |  |  |
-| `ProtectedVin` | bytea | yes |  |  |
-| `CreatedAt` | timestamptz |  |  |  |
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `name` | varchar(100) |  |  |  |
+| `name_key` | varchar(100) |  |  |  |
+| `make` | varchar(100) | yes |  |  |
+| `model` | varchar(100) | yes |  |  |
+| `model_year` | integer | yes |  |  |
+| `distance_unit` | varchar(2) |  |  |  |
+| `protected_vin` | bytea | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
-Unique: `("OwnerPersonId", "NameKey")`
+Unique: `(owner_person_id, name_key)`
 
 </details>
 
@@ -1927,8 +2020,10 @@ Unique: `("OwnerPersonId", "NameKey")`
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `VehicleId` | uuid |  | PK, FK | `vehicles.vehicle` |
-| `PersonId` | uuid |  | PK, FK | `core.data_subject` |
+| `vehicle_id` | uuid |  | PK, FK | `vehicles.vehicle` |
+| `person_id` | uuid |  | PK, FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1937,26 +2032,26 @@ Unique: `("OwnerPersonId", "NameKey")`
 ```mermaid
 erDiagram
     wellness_usage_app["wellness.usage_app"] {
-        uuid DeviceId PK, FK
-        date Date PK, FK
-        varchar Package PK
-        uuid SubjectId FK
+        uuid device_id PK, FK
+        date date PK, FK
+        varchar package PK
+        uuid subject_id FK
     }
     wellness_usage_day["wellness.usage_day"] {
-        uuid DeviceId PK, FK
-        date Date PK
-        uuid SubjectId FK
+        uuid device_id PK, FK
+        date date PK
+        uuid subject_id FK
     }
     wellness_usage_device["wellness.usage_device"] {
-        uuid Id PK
-        uuid SubjectId FK
+        uuid id PK
+        uuid subject_id FK
     }
     core_data_subject["core.data_subject"]
-    core_data_subject ||--o{ wellness_usage_app : "SubjectId"
-    wellness_usage_day ||--o{ wellness_usage_app : "DeviceId, Date"
-    core_data_subject ||--o{ wellness_usage_day : "SubjectId"
-    wellness_usage_device ||--o{ wellness_usage_day : "DeviceId"
-    core_data_subject ||--o{ wellness_usage_device : "SubjectId"
+    core_data_subject ||--o{ wellness_usage_app : "subject_id"
+    wellness_usage_day ||--o{ wellness_usage_app : "device_id, date"
+    core_data_subject ||--o{ wellness_usage_day : "subject_id"
+    wellness_usage_device ||--o{ wellness_usage_day : "device_id"
+    core_data_subject ||--o{ wellness_usage_device : "subject_id"
 ```
 
 <details>
@@ -1964,13 +2059,15 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `DeviceId` | uuid |  | PK, FK | `wellness.usage_day` |
-| `Date` | date |  | PK, FK | `wellness.usage_day` |
-| `Package` | varchar(255) |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Seconds` | integer |  |  |  |
-| `Label` | varchar(100) | yes |  |  |
-| `Category` | varchar(20) | yes |  |  |
+| `device_id` | uuid |  | PK, FK | `wellness.usage_day` |
+| `date` | date |  | PK, FK | `wellness.usage_day` |
+| `package` | varchar(255) |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `seconds` | integer |  |  |  |
+| `label` | varchar(100) | yes |  |  |
+| `category` | varchar(20) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1979,15 +2076,17 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `DeviceId` | uuid |  | PK, FK | `wellness.usage_device` |
-| `Date` | date |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `StartsAt` | timestamptz |  |  |  |
-| `EndsAt` | timestamptz |  |  |  |
-| `TimeZone` | varchar(64) |  |  |  |
-| `Complete` | boolean |  |  |  |
-| `TotalSeconds` | integer |  |  |  |
-| `CollectedAt` | timestamptz |  |  |  |
+| `device_id` | uuid |  | PK, FK | `wellness.usage_device` |
+| `date` | date |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `starts_at` | timestamptz |  |  |  |
+| `ends_at` | timestamptz |  |  |  |
+| `time_zone` | varchar(64) |  |  |  |
+| `complete` | boolean |  |  |  |
+| `total_seconds` | integer |  |  |  |
+| `collected_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -1996,13 +2095,15 @@ erDiagram
 
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
-| `Id` | uuid |  | PK |  |
-| `SubjectId` | uuid |  | FK | `core.data_subject` |
-| `Label` | varchar(48) | yes |  |  |
-| `Access` | varchar(10) |  |  |  |
-| `TimeZone` | varchar(64) |  |  |  |
-| `LastCollectedAt` | timestamptz |  |  |  |
-| `LastSyncedAt` | timestamptz |  |  |  |
-| `RemovedAt` | timestamptz | yes |  |  |
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `label` | varchar(48) | yes |  |  |
+| `access` | varchar(10) |  |  |  |
+| `time_zone` | varchar(64) |  |  |  |
+| `last_collected_at` | timestamptz |  |  |  |
+| `last_synced_at` | timestamptz |  |  |  |
+| `removed_at` | timestamptz | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>

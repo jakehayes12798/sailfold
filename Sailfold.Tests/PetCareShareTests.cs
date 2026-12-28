@@ -183,7 +183,7 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.DoesNotContain(revoked.Credential, JsonSerializer.Serialize(audits));
         var hash = await pets
             .Database.SqlQuery<string>(
-                $"""SELECT "CredentialHash" AS "Value" FROM pets.care_share WHERE "Id" = {live.ShareId}"""
+                $"""SELECT credential_hash AS "Value" FROM pets.care_share WHERE id = {live.ShareId}"""
             )
             .SingleAsync();
         Assert.NotEqual(live.Credential, hash);

@@ -37,7 +37,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
     internal async Task<PlaidItem?> LockPlaidItemAsync(Guid itemId, CancellationToken ct)
     {
         var rows = await PlaidItems
-            .FromSql($"""SELECT * FROM finance.plaid_item WHERE "Id" = {itemId} FOR UPDATE""")
+            .FromSql($"""SELECT * FROM finance.plaid_item WHERE id = {itemId} FOR UPDATE""")
             .ToListAsync(ct);
         return rows.SingleOrDefault();
     }
@@ -116,7 +116,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
 
         b.Entity<FinanceTransaction>(e =>
         {
-            e.ToTable("finance_transaction", Schema);
+            e.ToTable("transaction", Schema);
             e.HasKey(x => x.Id);
             e.Property(x => x.PlaidTransactionId).IsRequired().HasMaxLength(100);
             e.Property(x => x.Amount).IsRequired().HasColumnType("numeric(18,2)");
@@ -276,6 +276,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.Property(x => x.RequestId).IsRequired().HasMaxLength(100);
             e.HasIndex(x => x.At);
         });
+        DatabaseNaming.Apply(b);
     }
 }
 

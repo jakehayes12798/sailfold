@@ -56,7 +56,6 @@ public partial class _20261216164350_AddClinics : Migration
                     column: x => x.HouseholdId,
                     principalSchema: "core",
                     principalTable: "household",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }

@@ -311,7 +311,7 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         var otherBefore = await RemainingAsync(other.Id);
         Assert.All(await RemainingAsync(mine.Id), pair => Assert.True(pair.Value > 0, pair.Key));
         var logRows = await CountAsync(
-            "SELECT count(*) FROM health.change_log WHERE \"SubjectId\" = @subject",
+            "SELECT count(*) FROM health.change_log WHERE subject_id = @subject",
             mine.Id
         );
         using var scope = DbFixture.As(mine.Login);
@@ -344,14 +344,14 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         Assert.Equal(
             1,
             await CountAsync(
-                "SELECT count(*) FROM core.access_log WHERE \"SubjectId\" = @subject AND \"Tool\" = 'delete_health_data' AND \"Outcome\" = 'allowed'",
+                "SELECT count(*) FROM core.access_log WHERE subject_id = @subject AND tool = 'delete_health_data' AND outcome = 'allowed'",
                 mine.Id
             )
         );
         Assert.Equal(
             2,
             await CountAsync(
-                "SELECT count(*) FROM core.grant_event WHERE \"SubjectId\" = @subject",
+                "SELECT count(*) FROM core.grant_event WHERE subject_id = @subject",
                 mine.Id
             )
         );
@@ -364,7 +364,7 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         Assert.Equal(
             1,
             await CountAsync(
-                "SELECT count(*) FROM health.data_deletion WHERE \"SubjectId\" = @subject",
+                "SELECT count(*) FROM health.data_deletion WHERE subject_id = @subject",
                 mine.Id
             )
         );
@@ -469,7 +469,7 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         Assert.Equal(before, await RemainingAsync(child.Id));
         Assert.True(
             await CountAsync(
-                "SELECT count(*) FROM core.access_log WHERE \"SubjectId\" = @subject AND \"Tool\" = 'delete_health_data' AND \"Outcome\" = 'denied'",
+                "SELECT count(*) FROM core.access_log WHERE subject_id = @subject AND tool = 'delete_health_data' AND outcome = 'denied'",
                 child.Id
             ) >= 6
         );
@@ -491,7 +491,7 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         // Source documents are deleted after claims, reminders, records and runs.
 #pragma warning disable EF1002
         await SqlAsync(
-            $"CREATE FUNCTION core.{name}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'; CREATE TRIGGER {name} BEFORE DELETE ON core.source_document FOR EACH ROW WHEN (OLD.\"SubjectId\" = '{mine.Id}') EXECUTE FUNCTION core.{name}();"
+            $"CREATE FUNCTION core.{name}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic failure''; END'; CREATE TRIGGER {name} BEFORE DELETE ON core.source_document FOR EACH ROW WHEN (OLD.subject_id = '{mine.Id}') EXECUTE FUNCTION core.{name}();"
         );
         try
         {
@@ -633,7 +633,7 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         var before = await RemainingAsync(mine.Id);
         var name = "synthetic_commit_" + Guid.NewGuid().ToString("N");
         await SqlAsync(
-            $"CREATE FUNCTION health.{name}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic commit failure''; END'; CREATE CONSTRAINT TRIGGER {name} AFTER INSERT ON health.data_deletion DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.\"SubjectId\" = '{mine.Id}') EXECUTE FUNCTION health.{name}();"
+            $"CREATE FUNCTION health.{name}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''synthetic commit failure''; END'; CREATE CONSTRAINT TRIGGER {name} AFTER INSERT ON health.data_deletion DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.subject_id = '{mine.Id}') EXECUTE FUNCTION health.{name}();"
         );
         try
         {
@@ -675,10 +675,10 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         foreach (
             var sql in new[]
             {
-                $"UPDATE health.change_log SET \"After\" = NULL WHERE \"Id\" = '{id}'",
-                $"DELETE FROM health.change_log WHERE \"Id\" = '{id}'",
-                $"BEGIN; SELECT set_config('guardianeye.log_blanking', 'on', true); UPDATE health.change_log SET \"Actor\" = 'someone else', \"Before\" = NULL, \"After\" = NULL WHERE \"Id\" = '{id}'; COMMIT",
-                $"BEGIN; SELECT set_config('guardianeye.log_blanking', 'on', true); DELETE FROM health.change_log WHERE \"Id\" = '{id}'; COMMIT",
+                $"UPDATE health.change_log SET after = NULL WHERE id = '{id}'",
+                $"DELETE FROM health.change_log WHERE id = '{id}'",
+                $"BEGIN; SELECT set_config('guardianeye.log_blanking', 'on', true); UPDATE health.change_log SET actor = 'someone else', before = NULL, after = NULL WHERE id = '{id}'; COMMIT",
+                $"BEGIN; SELECT set_config('guardianeye.log_blanking', 'on', true); DELETE FROM health.change_log WHERE id = '{id}'; COMMIT",
             }
         )
         {

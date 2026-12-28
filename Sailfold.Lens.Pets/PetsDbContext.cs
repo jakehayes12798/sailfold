@@ -56,7 +56,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.ToTable("pet_alias", Schema);
             e.HasKey(x => x.Id);
             e.Property(x => x.Alias).IsRequired().HasMaxLength(200);
-            e.Property(x => x.AliasKey).HasComputedColumnSql("lower(\"Alias\")", stored: true);
+            e.Property(x => x.AliasKey).HasComputedColumnSql("lower(alias)", stored: true);
             e.HasIndex(x => x.AliasKey).IsUnique();
             e.HasOne<Pet>()
                 .WithMany(p => p.Aliases)
@@ -83,7 +83,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.ToTable("care_share", Schema, t =>
                 t.HasCheckConstraint(
                     "CK_care_share_expiry",
-                    "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + INTERVAL '168 hours'"
+                    "expires_at > created_at AND expires_at <= created_at + INTERVAL '168 hours'"
                 )
             );
             e.HasKey(x => x.Id);
@@ -178,6 +178,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
                 .HasForeignKey(x => x.VisitId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
+        DatabaseNaming.Apply(b);
     }
 
     private static void Child<T>(ModelBuilder b, string table, Action<EntityTypeBuilder<T>> more)

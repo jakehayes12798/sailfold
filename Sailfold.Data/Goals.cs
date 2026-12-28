@@ -176,7 +176,7 @@ public static class GoalsModel
                     x.TitleKey,
                 })
                 .IsUnique()
-                .HasFilter("\"ArchivedOn\" IS NULL");
+                .HasFilter("archived_on IS NULL");
             e.HasIndex(x => x.OwnerPersonId);
             e.HasOne<DataSubject>()
                 .WithMany()
@@ -210,7 +210,7 @@ public static class GoalsModel
                     x.Evidence,
                 })
                 .IsUnique()
-                .HasFilter("\"Evidence\" IS NOT NULL AND NOT \"IsSuperseded\" AND NOT \"IsRemoval\"");
+                .HasFilter("evidence IS NOT NULL AND NOT is_superseded AND NOT is_removal");
             // A check-in is corrected once; a second, concurrent correction of the same row fails.
             e.HasIndex(x => x.SupersedesId).IsUnique();
             e.HasOne<Goal>()
@@ -228,7 +228,7 @@ public static class GoalsModel
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.GoalId, x.GranteePersonId })
                 .IsUnique()
-                .HasFilter("\"RevokedAt\" IS NULL");
+                .HasFilter("revoked_at IS NULL");
             e.HasIndex(x => x.GranteePersonId);
             e.HasOne<Goal>()
                 .WithMany()

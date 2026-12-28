@@ -276,7 +276,7 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
         foreach (
             var sql in new[]
             {
-                "update core.grant_event set \"Note\" = 'x'",
+                "update core.grant_event set note = 'x'",
                 "delete from core.grant_event",
                 "truncate core.grant_event",
             }

@@ -75,7 +75,7 @@ public sealed class VehiclesDbContext(DbContextOptions<VehiclesDbContext> option
                     x.Value,
                 })
                 .IsUnique()
-                .HasFilter("\"SupersededAt\" IS NULL");
+                .HasFilter("superseded_at IS NULL");
             e.HasIndex(x => x.CorrectsId).IsUnique();
         });
 
@@ -98,7 +98,7 @@ public sealed class VehiclesDbContext(DbContextOptions<VehiclesDbContext> option
                     x.DescriptionKey,
                 })
                 .IsUnique()
-                .HasFilter("\"VoidedAt\" IS NULL");
+                .HasFilter("voided_at IS NULL");
         });
 
         b.Entity<Renewal>(e =>
@@ -114,8 +114,9 @@ public sealed class VehiclesDbContext(DbContextOptions<VehiclesDbContext> option
                     x.DueOn,
                 })
                 .IsUnique()
-                .HasFilter("\"ClosedAs\" IS DISTINCT FROM 'cancelled'");
+                .HasFilter("closed_as IS DISTINCT FROM 'cancelled'");
         });
+        DatabaseNaming.Apply(b);
     }
 
     private static void Record<T>(EntityTypeBuilder<T> e, string table)

@@ -70,7 +70,7 @@ if ($IncludeConnectionSecrets) {
     $psql = if ($psqlCmd) { $psqlCmd.Source } else { Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName }
     if (-not $psql) { throw 'psql.exe was not found; add PostgreSQL''s bin folder to PATH, or leave out -IncludeConnectionSecrets and pass the ids with -CheckSecretId.' }
     $adminSecure = Read-Host (Add-SailfoldSourceTag "Password for the Postgres superuser '$PostgresAdmin' (used for one read-only query; not stored)") -AsSecureString
-    $query = 'SELECT "RefreshTokenSecretId" FROM health.health_connection UNION SELECT "ClientSecretId" FROM health.health_connection WHERE "ClientSecretId" IS NOT NULL UNION SELECT "AccessTokenSecretId" FROM finance.plaid_item UNION SELECT "TokenSecretId" FROM smarthome.connection WHERE "TokenSecretId" IS NOT NULL;'
+    $query = 'SELECT refresh_token_secret_id FROM health.connection UNION SELECT client_secret_id FROM health.connection WHERE client_secret_id IS NOT NULL UNION SELECT access_token_secret_id FROM finance.plaid_item UNION SELECT token_secret_id FROM smarthome.connection WHERE token_secret_id IS NOT NULL;'
     $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($adminSecure))
     try {
         $ids = @(& $psql -h $PgHost -p $PgPort -U $PostgresAdmin -d guardianeye -At -v ON_ERROR_STOP=1 -c $query)

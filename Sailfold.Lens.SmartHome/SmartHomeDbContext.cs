@@ -112,6 +112,7 @@ public class SmartHomeDbContext(DbContextOptions<SmartHomeDbContext> options) : 
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.ConnectionId, x.StartedAt });
         });
+        DatabaseNaming.Apply(b);
     }
 }
 

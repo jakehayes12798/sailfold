@@ -34,9 +34,9 @@ public sealed record DeletionCoverage(
 /// </summary>
 public static class HealthDataDeletionCoverage
 {
-    private const string Subject = "\"SubjectId\" = @subject";
-    private const string Health = Subject + " AND \"Domain\" = 'health'";
-    private const string HealthLens = Subject + " AND \"Lens\" = 'health'";
+    private const string Subject = "subject_id = @subject";
+    private const string Health = Subject + " AND domain = 'health'";
+    private const string HealthLens = Subject + " AND lens = 'health'";
 
     /// <summary>Gets the treatment of every <c>core</c> and <c>health</c> table.</summary>
     public static IReadOnlyList<DeletionCoverage> Tables { get; } =
@@ -54,7 +54,7 @@ public static class HealthDataDeletionCoverage
             Subject
         ),
         new(
-            "health.health_connection",
+            "health.connection",
             DeletionTreatment.Deleted,
             "Live-feed connections.",
             Subject
@@ -74,7 +74,7 @@ public static class HealthDataDeletionCoverage
             "core.care_reminder",
             DeletionTreatment.Deleted,
             "Health reminders copied from records.",
-            Subject + " AND \"Domain\" = 'health'"
+            Subject + " AND domain = 'health'"
         ),
         new("core.fact_claim", DeletionTreatment.Deleted, "Sourced health claims.", HealthLens),
         new(
@@ -109,13 +109,13 @@ public static class HealthDataDeletionCoverage
             DeletionTreatment.Blanked,
             "Append-only; keeps who, when and kind.",
             Subject
-                + " AND \"Kind\" <> 'health_data' AND (\"Before\" IS NOT NULL OR \"After\" IS NOT NULL)"
+                + " AND kind <> 'health_data' AND (before IS NOT NULL OR after IS NOT NULL)"
         ),
         new(
             "core.grant_event",
             DeletionTreatment.Blanked,
             "Append-only; the free-text share note is removed.",
-            Health + " AND \"Note\" IS NOT NULL"
+            Health + " AND note IS NOT NULL"
         ),
         new(
             "core.access_log",

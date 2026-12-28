@@ -320,7 +320,7 @@ public sealed class HealthDataDeletionService(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))"
             );
             await db.Database.ExecuteSqlRawAsync(
-                "LOCK TABLE health.resource, health.ingest_run, health.health_connection, health.provider, core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant, core.attachment IN SHARE ROW EXCLUSIVE MODE"
+                "LOCK TABLE health.resource, health.ingest_run, health.connection, health.provider, core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant, core.attachment IN SHARE ROW EXCLUSIVE MODE"
             );
 
             var plan = await PlanAsync(db, core, subjectId);

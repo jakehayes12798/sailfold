@@ -659,7 +659,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         // The constraint name and value are both generated from one GUID and affect only this test.
         await ExecuteGeneratedSqlAsync(
             db,
-            $"""ALTER TABLE finance.plaid_item ADD CONSTRAINT {rejected} CHECK ("Cursor" <> '{rejected}') NOT VALID"""
+            $"""ALTER TABLE finance.plaid_item ADD CONSTRAINT {rejected} CHECK (cursor <> '{rejected}') NOT VALID"""
         );
         try
         {
@@ -769,7 +769,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.All(log, c => Assert.Equal("test", c.Origin));
         // The table is append-only: the trigger refuses an edit.
         await Assert.ThrowsAnyAsync<Exception>(() =>
-            db.Database.ExecuteSqlRawAsync("UPDATE finance.change_log SET \"Actor\" = 'x'")
+            db.Database.ExecuteSqlRawAsync("UPDATE finance.change_log SET actor = 'x'")
         );
     }
 

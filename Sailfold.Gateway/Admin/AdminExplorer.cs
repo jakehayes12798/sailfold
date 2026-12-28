@@ -349,7 +349,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                 var failures = new List<object>();
                 foreach (var table in tables.Values)
                 {
-                    var times = table.Columns.Where(c => c.Visible && c.Type == "timestamp with time zone" && !c.Name.StartsWith("Expires", StringComparison.Ordinal)).ToList();
+                    var times = table.Columns.Where(c => c.Visible && c.Type == "timestamp with time zone" && !c.Name.StartsWith("expires", StringComparison.Ordinal)).ToList();
                     var latest = times.Count == 0
                         ? "NULL"
                         : $"max(GREATEST({string.Join(", ", times.Select(c => "t." + AdminCatalog.Quote(c.Name)))}))::text";
@@ -360,7 +360,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                         freshness.Add(new { table = table.FullName, rows = reader.GetInt64(0), latest = reader.IsDBNull(1) ? null : reader.GetString(1) });
                     }
 
-                    var error = table.Columns.FirstOrDefault(c => c.Visible && c.Name is "LastError" or "Error");
+                    var error = table.Columns.FirstOrDefault(c => c.Visible && c.Name is "last_error" or "error");
                     var keys = table.Columns.Where(c => c.PrimaryKey && c.Visible).ToList();
                     if (error is null || keys.Count == 0)
                         continue;
@@ -491,7 +491,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
     internal static List<string> SubjectExpressions(IReadOnlyDictionary<string, AdminTable> tables, AdminTable table)
     {
         if (table.FullName == "core.data_subject")
-            return ["t.\"Id\"::text"];
+            return ["t.id::text"];
         var own = SubjectColumns(table).Select(c => $"t.{AdminCatalog.Quote(c)}::text").ToList();
         if (own.Count > 0)
             return own;
@@ -512,7 +512,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
             .Where(c => c.Type == "uuid" && c.Visible)
             .Select(c => c.Name)
             .Where(name =>
-                name is "SubjectId" or "PetId" or "PersonId" or "OwnerPersonId"
+                name is "subject_id" or "pet_id" or "person_id" or "owner_person_id"
                 || table.ForeignKeys.Any(k => k.Columns is [var only] && only == name && k.Target is "core.data_subject" or "pets.pet"));
 
     private static string Parent(IReadOnlyDictionary<string, AdminTable> tables, List<AdminForeignKey> path, string column)

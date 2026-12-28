@@ -165,7 +165,7 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
                 """
                 SELECT to_jsonb(t)::text AS "Value" FROM smarthome.connection t
                 UNION ALL SELECT to_jsonb(t)::text FROM smarthome.sync_run t
-                UNION ALL SELECT to_jsonb(t)::text FROM core.access_log t WHERE "Domain" = 'smarthome'
+                UNION ALL SELECT to_jsonb(t)::text FROM core.access_log t WHERE domain = 'smarthome'
                 """
             )
             .ToListAsync();

@@ -53,7 +53,7 @@ test('a record is asked for by its whole key', () => {
 
 test('record columns are grouped and JSON is indented only when whole', () => {
   assert.equal(columnGroup(visit, column('ProposedJson', 'jsonb')), 'Raw payloads');
-  assert.equal(columnGroup(visit, column('IngestedAt')), 'Provenance and timestamps');
+  assert.equal(columnGroup(visit, column('created_at')), 'Provenance and timestamps');
   assert.equal(columnGroup(visit, visit.columns[1]), 'Identifiers and links');
   assert.equal(columnGroup(visit, visit.columns[2]), 'Values');
   assert.equal(formatJson('{"a":1}'), '{\n  "a": 1\n}');

@@ -84,7 +84,6 @@ public partial class _20261222162034_AddInvestmentHoldings : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(
@@ -92,7 +91,6 @@ public partial class _20261222162034_AddInvestmentHoldings : Migration
                     column: x => x.HouseholdId,
                     principalSchema: "core",
                     principalTable: "household",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }

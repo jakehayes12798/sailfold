@@ -106,7 +106,6 @@ namespace Sailfold.Lens.Health.Migrations
                         column: x => x.SubjectId,
                         principalSchema: "core",
                         principalTable: "data_subject",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict
                     );
                 }
@@ -153,7 +152,6 @@ namespace Sailfold.Lens.Health.Migrations
                         column: x => x.HouseholdId,
                         principalSchema: "core",
                         principalTable: "household",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict
                     );
                 }
@@ -240,7 +238,6 @@ namespace Sailfold.Lens.Health.Migrations
                         column: x => x.SubjectId,
                         principalSchema: "core",
                         principalTable: "data_subject",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict
                     );
                     table.ForeignKey(
@@ -264,7 +261,6 @@ namespace Sailfold.Lens.Health.Migrations
                         column: x => x.SourceDocumentId,
                         principalSchema: "core",
                         principalTable: "source_document",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict
                     );
                 }

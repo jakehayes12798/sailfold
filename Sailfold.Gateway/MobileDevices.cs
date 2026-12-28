@@ -67,19 +67,19 @@ public sealed record MobileSession(Guid AccountId, Guid PersonId, Guid Id)
         // A concurrent first launch creates only one row. Revoked rows remain tombstones.
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.mobile_session ("Id","PersonId","AccountId","LoginHash","SessionHash","Platform","Label","LastSeen")
+            INSERT INTO core.mobile_session (id,person_id,account_id,login_hash,session_hash,platform,label,last_seen)
             VALUES ({id},{account.PersonId},{account.Id},{loginHash},{digest},{os},{os},now())
-            ON CONFLICT ("LoginHash","SessionHash") DO UPDATE SET "LastSeen"=now()
-            WHERE mobile_session."AccountId"=EXCLUDED."AccountId" AND mobile_session."RevokedAt" IS NULL AND mobile_session."PersonId"=EXCLUDED."PersonId"
-              AND mobile_session."LastSeen" < now() - interval '1 minute'
+            ON CONFLICT (login_hash,session_hash) DO UPDATE SET last_seen=now()
+            WHERE mobile_session.account_id=EXCLUDED.account_id AND mobile_session.revoked_at IS NULL AND mobile_session.person_id=EXCLUDED.person_id
+              AND mobile_session.last_seen < now() - interval '1 minute'
             """,
             ct
         );
         var current = await db
             .Database.SqlQuery<Guid>(
                 $"""
-                SELECT "Id" AS "Value" FROM core.mobile_session
-                WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId} AND "SessionHash"={digest} AND "RevokedAt" IS NULL
+                SELECT id AS "Value" FROM core.mobile_session
+                WHERE account_id={account.Id} AND person_id={account.PersonId} AND session_hash={digest} AND revoked_at IS NULL
                 """
             )
             .SingleOrDefaultAsync(ct);
@@ -147,9 +147,9 @@ public sealed class MobileDevices(
             var devices = await db
                 .Database.SqlQuery<Device>(
                     $"""
-                    SELECT "Id","Label","Platform","LastSeen" FROM core.mobile_session
-                    WHERE "AccountId"={caller.AccountId} AND "PersonId"={caller.PersonId} AND "RevokedAt" IS NULL
-                    ORDER BY "LastSeen" DESC
+                    SELECT id AS "Id",label AS "Label",platform AS "Platform",last_seen AS "LastSeen" FROM core.mobile_session
+                    WHERE account_id={caller.AccountId} AND person_id={caller.PersonId} AND revoked_at IS NULL
+                    ORDER BY last_seen DESC
                     """
                 )
                 .ToListAsync(ct);
@@ -185,8 +185,8 @@ public sealed class MobileDevices(
             await using var db = await factory.CreateDbContextAsync(ct);
             var changed = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.mobile_session SET "Label"={label.Trim()}
-                WHERE "Id"={id} AND "PersonId"={caller.PersonId} AND "AccountId"={caller.AccountId} AND "RevokedAt" IS NULL
+                UPDATE core.mobile_session SET label={label.Trim()}
+                WHERE id={id} AND person_id={caller.PersonId} AND account_id={caller.AccountId} AND revoked_at IS NULL
                 """,
                 ct
             );
@@ -207,8 +207,8 @@ public sealed class MobileDevices(
             await using var db = await factory.CreateDbContextAsync(ct);
             var changed = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.mobile_session SET "RevokedAt"=now()
-                WHERE "Id"={id} AND "PersonId"={caller.PersonId} AND "AccountId"={caller.AccountId} AND "RevokedAt" IS NULL
+                UPDATE core.mobile_session SET revoked_at=now()
+                WHERE id={id} AND person_id={caller.PersonId} AND account_id={caller.AccountId} AND revoked_at IS NULL
                 """,
                 ct
             );

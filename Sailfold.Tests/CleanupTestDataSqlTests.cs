@@ -65,12 +65,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             WITH session AS (
-                INSERT INTO core.mobile_session ("Id", "PersonId", "AccountId", "SessionHash", "Platform", "Label", "LastSeen", "LoginHash")
-                SELECT gen_random_uuid(), "PersonId", "Id", gen_random_uuid()::text, 'android', 'Synthetic phone', now(), decode('00', 'hex')
-                FROM core.person_account WHERE "PersonId" = @p0
-                RETURNING "Id", "PersonId", "AccountId")
-            INSERT INTO core.monitor_event ("Version", "PersonId", "AccountId", "SessionId", "State", "Operation", "IntervalDays", "At")
-            SELECT gen_random_uuid(), "PersonId", coalesce(nullif(@p1, '00000000-0000-0000-0000-000000000000'::uuid), "AccountId"), "Id", 'active', 'enable', 1, now() FROM session
+                INSERT INTO core.mobile_session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
+                SELECT gen_random_uuid(), person_id, id, gen_random_uuid()::text, 'android', 'Synthetic phone', now(), decode('00', 'hex')
+                FROM core.person_account WHERE person_id = @p0
+                RETURNING id, person_id, account_id)
+            INSERT INTO core.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
+            SELECT gen_random_uuid(), person_id, coalesce(nullif(@p1, '00000000-0000-0000-0000-000000000000'::uuid), account_id), id, 'active', 'enable', 1, now() FROM session
             """,
             person,
             account ?? Guid.Empty
@@ -241,7 +241,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         {
             pets.Transaction = transaction;
             pets.CommandText =
-                "SELECT \"DisplayName\" FROM core.data_subject WHERE \"DisplayName\" = ANY(@names)";
+                "SELECT display_name FROM core.data_subject WHERE display_name = ANY(@names)";
             pets.Parameters.AddWithValue("names", new[] { junkPet, realPet, liveCheckPet, lookalikePet });
             await using var reader = await pets.ExecuteReaderAsync();
             while (await reader.ReadAsync())
@@ -254,7 +254,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         {
             providers.Transaction = transaction;
             providers.CommandText =
-                "SELECT \"Name\" FROM health.provider WHERE \"Name\" LIKE @pattern";
+                "SELECT name FROM health.provider WHERE name LIKE @pattern";
             providers.Parameters.AddWithValue("pattern", "%" + tag + "%");
             await using var reader = await providers.ExecuteReaderAsync();
             while (await reader.ReadAsync())
@@ -316,7 +316,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await using (var pets = fx.Pets())
         {
             await pets.Database.ExecuteSqlInterpolatedAsync(
-                $"""INSERT INTO pets.pet ("SubjectId", "Species", "BirthDateApproximate", "Status") VALUES ({child.Id}, 'cat', false, 'active')"""
+                $"""INSERT INTO pets.pet (subject_id, species, birth_date_approximate, status) VALUES ({child.Id}, 'cat', false, 'active')"""
             );
         }
         await using (var core = fx.Core())
@@ -335,12 +335,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await using var connection = new NpgsqlConnection(fx.ConnectionString);
         await using var transaction = await BeginScoped(connection);
         const string realData = """
-            SELECT (SELECT count(*) FROM core.data_subject WHERE "Id" = @p0),
-                   (SELECT count(*) FROM core.person_account WHERE "PersonId" = @p0),
-                   (SELECT count(*) FROM health.resource WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM health.health_connection WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM finance.plaid_item WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM finance.account WHERE "SubjectId" = @p0)
+            SELECT (SELECT count(*) FROM core.data_subject WHERE id = @p0),
+                   (SELECT count(*) FROM core.person_account WHERE person_id = @p0),
+                   (SELECT count(*) FROM health.resource WHERE subject_id = @p0),
+                   (SELECT count(*) FROM health.connection WHERE subject_id = @p0),
+                   (SELECT count(*) FROM finance.plaid_item WHERE subject_id = @p0),
+                   (SELECT count(*) FROM finance.account WHERE subject_id = @p0)
             """;
         var before = await Execute(connection, transaction, realData, real);
         await RunCleanup(connection, transaction);
@@ -349,7 +349,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT count(*) FROM core.data_subject WHERE "Id" IN (@p0, @p1, @p2)
+            SELECT count(*) FROM core.data_subject WHERE id IN (@p0, @p1, @p2)
             """,
             child.Id,
             guardian.Id,
@@ -445,12 +445,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             WITH session AS (
-                INSERT INTO core.mobile_session ("Id", "PersonId", "AccountId", "SessionHash", "Platform", "Label", "LastSeen", "LoginHash")
-                SELECT gen_random_uuid(), "PersonId", "Id", @p1, 'android', 'Synthetic phone', now(), decode('00', 'hex')
-                FROM core.person_account WHERE "PersonId" = @p0
-                RETURNING "Id", "PersonId", "AccountId")
-            INSERT INTO core.monitor_event ("Version", "PersonId", "AccountId", "SessionId", "State", "Operation", "IntervalDays", "At")
-            SELECT gen_random_uuid(), "PersonId", "AccountId", "Id", 'active', 'enable', 1, now() FROM session
+                INSERT INTO core.mobile_session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
+                SELECT gen_random_uuid(), person_id, id, @p1, 'android', 'Synthetic phone', now(), decode('00', 'hex')
+                FROM core.person_account WHERE person_id = @p0
+                RETURNING id, person_id, account_id)
+            INSERT INTO core.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
+            SELECT gen_random_uuid(), person_id, account_id, id, 'active', 'enable', 1, now() FROM session
             """,
             monitored.Id,
             "synthetic-" + tag
@@ -461,9 +461,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 connection,
                 transaction,
                 """
-                SELECT d."Id", r.outcome, r.reason
-                FROM core.data_subject AS d JOIN cleanup_result AS r ON r.name = d."DisplayName"
-                WHERE d."Id" = ANY(@p0)
+                SELECT d.id, r.outcome, r.reason
+                FROM core.data_subject AS d JOIN cleanup_result AS r ON r.name = d.display_name
+                WHERE d.id = ANY(@p0)
                 """,
                 new[] { signedIn, banked, connected, granting, monitored.Id, committed }
             )
@@ -503,7 +503,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 await Execute(
                     connection,
                     transaction,
-                    "SELECT \"Id\" FROM core.person_account WHERE \"PersonId\" = @p0",
+                    "SELECT id FROM core.person_account WHERE person_id = @p0",
                     real
                 )
             ).Single()[0]
@@ -524,11 +524,11 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p0),
-                   (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p1),
-                   (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p2),
-                   (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p3),
-                   (SELECT count(*) FROM core.data_subject WHERE "Id" = @p0),
+            SELECT (SELECT count(*) FROM core.monitor_event WHERE person_id = @p0),
+                   (SELECT count(*) FROM core.monitor_event WHERE person_id = @p1),
+                   (SELECT count(*) FROM core.monitor_event WHERE person_id = @p2),
+                   (SELECT count(*) FROM core.monitor_event WHERE person_id = @p3),
+                   (SELECT count(*) FROM core.data_subject WHERE id = @p0),
                    (SELECT total FROM cleanup_count WHERE subject_id = @p0 AND record = 'reminder monitor events')
             """,
             qualifies,
@@ -586,7 +586,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             check,
             """
-            SELECT (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p0),
+            SELECT (SELECT count(*) FROM core.monitor_event WHERE person_id = @p0),
                    (SELECT string_agg(tgenabled::text, '') FROM pg_trigger
                     WHERE tgrelid = 'core.monitor_event'::regclass AND NOT tgisinternal)
             """,
@@ -621,7 +621,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             CREATE FUNCTION pg_temp.refuse() RETURNS trigger LANGUAGE plpgsql AS
                 $$ BEGIN RAISE EXCEPTION 'synthetic forced failure'; END $$;
             CREATE TRIGGER synthetic_refuse BEFORE DELETE ON core.data_subject
-                FOR EACH ROW WHEN (OLD."Id" = '{failing}') EXECUTE FUNCTION pg_temp.refuse();
+                FOR EACH ROW WHEN (OLD.id = '{failing}') EXECUTE FUNCTION pg_temp.refuse();
             """
         );
         await IncludeMonitorHistory(connection, transaction);
@@ -639,8 +639,8 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
     }
 
     private const string EventsOf = """
-        SELECT (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p0),
-               (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p1)
+        SELECT (SELECT count(*) FROM core.monitor_event WHERE person_id = @p0),
+               (SELECT count(*) FROM core.monitor_event WHERE person_id = @p1)
         """;
 
     /// <summary>Update, delete and truncate of the monitor history are all refused.</summary>
@@ -653,8 +653,8 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         foreach (
             var sql in new[]
             {
-                $"UPDATE core.monitor_event SET \"Operation\" = 'x' WHERE \"PersonId\" = '{person}'",
-                $"DELETE FROM core.monitor_event WHERE \"PersonId\" = '{person}'",
+                $"UPDATE core.monitor_event SET operation = 'x' WHERE person_id = '{person}'",
+                $"DELETE FROM core.monitor_event WHERE person_id = '{person}'",
                 "TRUNCATE core.monitor_event",
             }
         )
@@ -688,12 +688,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.data_subject WHERE "Id" = @p0),
-                   (SELECT count(*) FROM vehicles.vehicle WHERE "OwnerPersonId" = @p0),
-                   (SELECT count(*) FROM vehicles.odometer_reading WHERE "RecordedByPersonId" = @p0),
-                   (SELECT count(*) FROM core.data_subject WHERE "Id" = @p1),
-                   (SELECT count(*) FROM vehicles.vehicle WHERE "OwnerPersonId" = @p2),
-                   (SELECT count(*) FROM vehicles.odometer_reading WHERE "RecordedByPersonId" = @p1)
+            SELECT (SELECT count(*) FROM core.data_subject WHERE id = @p0),
+                   (SELECT count(*) FROM vehicles.vehicle WHERE owner_person_id = @p0),
+                   (SELECT count(*) FROM vehicles.odometer_reading WHERE recorded_by_person_id = @p0),
+                   (SELECT count(*) FROM core.data_subject WHERE id = @p1),
+                   (SELECT count(*) FROM vehicles.vehicle WHERE owner_person_id = @p2),
+                   (SELECT count(*) FROM vehicles.odometer_reading WHERE recorded_by_person_id = @p1)
             """,
             alone,
             sharing,
@@ -812,9 +812,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 connection,
                 transaction,
                 """
-                SELECT d."Id", p.removed, p.reason
-                FROM cleanup_person AS p JOIN core.data_subject AS d ON d."Id" = p.id
-                WHERE d."Id" = ANY(@p0)
+                SELECT d.id, p.removed, p.reason
+                FROM cleanup_person AS p JOIN core.data_subject AS d ON d.id = p.id
+                WHERE d.id = ANY(@p0)
                 """,
                 new[] { sharingOut, sharedWith }
             )
@@ -823,10 +823,10 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.data_subject WHERE "Id" IN (@p0, @p1)),
-                   (SELECT count(*) FROM core.goal WHERE "OwnerPersonId" = @p0),
-                   (SELECT count(*) FROM core.goal_share AS s JOIN core.goal AS g ON g."Id" = s."GoalId"
-                    WHERE g."OwnerPersonId" = @p2)
+            SELECT (SELECT count(*) FROM core.data_subject WHERE id IN (@p0, @p1)),
+                   (SELECT count(*) FROM core.goal WHERE owner_person_id = @p0),
+                   (SELECT count(*) FROM core.goal_share AS s JOIN core.goal AS g ON g.id = s.goal_id
+                    WHERE g.owner_person_id = @p2)
             """,
             owner,
             reader,
@@ -919,12 +919,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM smarthome.entity WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM smarthome.state_change WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM smarthome.state_change WHERE "EntityId" = @p1 AND "SubjectId" IS NULL),
-                   (SELECT count(*) FROM smarthome.entity WHERE "SubjectId" IN (@p2, @p3)),
-                   (SELECT count(*) FROM smarthome.state_change AS c JOIN smarthome.entity AS e ON e."Id" = c."EntityId"
-                    WHERE e."SubjectId" IN (@p2, @p3))
+            SELECT (SELECT count(*) FROM smarthome.entity WHERE subject_id = @p0),
+                   (SELECT count(*) FROM smarthome.state_change WHERE subject_id = @p0),
+                   (SELECT count(*) FROM smarthome.state_change WHERE entity_id = @p1 AND subject_id IS NULL),
+                   (SELECT count(*) FROM smarthome.entity WHERE subject_id IN (@p2, @p3)),
+                   (SELECT count(*) FROM smarthome.state_change AS c JOIN smarthome.entity AS e ON e.id = c.entity_id
+                    WHERE e.subject_id IN (@p2, @p3))
             """,
             owner,
             householdEntity,

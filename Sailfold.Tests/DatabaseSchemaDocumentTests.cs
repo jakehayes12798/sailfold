@@ -162,7 +162,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         text.Append("Generated from a freshly migrated database by `DatabaseSchemaDocumentTests`. Do not edit it by hand: after a schema change, set ");
         text.Append($"`{UpdateVariable}=1`, run that test against a scratch database and commit the result. The test fails while this file is out of date.\n\n");
         text.Append("Diagrams show key columns and foreign keys. ");
-        text.Append("Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. ");
+        text.Append("Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `record_kind` with `record_id`) has no line. ");
         text.Append("`append-only` means triggers refuse updates and deletes.\n");
 
         foreach (var schema in tables.Keys.GroupBy(SchemaOf))

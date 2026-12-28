@@ -15,7 +15,9 @@ DO $$ DECLARE t record; BEGIN
       EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
       CONTINUE;
     END IF;
-    IF t.tablename IN ('change_log', 'grant_event', 'access_log', 'monitor_event', 'commitment_event', 'attachment_audit', 'call_recording_audit') THEN
+    -- The append-only logs, matched by schema and table, so a same-named table in another schema is not treated as one.
+    IF t.schemaname || '.' || t.tablename IN ('core.access_log', 'core.attachment_audit', 'core.call_recording_audit',
+        'core.commitment_event', 'core.grant_event', 'core.monitor_event', 'finance.change_log', 'health.change_log', 'pets.change_log') THEN
       EXECUTE format('GRANT SELECT, INSERT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
     ELSE
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
@@ -52,6 +54,6 @@ GRANT DELETE ON wellness.usage_day, wellness.usage_app TO __ROLE__;
 -- Removing old operational records (ADR-0024); the function is the only way the append-only logs lose rows.
 GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;
 -- Deleting a person's Health Lens data (ADR-0011).
-GRANT DELETE ON health.resource, health.ingest_run, health.health_connection, health.provider TO __ROLE__;
+GRANT DELETE ON health.resource, health.ingest_run, health.connection, health.provider TO __ROLE__;
 GRANT DELETE ON core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant TO __ROLE__;
 GRANT EXECUTE ON FUNCTION health.blank_deleted_person_log_content(uuid) TO __ROLE__;

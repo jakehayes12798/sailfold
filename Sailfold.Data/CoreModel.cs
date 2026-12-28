@@ -124,7 +124,7 @@ public static class CoreModel
                         x.FactKey,
                     })
                     .IsUnique()
-                    .HasFilter("\"IsEffective\"");
+                    .HasFilter("is_effective");
                 e.HasIndex(x => x.ActorSubjectId);
                 e.HasIndex(x => x.SupersedesId);
                 e.HasIndex(x => x.SourceDocumentId);
@@ -199,7 +199,7 @@ public static class CoreModel
                     .IsUnique();
                 e.HasIndex(x => x.Alias)
                     .IsUnique()
-                    .HasFilter("\"IsShared\"");
+                    .HasFilter("is_shared");
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.OwnerPersonId)
@@ -272,7 +272,7 @@ public static class CoreModel
                     .IsUnique();
                 e.HasIndex(x => x.Name)
                     .IsUnique()
-                    .HasFilter("\"IsShared\"");
+                    .HasFilter("is_shared");
                 e.HasOne<DataSubject>()
                     .WithMany()
                     .HasForeignKey(x => x.OwnerPersonId)
@@ -296,7 +296,7 @@ public static class CoreModel
                     })
                     .IsUnique()
                     .AreNullsDistinct(false)
-                    .HasFilter("\"Status\" = 'open'");
+                    .HasFilter("status = 'open'");
                 e.HasIndex(x => x.OwnerPersonId);
                 e.HasOne<DataSubject>()
                     .WithMany()
@@ -451,5 +451,6 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(
             entity.Property(proposal => proposal.Hash).HasMaxLength(64);
             entity.Property(proposal => proposal.Outcome).HasMaxLength(32);
         });
+        DatabaseNaming.Apply(modelBuilder);
     }
 }
