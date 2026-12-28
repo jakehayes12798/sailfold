@@ -10,7 +10,20 @@ A portal download or a records request to the provider works everywhere and need
 
 ## Providers
 
-`list_health_providers` takes `nameContains`, `kind` and `connectedOnly`. Test-looking entries are hidden unless `includeTestEntries` is set. A near-miss provider name is never guessed; the error lists candidates. `merge_health_providers` and `delete_health_provider` are host only and report their effect until `confirm=true`.
+`list_health_providers` takes `nameContains`, `kind` and `connectedOnly`. Test-looking entries are hidden unless `includeTestEntries` is set. The provider list is shared by the whole household, so another member can find a system and connect to it; being listed does not mean you or anyone you can see has records there. Sensitive providers are listed only to someone who may see their sensitive records. A near-miss provider name is never guessed; the error lists candidates. `merge_health_providers` and `delete_health_provider` are host only and report their effect until `confirm=true`.
+
+## Sensitive records
+
+A share leaves out sensitive records unless it says otherwise ([ADR-0006](adr/0006-access-is-per-person.md)). A record is classed sensitive when any of these apply; [the rules](../Sailfold.Lens.Health/Services/SensitivityRules.cs) hold the exact codes and words.
+
+- Its provider is marked `sensitive`, or it was imported or entered as sensitive.
+- Any coding in it, in any position, is on the ICD-10, SNOMED CT or LOINC lists for mental health, substance use, reproductive health, HIV and sexually transmitted infections, or genetics.
+- Its name, category or note type uses wording for one of those, or it is a listed psychiatric, ADHD, sleep or addiction medicine.
+- It carries a restricted FHIR `meta.security` or `securityLabel` code.
+
+A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT codes match only as listed, vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
+
+After updating, run the published Health Lens once with `--reflag-sensitive` to apply the current rules to records already stored.
 
 ## Connect a health system
 

@@ -81,43 +81,89 @@ public class HealthImporter(
     ];
 
     /// <summary>
-    /// Raises existing medication records to the sensitive tier when their name matches the list. Only ever raises,
+    /// Applies the current <see cref="SensitivityRules">sensitivity rules</see> and provider defaults to records
+    /// already stored, then raises the document entry of each file that holds a sensitive record. Only ever raises,
     /// never lowers; each change is written to the append-only health change log.
     /// </summary>
-    public async Task<int> ReflagMedicationsAsync()
+    /// <returns>How many records were moved to the sensitive tier.</returns>
+    public async Task<int> ReflagSensitiveAsync()
     {
-        var actor = AuditContext.Current;
         await using var db = await dbFactory.CreateDbContextAsync();
+        var sensitiveProviders = (
+            await db
+                .Providers.Where(p => p.DefaultSensitivity == Sensitivity.Sensitive)
+                .Select(p => p.Id)
+                .ToListAsync()
+        ).ToHashSet();
         var rows = await db
-            .Resources.Where(r =>
-                FhirFields.MedicationTypes.Contains(r.ResourceType)
-                && r.Sensitivity == Sensitivity.Standard
-            )
+            .Resources.Where(r => r.Sensitivity == Sensitivity.Standard)
             .ToListAsync();
         var changed = 0;
+        foreach (var r in rows)
+        {
+            using var parsed = JsonDocument.Parse(r.Resource);
+            if (
+                !(r.ProviderId is { } provider && sensitiveProviders.Contains(provider))
+                && FhirFields.ClassifySensitivity(r.ResourceType, parsed.RootElement)
+                    != Sensitivity.Sensitive
+            )
+                continue;
+            Raise(db, r);
+            changed++;
+        }
+        await db.SaveChangesAsync();
+
+        var documents = await db
+            .Resources.Where(r =>
+                r.Sensitivity == Sensitivity.Sensitive && r.SourceDocumentId != null
+            )
+            .Select(r => r.SourceDocumentId!.Value)
+            .Distinct()
+            .ToListAsync();
+        var fileIds = documents.Select(d => d.ToString()).ToList();
         foreach (
-            var r in rows.Where(r => FhirFields.LooksSensitiveMedication(r.ResourceType, r.Display))
+            var r in await db
+                .Resources.Where(r =>
+                    r.ResourceType == "DocumentReference"
+                    && r.Sensitivity == Sensitivity.Standard
+                    && fileIds.Contains(r.FhirId)
+                )
+                .ToListAsync()
         )
         {
-            r.Sensitivity = Sensitivity.Sensitive;
-            db.ChangeLog.Add(
-                new HealthChangeLogEntry
-                {
-                    Action = "reflag",
-                    Kind = "resource",
-                    RecordId = r.Id,
-                    SubjectId = r.SubjectId,
-                    Before = JsonSerializer.Serialize(new { sensitivity = Sensitivity.Standard }),
-                    After = JsonSerializer.Serialize(new { sensitivity = Sensitivity.Sensitive }),
-                    Actor = actor.Actor,
-                    Origin = actor.Origin,
-                    RequestId = actor.RequestId,
-                }
-            );
+            Raise(db, r);
             changed++;
         }
         await db.SaveChangesAsync();
         return changed;
+    }
+
+    /// <summary>
+    /// Moves a tracked record to the sensitive tier and adds the change log entry; the caller saves. A record that is
+    /// already sensitive is left alone.
+    /// </summary>
+    /// <param name="db">The context tracking the record.</param>
+    /// <param name="resource">The record to raise.</param>
+    internal static void Raise(HealthDbContext db, HealthResource resource)
+    {
+        if (resource.Sensitivity == Sensitivity.Sensitive)
+            return;
+        var actor = AuditContext.Current;
+        db.ChangeLog.Add(
+            new HealthChangeLogEntry
+            {
+                Action = "reflag",
+                Kind = "resource",
+                RecordId = resource.Id,
+                SubjectId = resource.SubjectId,
+                Before = JsonSerializer.Serialize(new { sensitivity = resource.Sensitivity }),
+                After = JsonSerializer.Serialize(new { sensitivity = Sensitivity.Sensitive }),
+                Actor = actor.Actor,
+                Origin = actor.Origin,
+                RequestId = actor.RequestId,
+            }
+        );
+        resource.Sensitivity = Sensitivity.Sensitive;
     }
 
     /// <summary>
@@ -182,7 +228,8 @@ public class HealthImporter(
         string fileName,
         byte[] content,
         string? notes = null,
-        string sourceKind = "document"
+        string sourceKind = "document",
+        string requestedSensitivity = Sensitivity.Standard
     )
     {
         var pending = Path.Combine(root, "Pending");
@@ -194,7 +241,7 @@ public class HealthImporter(
             return await ImportAsync(
                 subjectId,
                 provider,
-                Sensitivity.Standard,
+                requestedSensitivity,
                 fileName,
                 notes,
                 sourceKind
@@ -310,6 +357,8 @@ public class HealthImporter(
             skipped = 0,
             unsupported = 0;
         var seen = new HashSet<string>();
+        // Set by any entry in the sensitive tier; the file's own document entry then takes the same tier.
+        var holdsSensitive = false;
 
         async Task Upsert(
             JsonElement resource,
@@ -340,6 +389,12 @@ public class HealthImporter(
             var hash = Convert
                 .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
                 .ToLowerInvariant();
+            var classified = FhirFields.ClassifySensitivity(
+                type,
+                resource,
+                sensitiveHint ? Sensitivity.Sensitive : Sensitivity.Standard
+            );
+            holdsSensitive |= classified == Sensitivity.Sensitive;
             if (
                 !seen.Add(hash)
                 || await db.Resources.AnyAsync(r =>
@@ -347,6 +402,12 @@ public class HealthImporter(
                 )
             )
             {
+                // A stored copy may have been marked sensitive by hand or by its provider.
+                holdsSensitive |= await db.Resources.AnyAsync(r =>
+                    r.SubjectId == subjectId
+                    && r.ContentHash == hash
+                    && r.Sensitivity == Sensitivity.Sensitive
+                );
                 skipped++;
                 return;
             }
@@ -358,13 +419,7 @@ public class HealthImporter(
                     ? s
                     : "h-" + hash[..16];
             var (system, code, display) = FhirFields.Coding(resource, type);
-            var sensitivity = FhirFields.ClassifySensitivity(
-                type,
-                system,
-                code,
-                display,
-                sensitiveHint ? Sensitivity.Sensitive : Sensitivity.Standard
-            );
+            var sensitivity = classified;
             var current = await db.Resources.FirstOrDefaultAsync(r =>
                 r.SubjectId == subjectId
                 && r.ProviderId == provider.Id
@@ -479,6 +534,7 @@ public class HealthImporter(
                     healthResource = replayedResource;
                 }
             }
+            holdsSensitive |= healthResource.Sensitivity == Sensitivity.Sensitive;
             if (db.Entry(healthResource).State == EntityState.Detached)
                 db.Resources.Add(healthResource);
             await db.SaveChangesAsync();
@@ -577,6 +633,7 @@ public class HealthImporter(
                     if (CcdaConverter.IsClinicalDocument(file.Bytes))
                     {
                         var converted = CcdaConverter.Convert(file.Bytes);
+                        holdsSensitive |= converted.SensitiveDocument;
                         foreach (var r in converted.Resources)
                         {
                             using var parsed = JsonDocument.Parse(r.Json);
@@ -624,12 +681,16 @@ public class HealthImporter(
                 var hash = Convert
                     .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")))
                     .ToLowerInvariant();
-                if (
-                    await db.Resources.AnyAsync(r =>
-                        r.SubjectId == subjectId && r.ContentHash == hash
-                    )
-                )
+                var stored = await db.Resources.FirstOrDefaultAsync(r =>
+                    r.SubjectId == subjectId && r.ContentHash == hash
+                );
+                if (stored is not null)
                 {
+                    if (holdsSensitive)
+                    {
+                        Raise(db, stored);
+                        await db.SaveChangesAsync();
+                    }
                     skipped++;
                     return;
                 }
@@ -642,7 +703,7 @@ public class HealthImporter(
                         Resource = el.GetRawText(),
                         EffectiveAt = DateTimeOffset.UtcNow,
                         Display = file.FileName,
-                        Sensitivity = baseSensitivity,
+                        Sensitivity = holdsSensitive ? Sensitivity.Sensitive : baseSensitivity,
                         ProviderId = provider.Id,
                         SourceKind = sourceKind,
                         AssertedAt = doc.ImportedAt,
@@ -787,27 +848,22 @@ public static class FhirFields
             ? status.GetString()
             : null;
 
-    /// <summary>Returns the strongest sensitivity required by a provider hint and the coded resource content.</summary>
+    /// <summary>Returns the strongest sensitivity required by a hint and the resource's content.</summary>
     /// <param name="type">FHIR resource type.</param>
-    /// <param name="system">Coding system, when present.</param>
-    /// <param name="code">Coded value, when present.</param>
-    /// <param name="display">Human-readable coded value, when present.</param>
-    /// <param name="minimum">Existing or provider-imposed sensitivity tier.</param>
-    /// <returns>The stronger of the supplied tier and automatic classification.</returns>
+    /// <param name="resource">The root of the FHIR resource.</param>
+    /// <param name="minimum">Existing, requested or provider-imposed sensitivity tier.</param>
+    /// <returns>The stronger of the supplied tier and <see cref="SensitivityRules">automatic classification</see>.</returns>
     public static string ClassifySensitivity(
         string type,
-        string? system,
-        string? code,
-        string? display,
+        JsonElement resource,
         string minimum = Sensitivity.Standard
-    )
-    {
-        var automatic =
-            LooksSensitive(system, code) || LooksSensitiveMedication(type, display)
+    ) =>
+        Sensitivity.Max(
+            minimum,
+            SensitivityRules.IsSensitive(type, resource)
                 ? Sensitivity.Sensitive
-                : Sensitivity.Standard;
-        return Sensitivity.Max(minimum, automatic);
-    }
+                : Sensitivity.Standard
+        );
 
     public static (string? System, string? Code, string? Display) Coding(JsonElement r, string type)
     {
@@ -1001,11 +1057,4 @@ public static class FhirFields
         MedicationTypes.Contains(type)
         && display is { Length: > 0 }
         && SensitiveMedications.Any(m => display.Contains(m, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>A conservative automatic flag: ICD-10 chapter F (mental and behavioural disorders). Providers can carry a broader default.</summary>
-    public static bool LooksSensitive(string? system, string? code) =>
-        system is not null
-        && system.Contains("icd-10", StringComparison.OrdinalIgnoreCase)
-        && code is { Length: > 0 }
-        && (code[0] == 'F' || code[0] == 'f');
 }

@@ -1,0 +1,176 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Sailfold.Lens.Health.Services;
+
+/// <summary>
+/// The rules that put a record in the sensitive tier automatically, for the categories ADR-0006 names: mental health,
+/// substance use, reproductive and genetic information (with HIV and sexually transmitted infections). A starting
+/// point to review, not a clinical classification: a record these miss stays standard until a person marks it. Vaccine
+/// codes are not read, so immunizations are flagged only by a security label or an explicit mark.
+/// </summary>
+public static partial class SensitivityRules
+{
+    // ICD-10-CM prefixes, compared without the dot.
+    private static readonly string[] Icd10Prefixes =
+    [
+        "F", // mental, behavioural and substance use disorders
+        "O", // pregnancy and childbirth
+        "Z3", // contraception, procreation, pregnancy and birth
+        "Z14", "Z15", // genetic carrier and susceptibility
+        "Q9", // chromosomal abnormalities
+        "B20", "Z21", // HIV
+        "A5", "A60", "A63", "A64", // sexually transmitted infections
+        "Z113", "Z114", "Z202", "Z206", "Z717", "Z725", // screening, exposure and counselling for those
+        "N46", "N96", "N97", // infertility and recurrent pregnancy loss
+        "R4585", "T1491", "Z915", // suicidal ideation, attempt and self-harm history
+        "R780", "R781", "R782", "R783", "R784", "R785", // alcohol and drugs found in blood
+        "Z714", "Z715", // alcohol and drug counselling
+        "Z8659", "Z81", // history of mental disorders
+    ];
+
+    // SNOMED CT concepts. Only the listed codes match (no descendants); the wording rules below cover the rest.
+    private static readonly HashSet<string> SnomedCodes =
+    [
+        "35489007", "370143000", "197480006", "21897009", "371631005", "47505003", "13746004", "58214004",
+        "191736004", "406506008", "408856003", "72366004", "56882008", "78004001", "6471006", "82313006",
+        "66590003", "7200002", "75544000", "191816009",
+        "77386006", "72892002", "17369002", "8619003",
+        "86406008", "15628003", "76272004", "105629000",
+    ];
+
+    // LOINC: pregnancy (hCG), HIV, chlamydia, gonorrhoea, syphilis screening and depression or anxiety scores.
+    private static readonly HashSet<string> LoincCodes =
+    [
+        "2106-3", "2118-8", "19080-1", "21198-7",
+        "56888-1", "75622-1", "20447-9", "31201-7",
+        "43304-5", "43305-2", "20507-0",
+        "44249-1", "44261-6", "55757-9", "69737-5", "70274-6",
+    ];
+
+    // HL7 confidentiality (restricted, very restricted) and sensitivity codes used in meta.security and securityLabel.
+    private static readonly HashSet<string> SecurityCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "R", "V", "BH", "ETH", "ETHUD", "GDIS", "HIV", "MH", "OPIOIDUD", "PSY", "PSYTHPN", "SDV", "SEX", "STD", "SUD",
+    };
+
+    private static readonly string[] ConceptProperties =
+    [
+        "code", "medicationCodeableConcept", "type", "category", "serviceType", "serviceCategory", "specialty",
+        "reasonCode", "valueCodeableConcept",
+    ];
+
+    private static readonly string[] LabTypes = ["Observation", "DiagnosticReport", "ServiceRequest"];
+
+    [GeneratedRegex(
+        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|drug|nicotine|tobacco) (?:use disorder|abuse|dependence)|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv\b|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex SensitiveWording();
+
+    // Drug test wording counts only on laboratory records: the same words name ordinary allergies and medicines.
+    [GeneratedRegex(
+        @"\b(?:drug screen|drugs? of abuse|toxicology|cocaine|cannabinoid|THC\b|fentanyl|methamphetamine|benzodiazepine|opiates?\b|ethanol)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex DrugTestWording();
+
+    /// <summary>Says whether one coded value belongs to a sensitive category, by its code or its wording.</summary>
+    /// <param name="system">Coding system, when present.</param>
+    /// <param name="code">Coded value, when present.</param>
+    /// <param name="display">Human-readable name, when present.</param>
+    /// <returns>True when the value is in a sensitive category.</returns>
+    public static bool IsSensitiveCoding(string? system, string? code, string? display)
+    {
+        if (display is { Length: > 0 } && SensitiveWording().IsMatch(display))
+            return true;
+        if (system is null || code is not { Length: > 0 })
+            return false;
+        if (system.Contains("icd-10", StringComparison.OrdinalIgnoreCase))
+        {
+            // ICD-10-PCS is a procedure system whose letters mean something else.
+            if (system.Contains("pcs", StringComparison.OrdinalIgnoreCase))
+                return false;
+            var plain = code.Replace(".", "", StringComparison.Ordinal);
+            return Icd10Prefixes.Any(p => plain.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        }
+        if (system.Contains("snomed", StringComparison.OrdinalIgnoreCase))
+            return SnomedCodes.Contains(code);
+        return system.Contains("loinc", StringComparison.OrdinalIgnoreCase) && LoincCodes.Contains(code);
+    }
+
+    /// <summary>
+    /// Says whether a FHIR resource is sensitive, reading every coding and text of its concepts and categories, its
+    /// components and its security labels.
+    /// </summary>
+    /// <param name="type">FHIR resource type.</param>
+    /// <param name="resource">The root of the FHIR resource.</param>
+    /// <returns>True when any part of the resource is in a sensitive category.</returns>
+    public static bool IsSensitive(string type, JsonElement resource)
+    {
+        if (resource.ValueKind != JsonValueKind.Object)
+            return false;
+        if (
+            Items(resource, "meta").SelectMany(m => Items(m, "security")).Any(IsSecurityLabel)
+            || Items(resource, "securityLabel").SelectMany(l => Items(l, "coding").Append(l)).Any(IsSecurityLabel)
+        )
+            return true;
+
+        var concepts = new[] { resource }
+            .Concat(Items(resource, "component"))
+            .SelectMany(part => ConceptProperties.SelectMany(name => Items(part, name)))
+            .Concat(Items(resource, "diagnosis").SelectMany(d => Items(d, "diagnosisCodeableConcept")))
+            .Concat(Items(resource, "item").SelectMany(i => Items(i, "productOrService")));
+        var values = new List<(string? System, string? Code, string? Display)>();
+        foreach (var concept in concepts)
+        {
+            values.Add((null, null, Text(concept, "text")));
+            foreach (var coding in Items(concept, "coding").Append(concept))
+                values.Add((Text(coding, "system"), Text(coding, "code"), Text(coding, "display")));
+        }
+        foreach (var reference in Items(resource, "medicationReference").Concat(Items(resource, "reasonReference")))
+            values.Add((null, null, Text(reference, "display")));
+        if (type == "DocumentReference")
+        {
+            values.Add((null, null, Text(resource, "description")));
+            foreach (var content in Items(resource, "content"))
+                foreach (var attachment in Items(content, "attachment"))
+                    values.Add((null, null, Text(attachment, "title")));
+        }
+
+        return values.Any(v =>
+            IsSensitiveCoding(v.System, v.Code, v.Display)
+            || FhirFields.LooksSensitiveMedication(type, v.Display)
+            || LabTypes.Contains(type) && v.Display is { } d && DrugTestWording().IsMatch(d)
+        );
+    }
+
+    private static bool IsSecurityLabel(JsonElement coding) =>
+        Text(coding, "code") is { } code
+        && SecurityCodes.Contains(code)
+        && (
+            Text(coding, "system") is not { } system
+            || system.Contains("Confidentiality", StringComparison.OrdinalIgnoreCase)
+            || system.Contains("ActCode", StringComparison.OrdinalIgnoreCase)
+        );
+
+    // The objects under a property, whether it holds one or an array.
+    private static IEnumerable<JsonElement> Items(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out var value))
+            return [];
+        return value.ValueKind switch
+        {
+            JsonValueKind.Array => value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.Object),
+            JsonValueKind.Object => [value],
+            _ => [],
+        };
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+}
