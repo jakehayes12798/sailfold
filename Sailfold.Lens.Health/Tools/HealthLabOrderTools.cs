@@ -26,7 +26,7 @@ public partial class HealthTools
     [
         McpServerTool(Name = "get_lab_orders", ReadOnly = true),
         Description(
-            "Lists laboratory and other test orders (FHIR ServiceRequest) for a person the caller may access: what was ordered, by whom, where, preparation such as fasting, status and history, linked results, and whether a local follow-up is due. Orders are separate from results. To record an order from a paper requisition, use add_self_reported_health_fact with a ServiceRequest. Use followUpReminderId with set_health_reminder_due_date's reminder tools (opt in, complete, dismiss)."
+            "Lists laboratory and other test orders (FHIR ServiceRequest) for a person the caller may access: what was ordered, by whom, where, preparation such as fasting, status and history, linked results, and whether a local follow-up is due. Orders are separate from results. To record an order from a paper requisition, use add_self_reported_health_fact with a ServiceRequest. Use followUpReminderId with set_health_reminder_due_date, set_health_reminder_opt_in, complete_health_reminder or dismiss_health_reminder."
         )
     ]
     public Task<string> GetLabOrders(

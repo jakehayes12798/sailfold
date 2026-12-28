@@ -6,7 +6,7 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 - **Mobile sessions only** tools are hidden from other remote clients, such as AI connectors.
 - **Phone and web app sessions only** tools are offered to a member signed in to a Sailfold app and hidden from AI connectors. For the reminder monitor (`get_mobile_authority`, `change_mobile_monitor`, `run_mobile_monitor`) the reason is consent the assistant must not give itself ([parity decision](adr/0007-web-mobile-and-mcp-parity.md)).
 - **Host only** tools are served over stdio on the household PC and are never remote. The Pets and Health stdio servers also serve their Lens's remote tools.
-- `get_sailfold_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Bills (stored history only), and Smart Home when enabled.
+- `get_sailfold_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Media, Bills (stored history only), and Smart Home when enabled.
 
 ## Gateway
 
@@ -26,14 +26,14 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 | `get_storage_status` | Remote, read and write accounts, home server administrators only | Administrators only. |
 | `get_file_check` | Remote, read and write accounts, home server administrators only | Administrators only. Reads the last daily check; it does not start one. |
 | `get_my_first_name` | Remote, read and write accounts | Get the signed-in person's own first name, for greeting them. |
-| `get_sailfold_version` | Remote, read and write accounts | Reports which build of Sailfold is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. |
+| `get_sailfold_version` | Remote, read and write accounts | Reports which build of Sailfold is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, media, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. |
 | `get_mobile_authority` | Remote, read and write accounts, phone and web app sessions only | Show your personal reminder monitor, pending consent and action history. |
 | `get_push_device_status` | Remote, read and write accounts, mobile sessions only | Read whether this phone session is enrolled for push and whether notification permission is on. |
 | `get_webhook_setup` | Remote, read and write accounts | Says how another app sends events to the household: whether an address is issued, the address shape, header names, accepted types and sample payloads. |
 | `list_activity_events` | Remote, read and write accounts, phone and web app sessions only | List recent care reminder activity for your own Health Lens and your household's Pets Lens in the signed-in phone or web app. |
 | `list_attachments` | Remote, read and write accounts | Lists the photos and videos attached to a pet, a pet record, a health record or a call recording, and the profile photo of a pet or person: file name, media type, caption, what each is attached to and a link to view or play it. |
 | `list_connected_services` | Remote, read and write accounts | Lists the other apps the household opens from Sailfold's launcher, in launcher order: id, name, subtitle, address (null when none is entered), icon and whether it is enabled. |
-| `list_sailfold_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, denied, expired or resource-changed) and whose authority was used. |
+| `list_sailfold_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, denied, expired, resource-changed, disconnect-pending or cleanup-pending) and whose authority was used. |
 | `list_sailfold_actions` | Remote, read and write accounts, phone and web app sessions only | List supported actions and their approval rules. |
 | `list_mailboxes` | Remote, read and write accounts | Lists the connected Google mailboxes you may search: your own, and shared ones if you are an adult. |
 | `list_mobile_devices` | Remote, read and write accounts, mobile sessions only | List the current member's active mobile sessions and last contact times. |
@@ -140,7 +140,7 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `revoke_health_share` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `revoke_health_share`, then `confirm_sailfold_action`) | Withdraws a share by id (from list_health_shares). |
 | `search_call_recording_transcripts` | Host only (Health stdio server) | Search literal words or phrases in the generated text of recordings the caller may read. |
 | `search_health_records` | Remote, read and write accounts | Use this for any question about a person's health: conditions, medications, allergies, immunizations, lab results and vitals, visits, procedures. person is a name or 'me' (default). |
-| `set_health_reminder_due_date` | Remote, write accounts | Sets a date for a vaccine or medication reminder when the source record has no explicit due date. |
+| `set_health_reminder_due_date` | Remote, write accounts | Sets a date for a vaccine, medication or lab-order reminder when the source record has no explicit due date. |
 | `set_health_reminder_opt_in` | Remote, write accounts | Opts in or out of a scheduled Health Lens reminder. |
 | `share_call_recordings` | Host only (Health stdio server) | Gives another adult in the household read access to your own call recordings. |
 | `share_health_data` | Host only (Health stdio server) | Lets another person see a person's health records. |
@@ -237,6 +237,14 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `get_weather_forecast` | Remote, read and write accounts | Gets the National Weather Service forecast (about seven days) for a saved location, in that location's time zone, with source, last-updated time and a stale flag. |
 | `list_weather_locations` | Remote, read and write accounts | Lists the named weather locations you may use: your own and the household's shared ones. |
 | `remove_weather_location` | Remote, write accounts | Removes a saved weather location by name: your own, or a shared one if you are an adult. |
+
+## Media Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_to_watch_list` | Remote, write accounts | Adds a movie or show to the household's shared watch list. |
+| `list_watch_list` | Remote, read and write accounts | Lists the household's shared watch list, oldest first. |
+| `remove_from_watch_list` | Remote, write accounts | Removes one entry from the household's shared watch list, using its id from list_watch_list. |
 
 ## Smart Home Lens
 

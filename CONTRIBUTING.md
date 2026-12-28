@@ -9,7 +9,7 @@ Sailfold is source-available under the [PolyForm Noncommercial License 1.0.0](LI
 ## Before you start
 
 - Read [CONTEXT.md](CONTEXT.md) (terms) and the [decision records](docs/adr/README.md). A change that contradicts an accepted record needs a new one that supersedes it.
-- Follow the [.NET naming standard](docs/standards/dotnet-naming-and-code-organization.md) the [database standard](docs/standards/database.md) for tables and columns, and, for JSON endpoints, the [HTTP API standard](docs/standards/http-api-guidelines.md).
+- Follow the [.NET naming standard](docs/standards/dotnet-naming-and-code-organization.md), the [database standard](docs/standards/database.md) for tables and columns, and, for JSON endpoints, the [HTTP API standard](docs/standards/http-api-guidelines.md).
 - For anything beyond a small fix, open an issue first so the approach can be agreed.
 - To suggest an integration, search existing Discussions and Issues (including alternate service names), then start a discussion in Integrations. Discussions are exploratory; accepted ideas become Issues.
 - Report security problems privately; see [SECURITY.md](SECURITY.md).

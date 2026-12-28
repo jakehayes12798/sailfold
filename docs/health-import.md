@@ -24,6 +24,12 @@ On the host, the same can be done with the published Health Lens: `--health-conn
 
 Access depends on each health system enabling patient apps. A vendor's public capability does not show that a particular tenant works.
 
+## Host commands
+
+Run the published Health Lens with these on the host. `--reflag-medications` raises existing psychiatric, ADHD and sleep medication records to sensitive. `--reimport-documents` runs stored XML documents through the current mapper again. `--check-health` exits 0 when the Lens can reach its database.
+
+`--health-sync` signs in once and imports your own record. Without `--health-base` it uses Epic's sandbox, which holds made-up patients and needs `--dry-run`. The sandbox reads `Sailfold:HealthSystems:NonProdClientId` and `SandboxClientSecretId`; add `--save-sample <path>` to keep the records as a FHIR bundle.
+
 ## Lab results from a report
 
 Ask the assistant to read a report and call `import_lab_results`. The first call only previews; check every row against the report, correct, then confirm. Values, units, ranges, flags and dates are stored as printed, with LOINC only when printed. Commentary and scores are not results. A result is identified by provider, test name, collection date and specimen number, so resending adds nothing and a changed row becomes a new version. Withdraw a wrong row with `enteredInError`; history is kept. Reading a report in an AI chat sends it to that service, so rows can also be typed by hand. A report can be kept as a document with `import_health_file`.

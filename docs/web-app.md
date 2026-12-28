@@ -36,6 +36,9 @@ Add members with [`add-household-member.ps1`](configuration.md#add-a-household-m
 - A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `Sailfold:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
 - A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Both apps show and change a person's photo under Household; a person who only shared with you is shown without change controls. MCP can list, view and remove one.
 - `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
+- Lenses has a page each for Health, Finance and Pets, limited to what your login offers, and says what that Lens does only elsewhere.
+- Finance connects a bank (and reconnects or disconnects one) and imports a credit report, for your own account. Health connects a patient portal. Each sign-in or upload finishes on a separate page opened from a one-use link.
+- Services, in the header, opens the household's other apps. Its settings page (`/dashboard/services`) adds, edits, orders and disables them, and sets up [events from those apps](webhooks.md), which Activity lists under "From your apps".
 
 ## Browsers, screen sizes and accessibility
 

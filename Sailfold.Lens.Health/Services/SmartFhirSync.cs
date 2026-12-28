@@ -46,7 +46,7 @@ public static class SmartFhirSync
     /// <summary>SMART authorization metadata discovered for a FHIR system.</summary>
     /// <param name="AuthorizationEndpoint">The validated OAuth authorization endpoint.</param>
     /// <param name="TokenEndpoint">The validated OAuth token endpoint.</param>
-    /// <param name="ScopesSupported">Advertised scopes when the server describes patient resource scopes; otherwise <see langword="null"/> to preserve legacy Epic behavior.</param>
+    /// <param name="ScopesSupported">Advertised scopes when the server describes patient resource scopes; otherwise <see langword="null"/> to request the default scopes.</param>
     public sealed record SmartConfiguration(
         string AuthorizationEndpoint,
         string TokenEndpoint,
@@ -586,10 +586,11 @@ public static class SmartFhirSync
     }
 
     /// <summary>
-    /// Turns Epic's lists into the dated snapshots the current-list tool reads. Epic's problem and allergy lists are already
-    /// current; they only lack a date, so they get the time of this fetch and the standard section code. Epic has no current
-    /// medication list (only retired per-encounter ones), so one is built from the active MedicationRequests, but only when
-    /// that search succeeded, since an empty list built from a failed search would claim the person takes nothing.
+    /// Turns a health system's lists into the dated snapshots the current-list tool reads. Problem and allergy lists are taken as
+    /// current; they only lack a date, so they get the time of this fetch and the standard section code. No current
+    /// medication list is read (Epic has only retired per-encounter ones), so one is built from the active MedicationRequests, but only
+    /// when that search succeeded, since an empty list built from a failed search would claim the person takes nothing. The
+    /// snapshot ids start with <c>epic-current-</c> for every vendor, because stored records already use them.
     /// </summary>
     /// <param name="resources">FHIR resources returned by completed searches.</param>
     /// <param name="notes">Errors reported by searches or document downloads.</param>
