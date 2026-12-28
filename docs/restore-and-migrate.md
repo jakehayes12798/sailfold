@@ -43,17 +43,17 @@ The restore drops the dump's privileges. `republish-all.ps1` and `setup-backup-r
 
 ## Re-check access
 
-A dump holds access as it was when it was taken, so shares, sessions and settings ended since then are active again. Before Funnel is turned on:
+A dump holds access as it was when it was taken, so shares, sessions and settings ended since then are active again. Finish both steps before Funnel is turned on:
 
-1. Sign out every phone, stop every pet care link, drop the webhook address and secrets and turn smart home control off:
+1. End every restored session, share and link. This signs out every phone, removes push registrations, stops pet care links, revokes health, recording, finance and goal shares, makes commitments private and mailboxes personal, drops the webhook address and secrets and turns smart home control off:
 
    ```powershell
-   psql -h localhost -U postgres -d sailfold_restore -v ON_ERROR_STOP=1 -c "UPDATE core.mobile_session SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE pets.care_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; DELETE FROM core.inbound_webhook; UPDATE smarthome.entity SET control_enabled_at = NULL, controller_ids = '{}', updated_at = now() WHERE control_enabled_at IS NOT NULL;"
+   psql -h localhost -U postgres -d sailfold_restore -v ON_ERROR_STOP=1 -c "UPDATE core.mobile_session SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; DELETE FROM core.push_registration; UPDATE pets.care_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.access_grant SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.goal_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.commitment SET visibility = 'private', shared_with = '{}', updated_at = now() WHERE visibility <> 'private'; UPDATE core.connected_mailbox SET is_shared = false, updated_at = now() WHERE is_shared; DELETE FROM core.inbound_webhook; UPDATE smarthome.entity SET control_enabled_at = NULL, controller_ids = '{}', updated_at = now() WHERE control_enabled_at IS NOT NULL;"
    ```
 
-2. Have each adult check health and recording shares with the local Health Lens (`list_health_shares`, `list_call_recording_shares`) and revoke the ones that should have ended. Check guardianships in the same list.
+2. Guardianships are not changed by that command. Have each adult check them with `list_health_shares` in the local Health Lens and end the ones that should have ended.
 
-After Funnel is on and before other members use the host, check finance shares (`list_finance_shares`), goal shares, shared commitments and connected mailboxes. Then pair phones again, create any pet care links you still need, [issue new webhook secrets](webhooks.md) and give them to the sending apps, and turn smart home control back on for the devices you choose.
+After Funnel is on, pair phones again and turn notifications back on, have people share again what should still be shared, create any pet care links you still need, disconnect mailboxes that had been removed, [issue new webhook secrets](webhooks.md) and give them to the sending apps, and turn smart home control back on for the devices you choose.
 
 ## Cut over
 
