@@ -51,6 +51,9 @@ GRANT DELETE ON core.push_delivery TO __ROLE__;
 GRANT DELETE ON core.host_alert_delivery TO __ROLE__;
 -- Deleting one phone's app usage (ADR-0021).
 GRANT DELETE ON wellness.usage_day, wellness.usage_app TO __ROLE__;
+-- Only the roles granted below run these two. A restore without privileges needs this set again.
+REVOKE ALL ON FUNCTION core.prune_old_records(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION health.blank_deleted_person_log_content(uuid) FROM PUBLIC;
 -- Removing old operational records (ADR-0024); the function is the only way the append-only logs lose rows.
 GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;
 -- Deleting a person's Health Lens data (ADR-0011).

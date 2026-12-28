@@ -16,7 +16,8 @@
   Sailfold__Database__BackupConnectionStringSecretId. If PGPASSWORD is set, it is used as that role's password
   instead. The password is never written to disk or logged.
 
-.PARAMETER Remote      rclone destination, e.g. "gdrive-crypt:sailfold-backups". Default is that value.
+.PARAMETER Remote      rclone destination, e.g. "gdrive-crypt:sailfold-backups". Default is that value. It must be a crypt remote.
+.PARAMETER DocumentRoot  The document folder (Sailfold:Documents:Root). Default C:\Dev\sailfold-documents. The run fails if it is missing.
 .PARAMETER AttachmentRoot  The attachment folder (Sailfold:Attachments:Root). Its photos and videos folders are copied.
                          Default D:\Sailfold\attachments.
 .PARAMETER VideoReserveGB  Free space, in GB, that the video copy must leave on the target. Default 10.
@@ -139,14 +140,20 @@ try {
 
     $rclone = (Get-Command rclone -ErrorAction SilentlyContinue).Source
     if (-not $rclone) { throw 'rclone is not installed (Windows: winget install Rclone.Rclone; Ubuntu: sudo apt install rclone). Local dump kept; nothing was uploaded.' }
-    $remoteName = ($Remote -split ':', 2)[0] + ':'
-    if (-not (& $rclone listremotes | Where-Object { $_ -eq $remoteName })) { throw "rclone remote '$remoteName' is not configured. Local dump kept; nothing was uploaded." }
+    . "$PSScriptRoot\sailfold-backup-remote.ps1"
+    Assert-SailfoldEncryptedRemote $rclone $Remote
 
     & $rclone copy $dump "$Remote/db" --retries 3
     if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the dump.' }
-    if (Test-Path $DocumentRoot) {
+    # A missing folder fails the run, but only at the end, so everything else is still copied.
+    $missingDocuments = $null
+    if (Test-Path -LiteralPath $DocumentRoot -PathType Container) {
         & $rclone copy $DocumentRoot "$Remote/documents" --retries 3
         if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the documents.' }
+    } else {
+        $reschedule = if ($onLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
+        $missingDocuments = "No documents were copied: there is no document folder at '$DocumentRoot'. Pass -DocumentRoot with the folder set by Sailfold:Documents:Root (and $reschedule)."
+        Write-Log "WARNING: $missingDocuments"
     }
     # "copy" keeps removed photos off-site. Videos are copied further down, after everything that must not be crowded out.
     # Not Join-Path: it throws when the drive does not exist, which would stop the run before old dumps are pruned.
@@ -166,6 +173,7 @@ try {
     # Before "Off-site OK", so the host health check reports a night without the videos as a failed backup.
     . "$PSScriptRoot\sailfold-backup-videos.ps1"
     Write-Log (Copy-SailfoldVideos $rclone ([IO.Path]::Combine($AttachmentRoot, 'videos')) "$Remote/attachments/videos" ($VideoReserveGB * 1GB))
+    if ($missingDocuments) { throw $missingDocuments }
     Write-Log "Off-site OK: $Remote ($remoteDumps dumps held)."
 }
 catch {

@@ -109,7 +109,7 @@ One-time rclone setup: install rclone, create a `drive` remote and a `crypt` rem
 .\scripts\restore-test.ps1                   # expect RESTORE TEST PASSED
 ```
 
-Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days.
+Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days. It uploads nothing unless `-Remote` names an rclone `crypt` remote. If the document folder is missing, the run copies the rest and is reported failed; pass `-DocumentRoot` if yours is not the default.
 
 The first run of each month to get that far also keeps its dump in the remote's `db-monthly` folder, and copies there older than 12 months are removed. If that upload fails the run is reported failed and the next run tries again. Data deleted from Sailfold can therefore remain in backups for 12 months. Google Drive also holds removed files in its trash for up to 30 more days unless you empty it.
 

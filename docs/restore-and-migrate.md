@@ -39,12 +39,28 @@ The document copy is cumulative, so it can hold files the database no longer ref
 4. Run `republish-all.ps1` with your folder options to apply migrations and grants. Leave Plaid and health system settings out and sync tasks off, so the copy cannot refresh live connections.
 5. Check local `/healthz`, compare table counts with the source or a scratch restore of the same dump, open a restored document, run an authorized read for each Lens, and confirm a disallowed account is refused. If the store is encrypted, run `--verify-document-store` with the original key ([encryption](document-encryption.md)).
 
+The restore drops the dump's privileges. `republish-all.ps1` and `setup-backup-role.ps1` set them again, including which roles may run the log maintenance functions, so run both.
+
+## Re-check access
+
+A dump holds access as it was when it was taken, so shares, sessions and settings ended since then are active again. Before Funnel is turned on:
+
+1. Sign out every phone, stop every pet care link, drop the webhook address and secrets and turn smart home control off:
+
+   ```powershell
+   psql -h localhost -U postgres -d sailfold_restore -v ON_ERROR_STOP=1 -c "UPDATE core.mobile_session SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE pets.care_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; DELETE FROM core.inbound_webhook; UPDATE smarthome.entity SET control_enabled_at = NULL, controller_ids = '{}', updated_at = now() WHERE control_enabled_at IS NOT NULL;"
+   ```
+
+2. Have each adult check health and recording shares with the local Health Lens (`list_health_shares`, `list_call_recording_shares`) and revoke the ones that should have ended. Check guardianships in the same list.
+
+After Funnel is on and before other members use the host, check finance shares (`list_finance_shares`), goal shares, shared commitments and connected mailboxes. Then pair phones again, create any pet care links you still need, [issue new webhook secrets](webhooks.md) and give them to the sending apps, and turn smart home control back on for the devices you choose.
+
 ## Cut over
 
-1. Stop writes, imports and sync jobs on the old host. For a move, take a final backup and repeat the restore with it.
+1. Stop writes, imports and sync jobs on the old host. For a move, take a final backup and repeat the restore with it, including [the access check](#re-check-access).
 2. Turn off the old Funnel. If the public address changed, update `Gateway:PublicUrl`, the audience, Auth0 API and redirect settings, provider callbacks and connector URLs, then reinstall.
 3. From another device check `/healthz`, a 401 without a token and authorized reads. Then enable provider settings, writes and sync tasks.
-4. Run `scripts/setup-backup-role.ps1 -ResetPassword`, re-register the backup task and confirm one backup succeeds.
+4. Run `scripts/setup-backup-role.ps1 -ResetPassword -Database sailfold_restore` (your restored database; on Linux `./scripts/linux/setup-database.ps1 -Backup -ResetPassword -Database sailfold_restore`), re-register the backup task and confirm one backup succeeds.
 5. Revoke the old host and Gateway tokens. If the old machine is untrusted, rotate every other credential too.
 
 If validation fails before writes resume, disable the new Funnel and tasks and restart the old host. If the new host already accepted writes or refreshed a provider token, stop both and reconcile before routing clients back.
