@@ -178,11 +178,13 @@ public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
         var provider = await NewProvider(
             markedAfterImport ? Sensitivity.Standard : Sensitivity.Sensitive
         );
+        // Unique per case: the same file cannot be imported for two people.
+        var id = "m-" + Guid.NewGuid().ToString("N")[..8];
         await Import(
             owner.Id,
             provider,
-            """{"resourceType":"MedicationStatement","id":"m-1","status":"active","medicationCodeableConcept":{"text":"Synthetic medicine"}}""",
-            """{"resourceType":"List","id":"l-1","status":"current","mode":"snapshot","date":"2021-07-08","code":{"coding":[{"system":"http://loinc.org","code":"10160-0"}]},"entry":[{"item":{"reference":"MedicationStatement/m-1"}}]}"""
+            $$$"""{"resourceType":"MedicationStatement","id":"{{{id}}}","status":"active","medicationCodeableConcept":{"text":"Synthetic medicine"}}""",
+            $$$"""{"resourceType":"List","id":"l-1","status":"current","mode":"snapshot","date":"2021-07-08","code":{"coding":[{"system":"http://loinc.org","code":"10160-0"}]},"entry":[{"item":{"reference":"MedicationStatement/{{{id}}}"}}]}"""
         );
         if (markedAfterImport)
         {
