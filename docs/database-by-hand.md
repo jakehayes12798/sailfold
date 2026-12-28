@@ -16,7 +16,7 @@ Type `\x auto` and `\pset pager off` for readable output; `\q` quits. In pgAdmin
 
 ## Find your way around
 
-The [database schema](database-schema.md) shows every table, column and relationship.
+The [database schema](database-schema.md) shows every table, column and relationship. To explore it interactively, paste [database-schema.dbml](database-schema.dbml) into <https://dbdiagram.io>.
 
 | Schema | Contents |
 |---|---|

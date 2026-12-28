@@ -30,7 +30,7 @@ Anything the mobile app can do, an MCP client can do too. A tool may be mobile-o
 
 ## Database schema changes
 
-Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table has row-level security or is append-only) updates [the schema diagram](docs/database-schema.md) in the same PR. The file is generated, so do not edit it by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while the file is out of date.
+Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table is append-only) updates [the schema diagram](docs/database-schema.md) and its [DBML copy](docs/database-schema.dbml) in the same PR. Both files are generated, so do not edit them by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while either file is out of date.
 
 ## Formatting
 

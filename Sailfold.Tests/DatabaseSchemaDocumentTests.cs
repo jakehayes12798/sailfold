@@ -6,8 +6,8 @@ using Npgsql;
 namespace Sailfold.Tests;
 
 /// <summary>
-/// Keeps <c>docs/database-schema.md</c> equal to the database the migrations build. The document is generated here from the
-/// PostgreSQL catalog, so it also covers tables that are created by hand-written SQL and are not in any EF Core model.
+/// Keeps <c>docs/database-schema.md</c> and <c>docs/database-schema.dbml</c> (for dbdiagram.io) equal to the database the
+/// migrations build. Both are generated here from the PostgreSQL catalog, so it also covers tables that are created by hand-written SQL and are not in any EF Core model.
 /// </summary>
 /// <param name="fx">A freshly migrated scratch database.</param>
 public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFixture<DbFixture>
@@ -16,28 +16,34 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
 
     private sealed record Column(string Name, string Type, bool Required);
 
-    private sealed record ForeignKey(string Child, string Parent, string[] Columns, bool Required, bool OneToOne);
+    private sealed record ForeignKey(string Child, string Parent, string[] Columns, string[] ParentColumns, bool Required, bool OneToOne);
+
+    private sealed record UniqueKey(string[] Parts, string? Condition);
 
     private sealed class Table
     {
         public List<Column> Columns { get; } = [];
         public HashSet<string> PrimaryKey { get; } = [];
         public HashSet<string> Unique { get; } = [];
-        public List<string> UniqueKeys { get; } = [];
+        public List<UniqueKey> UniqueKeys { get; } = [];
         public bool AppendOnly { get; set; }
     }
 
-    /// <summary>The committed schema document matches the schema the migrations create.</summary>
+    /// <summary>The committed schema documents match the schema the migrations create.</summary>
     [DbFact]
-    public async Task The_database_schema_document_matches_the_migrated_database()
+    public async Task The_database_schema_documents_match_the_migrated_database()
     {
         await using var source = NpgsqlDataSource.Create(fx.ConnectionString!);
         await new BillHistory(source).MigrateAsync();
 
         var (tables, keys) = await ReadAsync(source);
-        var expected = Render(tables, keys);
+        await AssertDocumentAsync("database-schema.md", Render(tables, keys));
+        await AssertDocumentAsync("database-schema.dbml", RenderDbml(tables, keys));
+    }
 
-        var path = Path.Combine(TestRepository.Root(), "docs", "database-schema.md");
+    private async Task AssertDocumentAsync(string file, string expected)
+    {
+        var path = Path.Combine(TestRepository.Root(), "docs", file);
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
             await File.WriteAllTextAsync(path, expected);
 
@@ -86,8 +92,8 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         await using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync())
             {
-                var condition = reader.IsDBNull(2) ? "" : $" where `{reader.GetString(2)}`";
-                tables[reader.GetString(0)].UniqueKeys.Add($"`({string.Join(", ", reader.GetFieldValue<string[]>(1))})`{condition}");
+                var condition = reader.IsDBNull(2) ? null : reader.GetString(2);
+                tables[reader.GetString(0)].UniqueKeys.Add(new UniqueKey(reader.GetFieldValue<string[]>(1), condition));
             }
 
         // Partial unique indexes do not make a column unique across the table, so they do not shape the diagram.
@@ -120,7 +126,9 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
             $"""
             SELECT n.nspname || '.' || c.relname, pn.nspname || '.' || p.relname,
                    ARRAY(SELECT a.attname::text FROM unnest(f.conkey) WITH ORDINALITY k(num, ord)
-                         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.num ORDER BY k.ord)
+                         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.num ORDER BY k.ord),
+                   ARRAY(SELECT a.attname::text FROM unnest(f.confkey) WITH ORDINALITY k(num, ord)
+                         JOIN pg_attribute a ON a.attrelid = p.oid AND a.attnum = k.num ORDER BY k.ord)
             FROM pg_constraint f
             JOIN pg_class c ON c.oid = f.conrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -135,7 +143,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
                 var columns = reader.GetFieldValue<string[]>(2);
                 var required = columns.All(x => tables[child].Columns.Single(column => column.Name == x).Required);
                 var oneToOne = uniqueSets.Any(u => u.Table == child && u.Columns.Length > 0 && u.Columns.All(columns.Contains));
-                keys.Add(new ForeignKey(child, reader.GetString(1), columns, required, oneToOne));
+                keys.Add(new ForeignKey(child, reader.GetString(1), columns, reader.GetFieldValue<string[]>(3), required, oneToOne));
             }
 
         keys.Sort((a, b) => string.CompareOrdinal(
@@ -196,8 +204,74 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
             text.Append($"| `{column.Name}` | {column.Type} | {(column.Required ? "" : "yes")} | {Marks(name, table, column.Name, keys)} | {string.Join(", ", references)} |\n");
         }
         if (table.UniqueKeys.Count > 0)
-            text.Append($"\nUnique: {string.Join("; ", table.UniqueKeys)}\n");
+            text.Append($"\nUnique: {string.Join("; ", table.UniqueKeys.Select(Describe))}\n");
         text.Append("\n</details>\n");
+    }
+
+    private static string Describe(UniqueKey key) =>
+        $"`({string.Join(", ", key.Parts)})`" + (key.Condition is null ? "" : $" where `{key.Condition}`");
+
+    private static string RenderDbml(SortedDictionary<string, Table> tables, List<ForeignKey> keys)
+    {
+        var text = new StringBuilder();
+        text.Append("// Database schema in DBML. Paste this whole file into https://dbdiagram.io.\n");
+        text.Append($"// Generated by DatabaseSchemaDocumentTests; do not edit it by hand. Regenerate with {UpdateVariable}=1.\n");
+
+        foreach (var (name, table) in tables)
+        {
+            var compositeKey = table.PrimaryKey.Count > 1;
+            text.Append($"\nTable {name} {{\n");
+            foreach (var column in table.Columns)
+            {
+                var settings = new List<string>();
+                if (!compositeKey && table.PrimaryKey.Contains(column.Name))
+                    settings.Add("pk");
+                else if (column.Required)
+                    settings.Add("not null");
+                if (table.Unique.Contains(column.Name))
+                    settings.Add("unique");
+                var suffix = settings.Count == 0 ? "" : $" [{string.Join(", ", settings)}]";
+                text.Append($"  \"{column.Name}\" \"{column.Type}\"{suffix}\n");
+            }
+
+            var indexes = new List<string>();
+            if (compositeKey)
+            {
+                var parts = table.Columns.Where(c => table.PrimaryKey.Contains(c.Name)).Select(c => $"\"{c.Name}\"");
+                indexes.Add($"({string.Join(", ", parts)}) [pk]");
+            }
+            foreach (var key in table.UniqueKeys)
+            {
+                // A whole-table key on one column is already marked on the column itself.
+                if (key is { Condition: null, Parts: [var only] } && table.Unique.Contains(only.Trim('"')))
+                    continue;
+                var parts = key.Parts.Select(p => ColumnName().IsMatch(p) ? $"\"{p.Trim('"')}\"" : $"`{p}`");
+                var note = key.Condition is null ? "" : $", note: 'where {key.Condition.Replace("'", "\\'")}'";
+                indexes.Add($"({string.Join(", ", parts)}) [unique{note}]");
+            }
+            if (indexes.Count > 0)
+                text.Append($"\n  indexes {{\n    {string.Join("\n    ", indexes)}\n  }}\n");
+            if (table.AppendOnly)
+                text.Append("\n  Note: 'append-only: triggers refuse updates and deletes'\n");
+            text.Append("}\n");
+        }
+
+        text.Append('\n');
+        foreach (var key in keys)
+        {
+            var relation = key.OneToOne ? "-" : ">";
+            text.Append($"Ref: {Side(key.Child, key.Columns)} {relation} {Side(key.Parent, key.ParentColumns)}\n");
+        }
+
+        foreach (var schema in tables.Keys.GroupBy(SchemaOf))
+            text.Append($"\nTableGroup {schema.Key} {{\n  {string.Join("\n  ", schema)}\n}}\n");
+        return text.ToString();
+    }
+
+    private static string Side(string table, string[] columns)
+    {
+        var quoted = columns.Select(c => $"\"{c}\"").ToList();
+        return quoted.Count == 1 ? $"{table}.{quoted[0]}" : $"{table}.({string.Join(", ", quoted)})";
     }
 
     private static string Marks(string name, Table table, string column, List<ForeignKey> keys) =>
@@ -219,4 +293,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
 
     [GeneratedRegex(@"\(.*\)|\[\]")]
     private static partial Regex TypeSuffix();
+
+    [GeneratedRegex("^\"?[A-Za-z0-9_]+\"?$")]
+    private static partial Regex ColumnName();
 }
