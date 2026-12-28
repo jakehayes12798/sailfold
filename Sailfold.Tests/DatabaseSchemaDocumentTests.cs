@@ -87,7 +87,6 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
             JOIN pg_class c ON c.oid = i.indrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE i.indisunique AND NOT i.indisprimary AND {Scope}
-            ORDER BY 1, 2, 3
             """))
         await using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync())
@@ -95,6 +94,10 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
                 var condition = reader.IsDBNull(2) ? null : reader.GetString(2);
                 tables[reader.GetString(0)].UniqueKeys.Add(new UniqueKey(reader.GetFieldValue<string[]>(1), condition));
             }
+
+        // Sorted here and not in SQL: the database's collation orders text differently from one server to the next.
+        foreach (var table in tables.Values)
+            table.UniqueKeys.Sort((a, b) => string.CompareOrdinal(Describe(a), Describe(b)));
 
         // Partial unique indexes do not make a column unique across the table, so they do not shape the diagram.
         var uniqueSets = new List<(string Table, string[] Columns, bool Primary)>();

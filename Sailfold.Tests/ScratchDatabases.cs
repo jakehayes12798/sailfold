@@ -120,8 +120,17 @@ internal static partial class ScratchDatabases
         ClearPool(connectionString);
         lock (Gate)
         {
-            // FORCE only ends sessions on this run's own clone, such as a pool a test opened with other settings.
-            Execute($"DROP DATABASE IF EXISTS {Quote(database)} WITH (FORCE)");
+            try
+            {
+                // A plain drop stops an autovacuum worker by itself. FORCE cannot: a role that is not a superuser may not
+                // terminate one, and the whole statement fails.
+                Execute($"DROP DATABASE IF EXISTS {Quote(database)}");
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ObjectInUse)
+            {
+                // FORCE only ends sessions on this run's own clone, such as a pool a test opened with other settings.
+                Execute($"DROP DATABASE IF EXISTS {Quote(database)} WITH (FORCE)");
+            }
         }
     }
 
