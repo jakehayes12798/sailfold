@@ -400,7 +400,8 @@ public sealed class HealthSystemConnector(
                 person,
                 providerName,
                 false,
-                ex.Message + " Run --health-connect again."
+                ex.Message
+                    + " Sign in to the portal again: call start_health_connection, or run --health-connect on the host."
             );
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

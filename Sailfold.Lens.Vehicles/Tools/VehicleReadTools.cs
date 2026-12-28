@@ -181,7 +181,7 @@ public sealed class VehicleReadTools(
         ToolErrors.RunAsync(DueTool, async () =>
         {
             if (days is < 0 or > 3650)
-                throw new ArgumentException("days must be between 0 and 3650.");
+                throw new ArgumentException($"days {days} must be between 0 and 3650. Choose a smaller date window and retry.");
             VehicleInput.Distance(distance, nameof(distance));
             await using var db = await dbFactory.CreateDbContextAsync();
             var targets = string.IsNullOrWhiteSpace(vehicle)

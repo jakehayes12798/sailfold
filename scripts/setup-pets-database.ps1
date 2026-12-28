@@ -39,7 +39,7 @@ function Invoke-Psql([string]$db, [string]$sql) {
   $env:PGPASSWORD = $superPw
   try { & $psql -h $PgHost -p $PgPort -U postgres -d $db -v ON_ERROR_STOP=1 -tA -c $sql }
   finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
-  if ($LASTEXITCODE -ne 0) { throw "psql failed" }
+  if ($LASTEXITCODE -ne 0) { throw "psql failed against database '$db' on ${PgHost}:$PgPort (exit $LASTEXITCODE). Read the PostgreSQL message above, fix it and run this script again." }
 }
 
 # Reuse a configured secret ID or migrate a legacy connection string from User Secrets.
@@ -100,5 +100,5 @@ if ($legacyLine) {
 
 Write-SailfoldHost "Applying migrations..."
 dotnet run --project $project -- --migrate
-if ($LASTEXITCODE -ne 0) { throw "Migration failed" }
+if ($LASTEXITCODE -ne 0) { throw "The Pets Lens migration failed (exit $LASTEXITCODE). Read the dotnet output above, fix the cause and run this script again." }
 Write-SailfoldHost "Done. The Pets Lens database is ready." -ForegroundColor Green

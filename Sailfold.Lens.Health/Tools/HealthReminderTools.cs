@@ -130,7 +130,7 @@ public partial class HealthTools
                 person,
                 "set_health_reminder_due_date"
             );
-            await RequireManageAsync(subject, caller);
+            await RequireManageAsync(subject, caller, "set_health_reminder_due_date");
             if (
                 !DateOnly.TryParseExact(
                     dueOn,
@@ -180,7 +180,7 @@ public partial class HealthTools
                 person,
                 "set_health_reminder_opt_in"
             );
-            await RequireManageAsync(subject, caller);
+            await RequireManageAsync(subject, caller, "set_health_reminder_opt_in");
             var row = await ReminderStore.SetOptInAsync(
                 ReminderDomain,
                 ParseGuid(id, "reminder"),
@@ -207,7 +207,7 @@ public partial class HealthTools
                 person,
                 "complete_health_reminder"
             );
-            await RequireManageAsync(subject, caller);
+            await RequireManageAsync(subject, caller, "complete_health_reminder");
             return Ser(
                 await ReminderStore.SetStatusAsync(
                     ReminderDomain,
@@ -235,7 +235,7 @@ public partial class HealthTools
                 person,
                 "dismiss_health_reminder"
             );
-            await RequireManageAsync(subject, caller);
+            await RequireManageAsync(subject, caller, "dismiss_health_reminder");
             return Ser(
                 await ReminderStore.SetStatusAsync(
                     ReminderDomain,
@@ -306,11 +306,11 @@ public partial class HealthTools
         return (subject, caller);
     }
 
-    private async Task RequireManageAsync(AccessibleSubject subject, Caller caller)
+    private async Task RequireManageAsync(AccessibleSubject subject, Caller caller, string tool)
     {
         if (!await CanManageAsync(caller, subject))
         {
-            await access.LogAsync(caller, subject.Id, "manage_health_reminder", "denied", 0);
+            await access.LogAsync(caller, subject.Id, tool, "denied", 0);
             throw new UnauthorizedAccessException(
                 "Only the person or their active guardian can change this reminder."
             );

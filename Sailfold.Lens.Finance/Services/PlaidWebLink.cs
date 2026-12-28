@@ -223,7 +223,7 @@ public sealed class PlaidWebLink(
             throw new ToolException(
                 investments
                     ? $"Could not start linking investment accounts ({DescribeSyncFailure(ex)}). Check the Gateway log, and that Investments is enabled for this client on the Plaid plan already in use. Do not upgrade the plan to fix this."
-                    : "Could not start linking with Plaid. Try again later."
+                    : $"Could not start linking with Plaid ({DescribeSyncFailure(ex)}). Check the Gateway log and the Sailfold:Plaid settings, then try again."
             );
         }
     }
@@ -380,7 +380,7 @@ public sealed class PlaidWebLink(
             Log.Warning("Plaid link could not be completed: {Reason}", ex.Message);
             return new PlaidCallbackResult(
                 PlaidCallbackKind.Failed,
-                "Linking did not finish. Ask your assistant to check the connection."
+                $"Linking did not finish ({DescribeSyncFailure(ex)}). Start again with a new link; if it repeats, check the Gateway log."
             );
         }
     }
@@ -604,8 +604,10 @@ public sealed class PlaidWebLink(
                     ? "The transaction sync was cancelled. Retry to continue from the last committed cursor."
                 : loginRequired
                     ? "Plaid reported ITEM_LOGIN_REQUIRED. Reconnect this bank to resume sync."
+                // Our own refusals already say what happened and what to do.
+                : ex is ToolException ? ex.Message
                 : $"Transaction sync failed ({ex.GetType().Name}). Check provider and database availability, then retry from the last committed cursor.";
-            if (item.Investments && !loginRequired)
+            if (item.Investments && !loginRequired && ex is not ToolException)
                 reason = DescribeHoldingsFailure(ex, cancelled);
             var attemptId = Guid.NewGuid();
             reason += $" Reference {attemptId:D} in the Gateway log.";

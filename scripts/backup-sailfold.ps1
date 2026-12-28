@@ -51,7 +51,7 @@ $exeSuffix = if ($onLinux) { '' } else { '.exe' }
 
 function Write-Log([string]$msg, [Management.Automation.ErrorRecord]$ErrorRecord) {
     # -Depth 1 names the caller.
-    $line = '{0:u} {1}' -f (Get-Date), $msg
+    $line = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $msg
     Write-SailfoldHost $line -Depth 1 -ErrorRecord $ErrorRecord
     New-Item -ItemType Directory -Force (Split-Path $logFile) | Out-Null
     Add-Content -Path $logFile -Value (Add-SailfoldSourceTag $line -Depth 1 -ErrorRecord $ErrorRecord)
@@ -143,10 +143,10 @@ try {
     if (-not (& $rclone listremotes | Where-Object { $_ -eq $remoteName })) { throw "rclone remote '$remoteName' is not configured. Local dump kept; nothing was uploaded." }
 
     & $rclone copy $dump "$Remote/db" --retries 3
-    if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the dump.' }
+    if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the dump '$dump' to '$Remote/db' (exit $LASTEXITCODE). The local dump is kept. Check the network and the rclone remote sign-in, then run the backup again." }
     if (Test-Path $DocumentRoot) {
         & $rclone copy $DocumentRoot "$Remote/documents" --retries 3
-        if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the documents.' }
+        if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the documents from '$DocumentRoot' to '$Remote/documents' (exit $LASTEXITCODE). Read the rclone message above, fix it and run the backup again." }
     }
     # "copy" keeps removed photos off-site. Videos are copied further down, after everything that must not be crowded out.
     # Not Join-Path: it throws when the drive does not exist, which would stop the run before old dumps are pruned.
@@ -155,7 +155,7 @@ try {
         & $rclone copy $photos "$Remote/attachments/photos" --retries 3
         if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the attached photos from '$photos'." }
     } else {
-        $reschedule = if ($IsLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
+        $reschedule = if ($onLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
         Write-Log "WARNING: no attached photos folder at '$photos', so no photos were copied. If photos have been attached, pass -AttachmentRoot with the folder set by Sailfold:Attachments:Root (and $reschedule)."
     }
     & $rclone delete "$Remote/db" --min-age "${KeepRemoteDays}d" | Out-Null

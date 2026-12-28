@@ -49,7 +49,7 @@ public sealed class HouseholdPeople(CoreDbContext db)
             )
         )
             throw new InvalidOperationException(
-                $"'{newName}' is already another person in this household."
+                $"'{newName}' is already another person in this household. Choose a different name, or add a middle initial to tell them apart."
             );
         person.DisplayName = newName;
         await db.SaveChangesAsync(ct);
@@ -115,5 +115,7 @@ public sealed class HouseholdPeople(CoreDbContext db)
         );
 
     private static string RequireName(string name) =>
-        name?.Trim() is { Length: > 0 } n ? n : throw new ArgumentException("A name is required.");
+        name?.Trim() is { Length: > 0 } n ? n : throw new ArgumentException(
+            "The person's name is blank. Give a name of at least one character and retry."
+        );
 }

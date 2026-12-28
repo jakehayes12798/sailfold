@@ -11,7 +11,7 @@
   BWS secret/project IDs used by the configured Gateway integrations and saves them to Gateway
   User Secrets. It searches Bitwarden for missing secrets by name first, then prompts for the
   rest. Use -RepromptAllSecrets to enter every applicable ID again by hand.
-  It then stops the gateway and local Lenses, applies core, pets, health, finance, smart home, vehicles and wellness migrations,
+  It then stops the gateway and local Lenses, applies core, pets, health, finance, bills, smart home, vehicles and wellness migrations,
   publishes and restarts the gateway with refreshed database grants, then replaces the local Lens builds.
   A Lens publish failure after migrations leaves the gateway available.
   A migration failure stops the release before publishing. Inspect and repair the database before
@@ -47,7 +47,7 @@ param(
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 
 $ErrorActionPreference = 'Stop'
-if ($SkipGateway -and $SkipLenses) { throw 'Choose at least one component to republish.' }
+if ($SkipGateway -and $SkipLenses) { throw 'Both -SkipGateway and -SkipLenses were given, so there is nothing to republish. Remove one of them.' }
 if ($SkipGateway -and $RepromptAllSecrets) { throw '-RepromptAllSecrets requires a Gateway republish; remove -SkipGateway to update Gateway User Secrets.' }
 
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -172,7 +172,7 @@ if ($fullRelease) {
 if (-not $SkipGateway) {
     Write-Step 'Publishing and restarting the gateway'
     & $gatewayInstaller -PostgresAdminPassword $adminPassword @gatewayPathArgs
-    if ($LASTEXITCODE -ne 0) { throw 'Gateway install or health check failed.' }
+    if ($LASTEXITCODE -ne 0) { throw "The gateway installer failed or its health check did not pass (exit $LASTEXITCODE). Read its output above, fix it and run republish-all.ps1 again." }
 }
 
 if (-not $SkipLenses) {

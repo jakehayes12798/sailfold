@@ -278,10 +278,11 @@ public sealed class CallRecordingService(
             var path = DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath);
             bytes = await documentFiles.ReadAsync(path, recording.Sha256);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
             throw new ToolException(
-                "The encrypted audio could not be read. Ask the operator to check the recording store and try playback again."
+                $"The encrypted audio could not be read ({ex.GetType().Name}). Ask the operator to check the recording store and try playback again.",
+                ex
             );
         }
         try
@@ -522,10 +523,11 @@ public sealed class CallRecordingService(
             {
                 audio = await documentFiles.ReadAsync(source, recording.Sha256);
             }
-            catch (IOException)
+            catch (IOException ex)
             {
                 throw new ToolException(
-                    "The encrypted recording file could not be read. Ask the operator to verify the recordings folder and retry."
+                    $"The encrypted recording file could not be read ({ex.GetType().Name}). Ask the operator to verify the recordings folder and retry.",
+                    ex
                 );
             }
             LocalTranscript result;

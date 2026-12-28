@@ -652,7 +652,7 @@ public class FinanceTools(
     ) => ToolErrors.RunAsync("sync_finance_item", async () =>
         {
             if (link is null)
-                throw new ToolException("Syncing is not available on this server.");
+                throw new ToolException("Syncing is not available because bank linking is not set up on this server. The household administrator must configure the Sailfold:Plaid settings (docs/configuration.md) and restart the gateway.");
             List<SyncSummary> results;
             try
             {
