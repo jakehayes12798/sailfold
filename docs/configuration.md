@@ -101,9 +101,22 @@ Manage people on the host with `dotnet run --project Sailfold.Lens.Health -- --a
 
 GuardianEye's own apps always need `guardianeye:read` to reach anything and `guardianeye:write` to write. AI connectors are held to the same only when `Gateway:EnforceConnectorScopes` is `true`. A scope never raises access above the allow-list.
 
-1. Add both permissions to the Auth0 API and allow them for each connector application.
-2. Reconnect each connector, make one request and check the log line `Connector ... guardianeye:read=True guardianeye:write=...`.
-3. Set `Gateway:EnforceConnectorScopes` to `true` and reinstall. Check that a read-only connector is refused a write.
+Turning it on refuses every tool to a connector whose token lacks `guardianeye:read`, and leaves one that lacks `guardianeye:write` able only to read. Grant the permissions first.
+
+1. Add both permissions to the Auth0 API and allow them for each connector application. A token carries only the permissions the application requests and is allowed.
+2. Reconnect each connector, make one request and check the log line `Connector ... guardianeye:read=True guardianeye:write=...`. The Gateway writes it once per member and connector until it restarts. A connector with no line since the last restart has not been checked.
+3. Turn enforcement on and reinstall:
+
+   ```powershell
+   dotnet user-secrets set "Gateway:EnforceConnectorScopes" "true" --project Sailfold.Gateway
+   ```
+
+   ```powershell
+   .\scripts\install-gateway-service.ps1 -SkipPublish
+   ```
+
+   Run the second from an elevated prompt. `-SkipPublish` keeps the published Gateway, so use it only when the scripts match that version. Otherwise use `republish-all.ps1`, which applies pending migrations.
+4. Check that each connector still works and that a read-only connector is refused a write. To undo, set the value to `false` and reinstall.
 
 ### Close open connector registration
 
@@ -111,11 +124,26 @@ With Dynamic Client Registration (DCR) on, anyone can register an application on
 
 1. List the connectors in use (the Gateway log names each client). `scripts\auth0-claude-clients.ps1` lists Claude registrations; `Get-Help` describes its credentials.
 2. Under **Settings → Advanced**, enable **Client ID Metadata Document Registration** only. Do not enable Dynamic CIMD Registration.
-3. Under **Applications → Create Application → Import from URL**, import the client's metadata URL, after checking the domain is the vendor's own, and grant it API access.
+3. Under **Applications → Create Application → Import from URL**, import the client's metadata URL, after checking the domain is the vendor's own, and grant it API access. For claude.ai and the Claude apps the URL is `https://claude.ai/oauth/mcp-oauth-client-metadata` (checked 2026-12-27).
 4. Remove and re-add each connector, choosing its published identity rather than automatic registration, and confirm it works.
-5. Turn DCR off, then delete old registrations (`-Prune`), and confirm refusal with `-CheckRegistrationRefused`. That check has not been run against a tenant with DCR off, so also confirm in the dashboard.
+5. Turn DCR off, then delete old registrations (`-Prune`), and confirm refusal with `-CheckRegistrationRefused`. If a connector you need stops working, turn DCR back on while you fix it.
 
-A client without published metadata needs an application you create with its exact callback URL.
+Claude normally uses its published identity only when the tenant's metadata at `https://<tenant>/.well-known/openid-configuration` has `client_id_metadata_document_supported` set to `true` and lists `"none"` in `token_endpoint_auth_methods_supported`; otherwise it falls back to DCR ([Claude connector authentication](https://claude.com/docs/connectors/building/authentication)). Confirm both before turning DCR off.
+
+#### Add a connector after DCR is off
+
+A client can no longer register itself, so create its application first:
+
+1. If the client publishes a metadata document, import it as in step 3 above. Otherwise create an application with the client's exact callback URL.
+2. Allow that application the Auth0 API's `guardianeye:read` permission, and `guardianeye:write` only if it should change data.
+3. Add the connector and choose its published identity (in Claude, `Use Claude's published identity`) or [your own OAuth client](https://claude.com/docs/connectors/custom/add-unlisted). Sign-in settings cannot be changed afterward; to change them, remove the connector and add it again.
+4. Make one request and check its `Connector ...` log line.
+
+If the connector is refused after sign-in, check these:
+
+- The permissions are granted on that application itself (user-delegated access), matching the client id in the identity provider's sign-in log. A sign-in can request both scopes and still get a token with neither.
+- **Allow Offline Access** is on in the API's settings, so the client can get a refresh token and stay signed in.
+- A reverse proxy in front of the Gateway sends `X-Forwarded-Proto: https`. Without it the sign-in challenge points to an `http://` address.
 
 ## Opt in to a health system
 
