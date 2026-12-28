@@ -24,7 +24,7 @@ export function PictureCard({
 }) {
   const c = usePalette();
   const [uri, setUri] = useState<string>();
-  // Once per card: the list remounts its cards when it reloads.
+  // Once per card. The list keys each card by its subject, so it never shows another's picture.
   useEffect(() => {
     let current = true;
     load?.().then(
