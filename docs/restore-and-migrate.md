@@ -45,15 +45,23 @@ The restore drops the dump's privileges. `republish-all.ps1` and `setup-backup-r
 
 A dump holds access as it was when it was taken, so shares, sessions and settings ended since then are active again. Finish both steps before Funnel is turned on:
 
-1. End every restored session, share and link. This signs out every phone, removes push registrations, stops pet care links, revokes health, recording, finance and goal shares, makes commitments private and mailboxes personal, drops the webhook address and secrets and turns smart home control off:
+1. End every restored session, share and link. This signs out every phone, removes push registrations, stops pet care links, removes vehicle drivers, stops sharing saved weather places, revokes health, recording, finance and goal shares, makes commitments private and mailboxes personal, drops the webhook address and secrets and turns smart home control off:
 
    ```powershell
-   psql -h localhost -U postgres -d sailfold_restore -v ON_ERROR_STOP=1 -c "UPDATE core.mobile_session SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; DELETE FROM core.push_registration; UPDATE pets.care_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.access_grant SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.goal_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.commitment SET visibility = 'private', shared_with = '{}', updated_at = now() WHERE visibility <> 'private'; UPDATE core.connected_mailbox SET is_shared = false, updated_at = now() WHERE is_shared; DELETE FROM core.inbound_webhook; UPDATE smarthome.entity SET control_enabled_at = NULL, controller_ids = '{}', updated_at = now() WHERE control_enabled_at IS NOT NULL;"
+   psql -h localhost -U postgres -d sailfold_restore -v ON_ERROR_STOP=1 -c "UPDATE core.mobile_session SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; DELETE FROM core.push_registration; UPDATE pets.care_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.access_grant SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; DELETE FROM vehicles.vehicle_driver; UPDATE core.named_location SET is_shared = false, updated_at = now() WHERE is_shared; UPDATE core.goal_share SET revoked_at = now(), updated_at = now() WHERE revoked_at IS NULL; UPDATE core.commitment SET visibility = 'private', shared_with = '{}', updated_at = now() WHERE visibility <> 'private'; UPDATE core.connected_mailbox SET is_shared = false, updated_at = now() WHERE is_shared; DELETE FROM core.inbound_webhook; UPDATE smarthome.entity SET control_enabled_at = NULL, controller_ids = '{}', updated_at = now() WHERE control_enabled_at IS NOT NULL;"
    ```
 
-2. Guardianships are not changed by that command. Have each adult check them with `list_health_shares` in the local Health Lens and end the ones that should have ended.
+2. Guardianships are not changed by that command. Have each adult check them with `list_health_shares` in the local Health Lens and end the ones that should have ended. No tool ends a guardianship, so list them and then end each by its id:
 
-After Funnel is on, pair phones again and turn notifications back on, have people share again what should still be shared, create any pet care links you still need, disconnect mailboxes that had been removed, [issue new webhook secrets](webhooks.md) and give them to the sending apps, and turn smart home control back on for the devices you choose.
+   ```powershell
+   psql -h localhost -U postgres -d sailfold_restore -c "SELECT g.id, a.display_name AS guardian, c.display_name AS child, g.starts_on, g.ends_on FROM core.guardianship g JOIN core.data_subject a ON a.id = g.guardian_id JOIN core.data_subject c ON c.id = g.child_id;"
+   ```
+
+   ```powershell
+   psql -h localhost -U postgres -d sailfold_restore -v ON_ERROR_STOP=1 -c "UPDATE core.guardianship SET ends_on = current_date - 1, updated_at = now() WHERE id = '<guardianship id>';"
+   ```
+
+After Funnel is on, pair phones again and turn notifications back on, have people share again what should still be shared, add vehicle drivers again, create any pet care links you still need, disconnect mailboxes that had been removed, [issue new webhook secrets](webhooks.md) and give them to the sending apps, and turn smart home control back on for the devices you choose.
 
 ## Cut over
 

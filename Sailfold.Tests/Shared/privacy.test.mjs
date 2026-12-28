@@ -20,7 +20,7 @@ test("both apps show the shared notice instead of their own copy", () => {
   }
 });
 
-test("hosted pet Ask asks the provider not to store, and tool arguments are not logged", () => {
+// That tool arguments are not logged is checked by behavior, in ToolCallLoggingTests.cs.
+test("hosted pet Ask asks the provider not to store", () => {
   assert.match(read("Sailfold.Gateway/HostedPetModel.cs"), /store = false/);
-  assert.match(read("Sailfold.Gateway/GatewayToolFilters.cs"), /Arguments and results are deliberately not logged/);
 });

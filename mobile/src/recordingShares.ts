@@ -33,6 +33,11 @@ export const recordingShares =
           ? (id: string) => native.getRecordingUploadSource!(id)
           : undefined,
         discard: (id: string) => native.discardRecordingShare!(id),
+        // Drafts live as long as the app process, so they must go when their member does.
+        clear: async () => {
+          const { drafts } = await native.getRecordingShares!();
+          for (const draft of drafts) await native.discardRecordingShare!(draft.id);
+        },
         subscribe: (handler: () => void) =>
           native.addListener!("recordingSharesChanged", handler),
       }

@@ -16,7 +16,8 @@ public sealed record CcdaResource(string Type, string Json, bool Sensitive);
 public sealed record CcdaResult(
     IReadOnlyList<CcdaResource> Resources,
     int SkippedEntries,
-    IReadOnlyList<string> Warnings
+    IReadOnlyList<string> Warnings,
+    bool SensitiveDocument
 );
 
 /// <summary>
@@ -180,8 +181,18 @@ public static class CcdaConverter
             )
                 ctx.AddSnapshot(doc, code, ctx.SectionRefs.Distinct().ToList());
         }
-        return new CcdaResult(ctx.Out, ctx.Skipped, warnings);
+        return new CcdaResult(ctx.Out, ctx.Skipped, warnings, IsSensitiveDocument(doc.Root));
     }
+
+    // A note kept only as narrative has no coded entry, so the document's own type, title and confidentiality count.
+    private static bool IsSensitiveDocument(XElement root) =>
+        (string?)root.Element(H + "confidentialityCode")?.Attribute("code") is "R" or "V"
+        || SensitivityRules.IsSensitiveCoding(
+            null,
+            null,
+            (string?)root.Element(H + "code")?.Attribute("displayName")
+        )
+        || SensitivityRules.IsSensitiveCoding(null, null, root.Element(H + "title")?.Value);
 
     // --== Sections ==-- //
 
@@ -951,11 +962,12 @@ public static class CcdaConverter
                 )
                 .ToList();
             var sensitive = codings.Any(c =>
-                FhirFields.LooksSensitive(
+                SensitivityRules.IsSensitiveCoding(
                     c.GetValueOrDefault("system") as string,
-                    c.GetValueOrDefault("code") as string
+                    c.GetValueOrDefault("code") as string,
+                    c.GetValueOrDefault("display") as string
                 )
-            );
+            ) || SensitivityRules.IsSensitiveCoding(null, null, text);
             var json = new Obj();
             if (codings.Count > 0)
                 json["coding"] = codings;

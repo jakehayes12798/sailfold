@@ -113,6 +113,7 @@ public sealed class ProviderDirectory(
             .OrderBy(c => c.ConnectedAt)
             .ToListAsync();
 
+        // Standard providers are household-wide, so a second member can find one and connect to it.
         // A sensitive provider is known only to someone with full reach on a person it has records for or a connection with.
         var fullReachIds = people.Where(p => p.Reach == Reach.All).Select(p => p.Id).ToList();
         var sensitiveKnown = (
