@@ -27,10 +27,11 @@ pg_lsclusters
 Compare `postgresql.conf` and `pg_hba.conf` of the two servers and carry over your changes. In particular, `listen_addresses` on 18 must be `localhost`. The Windows installer may set `*`, which listens on every network interface, so check it rather than assume:
 
 ```powershell
+$bin = 'C:\Program Files\PostgreSQL\18\bin'
 & "$bin\psql.exe" -h localhost -p 5433 -U postgres -Atc "ALTER SYSTEM SET listen_addresses = 'localhost'"
 ```
 
-It takes effect when 18 restarts in step 6. `$bin` is defined in step 3. Also confirm `SHOW data_checksums` returns `on`, the default for a new 18 server.
+It takes effect when 18 restarts in step 6. On Linux, run the same statement with that server's `psql`. Also confirm `SHOW data_checksums` returns `on`, the default for a new 18 server.
 
 ## 3. Dump from 17 with the 18 tools
 

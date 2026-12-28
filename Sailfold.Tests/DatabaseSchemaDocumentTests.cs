@@ -23,6 +23,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         public List<Column> Columns { get; } = [];
         public HashSet<string> PrimaryKey { get; } = [];
         public HashSet<string> Unique { get; } = [];
+        public List<string> UniqueKeys { get; } = [];
         public bool RowSecurity { get; set; }
         public bool AppendOnly { get; set; }
     }
@@ -73,7 +74,25 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
                 table.Columns.Add(new Column(reader.GetString(1), ShortType(reader.GetString(2)), reader.GetBoolean(3)));
             }
 
-        // Partial unique indexes are left out: they do not make a column unique across the table.
+        await using (var command = source.CreateCommand(
+            $"""
+            SELECT n.nspname || '.' || c.relname,
+                   ARRAY(SELECT pg_get_indexdef(i.indexrelid, k, true) FROM generate_series(1, i.indnkeyatts) k ORDER BY k),
+                   pg_get_expr(i.indpred, i.indrelid)
+            FROM pg_index i
+            JOIN pg_class c ON c.oid = i.indrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE i.indisunique AND NOT i.indisprimary AND {Scope}
+            ORDER BY 1, 2, 3
+            """))
+        await using (var reader = await command.ExecuteReaderAsync())
+            while (await reader.ReadAsync())
+            {
+                var condition = reader.IsDBNull(2) ? "" : $" where `{reader.GetString(2)}`";
+                tables[reader.GetString(0)].UniqueKeys.Add($"`({string.Join(", ", reader.GetFieldValue<string[]>(1))})`{condition}");
+            }
+
+        // Partial unique indexes do not make a column unique across the table, so they do not shape the diagram.
         var uniqueSets = new List<(string Table, string[] Columns, bool Primary)>();
         await using (var command = source.CreateCommand(
             $"""
@@ -134,7 +153,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
         text.Append("Generated from a freshly migrated database by `DatabaseSchemaDocumentTests`. Do not edit it by hand: after a schema change, set ");
         text.Append($"`{UpdateVariable}=1`, run that test against a scratch database and commit the result. The test fails while this file is out of date.\n\n");
         text.Append("Diagrams show key columns and foreign keys. Lines to `core.household` are left out, because almost every table has one. ");
-        text.Append("A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. ");
+        text.Append("Click a table name under a diagram to see its columns and unique keys. A reference held without a foreign key (for example `RecordKind` with `RecordId`) has no line. ");
         text.Append("`RLS` means row-level security is enabled and forced; `append-only` means triggers refuse updates and deletes.\n");
 
         foreach (var schema in tables.Keys.GroupBy(SchemaOf))
@@ -161,16 +180,26 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
                 var right = key.OneToOne ? "o|" : "o{";
                 text.Append($"    {Id(key.Parent)} {left}--{right} {Id(key.Child)} : \"{string.Join(", ", key.Columns)}\"\n");
             }
-            text.Append("```\n\n| Table | Rules | Columns (`?` marks a nullable one) |\n|---|---|---|\n");
+            text.Append("```\n");
             foreach (var name in schema)
-            {
-                var table = tables[name];
-                var rules = string.Join(", ", new[] { table.RowSecurity ? "RLS" : null, table.AppendOnly ? "append-only" : null }.OfType<string>());
-                var columns = string.Join(", ", table.Columns.Select(c => $"`{c.Name}` {c.Type}{(c.Required ? "" : "?")}"));
-                text.Append($"| `{name}` | {rules} | {columns} |\n");
-            }
+                AppendTable(text, name, tables[name], keys);
         }
         return text.ToString();
+    }
+
+    private static void AppendTable(StringBuilder text, string name, Table table, List<ForeignKey> keys)
+    {
+        var rules = new[] { table.RowSecurity ? "RLS" : null, table.AppendOnly ? "append-only" : null }.OfType<string>();
+        text.Append($"\n<details>\n<summary><code>{name}</code>{string.Concat(rules.Select(rule => " · " + rule))}</summary>\n\n");
+        text.Append("| Column | Type | Nullable | Key | References |\n|---|---|---|---|---|\n");
+        foreach (var column in table.Columns)
+        {
+            var references = keys.Where(k => k.Child == name && k.Columns.Contains(column.Name)).Select(k => $"`{k.Parent}`").Distinct();
+            text.Append($"| `{column.Name}` | {column.Type} | {(column.Required ? "" : "yes")} | {Marks(name, table, column.Name, keys)} | {string.Join(", ", references)} |\n");
+        }
+        if (table.UniqueKeys.Count > 0)
+            text.Append($"\nUnique: {string.Join("; ", table.UniqueKeys)}\n");
+        text.Append("\n</details>\n");
     }
 
     private static string Marks(string name, Table table, string column, List<ForeignKey> keys) =>
