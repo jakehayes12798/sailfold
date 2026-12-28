@@ -7,7 +7,8 @@
   2. Keeps the last N dumps locally (C:\Dev\backups by default).
   3. Uploads the dump, the documents folder and the attached photos through an rclone remote. Use an rclone "crypt" remote layered
      over Google Drive so the provider only ever holds ciphertext. Uploads use "copy", never "sync", so a mistaken
-     deletion here cannot erase the off-site copy. Old off-site dumps are pruned by age.
+     deletion here cannot erase the off-site copy. Old off-site dumps are pruned by age. The first upload of each month
+     also goes to a db-monthly folder on the remote, where copies are kept for 12 months.
   4. Copies attached videos last, only as far as -VideoReserveGB stays free, so they cannot stop the database backup.
 
   The dump runs as the read-only role created by setup-backup-role.ps1, which can read rows behind row-level
@@ -159,6 +160,9 @@ try {
     }
     & $rclone delete "$Remote/db" --min-age "${KeepRemoteDays}d" | Out-Null
     $remoteDumps = (& $rclone lsf "$Remote/db" | Measure-Object).Count
+    # Before the videos, so a full target cannot keep the month without its copy.
+    . "$PSScriptRoot\sailfold-backup-monthly.ps1"
+    Write-Log (Copy-SailfoldMonthlyDump $rclone $dump "$Remote/db-monthly")
     # Before "Off-site OK", so the host health check reports a night without the videos as a failed backup.
     . "$PSScriptRoot\sailfold-backup-videos.ps1"
     Write-Log (Copy-SailfoldVideos $rclone ([IO.Path]::Combine($AttachmentRoot, 'videos')) "$Remote/attachments/videos" ($VideoReserveGB * 1GB))

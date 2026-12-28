@@ -334,6 +334,11 @@ jobs:
           sudo apt-get install -y rclone
           ./Sailfold.Tests/BackupVideos.Tests.ps1
 
+      - name: Test the monthly database copy
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/BackupMonthly.Tests.ps1
+
       - name: Test the whole backup script
         if: matrix.shard == 1
         shell: pwsh
