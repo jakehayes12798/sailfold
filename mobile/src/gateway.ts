@@ -1,3 +1,4 @@
+import { isUuid } from "@sailfold/shared/validation";
 import {
   GatewayClient,
   GatewayError,
@@ -11,10 +12,8 @@ import type { UsageBatch } from "./usageSync.ts";
 
 export * from "@sailfold/shared/client";
 
-const recordId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-
 function recordingPath(id: string) {
-  if (!recordId.test(id))
+  if (!isUuid(id))
     throw new GatewayError(
       "The recording identifier is invalid. Refresh the list before reviewing or playing this recording.",
     );
@@ -83,7 +82,7 @@ export class Gateway extends GatewayClient {
 
   /** Downloads one attached photo into memory, so that no copy is written to the phone. */
   async photoContent(id: string) {
-    if (!recordId.test(id))
+    if (!isUuid(id))
       throw new GatewayError(
         "The photo identifier is invalid. Close the photos and open them again.",
       );
@@ -110,7 +109,7 @@ export class Gateway extends GatewayClient {
 
   /** The same kind of source for an attached video, which the player streams and seeks in ranges. */
   async attachmentVideo(id: string) {
-    if (!recordId.test(id))
+    if (!isUuid(id))
       throw new GatewayError(
         "The video identifier is invalid. Close the videos and open them again.",
       );

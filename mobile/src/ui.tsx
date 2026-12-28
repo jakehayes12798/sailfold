@@ -17,7 +17,7 @@ import { useScreenSession } from "./workspaceState";
 
 export function usePalette() {
   const appearance = useContext(AppearanceContext);
-  return chrome(true, darkAppearance(appearance, useColorScheme())).palette;
+  return chrome(darkAppearance(appearance, useColorScheme())).palette;
 }
 
 type Children = { children: React.ReactNode };

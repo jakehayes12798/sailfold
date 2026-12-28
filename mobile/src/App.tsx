@@ -484,7 +484,7 @@ export default function App() {
 
   const unlock = useUnlockSettings(client, workspace?.member);
 
-  const { palette, barStyle } = chrome(true, darkAppearance(appearance, useColorScheme()));
+  const { palette, barStyle } = chrome(darkAppearance(appearance, useColorScheme()));
   const busy = stage === "browser" || stage === "connecting";
 
   if (privacy !== "ready")

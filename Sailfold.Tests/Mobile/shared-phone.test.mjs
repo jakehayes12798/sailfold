@@ -1,65 +1,39 @@
 // What is kept, and for whom, on a phone that more than one member signs in to.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, mobileModule, mount, screen } from "./screen.mjs";
+import { appModule, act, mobileModule, mount, screen } from "./screen.mjs";
 import * as gatewayModule from "../../mobile/src/gateway.ts";
 
 const { GatewayError, SessionError, UnlockError } = gatewayModule;
 
 function app(world) {
-  return mobileModule("App.tsx", {
-    "react-native": {
-      Platform: { OS: "ios" },
-      AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) },
-      useColorScheme: () => "light",
-      ActivityIndicator: "ActivityIndicator",
-      Image: "Image",
-      ScrollView: "ScrollView",
-      StatusBar: "StatusBar",
-      View: "View",
-      Text: "Text",
-    },
-    "expo-network": { useNetworkState: () => ({ isConnected: true }) },
-    "react-native-safe-area-context": { SafeAreaProvider: "Provider", SafeAreaView: "SafeAreaView" },
-    "./protection": { protect() {} },
-    "./privacy": {
-      enforcePrivacy: async () => "ready",
-      createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
-    },
-    "./native": {
-      client: {
-        login: async () => {},
-        member: async () => world.member,
-        logout: async () => {},
-        clear: async () => {},
-        restore: async () => {},
-        gateway: (expired, _member, lock) => {
-          world.expire = expired;
-          world.lock = lock;
-          return {
-            connect: async () => {
-              if (world.rejected) throw new SessionError();
-            },
-            close() {},
-          };
-        },
-      },
-      server: {
-        address: () => "https://gateway.example.invalid",
-        change: async () => {},
+  return appModule({
+    client: {
+      login: async () => {},
+      member: async () => world.member,
+      logout: async () => {},
+      clear: async () => {},
+      restore: async () => {},
+      gateway: (expired, _member, lock) => {
+        world.expire = expired;
+        world.lock = lock;
+        return {
+          connect: async () => {
+            if (world.rejected) throw new SessionError();
+          },
+          close() {},
+        };
       },
     },
-    "./pushState": { disablePush: async () => world.log.push("push-off") },
-    "./recordingShares": { recordingShares: { clear: async () => world.log.push("drafts-cleared") } },
-    "./Workspace": { Workspace: "Workspace" },
-    "./SigningOut": { SigningOut: "SigningOut" },
-    "./RecordingInbox": { RecordingInbox: () => null },
-    "./captureSettings": {
-      useCaptureSettings: () => ({ allowed: false, remembered: false, busy: false, error: "", change: async () => {} }),
+    server: {
+      address: () => "https://gateway.example.invalid",
+      change: async () => {},
     },
-    "./preferences": { loadAppearance: async () => "system", storeAppearance: async () => {} },
-    "../assets/icon.png": "icon",
-  }).default;
+    modules: {
+      "./pushState": { disablePush: async () => world.log.push("push-off") },
+      "./recordingShares": { recordingShares: { clear: async () => world.log.push("drafts-cleared") } },
+    },
+  });
 }
 
 async function signedIn() {

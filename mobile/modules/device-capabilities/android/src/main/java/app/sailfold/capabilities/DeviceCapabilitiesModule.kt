@@ -22,13 +22,15 @@ class DeviceCapabilitiesModule : Module() {
   private lateinit var photoPicker: AppContextActivityResultLauncher<Boolean, ArrayList<String>>
   private val photos = PickedPhotos()
 
+  private val reactContext: Context
+    get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
   override fun definition() = ModuleDefinition {
     Name("SailfoldCapabilities")
 
     Property("usesAuth0AppLinks") {
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       @Suppress("DEPRECATION")
-      val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+      val info = reactContext.packageManager.getApplicationInfo(reactContext.packageName, PackageManager.GET_META_DATA)
       info.metaData?.getBoolean("app.sailfold.AUTH0_ANDROID_APP_LINKS") == true
     }
     Events("recordingSharesChanged")
@@ -38,14 +40,12 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("getRecordingShares") {
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       captureRecordingShare(appContext.currentActivity?.intent)
-      recordingShares.snapshot(context)
+      recordingShares.snapshot(reactContext)
     }
 
     AsyncFunction("getRecordingUploadSource") { id: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      recordingShares.uploadSource(context, id)
+      recordingShares.uploadSource(reactContext, id)
     }
 
     AsyncFunction("discardRecordingShare") { id: String ->
@@ -65,47 +65,40 @@ class DeviceCapabilitiesModule : Module() {
 
     // One member per device can restore a session, matching the single credential store.
     AsyncFunction("hasSessionUnlock") {
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).contains("unlock")
+      reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).contains("unlock")
     }
 
     AsyncFunction("matchesSessionUnlock") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
-        .getString("unlock", null) == memberKey(member)
+      reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
+        .getString("unlock", null) == memberPreferenceKey(member)
     }
 
     AsyncFunction("setSessionUnlock") { member: String? ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      val editor = context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).edit()
-      if (member == null) editor.remove("unlock") else editor.putString("unlock", memberKey(member))
+      val editor = reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).edit()
+      if (member == null) editor.remove("unlock") else editor.putString("unlock", memberPreferenceKey(member))
       check(editor.commit()) { "The unlock preference could not be saved. Check device storage and try again." }
     }
 
     AsyncFunction("getCaptureAllowed") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
-        .getBoolean("capture:" + memberKey(member), false)
+      reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
+        .getBoolean("capture:" + memberPreferenceKey(member), false)
     }
 
     AsyncFunction("setCaptureAllowed") { member: String, allowed: Boolean ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      val saved = context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
-        .edit().putBoolean("capture:" + memberKey(member), allowed).commit()
+      val saved = reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
+        .edit().putBoolean("capture:" + memberPreferenceKey(member), allowed).commit()
       check(saved) { "The screenshot preference could not be saved. Check device storage and try again." }
     }
 
     AsyncFunction("getAppearance") {
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).getString("appearance", null)
+      reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE).getString("appearance", null)
     }
 
     AsyncFunction("setAppearance") { value: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       require(value == "system" || value == "light" || value == "dark") {
         "The appearance value is invalid. Open Settings and select System, Light, or Dark."
       }
-      val saved = context.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
+      val saved = reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
         .edit().putString("appearance", value).commit()
       check(saved) { "The appearance preference could not be saved. Check device storage and try again." }
     }
@@ -116,19 +109,16 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("pickPhotos") Coroutine { photosOnly: Boolean ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      photos.describe(context, photoPicker.launch(photosOnly))
+      photos.describe(reactContext, photoPicker.launch(photosOnly))
     }
 
     AsyncFunction("readPickedPhoto") { uri: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      photos.read(context, uri)
+      photos.read(reactContext, uri)
     }
 
     // Off the module's own queue, so a long upload does not hold up other calls.
     AsyncFunction("uploadPickedVideo") Coroutine { uri: String, url: String, headers: Map<String, String>, metadata: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      withContext(Dispatchers.IO) { photos.upload(context, uri, url, headers, metadata) }
+      withContext(Dispatchers.IO) { photos.upload(reactContext, uri, url, headers, metadata) }
     }
 
     AsyncFunction("requestHealthRead") Coroutine { kind: String ->
@@ -136,82 +126,67 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("inspectHealthSync") Coroutine { kind: String, member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      HealthConnect.inspect(context, HealthKind.of(kind), member)
+      HealthConnect.inspect(reactContext, HealthKind.of(kind), member)
     }
 
     AsyncFunction("prepareHealthSync") Coroutine { kind: String, member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      HealthConnect.prepare(context, HealthKind.of(kind), member)
+      HealthConnect.prepare(reactContext, HealthKind.of(kind), member)
     }
 
     AsyncFunction("confirmHealthRead") Coroutine { kind: String, details: List<String> ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      HealthConnect.requirePermission(context, HealthKind.of(kind), details)
+      HealthConnect.requirePermission(reactContext, HealthKind.of(kind), details)
     }
 
     AsyncFunction("loadUploadQueue") { kind: String, member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      HealthConnect.loadQueue(context, HealthKind.of(kind), member)
+      HealthConnect.loadQueue(reactContext, HealthKind.of(kind), member)
     }
 
     AsyncFunction("saveUploadQueue") { kind: String, member: String, value: String? ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      HealthConnect.saveQueue(context, HealthKind.of(kind), member, value)
+      HealthConnect.saveQueue(reactContext, HealthKind.of(kind), member, value)
     }
 
     AsyncFunction("finishHealthSync") { kind: String, member: String, checkpoint: String? ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      HealthConnect.finish(context, HealthKind.of(kind), member, checkpoint)
+      HealthConnect.finish(reactContext, HealthKind.of(kind), member, checkpoint)
     }
 
     AsyncFunction("inspectUsage") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.inspect(context, member)
+      AppUsage.inspect(reactContext, member)
     }
 
     AsyncFunction("openUsageAccess") {
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.openSettings(context)
+      AppUsage.openSettings(reactContext)
     }
 
     AsyncFunction("collectUsage") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.collect(context, member)
+      AppUsage.collect(reactContext, member)
     }
 
     AsyncFunction("resetUsageDevice") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.reset(context, member)
+      AppUsage.reset(reactContext, member)
     }
 
     AsyncFunction("releasePhone") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.device(context).release(member)
+      AppUsage.device(reactContext).release(member)
     }
 
     AsyncFunction("loadUsageQueue") { member: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.loadQueue(context, member)
+      AppUsage.loadQueue(reactContext, member)
     }
 
     AsyncFunction("saveUsageQueue") { member: String, value: String? ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      AppUsage.saveQueue(context, member, value)
+      AppUsage.saveQueue(reactContext, member, value)
     }
 
     AsyncFunction("getHomePin") { member: String, household: Boolean ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
+      reactContext.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
         .getString(pinKey(member, household), null)
     }
 
     AsyncFunction("setHomePin") { member: String, household: Boolean, tool: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       require(tool.length <= 80 && tool.matches(Regex("[a-z_]*"))) {
         "The Home card identifier is invalid. Reopen Home and choose an available card."
       }
-      val preferences = context.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
+      val preferences = reactContext.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
       val key = pinKey(member, household)
       val editor = preferences.edit()
       if (tool.isEmpty()) editor.remove(key) else editor.putString(key, tool)
@@ -219,13 +194,12 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("inspect") {
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      val health = when (HealthConnectClient.getSdkStatus(context)) {
+      val health = when (HealthConnectClient.getSdkStatus(reactContext)) {
         HealthConnectClient.SDK_AVAILABLE -> "available"
         HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "update"
         else -> "unavailable"
       }
-      val notifications = context.getSystemService(NotificationManager::class.java)
+      val notifications = reactContext.getSystemService(NotificationManager::class.java)
       mapOf(
         "health" to health,
         "notifications" to (notifications?.areNotificationsEnabled() == true)
@@ -246,7 +220,5 @@ class DeviceCapabilitiesModule : Module() {
     return changed
   }
 
-  private fun pinKey(member: String, household: Boolean): String = memberKey(member) + ":$household"
-
-  private fun memberKey(member: String): String = memberPreferenceKey(member)
+  private fun pinKey(member: String, household: Boolean): String = memberPreferenceKey(member) + ":$household"
 }

@@ -6,7 +6,8 @@ import { safeErrorCode } from "./session";
 import { useScreenSession } from "./workspaceState";
 import { healthSources, type HealthSource } from "./healthSources";
 import { deliverQueue, healthCollector, syncSummaries, type HealthBridge, type HealthSyncStatus } from "./healthSync";
-import { discardQueue, queuedCount } from "./uploadQueue";
+import { discardQueue } from "./durableQueue";
+import { queuedCount } from "./uploadQueue";
 
 const bridge = requireOptionalNativeModule<HealthBridge>("SailfoldCapabilities");
 const native = bridge?.inspectHealthSync ? bridge : undefined;

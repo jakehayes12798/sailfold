@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { Results } from "./Results";
 import { Action, Label } from "./ui";
-import { history } from "./history";
+import { history } from "@sailfold/shared/history";
 import { AppEvents } from "./AppEvents";
 import { CareActivity } from "./CareActivity";
 import { eventFromRoute } from "./notificationRoute";

@@ -2,7 +2,7 @@ import React from "react";
 import { Linking } from "react-native";
 import { appEventLabel, appEvents } from "@sailfold/shared/webhooks";
 import type { Gateway } from "./gateway";
-import { parts, timestamp } from "./lensViews";
+import { parts, timestamp } from "@sailfold/shared/lensViews";
 import { Results } from "./Results";
 import { Action } from "./ui";
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handoff } from "../../mobile/src/handoffs.ts";
+import { handoff } from "../../packages/shared/src/handoffs.ts";
 import { act, mount, screen } from "./screen.mjs";
 
 const origin = "https://gateway.example.test";
@@ -107,51 +107,46 @@ test("a discovered portal signs in using only its exact provider after confirmat
     assert.equal(entries[0].action.type, "Action");
     const begin = () => act(async () => entries[0].action.props.onPress());
     const confirm = () => view.press("Continue in browser");
-    const choice = view;
     const scopedLookup = [
       "list_health_providers",
       { nameContains: portal.title },
     ];
-    try {
-      await begin();
-      await choice.press("Cancel");
-      assert.deepEqual(calls, []);
-      for (const [data, reason] of [
-        [{ providers: [partial] }, /could not find/i],
-        [
-          { providers: [exact, { ...exact, id: "duplicate" }] },
-          /more than one/i,
-        ],
-        [{ providers: [exact], hasMore: true }, /could not verify/i],
-        [{ providers: [{ name: portal.title }] }, /missing its record ID/i],
-      ]) {
-        lookup = data;
-        await begin();
-        await confirm();
-        assert.deepEqual(calls.splice(0), [scopedLookup]);
-        assert.deepEqual(opened, []);
-        const error = choice
-          .find("Label")
-          .find((label) => label.kind === "alert");
-        assert.match(error.children, reason);
-        assert.match(error.children, /home server operator/i);
-        await choice.press("Cancel");
-      }
-      lookup = { providers: [partial, exact], connections: [] };
+    await begin();
+    await view.press("Cancel");
+    assert.deepEqual(calls, []);
+    for (const [data, reason] of [
+      [{ providers: [partial] }, /could not find/i],
+      [
+        { providers: [exact, { ...exact, id: "duplicate" }] },
+        /more than one/i,
+      ],
+      [{ providers: [exact], hasMore: true }, /could not verify/i],
+      [{ providers: [{ name: portal.title }] }, /missing its record ID/i],
+    ]) {
+      lookup = data;
       await begin();
       await confirm();
-      assert.deepEqual(calls, [
-        scopedLookup,
-        [
-          "start_health_connection",
-          { person: "me", provider, systemSlug: portal.slug },
-        ],
-        ["list_health_providers", {}],
-      ]);
-      assert.deepEqual(opened, [url.href]);
-    } finally {
-      // Integrations owns the handoff and its return state.
+      assert.deepEqual(calls.splice(0), [scopedLookup]);
+      assert.deepEqual(opened, []);
+      const error = view
+        .find("Label")
+        .find((label) => label.kind === "alert");
+      assert.match(error.children, reason);
+      assert.match(error.children, /home server operator/i);
+      await view.press("Cancel");
     }
+    lookup = { providers: [partial, exact], connections: [] };
+    await begin();
+    await confirm();
+    assert.deepEqual(calls, [
+      scopedLookup,
+      [
+        "start_health_connection",
+        { person: "me", provider, systemSlug: portal.slug },
+      ],
+      ["list_health_providers", {}],
+    ]);
+    assert.deepEqual(opened, [url.href]);
   } finally {
     await view.close();
   }
