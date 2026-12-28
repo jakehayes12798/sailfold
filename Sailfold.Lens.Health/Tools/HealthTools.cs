@@ -17,7 +17,7 @@ using Serilog;
 namespace Sailfold.Lens.Health.Tools;
 
 /// <summary>
-/// Health tools. Every call resolves the caller to a person and applies the ADR-0006 rules in <see cref="AccessService"/>:
+/// Health tools. Every call resolves the caller to a person and applies the ADR-0006 rules in <see cref="AccessService">AccessService</see>:
 /// own records, a child's records (active guardian), or records another person has shared. Tool descriptions are
 /// guidance for the assistant, not a security boundary.
 /// </summary>

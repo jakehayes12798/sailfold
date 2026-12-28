@@ -149,7 +149,7 @@ public enum StateLookup
 
 /// <summary>
 /// Sign-ins waiting for the portal, held in memory (lost on a restart, which only means asking for a new link). A state is good for
-/// one use: <see cref="Take"/> removes it, so a second return with the same value finds nothing. Spent and expired values are
+/// one use: <see cref="Take">Take</see> removes it, so a second return with the same value finds nothing. Spent and expired values are
 /// remembered for a while so the person sees "expired or already used" instead of being sent on to the local sign-in.
 /// </summary>
 public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity = 50)
@@ -325,7 +325,7 @@ public class HealthSyncGate(string name = "Global\\Sailfold.SmartFhirSync")
     }
 }
 
-/// <summary>What the callback did, in terms the gateway turns into a page. <see cref="NotOurs"/> means the state is not a server-side sign-in (the local <c>--health-connect</c> listener's), so the caller forwards it as before.</summary>
+/// <summary>What the callback did, in terms the gateway turns into a page. <see cref="NotOurs">NotOurs</see> means the state is not a server-side sign-in (the local <c>--health-connect</c> listener's), so the caller forwards it as before.</summary>
 public enum HealthCallbackKind
 {
     NotOurs,
@@ -337,9 +337,9 @@ public enum HealthCallbackKind
 public sealed record HealthCallbackResult(HealthCallbackKind Kind, string Message);
 
 /// <summary>
-/// Connecting a person's health record from chat. <see cref="StartAsync"/> (a tool call) checks the caller may connect that person
-/// and returns the health system's sign-in address; <see cref="CompleteAsync"/> (the gateway's /health-systems/callback) consumes the state,
-/// exchanges the code with the client secret from Secrets Manager and runs <see cref="HealthSystemConnector.CompleteConnectionAsync"/>.
+/// Connecting a person's health record from chat. <see cref="StartAsync">StartAsync</see> (a tool call) checks the caller may connect that person
+/// and returns the health system's sign-in address; <see cref="CompleteAsync">CompleteAsync</see> (the gateway's /health-systems/callback) consumes the state,
+/// exchanges the code with the client secret from Secrets Manager and runs <see cref="HealthSystemConnector.CompleteConnectionAsync">HealthSystemConnector.CompleteConnectionAsync</see>.
 /// The assistant never sees a code, token or secret (ADR-0014).
 /// </summary>
 public sealed class HealthSystemSignIn(

@@ -22,8 +22,8 @@ public sealed record SmartFhirSyncResult(
 );
 
 /// <summary>
-/// Keeps a person's patient-portal record current without a sign-in: <see cref="ConnectAsync"/> signs in once and saves the refresh token,
-/// and <see cref="SyncAllAsync"/> later trades each saved token for a fresh access token and imports what changed. The server may rotate
+/// Keeps a person's patient-portal record current without a sign-in: <see cref="ConnectAsync">ConnectAsync</see> signs in once and saves the refresh token,
+/// and <see cref="SyncAllAsync">SyncAllAsync</see> later trades each saved token for a fresh access token and imports what changed. The server may rotate
 /// the refresh token on every use, so the new one is saved before anything is fetched; losing it would force a new sign-in.
 /// </summary>
 public sealed class HealthSystemConnector(

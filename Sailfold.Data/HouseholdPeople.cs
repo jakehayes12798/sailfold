@@ -4,7 +4,7 @@ namespace Sailfold.Data;
 
 /// <summary>
 /// Defines and maintains the people of the household: who they are, what they are called, which logins are theirs and who is
-/// guardian of whom (ADR-0006, ADR-0006). It lives with the core schema so every Lens and any administrative tool share one
+/// guardian of whom (ADR-0006). It lives with the core schema so every Lens and any administrative tool share one
 /// definition. A person is identified by id everywhere, so a rename never touches the records that belong to them.
 /// </summary>
 public sealed class HouseholdPeople(CoreDbContext db)
