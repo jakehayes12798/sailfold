@@ -13,10 +13,7 @@ namespace Sailfold.Gateway;
 [McpServerToolType]
 public sealed class AttachmentTools(AttachmentStore store, GatewayOptions options)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-    };
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists attached photos and videos without their content.</summary>
     /// <param name="subjectId">A pet id, for everything attached to the pet, its records and recordings.</param>

@@ -21,10 +21,10 @@ internal static class GatewayMutationPolicy
     internal static FrozenDictionary<string, GatewayMutationKind> Catalog { get; } =
         new Dictionary<string, GatewayMutationKind>(StringComparer.Ordinal)
         {
-            ["rename_mobile_device"] = GatewayMutationKind.Reversible,
-            ["prepare_sailfold_action"] = GatewayMutationKind.Reversible,
-            ["confirm_sailfold_action"] = GatewayMutationKind.Reversible,
-            ["deny_sailfold_action"] = GatewayMutationKind.Reversible,
+            [MobileDevices.RenameTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.PrepareTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.ConfirmTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.DenyTool] = GatewayMutationKind.Reversible,
             [ActivityTools.MarkReadTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SetPreferencesTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SnoozeTool] = GatewayMutationKind.Reversible,
@@ -98,7 +98,7 @@ internal static class GatewayMutationPolicy
             ["remove_weather_location"] = GatewayMutationKind.DestructiveOrRevocation,
             [PetCareShareTools.CreateTool] = GatewayMutationKind.Disclosure,
             [PetCareShareTools.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
-            ["revoke_mobile_device"] = GatewayMutationKind.DestructiveOrRevocation,
+            [MobileDevices.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
             ["revoke_health_share"] = GatewayMutationKind.DestructiveOrRevocation,
             [ConfirmedActionTools.DisconnectBankAction] =
                 GatewayMutationKind.DestructiveOrRevocation,
@@ -106,8 +106,8 @@ internal static class GatewayMutationPolicy
             ["delete_call_recording"] = GatewayMutationKind.DestructiveOrRevocation,
             ["delete_usage_device"] = GatewayMutationKind.DestructiveOrRevocation,
             [HealthDataDeletionService.ToolName] = GatewayMutationKind.DestructiveOrRevocation,
-            ["change_mobile_monitor"] = GatewayMutationKind.VersionedConsent,
-            ["run_mobile_monitor"] = GatewayMutationKind.VersionedConsent,
+            [MonitorTools.ChangeTool] = GatewayMutationKind.VersionedConsent,
+            [MonitorTools.RunTool] = GatewayMutationKind.VersionedConsent,
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     internal static GatewayMutationKind? Classify(string tool) =>

@@ -16,7 +16,7 @@ public sealed class ConnectedServiceTools(ConnectedServiceStore store)
     internal const string UpdateTool = "update_connected_service";
     internal const string ReorderTool = "reorder_connected_services";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists the household's connected services in launcher order.</summary>
     /// <param name="ct">Cancels the call.</param>

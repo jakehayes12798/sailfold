@@ -119,8 +119,8 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         const string name = "list_activity_events";
         var session = new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        Assert.False(MobileDevices.Available(null, name));
-        Assert.True(MobileDevices.Available(ContextFor(session).HttpContext, name));
+        Assert.False(SessionToolFilter.Available(null, name));
+        Assert.True(SessionToolFilter.Available(ContextFor(session).HttpContext, name));
         Assert.True(GatewayPolicy.Allows("read", name));
         Assert.False(GatewayPolicy.Allows(null, name));
         var unauthenticated = new ActivityTools(

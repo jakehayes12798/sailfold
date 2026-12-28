@@ -66,8 +66,8 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
             new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())
         );
         Assert.True(GatewayPolicy.Allows("read", HostedPetAskTools.ToolName));
-        Assert.False(MobileDevices.Available(new DefaultHttpContext(), HostedPetAskTools.ToolName));
-        Assert.True(MobileDevices.Available(http.HttpContext, HostedPetAskTools.ToolName));
+        Assert.False(SessionToolFilter.Available(new DefaultHttpContext(), HostedPetAskTools.ToolName));
+        Assert.True(SessionToolFilter.Available(http.HttpContext, HostedPetAskTools.ToolName));
         foreach (
             var input in new[]
             {

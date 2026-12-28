@@ -98,49 +98,19 @@ public sealed class MobileDevices(
     IHttpContextAccessor http
 )
 {
-    internal static bool Available(HttpContext? context, string name) =>
-        (
-            name
-                is not (
-                    "list_mobile_devices"
-                    or "rename_mobile_device"
-                    or "revoke_mobile_device"
-                    or PushTools.RegisterTool
-                    or PushTools.StatusTool
-                    or HostedPetAskTools.ToolName
-                )
-            || context?.Features.Get<MobileSession>() is not null
-        )
-        && (
-            name
-                is not (
-                    ActivityTools.ListTool
-                    or ActivityTools.MarkReadTool
-                    or ActivityTools.GetPreferencesTool
-                    or ActivityTools.SetPreferencesTool
-                    or ActivityTools.SnoozeTool
-                    or "list_sailfold_actions"
-                    or "prepare_sailfold_action"
-                    or "confirm_sailfold_action"
-                    or "deny_sailfold_action"
-                    or "list_sailfold_action_history"
-                    // Consent an assistant must not give itself: a member's own app sessions only (ADR 0007).
-                    or "get_mobile_authority"
-                    or "change_mobile_monitor"
-                    or "run_mobile_monitor"
-                )
-            || MemberSession.From(context) is not null
-        );
+    internal const string ListTool = "list_mobile_devices";
+    internal const string RenameTool = "rename_mobile_device";
+    internal const string RevokeTool = "revoke_mobile_device";
 
     private MobileSession Session => MobileSession.Require(http.HttpContext);
 
     /// <summary>Returns only this login's active sessions and their last contact.</summary>
     [
-        McpServerTool(Name = "list_mobile_devices", ReadOnly = true),
+        McpServerTool(Name = ListTool, ReadOnly = true),
         Description("List the current member's active mobile sessions and last contact times.")
     ]
     public Task<string> ListDevices(CancellationToken ct) =>
-        ToolErrors.RunAsync("list_mobile_devices", async () =>
+        ToolErrors.RunAsync(ListTool, async () =>
         {
             var caller = Session;
             await using var db = await factory.CreateDbContextAsync(ct);
@@ -169,13 +139,13 @@ public sealed class MobileDevices(
 
     /// <summary>Changes the display label of a registration owned by this login.</summary>
     [
-        McpServerTool(Name = "rename_mobile_device"),
+        McpServerTool(Name = RenameTool),
         Description(
             "Rename a mobile session identified by list_mobile_devices. Use a short non-personal label."
         )
     ]
     public Task<string> RenameDevice(Guid id, string label, CancellationToken ct) =>
-        ToolErrors.RunAsync("rename_mobile_device", async () =>
+        ToolErrors.RunAsync(RenameTool, async () =>
         {
             var caller = Session;
             if (string.IsNullOrWhiteSpace(label) || label.Length > 48 || label.Any(char.IsControl))
@@ -195,13 +165,13 @@ public sealed class MobileDevices(
 
     /// <summary>Blocks subsequent gateway requests carrying this specific signed session.</summary>
     [
-        McpServerTool(Name = "revoke_mobile_device", Destructive = true),
+        McpServerTool(Name = RevokeTool, Destructive = true),
         Description(
             "Disconnect one of your active mobile sessions. Confirm the exact device before revoking it."
         )
     ]
     public Task<string> RevokeDevice(Guid id, CancellationToken ct) =>
-        ToolErrors.RunAsync("revoke_mobile_device", async () =>
+        ToolErrors.RunAsync(RevokeTool, async () =>
         {
             var caller = Session;
             await using var db = await factory.CreateDbContextAsync(ct);

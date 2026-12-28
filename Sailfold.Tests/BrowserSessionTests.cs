@@ -54,13 +54,13 @@ public sealed class BrowserSessionTests(DbFixture fx) : IClassFixture<DbFixture>
         var browser = Browser(Guid.NewGuid(), Guid.NewGuid());
         Assert.All(
             Names(typeof(ActivityTools)).Concat(Names(typeof(ConfirmedActionTools))).Concat(Names(typeof(MonitorTools))),
-            name => Assert.True(MobileDevices.Available(browser, name), name)
+            name => Assert.True(SessionToolFilter.Available(browser, name), name)
         );
         Assert.All(
             Names(typeof(MobileDevices))
                 .Concat(Names(typeof(PushTools)))
                 .Concat(Names(typeof(HostedPetAskTools))),
-            name => Assert.False(MobileDevices.Available(browser, name), name)
+            name => Assert.False(SessionToolFilter.Available(browser, name), name)
         );
         foreach (var tool in new[] { "revoke_health_share", "disconnect_bank_connection", "delete_credit_report", "delete_health_data" })
         {
@@ -95,7 +95,7 @@ public sealed class BrowserSessionTests(DbFixture fx) : IClassFixture<DbFixture>
         var monitor = Monitor(new HttpContextAccessor { HttpContext = assistant });
         using var scope = DbFixture.As(person.Login);
 
-        Assert.All(Names(typeof(MonitorTools)), name => Assert.False(MobileDevices.Available(assistant, name), name));
+        Assert.All(Names(typeof(MonitorTools)), name => Assert.False(SessionToolFilter.Available(assistant, name), name));
         await Assert.ThrowsAsync<McpException>(() => monitor.Inspect(default));
         await Assert.ThrowsAsync<McpException>(() => monitor.Change("daily", Guid.Empty, default));
         await Assert.ThrowsAsync<McpException>(() => monitor.Check(default));

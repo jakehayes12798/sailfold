@@ -6,6 +6,17 @@ namespace Sailfold.Lens.Pets.Services;
 /// </summary>
 internal static class PetRecordMatching
 {
+    /// <summary>The stored spelling of a condition status, or null when the value is not one Sailfold keeps.</summary>
+    /// <param name="raw">A status as typed or read from a document; "ongoing" means Active.</param>
+    internal static string? NormalizeConditionStatus(string? raw) =>
+        raw?.Trim().ToLowerInvariant() switch
+        {
+            "active" or "ongoing" => "Active",
+            "chronic" => "Chronic",
+            "resolved" => "Resolved",
+            _ => null,
+        };
+
     /// <summary>Compares two text values ignoring case and surrounding whitespace.</summary>
     /// <param name="left">The first value.</param>
     /// <param name="right">The second value.</param>

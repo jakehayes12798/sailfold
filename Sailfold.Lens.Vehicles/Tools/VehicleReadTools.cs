@@ -28,7 +28,7 @@ public sealed class VehicleReadTools(
     private const string HistoryTool = "get_vehicle_history";
     private const string DueTool = "get_vehicle_due";
     private const string VinTool = "get_vehicle_vin";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 

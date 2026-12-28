@@ -39,7 +39,7 @@ public sealed class InboundEventTools(InboundWebhookStore store, GatewayOptions 
     internal const string ListTool = "list_webhook_events";
     internal const string SetupTool = "get_webhook_setup";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists the newest events other apps sent.</summary>
     /// <param name="limit">The most events, 1 to 100.</param>

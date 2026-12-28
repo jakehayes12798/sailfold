@@ -186,13 +186,7 @@ internal static class PetCandidateSchema
                     );
                 return raw.Length <= field.MaxLength ? raw : null;
             case CandidateFieldType.ConditionStatus:
-                var status = raw.ToLowerInvariant() switch
-                {
-                    "active" or "ongoing" => "Active",
-                    "chronic" => "Chronic",
-                    "resolved" => "Resolved",
-                    _ => null,
-                };
+                var status = PetRecordMatching.NormalizeConditionStatus(raw);
                 if (status is null)
                     problems.Add($"status '{raw}' is not Active, Chronic or Resolved.");
                 return status;

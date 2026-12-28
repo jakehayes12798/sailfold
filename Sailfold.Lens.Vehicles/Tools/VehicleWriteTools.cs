@@ -37,7 +37,7 @@ public sealed class VehicleWriteTools(
     private const string RenewalTool = "add_vehicle_renewal";
     private const string CloseTool = "close_vehicle_renewal";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
     private static readonly string[] Units = ["mi", "km"];
     private static readonly string[] Sources = ["manual", "document"];
     private static readonly string[] Confidences = ["exact", "estimated"];

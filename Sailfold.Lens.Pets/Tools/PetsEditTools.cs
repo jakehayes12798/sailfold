@@ -207,9 +207,7 @@ public partial class PetsTools
             if (!string.IsNullOrWhiteSpace(name))
                 c.Name = name;
             if (status is not null)
-                c.Status = status is "Active" or "Chronic" or "Resolved"
-                    ? status
-                    : throw new ArgumentException("status must be Active, Chronic, or Resolved.");
+                c.Status = ConditionStatus(status);
             c.OnsetOn = Dt(c.OnsetOn, onsetOn);
             c.ResolvedOn = Dt(c.ResolvedOn, resolvedOn);
             c.Notes = S(c.Notes, notes);

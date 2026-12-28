@@ -12,6 +12,8 @@ namespace Sailfold.Lens.Bills.Tools;
 [McpServerToolType]
 public class BillsTool(BillsOrchestrator orchestrator)
 {
+    private static readonly JsonSerializerOptions Json = ToolJson.DeclaredNames;
+
     /// <summary>
     /// Runs every configured bill source and returns a consolidated, JSON-encoded list of bills: name, amount
     /// due, due date, payment URL, and success/error status for each.
@@ -26,9 +28,6 @@ public class BillsTool(BillsOrchestrator orchestrator)
         {
             var results = await orchestrator.RunAllAsync();
             var ordered = results.OrderBy(r => r.DueDate).ToList();
-            return JsonSerializer.Serialize(
-                ordered,
-                new JsonSerializerOptions { WriteIndented = true }
-            );
+            return JsonSerializer.Serialize(ordered, Json);
         });
 }

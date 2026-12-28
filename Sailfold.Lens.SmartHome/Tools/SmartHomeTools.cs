@@ -19,7 +19,7 @@ public class SmartHomeTools(
     SmartHomeAccess access
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private static string Ser(object o) => JsonSerializer.Serialize(o, Json);
 

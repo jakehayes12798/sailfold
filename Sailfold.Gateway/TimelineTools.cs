@@ -29,7 +29,7 @@ public sealed class TimelineTools(
     internal const string ListTool = "list_timeline_events";
     private const int DefaultLimit = 50;
     private const int MaximumLimit = 200;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>The event types a caller can filter on.</summary>
     private static readonly string[] EventTypes =

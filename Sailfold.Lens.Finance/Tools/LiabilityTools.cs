@@ -23,7 +23,7 @@ public sealed class LiabilityTools(
     private const string ListTool = "list_liabilities";
     private const string HistoryTool = "get_liability_history";
     private const string ResolveTool = "resolve_liability_match";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists liabilities and account observations that need a match decision.</summary>
     /// <param name="person">A person from list_finance_shares or me.</param>
