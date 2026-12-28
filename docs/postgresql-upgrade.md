@@ -11,7 +11,7 @@ PostgreSQL does not open a 17 data folder with 18, so the data is moved with a d
 
 ## 2. Install 18 beside 17
 
-Windows: run `winget install PostgreSQL.PostgreSQL.18`. When the installer asks for a port, take one that is free (usually 5433).
+Windows: run `winget install --id PostgreSQL.PostgreSQL.18 --interactive`. `--interactive` shows the installer; without it you are not asked for a password or a port. Set a strong password, take a free port (usually 5433) and skip Stack Builder.
 
 Linux:
 
