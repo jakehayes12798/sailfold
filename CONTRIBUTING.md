@@ -38,7 +38,7 @@ The repository does not register MCP servers for coding assistants. Register any
 
 ## Code rules
 
-Runtime async: every project compiles with `runtime-async=on`, set in `Directory.Build.props`. To opt a project out, set `<UseRuntimeAsync>false</UseRuntimeAsync>` and say why in the pull request. A project that sets `Features` must append to it (`$(Features);...`). `RuntimeAsyncTests` fails when a shipped assembly has no runtime-async method.
+Runtime async: every project compiles with `runtime-async=on`, set in `Directory.Build.targets`. To opt a project out, set `<UseRuntimeAsync>false</UseRuntimeAsync>` in its project file and say why in the pull request. `RuntimeAsyncTests` fails when a shipped assembly has no runtime-async method.
 
 Tool errors: the MCP library hides every exception message except `McpException`. Run every `[McpServerTool]` body through `ToolErrors.RunAsync("tool_name", ...)` (`Sailfold.Core.Tools`). Throw `ToolException` for a failure the caller can act on, with what failed, the cause and the next step, and no secret or personal data. Register `ToolArgumentErrors.Filter` on any new MCP server. Tests fail otherwise.
 
