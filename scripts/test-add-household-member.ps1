@@ -79,7 +79,7 @@ $global:OnboardingFailure = ''
 function Get-GatewaySettings([string]$ProjectPath) {
     return @{ 'Gateway:Authority' = $authority; 'Gateway:Users:0:Subject' = $ownerSubject }
 }
-function Test-Admin { return $true }
+function Test-SailfoldAdmin { return $true }
 function Get-Command {
     param([string]$Name, [switch]$ErrorAction)
     if ($Name -eq 'bws') { return [pscustomobject]@{ Name = 'bws'; Source = 'bws.exe' } }

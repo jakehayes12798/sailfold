@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -141,44 +140,19 @@ public sealed class Auth0ClaudeClientsScriptTests
         try
         {
             await File.WriteAllTextAsync(inputPath, json);
-            var startInfo = new ProcessStartInfo("pwsh")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            foreach (
-                var argument in new[]
+            var (exitCode, standardOutput, standardError) = await PwshScript.RunAsync(
+                Path.Combine(TestRepository.Root(), "scripts", "auth0-claude-clients.ps1"),
+                [parameter, inputPath, .. extra],
+                startInfo =>
                 {
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-File",
-                    Path.Combine(TestRepository.Root(), "scripts", "auth0-claude-clients.ps1"),
-                    parameter,
-                    inputPath,
+                    // A developer's own tenant setting must not turn an offline check into a network call.
+                    startInfo.Environment.Remove("SAILFOLD_AUTH0_DOMAIN");
+                    startInfo.Environment["NO_COLOR"] = "1";
                 }
-            )
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-
-            foreach (var argument in extra)
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-
-            // A developer's own tenant setting must not turn an offline check into a network call.
-            startInfo.Environment.Remove("SAILFOLD_AUTH0_DOMAIN");
-            startInfo.Environment["NO_COLOR"] = "1";
-
-            using var process = Process.Start(startInfo);
-            Assert.NotNull(process);
-            var standardOutput = process.StandardOutput.ReadToEndAsync();
-            var standardError = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            var output = await standardOutput + await standardError;
+            );
+            var output = standardOutput + standardError;
             // PowerShell wraps a long error across "|" margins; join it so a phrase can be matched.
-            return (process.ExitCode, Regex.Replace(output, @"\x1b\[[0-9;]*m|\s*\n\s*(\|\s*)?|\s+", " "));
+            return (exitCode, Regex.Replace(output, @"\x1b\[[0-9;]*m|\s*\n\s*(\|\s*)?|\s+", " "));
         }
         finally
         {

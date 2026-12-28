@@ -61,8 +61,8 @@ try {
     # Credentials: live app login from Bitwarden, superuser from a prompt.
     . "$PSScriptRoot\guardianeye-database-secret.ps1"
     $cs = Get-SailfoldDatabaseConnectionString @($SecretsProject, (Join-Path (Split-Path -Parent $PSCommandPath) '../Sailfold.Lens.Pets'))
-    $parts = @{}
-    foreach ($kv in $cs -split ';') { if ($kv -match '^\s*([^=]+)=(.*)$') { $parts[$matches[1].Trim()] = $matches[2] } }
+    . "$PSScriptRoot\connection-string.ps1"
+    $parts = ConvertFrom-SailfoldConnectionString $cs
     $liveDb = $parts['Database']
     $adminPass = ConvertTo-SailfoldPlainText (Read-Host (Add-SailfoldSourceTag "Password for PostgreSQL user '$PostgresAdmin'") -AsSecureString)
 

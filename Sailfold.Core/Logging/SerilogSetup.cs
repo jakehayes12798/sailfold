@@ -26,6 +26,9 @@ public static class SerilogSetup
         && logEvent.Properties.TryGetValue("QueryString", out var query)
         && query is ScalarValue { Value: string { Length: > 0 } };
 
+    /// <summary>The local Seq server that receives the logs. Seq is optional: https://datalust.co/download.</summary>
+    private const string SeqServerUrl = "http://localhost:5341";
+
     private const string WindowsLogFolder = "C:/Dev/logs/";
 
     /// <summary>
@@ -60,12 +63,9 @@ public static class SerilogSetup
     /// <param name="includeConsoleSink">Whether to also log to the console. Must be false in MCP stdio server
     /// mode, since stdout is the MCP transport.</param>
     /// <param name="path">The log file path, passed through <see cref="ResolveLogPath">ResolveLogPath</see>.</param>
-    /// <param name="serverUrl">The Seq server URL. If you don't have Seq installed, get it from
-    /// https://datalust.co/download.</param>
     public static void Configure(
         bool includeConsoleSink,
         string path,
-        string serverUrl = "http://localhost:5341",
         LogEventLevel minimumLevel = LogEventLevel.Debug,
         bool quietFrameworkCategories = false
     )
@@ -93,7 +93,7 @@ public static class SerilogSetup
                 path,
                 rollingInterval: RollingInterval.Day
             )
-            .WriteTo.Seq(serverUrl);
+            .WriteTo.Seq(SeqServerUrl);
 
         if (includeConsoleSink)
         {

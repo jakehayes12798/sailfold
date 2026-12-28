@@ -18,6 +18,7 @@ param(
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 . (Join-Path $PSScriptRoot 'user-secrets.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
 
 function Invoke-SetupStep {
     param([string]$Name, [scriptblock]$Check, [scriptblock]$Apply, [string]$Recovery)
@@ -161,9 +162,7 @@ function Invoke-SailfoldSetup {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
         throw 'The Sailfold host wizard requires Windows. Use a supported Windows host to install the service.'
     }
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    if (-not (Test-SailfoldAdmin)) {
         throw 'Installing Sailfold requires local administrator access. Open PowerShell as administrator under the host owner account and rerun the wizard.'
     }
     Write-SailfoldHost '==> Checking host programs and Bitwarden access'

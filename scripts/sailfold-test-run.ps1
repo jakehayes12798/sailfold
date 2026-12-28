@@ -26,6 +26,8 @@ function Get-SailfoldTestRunArguments {
     return @('test', $TestProject, '--logger', 'console;verbosity=normal')
 }
 
+. (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
+
 function Get-SailfoldTestConnection {
     <#
     .SYNOPSIS
@@ -227,10 +229,7 @@ function New-SailfoldTestPassword {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    $bytes = New-Object byte[] 24
-    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $random.GetBytes($bytes) } finally { $random.Dispose() }
-    return ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
+    return New-SailfoldHexPassword -ByteCount 24
 }
 
 function Assert-SailfoldTestDatabaseOwner {
