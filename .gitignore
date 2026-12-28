@@ -12,3 +12,33 @@ secrets.json
 # Web app
 web/node_modules/
 web/dist/
+
+# Local settings, keys and credentials
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+client_secret*.json
+appsettings.Production.json
+# Each developer registers MCP servers in their own user-level settings.
+.codex/config.toml
+
+# Database dumps, exports, documents and logs. SQL the repository ships lives under scripts/.
+*.dump
+*.backup
+*.bak
+*.sql
+!scripts/**/*.sql
+*.pdf
+*.log
+
+# pnpm installed for CI
+/.github/tools/pnpm/node_modules/

@@ -32,6 +32,10 @@ Database tests run against a scratch database named by the `SAILFOLD_TEST_DB` co
 
 The web app (`web/`) uses `npm ci`, `npm test` and `npm run build`. The [mobile app](mobile/README.md) and [shared package](packages/shared/README.md) use pnpm.
 
+NuGet packages are locked in each project's `packages.lock.json`, and CI restores in locked mode. After changing a package or project reference, run `dotnet restore Sailfold.slnx` and commit the lock files. The Python packages CI installs are listed with their hashes in `.github/scripts/requirements-*.txt`, and CI's pnpm comes from `.github/tools/pnpm`; keep its version equal to `packageManager`.
+
+The repository does not register MCP servers for coding assistants. Register any you use in your own user-level settings (for Codex, `~/.codex/config.toml`).
+
 ## Code rules
 
 Runtime async: every project compiles with `runtime-async=on`, set in `Directory.Build.props`. To opt a project out, set `<UseRuntimeAsync>false</UseRuntimeAsync>` and say why in the pull request. A project that sets `Features` must append to it (`$(Features);...`). `RuntimeAsyncTests` fails when a shipped assembly has no runtime-async method.
