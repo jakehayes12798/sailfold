@@ -126,9 +126,9 @@ With Dynamic Client Registration (DCR) on, anyone can register an application on
 2. Under **Settings → Advanced**, enable **Client ID Metadata Document Registration** only. Do not enable Dynamic CIMD Registration.
 3. Under **Applications → Create Application → Import from URL**, import the client's metadata URL, after checking the domain is the vendor's own, and grant it API access. For claude.ai and the Claude apps the URL is `https://claude.ai/oauth/mcp-oauth-client-metadata` (checked 2026-12-27).
 4. Remove and re-add each connector, choosing its published identity rather than automatic registration, and confirm it works.
-5. Turn DCR off, then delete old registrations (`-Prune`), and confirm refusal with `-CheckRegistrationRefused`. That check has not been run against a tenant with DCR off, so also confirm in the dashboard. If a connector you need stops working, turn DCR back on while you fix it.
+5. Turn DCR off, then delete old registrations (`-Prune`), and confirm refusal with `-CheckRegistrationRefused`. If a connector you need stops working, turn DCR back on while you fix it.
 
-Claude normally uses its published identity only when the tenant's metadata at `https://<tenant>/.well-known/openid-configuration` has `client_id_metadata_document_supported` set to `true`; otherwise it falls back to DCR ([Claude connector authentication](https://claude.com/docs/connectors/building/authentication)). Confirm that before turning DCR off.
+Claude normally uses its published identity only when the tenant's metadata at `https://<tenant>/.well-known/openid-configuration` has `client_id_metadata_document_supported` set to `true` and lists `"none"` in `token_endpoint_auth_methods_supported`; otherwise it falls back to DCR ([Claude connector authentication](https://claude.com/docs/connectors/building/authentication)). Confirm both before turning DCR off.
 
 #### Add a connector after DCR is off
 
@@ -138,6 +138,12 @@ A client can no longer register itself, so create its application first:
 2. Allow that application the Auth0 API's `guardianeye:read` permission, and `guardianeye:write` only if it should change data.
 3. Add the connector and choose its published identity (in Claude, `Use Claude's published identity`) or [your own OAuth client](https://claude.com/docs/connectors/custom/add-unlisted). Sign-in settings cannot be changed afterward; to change them, remove the connector and add it again.
 4. Make one request and check its `Connector ...` log line.
+
+If the connector is refused after sign-in, check these:
+
+- The permissions are granted on that application itself (user-delegated access), matching the client id in the identity provider's sign-in log. A sign-in can request both scopes and still get a token with neither.
+- **Allow Offline Access** is on in the API's settings, so the client can get a refresh token and stay signed in.
+- A reverse proxy in front of the Gateway sends `X-Forwarded-Proto: https`. Without it the sign-in challenge points to an `http://` address.
 
 ## Opt in to a health system
 
