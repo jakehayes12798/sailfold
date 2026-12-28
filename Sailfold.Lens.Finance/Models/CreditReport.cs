@@ -3,7 +3,7 @@ namespace Sailfold.Lens.Finance.Models;
 /// <summary>One reviewed, user-supplied credit-report snapshot.</summary>
 public class CreditReport
 {
-    /// <summary>GuardianEye's identifier for this report.</summary>
+    /// <summary>Sailfold's identifier for this report.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
 

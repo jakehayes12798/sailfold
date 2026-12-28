@@ -12,12 +12,12 @@
   Exit code 0 means every check passed.
 
 .PARAMETER InstallDir
-  Where the gateway is published (default C:\Dev\guardianeye\gateway).
+  Where the gateway is published (default C:\Dev\sailfold\gateway).
 .PARAMETER ConfigDir
-  Where gateway.settings.json lives (default C:\ProgramData\GuardianEye).
+  Where gateway.settings.json lives (default C:\ProgramData\Sailfold).
 .PARAMETER OutsideSecretId
   The id of a secret in a DIFFERENT project that the gateway token must be refused. Default: the database connection secret
-  (GuardianEye__Database__ConnectionStringSecretId), which belongs outside the gateway project.
+  (Sailfold__Database__ConnectionStringSecretId), which belongs outside the gateway project.
 .PARAMETER OutsideProjectId
   The id of a project the gateway must not be able to write to. Needed with -CheckWrite.
 .PARAMETER CheckSecretId
@@ -30,8 +30,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$InstallDir = 'C:\Dev\guardianeye\gateway',
-    [string]$ConfigDir = 'C:\ProgramData\GuardianEye',
+    [string]$InstallDir = 'C:\Dev\sailfold\gateway',
+    [string]$ConfigDir = 'C:\ProgramData\Sailfold',
     [string]$OutsideSecretId,
     [string]$OutsideProjectId,
     [string[]]$CheckSecretId = @(),
@@ -51,8 +51,8 @@ $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIde
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this from an elevated (Run as administrator) PowerShell prompt: the gateway settings file is readable only by SYSTEM, Administrators and the service.'
 }
-$exe = Join-Path $InstallDir 'GuardianEye.Gateway.exe'
-if (-not (Test-Path $exe)) { throw "The gateway is not published at '$InstallDir' (no GuardianEye.Gateway.exe). Run scripts/install-gateway-service.ps1 first, or pass -InstallDir." }
+$exe = Join-Path $InstallDir 'Sailfold.Gateway.exe'
+if (-not (Test-Path $exe)) { throw "The gateway is not published at '$InstallDir' (no Sailfold.Gateway.exe). Run scripts/install-gateway-service.ps1 first, or pass -InstallDir." }
 $configFile = Join-Path $ConfigDir 'gateway.settings.json'
 if (-not (Test-Path $configFile)) { throw "No gateway settings file at '$configFile'. Run scripts/install-gateway-service.ps1 first, or pass -ConfigDir." }
 if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws.exe is not on PATH. Install the Bitwarden Secrets Manager CLI and put it on the machine PATH, then run this again.' }
@@ -73,7 +73,7 @@ if ($IncludeConnectionSecrets) {
     $query = 'SELECT refresh_token_secret_id FROM health.connection UNION SELECT client_secret_id FROM health.connection WHERE client_secret_id IS NOT NULL UNION SELECT access_token_secret_id FROM finance.plaid_item UNION SELECT token_secret_id FROM smarthome.connection WHERE token_secret_id IS NOT NULL;'
     $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($adminSecure))
     try {
-        $ids = @(& $psql -h $PgHost -p $PgPort -U $PostgresAdmin -d guardianeye -At -v ON_ERROR_STOP=1 -c $query)
+        $ids = @(& $psql -h $PgHost -p $PgPort -U $PostgresAdmin -d sailfold -At -v ON_ERROR_STOP=1 -c $query)
         if ($LASTEXITCODE -ne 0) { throw "psql could not read the connection secret ids (exit code $LASTEXITCODE). Check the Postgres password, host and port, then run again." }
     } finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
     $CheckSecretId = @($CheckSecretId) + @($ids | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
@@ -81,13 +81,13 @@ if ($IncludeConnectionSecrets) {
 }
 foreach ($id in ($CheckSecretId | Where-Object { $_ } | Select-Object -Unique)) { $arguments += '--check-secret-id', $id }
 
-$previous = $env:GUARDIANEYE_GATEWAY_CONFIG
+$previous = $env:SAILFOLD_GATEWAY_CONFIG
 try {
-    $env:GUARDIANEYE_GATEWAY_CONFIG = $configFile
+    $env:SAILFOLD_GATEWAY_CONFIG = $configFile
     & $exe @arguments
     $code = $LASTEXITCODE
 } finally {
-    if ($previous) { $env:GUARDIANEYE_GATEWAY_CONFIG = $previous } else { Remove-Item Env:GUARDIANEYE_GATEWAY_CONFIG -ErrorAction SilentlyContinue }
+    if ($previous) { $env:SAILFOLD_GATEWAY_CONFIG = $previous } else { Remove-Item Env:SAILFOLD_GATEWAY_CONFIG -ErrorAction SilentlyContinue }
 }
 if ($code -eq 0) { Write-SailfoldHost 'OK: the gateway token reads what the gateway needs and is refused everything checked outside its project.' -ForegroundColor Green }
 else { Write-SailfoldWarning "Verification did not pass (exit code $code). Each failed check above names the cause and the next step." }

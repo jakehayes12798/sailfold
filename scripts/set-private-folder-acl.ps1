@@ -1,4 +1,4 @@
-# Restricts a GuardianEye folder (or file) to SYSTEM, Administrators and the accounts that need it.
+# Restricts a Sailfold folder (or file) to SYSTEM, Administrators and the accounts that need it.
 #
 # Order matters: the wanted grants are written first and inherited permissions are removed second, so the
 # permissions are never empty and a failure part-way leaves access wider than intended, never locked out.
@@ -25,7 +25,7 @@ function Invoke-SailfoldIcacls {
     if ($code -ne 0) {
         throw ("Could not $Purpose on '$Path': icacls exited with code $code and reported: $output " +
             "Permissions on this path may be partly changed (never emptied). Inspect them with: icacls '$Path'. " +
-            "Run the script from an elevated PowerShell as the Windows user that owns GuardianEye, check that every account named " +
+            "Run the script from an elevated PowerShell as the Windows user that owns Sailfold, check that every account named " +
             "in the call exists, then run it again. If access was lost, restore it with: icacls '$Path' /grant 'Administrators:(OI)(CI)F' /T")
     }
 }

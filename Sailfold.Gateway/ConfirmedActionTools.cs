@@ -32,11 +32,11 @@ public sealed class ConfirmedActionTools(
     HealthDataDeletionService? healthData = null
 )
 {
-    private const string ListTool = "list_guardianeye_actions";
-    private const string PrepareTool = "prepare_guardianeye_action";
-    private const string ConfirmTool = "confirm_guardianeye_action";
-    private const string DenyTool = "deny_guardianeye_action";
-    private const string HistoryTool = "list_guardianeye_action_history";
+    private const string ListTool = "list_sailfold_actions";
+    private const string PrepareTool = "prepare_sailfold_action";
+    private const string ConfirmTool = "confirm_sailfold_action";
+    private const string DenyTool = "deny_sailfold_action";
+    private const string HistoryTool = "list_sailfold_action_history";
     private const int MaxPending = 3;
     private const int HistoryLimit = 20;
     private const string Pause = "pause_personal_reminder_monitor";
@@ -145,7 +145,7 @@ public sealed class ConfirmedActionTools(
             if (action is not (Pause or Disconnect or RevokeShare or DeleteReport or DeleteHealth))
                 throw Rejected(
                     "unknown-action",
-                    "The requested action is unavailable. Use list_guardianeye_actions to choose an action."
+                    "The requested action is unavailable. Use list_sailfold_actions to choose an action."
                 );
 
             var caller = MemberSession.Require(http.HttpContext);
@@ -497,7 +497,7 @@ public sealed class ConfirmedActionTools(
             if (proposalId == Guid.Empty)
                 throw Rejected(
                     "invalid-proof",
-                    "Denial requires the proposal ID from Prepare. Review a fresh proposal or use list_guardianeye_action_history."
+                    "Denial requires the proposal ID from Prepare. Review a fresh proposal or use list_sailfold_action_history."
                 );
             var caller = MemberSession.Require(http.HttpContext);
             await using var db = await factory.CreateDbContextAsync(ct);
@@ -514,7 +514,7 @@ public sealed class ConfirmedActionTools(
             if (proposal is null)
                 throw Rejected(
                     "proposal-binding",
-                    "This proposal does not belong to this session. Use list_guardianeye_action_history to find a proposal you prepared."
+                    "This proposal does not belong to this session. Use list_sailfold_action_history to find a proposal you prepared."
                 );
             if (proposal.ReceiptId is null)
             {

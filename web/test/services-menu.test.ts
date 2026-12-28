@@ -81,7 +81,7 @@ function fakeProxy(t: TestContext, answers: Record<string, number | Promise<neve
   return asked;
 }
 
-const origin = 'https://guardianeye.example';
+const origin = 'https://sailfold.example';
 const checked = () => [
   service('1', 'Watch', `${origin}/watch/`),
   service('2', 'Read', `${origin}/read`),

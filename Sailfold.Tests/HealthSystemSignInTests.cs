@@ -479,7 +479,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var notSetUp = await Assert.ThrowsAsync<ToolException>(() =>
             Make(configured: false).Web.StartAsync("me", provider.Name, "example-health")
         );
-        Assert.Contains("GuardianEye:HealthSystems", notSetUp.Message);
+        Assert.Contains("Sailfold:HealthSystems", notSetUp.Message);
         Assert.Empty(s.Server.TokenRequests);
     }
 
@@ -517,7 +517,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var notAvailable = await Assert.ThrowsAsync<ModelContextProtocol.McpException>(() =>
             bare.StartHealthConnection(provider.Name, "example-health")
         );
-        Assert.Contains("GuardianEye:HealthSystems", notAvailable.Message);
+        Assert.Contains("Sailfold:HealthSystems", notAvailable.Message);
     }
 
     [DbFact]
@@ -756,7 +756,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             setup.Web.StartAsync("me", provider.Name, "example-health")
         );
 
-        Assert.Contains("GuardianEye:HealthSystems:ClientIdSecretId", error.Message);
+        Assert.Contains("Sailfold:HealthSystems:ClientIdSecretId", error.Message);
         Assert.Contains("BWS item is readable", error.Message);
         Assert.Equal(["synthetic-blank-client-id-item"], setup.SecretReads);
         Assert.Equal(["OAuth client ID for Example Health"], setup.SecretPurposes);
@@ -997,11 +997,11 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:HealthSystems:Systems:first-clinic:Name"] = "First Clinic",
-                    ["GuardianEye:HealthSystems:Systems:second-clinic:Name"] = "Second Clinic",
-                    ["GuardianEye:HealthSystems:Systems:first-clinic:FhirBase"] =
+                    ["Sailfold:HealthSystems:Systems:first-clinic:Name"] = "First Clinic",
+                    ["Sailfold:HealthSystems:Systems:second-clinic:Name"] = "Second Clinic",
+                    ["Sailfold:HealthSystems:Systems:first-clinic:FhirBase"] =
                         "https://example.org/fhir/R4",
-                    ["GuardianEye:HealthSystems:Systems:second-clinic:FhirBase"] = fhirBase,
+                    ["Sailfold:HealthSystems:Systems:second-clinic:FhirBase"] = fhirBase,
                 }
             )
             .Build();
@@ -1019,7 +1019,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             HealthSystemOptions.From(Config(fhirBase))
         );
 
-        Assert.Contains("GuardianEye:HealthSystems:Systems:second-clinic:FhirBase", ex.Message);
+        Assert.Contains("Sailfold:HealthSystems:Systems:second-clinic:FhirBase", ex.Message);
         Assert.Contains("HTTPS", ex.Message);
     }
 
@@ -1036,7 +1036,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var values = new Dictionary<string, string?>
         {
-            ["GuardianEye:HealthSystems:Systems:bad_slug:FhirBase"] = "https://example.org/r4",
+            ["Sailfold:HealthSystems:Systems:bad_slug:FhirBase"] = "https://example.org/r4",
         };
         var positional = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var slugError = Assert.Throws<InvalidOperationException>(() =>
@@ -1049,7 +1049,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:HealthSystems:Systems:example-clinic:FhirBase"] =
+                    ["Sailfold:HealthSystems:Systems:example-clinic:FhirBase"] =
                         "https://example.org/r4",
                 }
             )
@@ -1067,8 +1067,8 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:Epic:Systems:0:FhirBase"] = "https://example.org/r4",
-                    ["GuardianEye:Epic:Systems:0:Name"] = "Example Clinic",
+                    ["Sailfold:Epic:Systems:0:FhirBase"] = "https://example.org/r4",
+                    ["Sailfold:Epic:Systems:0:Name"] = "Example Clinic",
                 }
             )
             .Build();

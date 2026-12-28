@@ -3,10 +3,10 @@
 -- earlier release made. Run this only once the database is migrated. The password is set separately, never in this file.
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'guardianeye_backup') THEN
-        CREATE ROLE guardianeye_backup;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sailfold_backup') THEN
+        CREATE ROLE sailfold_backup;
     END IF;
 END $$;
-ALTER ROLE guardianeye_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-GRANT pg_read_all_data TO guardianeye_backup;
-ALTER ROLE guardianeye_backup SET default_transaction_read_only = on;
+ALTER ROLE sailfold_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT pg_read_all_data TO sailfold_backup;
+ALTER ROLE sailfold_backup SET default_transaction_read_only = on;

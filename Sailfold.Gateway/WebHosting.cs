@@ -12,7 +12,7 @@ internal sealed class WebAppPageMetadata;
 internal static class WebHosting
 {
     /// <summary>The request item holding the Content-Security-Policy nonce of the Gateway's own pages.</summary>
-    internal const string CspNonceKey = "GuardianEye.CspNonce";
+    internal const string CspNonceKey = "Sailfold.CspNonce";
 
     /// <summary>The policy of the web app's pages: only its own files, no inline script or style.</summary>
     internal const string AppPolicy =

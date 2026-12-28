@@ -19,7 +19,7 @@ internal fun postVideo(
   input: InputStream,
   limit: Long = MAX_VIDEO_BYTES,
 ): Map<String, Any> {
-  val boundary = "GuardianEye-" + UUID.randomUUID()
+  val boundary = "Sailfold-" + UUID.randomUUID()
   try {
     connection.requestMethod = "POST"
     connection.doOutput = true

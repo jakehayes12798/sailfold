@@ -299,7 +299,7 @@ public sealed class CallRecordingService(
     {
         if (!documentFiles.EncryptionEnabled)
             throw new ToolException(
-                "Call recording access requires document encryption. Set GuardianEye:Documents:EncryptionKeySecretId to the Secrets Manager id of the document key and restart the Gateway. See docs/document-encryption.md for setup."
+                "Call recording access requires document encryption. Set Sailfold:Documents:EncryptionKeySecretId to the Secrets Manager id of the document key and restart the Gateway. See docs/document-encryption.md for setup."
             );
     }
 
@@ -498,7 +498,7 @@ public sealed class CallRecordingService(
             );
         if (!documentFiles.EncryptionEnabled)
             throw new ToolException(
-                "Local transcription could not read the recording because document encryption is not configured. Set GuardianEye:Documents:EncryptionKeySecretId and restart the local Health Lens."
+                "Local transcription could not read the recording because document encryption is not configured. Set Sailfold:Documents:EncryptionKeySecretId and restart the local Health Lens."
             );
         if (recording.DurationSeconds > 900)
             throw new ToolException(

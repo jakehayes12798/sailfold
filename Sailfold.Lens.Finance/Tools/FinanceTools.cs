@@ -389,7 +389,7 @@ public class FinanceTools(
         : item.Status == PlaidItem.NeedsReconnect
             ? $"Sign in again with start_plaid_link and reconnectItemId {item.ItemId}."
         : link is { InvestmentsEnabled: false }
-            ? "Investments is turned off on this server, so this snapshot is not being refreshed. See GuardianEye:Plaid:InvestmentsEnabled in docs/operations.md."
+            ? "Investments is turned off on this server, so this snapshot is not being refreshed. See Sailfold:Plaid:InvestmentsEnabled in docs/operations.md."
         : item.LastError is not null || item.LastSyncedAt is null ? "Retry with sync_finance_item."
         : null;
 

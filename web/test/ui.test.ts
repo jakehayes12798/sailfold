@@ -118,7 +118,7 @@ test('the admin address shows the explorer without the household menu, and keeps
 });
 
 test('an administrator on the public site is sent to the explorer address', async () => {
-  const url = 'https://guardianeye.example.ts.net:8443/dashboard/admin';
+  const url = 'https://sailfold.example.ts.net:8443/dashboard/admin';
   const shell = { name: 'Alex', access: 'read', explorer: url, navigate: () => {}, onSignOut: () => {}, children: null };
   assert.ok((await render('Shell.tsx', 'Shell', shell)).includes(`href="${url}"`));
   assert.ok((await render('admin/ExplorerPages.tsx', 'ExplorerElsewhere', { url })).includes(`href="${url}"`));

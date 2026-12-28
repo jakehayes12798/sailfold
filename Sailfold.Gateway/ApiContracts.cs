@@ -82,7 +82,7 @@ internal sealed record WebAdminLink(bool Here, string Url);
 /// <param name="Access">The member's access, <c>read</c> or <c>write</c>.</param>
 /// <param name="Name">The member's name.</param>
 /// <param name="Member">An opaque, stable identifier of the member.</param>
-/// <param name="CsrfToken">The value to send in the <c>GuardianEye-CSRF</c> header of changes.</param>
+/// <param name="CsrfToken">The value to send in the <c>Sailfold-CSRF</c> header of changes.</param>
 /// <param name="AdminSite">Whether this address is the admin address.</param>
 /// <param name="Admin">The explorer link, or null for a member who is not an administrator.</param>
 internal sealed record WebSessionState(

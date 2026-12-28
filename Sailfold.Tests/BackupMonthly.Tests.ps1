@@ -11,7 +11,7 @@ function Assert-True($Condition, [string]$Message) { if (-not $Condition) { thro
 
 function New-Dump([string]$Folder, [datetime]$Time) {
     New-Item -ItemType Directory -Force $Folder | Out-Null
-    $path = Join-Path $Folder ('guardianeye-{0:yyyyMMdd-HHmmss}.dump' -f $Time)
+    $path = Join-Path $Folder ('sailfold-{0:yyyyMMdd-HHmmss}.dump' -f $Time)
     Set-Content -LiteralPath $path -Value 'synthetic'
     (Get-Item -LiteralPath $path).LastWriteTime = $Time
     $path

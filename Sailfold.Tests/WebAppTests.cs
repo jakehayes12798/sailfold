@@ -29,7 +29,7 @@ namespace Sailfold.Tests;
 /// <summary>The web app's routes, sign-in, sessions and browser protections, against a synthetic identity provider.</summary>
 public sealed class WebAppTests
 {
-    private const string Public = "https://guardianeye.example.ts.net";
+    private const string Public = "https://sailfold.example.ts.net";
 
     /// <summary>The app's pages are served on its routes only; service routes keep their own answers.</summary>
     [Fact]
@@ -285,7 +285,7 @@ public sealed class WebAppTests
         Assert.Contains("Gateway:Web:ClientId", await start.Content.ReadAsStringAsync());
     }
 
-    /// <summary>The web app always needs the GuardianEye scopes, even while AI connectors are not held to them.</summary>
+    /// <summary>The web app always needs the Sailfold scopes, even while AI connectors are not held to them.</summary>
     [Theory]
     [InlineData("web-client", "openid", null)]
     [InlineData("web-client", "guardianeye:read", "read")]
@@ -442,7 +442,8 @@ public sealed class WebAppTests
             bool signIn = true,
             Action<GatewayOptions>? configure = null,
             Action<IServiceCollection>? services = null,
-            Action<WebApplication>? map = null
+            Action<WebApplication>? map = null,
+            string? pushKey = "synthetic-public-key"
         )
         {
             var host = new Host();
@@ -497,7 +498,7 @@ public sealed class WebAppTests
             app.UseGatewaySecurity(options);
             app.MapWebApp(options);
             app.MapWebSignIn(options);
-            app.MapWebPush("synthetic-public-key");
+            app.MapWebPush(pushKey);
             app.MapAdminExplorer(options);
             app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
             app.MapPost("/mcp", (HttpContext c) =>

@@ -6,7 +6,7 @@ import { Button, Chip, Note } from './components.tsx';
 
 /** Whether this member can approve actions here. The browser never falls back to calling an action directly. */
 export function canApprove(gateway: Pick<GatewayClient, 'has'>): boolean {
-  return ['prepare_guardianeye_action', 'confirm_guardianeye_action', 'deny_guardianeye_action'].every((tool) =>
+  return ['prepare_sailfold_action', 'confirm_sailfold_action', 'deny_sailfold_action'].every((tool) =>
     gateway.has(tool),
   );
 }
@@ -93,7 +93,7 @@ export function Approval({
     once(async () => {
       setState({ step: 'review', proposal, busy: true });
       try {
-        await gateway.call('deny_guardianeye_action', { proposalId: proposal.proposalId });
+        await gateway.call('deny_sailfold_action', { proposalId: proposal.proposalId });
         setState({ step: 'done', outcome: 'denied' });
         onSettled?.('denied');
         return;

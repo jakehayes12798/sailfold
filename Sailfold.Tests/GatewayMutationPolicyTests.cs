@@ -76,10 +76,10 @@ public sealed class GatewayMutationPolicyTests
                 );
         });
         Assert.Contains(declared, tool =>
-            tool.Tool!.Name == "verify_guardianeye_setup" && tool.Tool.ReadOnly == true
+            tool.Tool!.Name == "verify_sailfold_setup" && tool.Tool.ReadOnly == true
         );
-        Assert.False(GatewayPolicy.Allows("read", "verify_guardianeye_setup"));
-        Assert.Null(GatewayMutationPolicy.Classify("verify_guardianeye_setup"));
+        Assert.False(GatewayPolicy.Allows("read", "verify_sailfold_setup"));
+        Assert.Null(GatewayMutationPolicy.Classify("verify_sailfold_setup"));
     }
 
     /// <summary>Registered tools that are deliberately never remote. See the reasons on <see cref="GatewayPolicy">GatewayPolicy</see>.</summary>
@@ -137,7 +137,7 @@ public sealed class GatewayMutationPolicyTests
                     tool.ReadOnly
                     && GatewayPolicy.Allows("write", tool.Name!)
                     && !GatewayPolicy.Allows("read", tool.Name!)
-                    && tool.Name != "verify_guardianeye_setup"
+                    && tool.Name != "verify_sailfold_setup"
                 )
                 .Select(tool => tool.Name)
         );
@@ -195,7 +195,7 @@ public sealed class GatewayMutationPolicyTests
         var named = GatewayMutationPolicy
             .Instructions.Split(". ")
             .Where(sentence =>
-                sentence.Contains("prepare_guardianeye_action", StringComparison.Ordinal)
+                sentence.Contains("prepare_sailfold_action", StringComparison.Ordinal)
             )
             .SelectMany(sentence => Regex.Matches(sentence, @"\btarget\w*"))
             .Select(match => match.Value)

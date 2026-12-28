@@ -658,7 +658,7 @@ public partial class ApplyNamingStandard : Migration
             CREATE OR REPLACE FUNCTION health.reject_change_log_mutation()
             RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
-                IF TG_OP = 'UPDATE' AND current_setting('guardianeye.log_blanking', true) = 'on' THEN
+                IF TG_OP = 'UPDATE' AND current_setting('sailfold.log_blanking', true) = 'on' THEN
                     IF NEW.before IS NULL AND NEW.after IS NULL
                         AND (to_jsonb(NEW) - 'before' - 'after') = (to_jsonb(OLD) - 'before' - 'after') THEN
                         RETURN NEW;
@@ -671,7 +671,7 @@ public partial class ApplyNamingStandard : Migration
             CREATE OR REPLACE FUNCTION health.guard_grant_event_mutation()
             RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
-                IF TG_OP = 'UPDATE' AND current_setting('guardianeye.log_blanking', true) = 'on' THEN
+                IF TG_OP = 'UPDATE' AND current_setting('sailfold.log_blanking', true) = 'on' THEN
                     IF NEW.note IS NULL AND (to_jsonb(NEW) - 'note') = (to_jsonb(OLD) - 'note') THEN
                         RETURN NEW;
                     END IF;
@@ -689,7 +689,7 @@ public partial class ApplyNamingStandard : Migration
                 IF person IS NULL THEN
                     RAISE EXCEPTION 'blank_deleted_person_log_content needs a person id';
                 END IF;
-                PERFORM set_config('guardianeye.log_blanking', 'on', true);
+                PERFORM set_config('sailfold.log_blanking', 'on', true);
                 UPDATE health.change_log SET before = NULL, after = NULL
                     WHERE subject_id = person AND kind <> 'health_data'
                     AND (before IS NOT NULL OR after IS NOT NULL);
@@ -697,7 +697,7 @@ public partial class ApplyNamingStandard : Migration
                 UPDATE core.grant_event SET note = NULL
                     WHERE subject_id = person AND domain = 'health' AND note IS NOT NULL;
                 GET DIAGNOSTICS notes = ROW_COUNT;
-                PERFORM set_config('guardianeye.log_blanking', '', true);
+                PERFORM set_config('sailfold.log_blanking', '', true);
                 RETURN entries + notes;
             END;
             $$;

@@ -7,14 +7,14 @@ Day-to-day running and recovery of a Windows host. Settings, secrets, sign-in an
 | Piece | Role |
 |---|---|
 | PostgreSQL 18 | All records, local only, one database per household |
-| `GuardianEyeGateway` service | The remote entry point, listening on `127.0.0.1:5180` |
+| `SailfoldGateway` service | The remote entry point, listening on `127.0.0.1:5180` |
 | Tailscale Funnel | Publishes the Gateway over HTTPS |
 | Auth0 | Signs people in |
 | Local Lens servers (stdio) | Host-only tools such as file import and sharing |
 | Document and attachment folders | Original files, call recordings, photos and videos |
 | Backups | Nightly dump and encrypted off-site copy |
 
-Logs are `guardianeye-gateway.log` and `guardianeye-backup.log` in the log folder. For temporary debugging set `GuardianEye:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
+Logs are `sailfold-gateway.log` and `sailfold-backup.log` in the log folder. For temporary debugging set `Sailfold:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
 
 ## Operating cost and CI budget
 
@@ -41,7 +41,7 @@ Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.p
 | `publish-pets-lens.ps1`, `publish-health-lens.ps1` | Republish one local Lens (stop it first) |
 | `verify-gateway-secrets-access.ps1` | Proves the Gateway token reads only its own project |
 | `add-household-member.ps1` | Add a person |
-| `setup-backup-role.ps1`, `backup-guardianeye.ps1`, `restore-test.ps1` | Backups |
+| `setup-backup-role.ps1`, `backup-sailfold.ps1`, `restore-test.ps1` | Backups |
 | `check-host-health.ps1`, `watch-host.ps1`, `check-admin-funnel.ps1` | Monitoring |
 | `cleanup-test-data.ps1`, `create-test-database.ps1` | Test data and tests |
 
@@ -53,9 +53,9 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 
 - After a new migration: run `republish-all.ps1`, or `dotnet run --project Sailfold.Gateway -- --migrate` followed by `install-gateway-service.ps1 -SkipPublish` so the service role gets grants on new tables.
 - After adding or renaming a tool: start a new chat or toggle the connector, because clients cache the tool list.
-- After a reboot: check `Get-Service GuardianEyeGateway` and the public `/healthz`.
-- Check an installation without changing it: ask a write-level account to run `verify_guardianeye_setup`, or run `dotnet run --project Sailfold.Gateway -- --verify-setup` on the host.
-- Version: ask `get_guardianeye_version` or read the `GuardianEye starting:` log line. `vYYYY.MM.DD-3-g<sha>` means three changes after that release; `-dirty` means uncommitted changes.
+- After a reboot: check `Get-Service SailfoldGateway` and the public `/healthz`.
+- Check an installation without changing it: ask a write-level account to run `verify_sailfold_setup`, or run `dotnet run --project Sailfold.Gateway -- --verify-setup` on the host.
+- Version: ask `get_sailfold_version` or read the `Sailfold starting:` log line. `vYYYY.MM.DD-3-g<sha>` means three changes after that release; `-dirty` means uncommitted changes.
 - Delete a person's health data: `delete_health_data` shows counts first and needs confirmation; only the person or their active guardian can do it. Database backups rotate out (by default 14 local copies and 30 days off-site), but one off-site dump per month is kept for 12 months, so deleted data can remain in backups for 12 months. Document files already copied off-site are not pruned at all, so remove them by hand. After restoring an older backup, delete again.
 
 ### Upgrading past the household key removal
@@ -100,12 +100,12 @@ The Auth0 domain and client IDs do not change.
 
 ## Backups
 
-The dump runs as `guardianeye_backup`, a role that reads every table and writes none. Create it once with `.\scripts\setup-backup-role.ps1` and keep its connection string in the host secrets project, never the Gateway's.
+The dump runs as `sailfold_backup`, a role that reads every table and writes none. Create it once with `.\scripts\setup-backup-role.ps1` and keep its connection string in the host secrets project, never the Gateway's.
 
 One-time rclone setup: install rclone, create a `drive` remote and a `crypt` remote on top of it, and save the crypt password and salt in Bitwarden. Without them the backups cannot be read. Then:
 
 ```powershell
-.\scripts\backup-guardianeye.ps1 -Register   # nightly at 03:00; pass your folder options too
+.\scripts\backup-sailfold.ps1 -Register   # nightly at 03:00; pass your folder options too
 .\scripts\restore-test.ps1                   # expect RESTORE TEST PASSED
 ```
 
@@ -119,6 +119,8 @@ Attached videos are copied last and only while `-VideoReserveGB` (default 10) st
 
 The registered task runs under its Windows account while that account is signed in; a missed run starts later. Run `restore-test.ps1` monthly and after big changes. To keep source files protected at rest, see [document encryption](document-encryption.md). To recover, see [restore and migrate](restore-and-migrate.md).
 
+A host installed under the old name follows [moving to the Sailfold names](rename-to-sailfold.md); its earlier backups stay in the old remote folder.
+
 To move a host from PostgreSQL 17, follow [upgrade PostgreSQL](postgresql-upgrade.md).
 
 ## Monitoring
@@ -126,13 +128,13 @@ To move a host from PostgreSQL 17, follow [upgrade PostgreSQL](postgresql-upgrad
 `check-host-health.ps1` checks PostgreSQL, the Gateway, the Lenses, free space, the public URL and backup age. Run it as the account that runs the local Lenses:
 
 ```powershell
-.\scripts\check-host-health.ps1 -StoragePath C:\GuardianEye\documents,D:\GuardianEye\backups `
-  -MinimumFreeGiB 10 -PetsLensDll <PetsLensDir>\GuardianEye.Lens.Pets.dll `
-  -HealthLensDll <HealthLensDir>\GuardianEye.Lens.Health.dll `
-  -PublicHealthUrl https://host.example.ts.net/healthz -BackupLogPath <LogDir>\guardianeye-backup.log
+.\scripts\check-host-health.ps1 -StoragePath C:\Sailfold\documents,D:\Sailfold\backups `
+  -MinimumFreeGiB 10 -PetsLensDll <PetsLensDir>\Sailfold.Lens.Pets.dll `
+  -HealthLensDll <HealthLensDir>\Sailfold.Lens.Health.dll `
+  -PublicHealthUrl https://host.example.ts.net/healthz -BackupLogPath <LogDir>\sailfold-backup.log
 ```
 
-For unattended checks, register the event source once (`New-EventLog -LogName Application -Source GuardianEyeHealth`, elevated Windows PowerShell), then schedule the script with `-EventLog` every five minutes. Failures raise event 4601. Also point an external HTTPS monitor at `/healthz`, which catches outages the host cannot report.
+For unattended checks, register the event source once (`New-EventLog -LogName Application -Source SailfoldHealth`, elevated Windows PowerShell), then schedule the script with `-EventLog` every five minutes. Failures raise event 4601. Also point an external HTTPS monitor at `/healthz`, which catches outages the host cannot report.
 
 ### Watch storage and services
 
@@ -144,7 +146,7 @@ Administrators can ask `get_storage_status` for free space, top-level folder siz
    dotnet user-secrets set "Gateway:HostWatch:Administrators:0" "<issuer|subject>" --project Sailfold.Gateway
    ```
 
-2. Run `.\scripts\republish-all.ps1` elevated. It registers the `GuardianEye host watch` task (`watch-host.ps1`), which runs every five minutes as you and writes `host-status.json` beside the Gateway log.
+2. Run `.\scripts\republish-all.ps1` elevated. It registers the `Sailfold host watch` task (`watch-host.ps1`), which runs every five minutes as you and writes `host-status.json` beside the Gateway log.
 3. Turn on [notifications](notifications.md) as an administrator.
 
 #### Media server and outside monitor
@@ -169,7 +171,7 @@ The Gateway cannot send a push about itself, PostgreSQL or a computer that is of
 3. Run the task once and check that the Healthchecks page shows a ping:
 
    ```powershell
-   Start-ScheduledTask -TaskName 'GuardianEye host watch'
+   Start-ScheduledTask -TaskName 'Sailfold host watch'
    ```
 
 The watch pings the check while PostgreSQL and the Gateway answer and pings its `/fail` address when either does not, so a republish can report one short failure. If the pings stop, Healthchecks reports it after the grace time.
@@ -188,7 +190,7 @@ The report is `file-check.json` beside the Gateway log (`Gateway:FileCheck:Repor
 
 | Symptom | Check |
 |---|---|
-| Assistant says the connection does not respond | `Get-Service GuardianEyeGateway`, then `/healthz` locally and publicly. Local good and public bad means Funnel: `tailscale funnel status` |
+| Assistant says the connection does not respond | `Get-Service SailfoldGateway`, then `/healthz` locally and publicly. Local good and public bad means Funnel: `tailscale funnel status` |
 | Tailscale reports `NoState` | Confirm the Tailscale service is running and launch its Windows client, then check Funnel again |
 | Funnel not serving | `tailscale funnel --bg 5180`; Funnel must be enabled for the tailnet |
 | Signed in but tools answer 403 | Login missing from `Gateway:Users`, or the installer was not re-run |
@@ -222,9 +224,9 @@ To stop it recurring, [close open connector registration](configuration.md#close
 
 ## Test data and tests
 
-`cleanup-test-data.ps1` removes machine-named test people, pets and providers left in a real database. The default run is a dry run that reports what would be removed and kept. Then run `backup-guardianeye.ps1 -SkipUpload` and `cleanup-test-data.ps1 -Apply`, which requires a dump from the last 24 hours and asks you to type the database name. People with append-only reminder history are kept unless you add `-IncludeMonitorHistory`, which permanently deletes that history.
+`cleanup-test-data.ps1` removes machine-named test people, pets and providers left in a real database. The default run is a dry run that reports what would be removed and kept. Then run `backup-sailfold.ps1 -SkipUpload` and `cleanup-test-data.ps1 -Apply`, which requires a dump from the last 24 hours and asks you to type the database name. People with append-only reminder history are kept unless you add `-IncludeMonitorHistory`, which permanently deletes that history.
 
-`.\scripts\create-test-database.ps1 -Run` recreates the scratch database `guardianeye_test` and runs the tests with a test-only role. It refuses a database name without `test` and never touches real data.
+`.\scripts\create-test-database.ps1 -Run` recreates the scratch database `sailfold_test` and runs the tests with a test-only role. It refuses a database name without `test` and never touches real data.
 
 ## Setup topics named by error messages
 

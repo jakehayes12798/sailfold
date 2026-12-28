@@ -18,12 +18,12 @@ function Convert-HealthSystemSecrets {
         [scriptblock]$ReadSlug = { param($name, $suggestion) Read-Host (Add-SailfoldSourceTag "Slug for $name [Enter for $suggestion]") }
     )
 
-    $oldPrefix = 'GuardianEye:Epic:'
-    $newPrefix = 'GuardianEye:HealthSystems:'
+    $oldPrefix = 'Sailfold:Epic:'
+    $newPrefix = 'Sailfold:HealthSystems:'
     $result = @{}
     $groups = @{}
     foreach ($key in $Settings.Keys) {
-        if ($key -match '^GuardianEye:Epic:Systems:(?<index>[0-9]+):(?<field>[^:]+)$') {
+        if ($key -match '^Sailfold:Epic:Systems:(?<index>[0-9]+):(?<field>[^:]+)$') {
             if (-not $groups.ContainsKey($Matches.index)) { $groups[$Matches.index] = @{} }
             $groups[$Matches.index][$Matches.field] = $Settings[$key]
         } elseif ($key -like "$oldPrefix*") {
@@ -121,7 +121,7 @@ $updates = foreach ($project in 'Sailfold.Gateway', 'Sailfold.Lens.Health') {
     catch { throw "Could not parse private User Secrets for $project. Fix the JSON locally and rerun conversion." }
     $settings = @{}
     Add-FlattenedUserSecrets $parsed '' $settings
-    if (-not ($settings.Keys -like 'GuardianEye:Epic:*')) { continue }
+    if (-not ($settings.Keys -like 'Sailfold:Epic:*')) { continue }
     Write-SailfoldHost "Converting $project User Secrets."
     $converted = Convert-HealthSystemSecrets $settings
     [pscustomobject]@{ Project = $project; Path = $path; Original = $original; Converted = $converted }

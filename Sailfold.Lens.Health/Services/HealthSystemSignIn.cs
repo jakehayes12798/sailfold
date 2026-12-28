@@ -36,7 +36,7 @@ public sealed class HealthSystemDefinition
 }
 
 /// <summary>
-/// Settings for connecting from chat, read from <c>GuardianEye:HealthSystems</c>. Only health systems listed in <see cref="Systems">Systems</see> can be
+/// Settings for connecting from chat, read from <c>Sailfold:HealthSystems</c>. Only health systems listed in <see cref="Systems">Systems</see> can be
 /// connected. Confidential-client secrets are only sent to that system's token endpoint; the assistant never chooses where they go.
 /// </summary>
 public sealed class HealthSystemOptions
@@ -66,7 +66,7 @@ public sealed class HealthSystemOptions
     /// <summary>Loads and validates the private health system definitions.</summary>
     public static HealthSystemOptions From(IConfiguration config)
     {
-        const string section = "GuardianEye:HealthSystems";
+        const string section = "Sailfold:HealthSystems";
         var options = new HealthSystemOptions();
         config.GetSection(section).Bind(options);
         var endpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -246,7 +246,7 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
 /// The same machine-wide lock <c>--health-connect</c> and <c>--health-sync-all</c> take, because two runs at once would race on a
 /// rotating refresh token. A Windows mutex belongs to one thread, so a dedicated thread holds it until released.
 /// </summary>
-public class HealthSyncGate(string name = "Global\\GuardianEye.SmartFhirSync")
+public class HealthSyncGate(string name = "Global\\Sailfold.SmartFhirSync")
 {
     public virtual async Task<IDisposable?> TryEnterAsync(TimeSpan wait)
     {
@@ -427,7 +427,7 @@ public sealed class HealthSystemSignIn(
     {
         if (!options.IsConfigured)
             throw new ToolException(
-                "Connecting a health record from chat is not set up on this server. Next step: the household administrator must configure GuardianEye:HealthSystems (see 'Opt in to a health system' in docs/operations.md)."
+                "Connecting a health record from chat is not set up on this server. Next step: the household administrator must configure Sailfold:HealthSystems (see 'Opt in to a health system' in docs/operations.md)."
             );
         var (resolvedSlug, system) = ResolveSystem(systemSlug);
         systemSlug = resolvedSlug;
@@ -460,12 +460,12 @@ public sealed class HealthSystemSignIn(
                 $"OAuth client ID for {system.Name}",
                 ct
             );
-            setting = $"GuardianEye:HealthSystems:Systems:{systemSlug}:ClientIdSecretId";
+            setting = $"Sailfold:HealthSystems:Systems:{systemSlug}:ClientIdSecretId";
         }
         else if (!string.IsNullOrWhiteSpace(system.ClientId))
         {
             clientId = system.ClientId;
-            setting = $"GuardianEye:HealthSystems:Systems:{systemSlug}:ClientId";
+            setting = $"Sailfold:HealthSystems:Systems:{systemSlug}:ClientId";
         }
         else if (!string.IsNullOrWhiteSpace(options.ClientIdSecretId))
         {
@@ -474,12 +474,12 @@ public sealed class HealthSystemSignIn(
                 $"OAuth client ID for {system.Name}",
                 ct
             );
-            setting = "GuardianEye:HealthSystems:ClientIdSecretId";
+            setting = "Sailfold:HealthSystems:ClientIdSecretId";
         }
         else
         {
             clientId = options.ClientId;
-            setting = "GuardianEye:HealthSystems:ClientId";
+            setting = "Sailfold:HealthSystems:ClientId";
         }
 
         if (string.IsNullOrWhiteSpace(clientId))

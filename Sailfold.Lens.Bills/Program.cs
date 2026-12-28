@@ -160,10 +160,10 @@ internal static class Program
 
     // --== SHARED ==-- //
 
-    private const string LogPath = "C:/Dev/logs/guardianeye-bills.log";
+    private const string LogPath = "C:/Dev/logs/sailfold-bills.log";
 
     // Bitwarden Secrets Manager secret IDs live in User Secrets (or environment variables), not in source:
-    //   GuardianEye:Lens:Bills:SecretIds:FirstEnergy.Username = <secret id>
+    //   Sailfold:Lens:Bills:SecretIds:FirstEnergy.Username = <secret id>
     // The key after "SecretIds:" is the config key the secret value is written to, with "." standing in for ":".
     // See docs/adr/0004-secrets-stay-on-the-host.md and scripts/setup-bitwarden-secrets-manager.sh.
     private static SecretMapping[] LoadSecretMappings()
@@ -172,7 +172,7 @@ internal static class Program
             .AddUserSecrets(Assembly.GetExecutingAssembly())
             .AddEnvironmentVariables()
             .Build();
-        return ids.GetSection("GuardianEye:Lens:Bills:SecretIds")
+        return ids.GetSection("Sailfold:Lens:Bills:SecretIds")
             .GetChildren()
             .Where(c => !string.IsNullOrWhiteSpace(c.Value))
             .Select(c => new SecretMapping(c.Value!, c.Key.Replace(".", ":")))

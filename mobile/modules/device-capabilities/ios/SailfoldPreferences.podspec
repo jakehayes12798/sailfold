@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name = 'SailfoldPreferences'
   s.version = '0.1.0'
-  s.summary = 'Stores member-scoped GuardianEye Home ordering preferences.'
+  s.summary = 'Stores member-scoped Sailfold Home ordering preferences.'
   s.homepage = 'https://github.com/jakehayes12798/sailfold'
   s.license = { :type => 'PolyForm-Noncommercial-1.0.0' }
   s.author = 'Sailfold'

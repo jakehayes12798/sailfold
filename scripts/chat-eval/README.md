@@ -1,6 +1,6 @@
 # Local chat model evaluation
 
-Measures how well a model served by [Ollama](https://ollama.com) picks and calls GuardianEye's tools. Results and the recommendation are in
+Measures how well a model served by [Ollama](https://ollama.com) picks and calls Sailfold's tools. Results and the recommendation are in
 [docs/adr/0009-ai-is-local-unless-the-household-opts-in.md](../../docs/adr/0009-ai-is-local-unless-the-household-opts-in.md).
 
 It talks only to Ollama on this computer. It never calls the gateway or a database: tool results are the made-up
@@ -14,17 +14,17 @@ graphics memory readings.
 Export the real tool definitions and server instructions:
 
 ```powershell
-$env:GUARDIANEYE_EXPORT_TOOLS = "$env:TEMP\guardianeye-tools.json"; dotnet test Sailfold.Tests --filter ChatToolExportTests
+$env:SAILFOLD_EXPORT_TOOLS = "$env:TEMP\sailfold-tools.json"; dotnet test Sailfold.Tests --filter ChatToolExportTests
 ```
 
 Run both tool sets:
 
 ```powershell
-python scripts\chat-eval\evaluate.py --tools "$env:TEMP\guardianeye-tools.json" --tool-sets small --num-ctx 8192 --out "$env:TEMP\chat-eval"
+python scripts\chat-eval\evaluate.py --tools "$env:TEMP\sailfold-tools.json" --tool-sets small --num-ctx 8192 --out "$env:TEMP\chat-eval"
 ```
 
 ```powershell
-python scripts\chat-eval\evaluate.py --tools "$env:TEMP\guardianeye-tools.json" --tool-sets full --think off --num-ctx 28672 --out "$env:TEMP\chat-eval"
+python scripts\chat-eval\evaluate.py --tools "$env:TEMP\sailfold-tools.json" --tool-sets full --think off --num-ctx 28672 --out "$env:TEMP\chat-eval"
 ```
 
 The full set takes much longer on an 8 GB card. `qwen3.5:4b` needs `--num-ctx 40960` for the full set; at 28672 Ollama

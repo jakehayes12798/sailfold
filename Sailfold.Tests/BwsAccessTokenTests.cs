@@ -17,7 +17,7 @@ public sealed class BwsAccessTokenTests
     {
         var config = Config(
             (BwsAccessToken.SharedConfigKey, "synthetic-gateway-token"),
-            ("GuardianEye:Plaid:BwsAccessToken", "synthetic-legacy-token")
+            ("Sailfold:Plaid:BwsAccessToken", "synthetic-legacy-token")
         );
 
         Assert.Equal("synthetic-gateway-token", BwsAccessToken.FromConfiguration(config));
@@ -25,9 +25,9 @@ public sealed class BwsAccessTokenTests
 
     /// <summary>A settings file written before the shared key existed keeps working until the installer is re-run.</summary>
     [Theory]
-    [InlineData("GuardianEye:Documents:BwsAccessToken")]
-    [InlineData("GuardianEye:Plaid:BwsAccessToken")]
-    [InlineData("GuardianEye:HealthSystems:BwsAccessToken")]
+    [InlineData("Sailfold:Documents:BwsAccessToken")]
+    [InlineData("Sailfold:Plaid:BwsAccessToken")]
+    [InlineData("Sailfold:HealthSystems:BwsAccessToken")]
     public void Each_legacy_key_is_still_honored(string key)
     {
         Assert.Equal(

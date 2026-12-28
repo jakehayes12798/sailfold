@@ -12,9 +12,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 
-const string LogPath = "C:/Dev/logs/guardianeye-pets.log";
-const string DocumentRootKey = "GuardianEye:Documents:Root";
-const string HouseholdNameKey = "GuardianEye:HouseholdName";
+const string LogPath = "C:/Dev/logs/sailfold-pets.log";
+const string DocumentRootKey = "Sailfold:Documents:Root";
+const string HouseholdNameKey = "Sailfold:HouseholdName";
 
 var migrate = args.Contains("--migrate");
 var checkHealth = args.Contains("--check-health");
@@ -54,7 +54,7 @@ try
         builder.Configuration,
         "Sailfold.Lens.Pets"
     );
-    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/guardianeye-documents";
+    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/sailfold-documents";
 
     builder.Services.AddPetsLens(
         connectionString,

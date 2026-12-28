@@ -13,7 +13,7 @@ public static class BwsAccessToken
     public const string EnvironmentVariable = "BWS_ACCESS_TOKEN";
 
     /// <summary>The settings key the installer writes the gateway's token to. One key serves the document key, Plaid and health portal reads.</summary>
-    public const string SharedConfigKey = "GuardianEye:Secrets:BwsAccessToken";
+    public const string SharedConfigKey = "Sailfold:Secrets:BwsAccessToken";
 
     /// <summary>
     /// Per-feature keys that earlier installers wrote, one copy of the same token for each feature. They are still honored so a settings file
@@ -21,9 +21,9 @@ public static class BwsAccessToken
     /// </summary>
     public static IReadOnlyList<string> LegacyConfigKeys { get; } =
     [
-        "GuardianEye:Documents:BwsAccessToken",
-        "GuardianEye:Plaid:BwsAccessToken",
-        "GuardianEye:HealthSystems:BwsAccessToken",
+        "Sailfold:Documents:BwsAccessToken",
+        "Sailfold:Plaid:BwsAccessToken",
+        "Sailfold:HealthSystems:BwsAccessToken",
     ];
 
     /// <summary>Returns the token configured for this process, or null when none is configured. The shared key wins over the legacy keys.</summary>

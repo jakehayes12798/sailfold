@@ -32,7 +32,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
     [InlineData("read", false)]
     [InlineData("write", true)]
     public void ToolRequiresWriteLevelGatewayAccess(string? access, bool expected) =>
-        Assert.Equal(expected, GatewayPolicy.Allows(access, "verify_guardianeye_setup"));
+        Assert.Equal(expected, GatewayPolicy.Allows(access, "verify_sailfold_setup"));
 
     [Fact]
     public async Task MalformedConnectionDoesNotExposeValueOrAbortIndependentChecks()
@@ -80,7 +80,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
                 new Dictionary<string, string?>
                 {
                     [DatabaseConnection.ConnectionStringKey] = "synthetic-placeholder",
-                    ["GuardianEye:Documents:Root"] = fixture.DocumentRoot,
+                    ["Sailfold:Documents:Root"] = fixture.DocumentRoot,
                 }
             )
             .Build();

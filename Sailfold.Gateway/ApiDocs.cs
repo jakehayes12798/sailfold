@@ -20,7 +20,7 @@ internal enum ApiAuth
     /// <summary>The web app's session cookie, with its CSRF header on changes.</summary>
     Web,
 
-    /// <summary>Either of the two GuardianEye apps.</summary>
+    /// <summary>Either of the two Sailfold apps.</summary>
     PhoneOrWeb,
 }
 

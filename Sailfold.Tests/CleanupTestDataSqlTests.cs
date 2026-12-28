@@ -50,7 +50,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await Execute(
             connection,
             transaction,
-            "SET LOCAL guardianeye.cleanup_monitor_events = 'on'"
+            "SET LOCAL sailfold.cleanup_monitor_events = 'on'"
         );
 
     /// <summary>Gives a person a mobile session and one reminder monitor event, under their own account unless another is named.</summary>

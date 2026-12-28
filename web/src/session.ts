@@ -18,7 +18,7 @@ export type Session =
     };
 
 /** The header a cookie-authenticated request to the Gateway must carry. The token is held in memory only. */
-export const csrfHeader = 'GuardianEye-CSRF';
+export const csrfHeader = 'Sailfold-CSRF';
 
 type Fetch = typeof fetch;
 

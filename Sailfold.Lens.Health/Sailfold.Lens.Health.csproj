@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <!-- Installed services and MCP client registrations start this file by name, so the output keeps the old name (issue #613). -->
-    <AssemblyName>GuardianEye.Lens.Health</AssemblyName>
+    <AssemblyName>Sailfold.Lens.Health</AssemblyName>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

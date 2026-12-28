@@ -7,8 +7,8 @@ namespace Sailfold.Data;
 
 public static class DatabaseConfig
 {
-    public const string ConnectionStringKey = "GuardianEye:Database:ConnectionString";
-    public const string DesignTimeEnvVar = "GUARDIANEYE_DB";
+    public const string ConnectionStringKey = "Sailfold:Database:ConnectionString";
+    public const string DesignTimeEnvVar = "SAILFOLD_DB";
 
     /// <summary>Applies Npgsql with the standard per-context migrations history table.</summary>
     public static DbContextOptionsBuilder<T> UseSailfoldPostgres<T>(
@@ -27,7 +27,7 @@ public static class DatabaseConfig
     /// <summary>Connection string for design-time tooling only (<c>dotnet ef</c>); never contains real secrets in source.</summary>
     public static string DesignTimeConnectionString() =>
         Environment.GetEnvironmentVariable(DesignTimeEnvVar)
-        ?? "Host=localhost;Database=guardianeye;Username=guardianeye;Password=design-time-only";
+        ?? "Host=localhost;Database=sailfold;Username=sailfold;Password=design-time-only";
 }
 
 public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>

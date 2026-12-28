@@ -17,11 +17,11 @@ public class BillsOrchestrator(
 )
 {
     private readonly bool _headless = configuration.GetValue(
-        "GuardianEye:Lens:Bills:Headless",
+        "Sailfold:Lens:Bills:Headless",
         true
     );
     private readonly int _maxConcurrency = Math.Clamp(
-        configuration.GetValue("GuardianEye:Lens:Bills:MaxConcurrency", 2),
+        configuration.GetValue("Sailfold:Lens:Bills:MaxConcurrency", 2),
         1,
         8
     );

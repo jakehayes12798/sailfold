@@ -4,7 +4,7 @@ Applies to new projects and code touched by a change. Do not make rename-only ch
 
 ## Projects and namespaces
 
-- Root names at `GuardianEye` and name a project for its owner and responsibility, such as `Sailfold.Lens.Pets` or `Sailfold.Lens.Bills.History`. Avoid `Common`, `Utils` and `Helpers`.
+- Root names at `Sailfold` and name a project for its owner and responsibility, such as `Sailfold.Lens.Pets` or `Sailfold.Lens.Bills.History`. Avoid `Common`, `Utils` and `Helpers`.
 - Keep project, assembly and root namespace names aligned. Use file-scoped namespaces that follow ownership, not every folder.
 - Keep implementation details out of public contract namespaces. Project references and visibility enforce boundaries, not folders.
 

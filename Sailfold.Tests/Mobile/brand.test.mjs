@@ -102,8 +102,8 @@ test("the header mark and lockup follow the theme, and only the lockup is announ
 });
 
 test("no screen text in the app still says GuardianEye", () => {
-  // Identifiers keep the old name until issue 613: GuardianEye-Platform and SailfoldCapabilities.
-  const old = /GuardianEye(?![A-Za-z-])/;
+  // The Auth0 scopes keep the old name: they are granted permissions, which renaming would take away (docs/rename-to-sailfold.md).
+  const old = /GuardianEye(?!:(?:read|write)\b)/i;
   const folders = ["mobile/src/", "mobile/modules/device-capabilities/android/src/main/java/app/sailfold/capabilities/"];
   for (const folder of folders)
     for (const file of readdirSync(new URL("../../" + folder, import.meta.url)))

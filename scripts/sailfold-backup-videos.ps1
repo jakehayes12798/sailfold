@@ -1,4 +1,4 @@
-# Dot-sourced by backup-guardianeye.ps1 and its tests.
+# Dot-sourced by backup-sailfold.ps1 and its tests.
 # Copies attached videos without filling the target: the database backup shares it, and a full target would stop that.
 function Copy-SailfoldVideos([string]$Rclone, [string]$Source, [string]$Destination, [long]$ReserveBytes) {
     if (-not (Test-Path -LiteralPath $Source) -or -not (Get-ChildItem -LiteralPath $Source -Recurse -File | Select-Object -First 1)) {

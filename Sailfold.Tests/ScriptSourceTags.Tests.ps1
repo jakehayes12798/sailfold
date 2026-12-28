@@ -108,10 +108,10 @@ Add-SailfoldSourceTag 'prompt' # marker-prompt
     $tags = @($records | Where-Object { "$($_.MessageData.Message)" -like '`[sample.ps1*Invoke-Dump`] ' })
     Assert-True ($tags.Count -eq 2 -and $tags[0].MessageData.ForegroundColor -eq $tags[1].MessageData.ForegroundColor -and $tags[0].MessageData.NoNewLine) 'one function keeps one tag colour'
     Assert-True (($records | Where-Object { $_.MessageData.Message -eq 'first' }).MessageData.ForegroundColor -eq 'Green') 'the message keeps its own colour'
-    $key = [pscustomobject]@{ File = 'backup-guardianeye.ps1'; Line = 1; Function = 'Invoke-Dump' }
+    $key = [pscustomobject]@{ File = 'backup-sailfold.ps1'; Line = 1; Function = 'Invoke-Dump' }
     $color = Get-SailfoldSourceColor $key
     $key.Line = 99
-    Assert-True ((Get-SailfoldSourceColor $key) -eq $color -and $color -eq 'DarkGreen') "the colour depends only on script and function and never changes between runs (got $color)"
+    Assert-True ((Get-SailfoldSourceColor $key) -eq $color -and $color -eq 'Yellow') "the colour depends only on script and function and never changes between runs (got $color)"
     Assert-True (Test-SailfoldColor -NoColor '' -Redirected $false) 'colour is on for a terminal'
     Assert-True (-not (Test-SailfoldColor -NoColor '1' -Redirected $false)) 'NO_COLOR turns colour off'
     Assert-True (-not (Test-SailfoldColor -NoColor '' -Redirected $true)) 'redirected output has no colour'
@@ -125,12 +125,12 @@ Add-SailfoldSourceTag 'prompt' # marker-prompt
 
     # --== A real script: the backup, failing before it reaches any database ==-- #
     $env:PGPASSWORD = 'synthetic-backup-password'
-    $backup = Join-Path $scripts 'backup-guardianeye.ps1'
+    $backup = Join-Path $scripts 'backup-sailfold.ps1'
     $console = & $shell -NoProfile -ExecutionPolicy Bypass -File $backup -SkipUpload -PgBin (Join-Path $temp 'no-postgres') -LocalDir (Join-Path $temp 'dumps') -LogDir (Join-Path $temp 'logs') | Out-String
     Assert-True ($LASTEXITCODE -eq 1) "the backup without pg_dump must fail: $console"
-    $log = (Get-Content -LiteralPath (Join-Path $temp 'logs/guardianeye-backup.log') -Raw).TrimEnd()
+    $log = (Get-Content -LiteralPath (Join-Path $temp 'logs/sailfold-backup.log') -Raw).TrimEnd()
     Assert-True ($log -match '^\[sailfold-backup-dump\.ps1:\d+ Invoke-SailfoldDump\] \d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ FAILED: ') "the log entry must start with where it failed: $log"
-    $read = @(Read-SailfoldLogLine (Join-Path $temp 'logs/guardianeye-backup.log'))[0]
+    $read = @(Read-SailfoldLogLine (Join-Path $temp 'logs/sailfold-backup.log'))[0]
     Assert-True ($read -match '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ FAILED: ') "the reader must drop the tag: $read"
     Assert-True ($console -notmatch 'synthetic-backup-password' -and $log -notmatch 'synthetic-backup-password') 'no secret is shown or logged'
 

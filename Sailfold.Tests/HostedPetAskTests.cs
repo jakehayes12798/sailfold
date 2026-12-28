@@ -326,9 +326,9 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:HostedPetAsk:Endpoint"] = endpoint,
-                    ["GuardianEye:HostedPetAsk:Model"] = "fixture-model",
-                    ["GuardianEye:HostedPetAsk:ApiKeySecretId"] =
+                    ["Sailfold:HostedPetAsk:Endpoint"] = endpoint,
+                    ["Sailfold:HostedPetAsk:Model"] = "fixture-model",
+                    ["Sailfold:HostedPetAsk:ApiKeySecretId"] =
                         "11111111-1111-4111-8111-111111111111",
                 }
             )

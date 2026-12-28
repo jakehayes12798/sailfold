@@ -23,10 +23,10 @@ function Reset-Scenario {
             'Gateway:Admin:ListenUrl' = 'http://127.0.0.1:5181'
             'Gateway:Admin:PublicUrl' = "${old}:8443"
             'Gateway:Web:ClientId' = 'synthetic-client'
-            'GuardianEye:HealthSystems:RedirectUri' = "$old/health-systems/callback"
-            'GuardianEye:SmartHome:AllowedOrigins:0' = 'http://hub.tail-one.ts.net:8123'
+            'Sailfold:HealthSystems:RedirectUri' = "$old/health-systems/callback"
+            'Sailfold:SmartHome:AllowedOrigins:0' = 'http://hub.tail-one.ts.net:8123'
         }
-        'Sailfold.Lens.Health' = [ordered]@{ 'GuardianEye:HealthSystems:RedirectUri' = "$old/health-systems/callback" }
+        'Sailfold.Lens.Health' = [ordered]@{ 'Sailfold:HealthSystems:RedirectUri' = "$old/health-systems/callback" }
     }
     $script:web = [ordered]@{}
     $script:funnel = [ordered]@{}
@@ -77,10 +77,10 @@ $gateway = $script:secrets['Sailfold.Gateway']
 Assert-Address ($gateway['Gateway:PublicUrl'] -ceq $new) 'PublicUrl was not changed.'
 Assert-Address ($gateway['Gateway:Audience'] -ceq "$new/mcp") 'Audience was not changed.'
 Assert-Address ($gateway['Gateway:Admin:PublicUrl'] -ceq "${new}:8443") 'The admin address lost its port.'
-Assert-Address ($gateway['GuardianEye:HealthSystems:RedirectUri'] -ceq "$new/health-systems/callback") 'The redirect path was not kept.'
-Assert-Address ($script:secrets['Sailfold.Lens.Health']['GuardianEye:HealthSystems:RedirectUri'] -ceq "$new/health-systems/callback") 'A Lens setting kept the old address.'
+Assert-Address ($gateway['Sailfold:HealthSystems:RedirectUri'] -ceq "$new/health-systems/callback") 'The redirect path was not kept.'
+Assert-Address ($script:secrets['Sailfold.Lens.Health']['Sailfold:HealthSystems:RedirectUri'] -ceq "$new/health-systems/callback") 'A Lens setting kept the old address.'
 Assert-Address ($script:writes[-1] -ceq 'Sailfold.Gateway Gateway:PublicUrl') 'PublicUrl must be written last, so a partial run can be repeated.'
-Assert-Address ($gateway['GuardianEye:SmartHome:AllowedOrigins:0'] -ceq 'http://hub.tail-one.ts.net:8123') 'Another machine was rewritten.'
+Assert-Address ($gateway['Sailfold:SmartHome:AllowedOrigins:0'] -ceq 'http://hub.tail-one.ts.net:8123') 'Another machine was rewritten.'
 Assert-Address ("$warnings" -like '*SmartHome:AllowedOrigins:0*old tailnet*') 'Another machine on the old tailnet was not reported.'
 Assert-Address ($script:installs -eq 1) 'The service was not updated.'
 Assert-Address (($script:commands -join ';') -ceq 'funnel --bg --https=443 http://127.0.0.1:5180;serve --bg --https=8443 http://127.0.0.1:5181;serve --bg --https=10000 http://127.0.0.1:9000') "Unexpected mappings: $($script:commands -join ';')"

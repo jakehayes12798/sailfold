@@ -4,7 +4,7 @@ import { confirmAction, prepareAction } from "./actions.ts";
 
 const action = "revoke_health_share";
 const confirmed = (gateway: Pick<GatewayClient, "has">) =>
-  gateway.has("prepare_guardianeye_action") && gateway.has("confirm_guardianeye_action");
+  gateway.has("prepare_sailfold_action") && gateway.has("confirm_sailfold_action");
 export function canRevokeShares(gateway: Pick<GatewayClient, "has">) {
   return gateway.has("list_health_shares") && (gateway.has(action) || confirmed(gateway));
 }

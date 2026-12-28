@@ -77,7 +77,7 @@ const fonts = [
 
 module.exports = {
   name: release ? "Sailfold" : "Sailfold Dev",
-  slug: "guardianeye",
+  slug: "sailfold",
   version: "0.1.0",
   platforms: ["android", "ios"],
   userInterfaceStyle: "automatic",

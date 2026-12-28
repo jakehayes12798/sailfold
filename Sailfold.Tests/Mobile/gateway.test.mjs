@@ -64,7 +64,7 @@ test("tool failures distinguish validation and access and never echo private det
         { type: "text", text },
         {
           type: "text",
-          text: "GuardianEye reference 0123456789abcdef0123456789abcdef",
+          text: "Sailfold reference 0123456789abcdef0123456789abcdef",
         },
       ],
     });

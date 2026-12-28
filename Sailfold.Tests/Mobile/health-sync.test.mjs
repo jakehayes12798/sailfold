@@ -22,7 +22,7 @@ const receipt = { ingestRunId: batchId, added: 1, updated: 0, skipped: 0, reject
 const item = {
   kind: "steps",
   sourceKey: "steps:2030-01-01",
-  dataOrigin: "app.guardianeye.mobile",
+  dataOrigin: "app.sailfold.mobile",
   start: "2030-01-01T00:00:00+00:00",
   end: "2030-01-02T00:00:00+00:00",
   total: { value: 75, unit: "steps" },
@@ -363,7 +363,7 @@ test("invalid sleep output is refused before it is saved or sent", async () => {
 const day = {
   kind: "heart_rate",
   sourceKey: "heart_rate:2030-01-01",
-  dataOrigin: "app.guardianeye.mobile",
+  dataOrigin: "app.sailfold.mobile",
   start: "2030-01-01T00:00:00+00:00",
   end: "2030-01-02T00:00:00+00:00",
   minimum: { value: 50, unit: "bpm" },

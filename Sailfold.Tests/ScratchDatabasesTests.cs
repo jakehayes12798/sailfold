@@ -7,7 +7,7 @@ namespace Sailfold.Tests;
 public class ScratchDatabaseNameTests
 {
     [Theory]
-    [InlineData("guardianeye_test")]
+    [InlineData("sailfold_test")]
     [InlineData("a_test_database_name_that_is_far_longer_than_forty_characters_long")]
     public void A_name_fits_postgres_stays_marked_as_test_and_is_recognised_as_ours(string scratch)
     {
@@ -23,21 +23,21 @@ public class ScratchDatabaseNameTests
     }
 
     [Theory]
-    [InlineData("guardianeye")]
-    [InlineData("guardianeye_test")]
-    [InlineData("guardianeye_test_backup")]
-    [InlineData("guardianeye_test_run0a1b2c3d")]
-    [InlineData("guardianeye_test_run0a1b2c3d_keep")]
-    [InlineData("guardianeye_test_runZZZZZZZZ_1")]
+    [InlineData("sailfold")]
+    [InlineData("sailfold_test")]
+    [InlineData("sailfold_test_backup")]
+    [InlineData("sailfold_test_run0a1b2c3d")]
+    [InlineData("sailfold_test_run0a1b2c3d_keep")]
+    [InlineData("sailfold_test_runZZZZZZZZ_1")]
     [InlineData("other_test_run0a1b2c3d_1")]
-    [InlineData("guardianeye_run0a1b2c3d_1")]
+    [InlineData("sailfold_run0a1b2c3d_1")]
     public void A_database_this_class_did_not_make_is_left_alone(string database) =>
-        Assert.Null(ScratchDatabases.RunOf(database, "guardianeye_test"));
+        Assert.Null(ScratchDatabases.RunOf(database, "sailfold_test"));
 
     [Fact]
     public void A_role_that_cannot_create_databases_is_told_what_to_do()
     {
-        var message = ScratchDatabases.CannotCreate("guardianeye_test", "permission denied to create database");
+        var message = ScratchDatabases.CannotCreate("sailfold_test", "permission denied to create database");
 
         Assert.Contains("permission denied to create database", message);
         Assert.Contains("CREATEDB", message);

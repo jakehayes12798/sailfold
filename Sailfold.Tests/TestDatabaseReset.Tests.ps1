@@ -40,7 +40,7 @@ foreach ($recreate in $true, $false) {
 }
 
 # Names the run must not touch are refused before any statement runs.
-foreach ($name in 'guardianeye', '', 'Synthetic_Test', 'test; drop database guardianeye', '1test', ('test' + 'x' * 60)) {
+foreach ($name in 'sailfold', '', 'Synthetic_Test', 'test; drop database sailfold', '1test', ('test' + 'x' * 60)) {
     $result = Invoke-Reset @{ TestDb = $name; Exists = $true; Recreate = $true }
     Assert-That ($result.Statements.Count -eq 0 -and $result.Message -like '*Nothing was changed*-TestDb*') "The name '$name' was not refused with a next step before touching the database."
 }
@@ -103,7 +103,7 @@ foreach ($case in @(@{ Found = ''; Verb = 'create' }, @{ Found = '1'; Verb = 'al
     $result = Invoke-Role { param($p) Initialize-SailfoldTestRole -Role $role -Psql $p } -Found $case.Found
     Assert-That (-not $result.Message -and $result.Statements[1] -ceq "$($case.Verb) role $role login createdb nosuperuser nocreaterole nobypassrls") "The test role was not set up by '$($case.Verb)' with only the right to create databases."
 }
-$result = Invoke-Role { param($p) Initialize-SailfoldTestRole -Role 'guardianeye' -Psql $p }
+$result = Invoke-Role { param($p) Initialize-SailfoldTestRole -Role 'sailfold' -Psql $p }
 Assert-That ($result.Statements.Count -eq 0 -and $result.Message -like '*Nothing was changed*') "The application's role name was not refused."
 
 $result = Invoke-Role { param($p) Set-SailfoldTestRolePassword -Role $role -Password 'abc123' -Psql $p }

@@ -22,7 +22,7 @@ param(
     [string]$Subject,
     [ValidateSet('read', 'write')]
     [string]$Access = 'read',
-    [string]$Auth0ActionName = 'GuardianEye allow-list',
+    [string]$Auth0ActionName = 'Sailfold allow-list',
     [string]$InstallDir,
     [string]$ConfigDir,
     [string]$LogDir,

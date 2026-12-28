@@ -32,7 +32,7 @@ public sealed record SmartHomeStatus(
 /// <param name="Attributes">Unit, device class and similar.</param>
 /// <param name="ChangedAt">Hub time the value last changed (UTC).</param>
 /// <param name="ReportedAt">Hub time the entity last reported (UTC).</param>
-/// <param name="RefreshedAt">When GuardianEye last read it (UTC).</param>
+/// <param name="RefreshedAt">When Sailfold last read it (UTC).</param>
 /// <param name="Stale">True when it has not been read for three sync intervals.</param>
 public sealed record SmartHomeReading(
     string EntityId,
@@ -52,7 +52,7 @@ public sealed record SmartHomeReading(
 /// <param name="Unit">Its unit.</param>
 /// <param name="ChangedAt">Hub time the value last changed (UTC).</param>
 /// <param name="UpdatedAt">Hub time of the record (UTC).</param>
-/// <param name="RecordedAt">When GuardianEye stored it (UTC).</param>
+/// <param name="RecordedAt">When Sailfold stored it (UTC).</param>
 /// <param name="Source">Where it came from.</param>
 public sealed record SmartHomePoint(
     string State,

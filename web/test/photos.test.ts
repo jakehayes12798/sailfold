@@ -161,7 +161,7 @@ test('a rejected file is explained and never sent', async () => {
 });
 
 test('a failed upload says why, keeps the file and can be retried', async () => {
-  const gateway = fake({ fail: 'Set GuardianEye:Documents:EncryptionKeySecretId and restart.' });
+  const gateway = fake({ fail: 'Set Sailfold:Documents:EncryptionKeySecretId and restart.' });
   await show(gateway);
   await choose('sample.jpg');
   await click('Add photo');
@@ -265,7 +265,7 @@ test('an upload posts the file and its metadata with the CSRF header and reports
   assert.equal(url, '/api/v1/attachments');
   assert.equal(options.method, 'POST');
   assert.equal(options.credentials, 'same-origin');
-  assert.equal(options.headers['GuardianEye-CSRF'], 'synthetic-token');
+  assert.equal(options.headers['Sailfold-CSRF'], 'synthetic-token');
   // The browser writes the multipart boundary itself.
   assert.equal(options.headers['Content-Type'], undefined);
   const form = options.body as FormData;

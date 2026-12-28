@@ -1,6 +1,6 @@
 # HTTP API guidelines
 
-The standard for GuardianEye's JSON API. See [the decision](../adr/0008-versioned-http-api.md). It binds new JSON endpoints; do not change an existing route or response shape only to satisfy it, because released apps may depend on it. It does not cover the MCP endpoint, browser pages, OAuth callbacks, provider webhooks or health checks.
+The standard for Sailfold's JSON API. See [the decision](../adr/0008-versioned-http-api.md). It binds new JSON endpoints; do not change an existing route or response shape only to satisfy it, because released apps may depend on it. It does not cover the MCP endpoint, browser pages, OAuth callbacks, provider webhooks or health checks.
 
 ## Design and versioning
 
@@ -37,11 +37,11 @@ Review API changes and their generated document together. To approve a breaking 
 
 All JSON API errors are RFC 9457 Problem Details (`application/problem+json`), returned with `ApiProblem`. This covers `/api/v1` and the older addresses under `/attachments`, `/health/connect`, `/wellness/usage`, `/mobile`, `/web` (except sign-in redirects) and `/pet-care/read`.
 
-GuardianEye adds `code` (stable, the value clients branch on), `correlationId`, and optionally `errors` (each with `code`, `detail` and a JSON Pointer `pointer`).
+Sailfold adds `code` (stable, the value clients branch on), `correlationId`, and optionally `errors` (each with `code`, `detail` and a JSON Pointer `pointer`).
 
 ```json
 {
-  "type": "urn:guardianeye:problem:validation-error",
+  "type": "urn:sailfold:problem:validation-error",
   "title": "Request validation failed",
   "status": 400,
   "detail": "One or more fields contain invalid values.",
@@ -51,7 +51,7 @@ GuardianEye adds `code` (stable, the value clients branch on), `correlationId`, 
 }
 ```
 
-The Gateway generates the correlation id, returns it in `GuardianEye-Correlation-Id`, and writes it to audit rows and failure logs. `instance` is the path of a matched route, otherwise `urn:guardianeye:request:<correlationId>`. Never expose stack traces, secrets, provider payloads or internal messages.
+The Gateway generates the correlation id, returns it in `Sailfold-Correlation-Id`, and writes it to audit rows and failure logs. `instance` is the path of a matched route, otherwise `urn:sailfold:request:<correlationId>`. Never expose stack traces, secrets, provider payloads or internal messages.
 
 ### Error codes
 

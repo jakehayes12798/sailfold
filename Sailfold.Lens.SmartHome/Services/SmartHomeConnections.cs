@@ -431,7 +431,7 @@ public sealed class SmartHomeConnections(
             ct
         );
         var secretId = await secrets.CreateAsync(
-            $"guardianeye-smarthome-{Guid.NewGuid():N}",
+            $"sailfold-smarthome-{Guid.NewGuid():N}",
             token,
             ct
         );
