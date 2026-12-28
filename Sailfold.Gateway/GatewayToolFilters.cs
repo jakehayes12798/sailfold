@@ -88,7 +88,7 @@ internal static class GatewayToolFilters
                             new TextContentBlock { Text = diagnostic.Category },
                             new TextContentBlock
                             {
-                                Text = "GuardianEye reference " + diagnostic.Reference,
+                                Text = "Sailfold reference " + diagnostic.Reference,
                             },
                         ],
                     };

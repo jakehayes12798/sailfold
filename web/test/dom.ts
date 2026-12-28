@@ -5,7 +5,7 @@ import { after, afterEach, before } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createServer, type ViteDevServer } from 'vite';
 
-const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://guardianeye.example/dashboard' });
+const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://sailfold.example/dashboard' });
 export const { window } = dom;
 for (const [name, value] of Object.entries({
   window,

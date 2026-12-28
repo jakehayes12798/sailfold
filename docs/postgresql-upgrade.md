@@ -2,6 +2,8 @@
 
 Draft: these steps have not been rehearsed on a real host. Read them through first, and do not remove PostgreSQL 17 until step 7 has passed for a few days.
 
+These commands use the names of an install from before the [move to the Sailfold names](rename-to-sailfold.md), so use the old checkout's scripts.
+
 Change one thing at a time: apply pending Sailfold updates and migrations before this move, or after it has settled.
 
 PostgreSQL does not open a 17 data folder with 18, so the data is moved with a dump and restore into a new 18 server beside the old one. The 17 server is left unchanged, which is the way back. Allow free disk space for a second copy of the database plus the dump.

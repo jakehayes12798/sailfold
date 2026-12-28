@@ -14,7 +14,7 @@ function Get-HostBwsTokenPath {
     $base = $env:LOCALAPPDATA
     if (-not $base) { $base = [Environment]::GetFolderPath('LocalApplicationData') }
     if (-not $base) { throw 'Could not find the local application data folder, so there is nowhere to keep the host token. Set LOCALAPPDATA and retry.' }
-    return Join-Path $base 'GuardianEye\host-bws-token.dpapi'
+    return Join-Path $base 'Sailfold\host-bws-token.dpapi'
 }
 
 function Assert-HostBwsTokenPlatform {

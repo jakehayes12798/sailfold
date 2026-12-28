@@ -133,13 +133,13 @@ public sealed class AttachmentStore(
     public const int MaxCaption = 500;
 
     /// <summary>The setting naming the attachment folder.</summary>
-    public const string RootKey = "GuardianEye:Attachments:Root";
+    public const string RootKey = "Sailfold:Attachments:Root";
 
     /// <summary>The attachment folder used when <see cref="RootKey">RootKey</see> is not set.</summary>
     public static string DefaultRoot =>
         OperatingSystem.IsWindows()
-            ? "D:/GuardianEye/attachments"
-            : "/srv/guardianeye/attachments";
+            ? "D:/Sailfold/attachments"
+            : "/srv/sailfold/attachments";
 
     private const string PhotoFolder = "photos";
     private const string VideoFolder = "videos";
@@ -570,7 +570,7 @@ public sealed class AttachmentStore(
     }
 
     /// <summary>
-    /// Removes an attachment and GuardianEye's copy of the file, unless another record still uses the same file. Nothing on the
+    /// Removes an attachment and Sailfold's copy of the file, unless another record still uses the same file. Nothing on the
     /// member's phone or computer is touched. The file is deleted only after the removal is committed, so a failed commit never
     /// leaves an attachment without its file.
     /// </summary>
@@ -717,7 +717,7 @@ public sealed class AttachmentStore(
     {
         if (!files.EncryptionEnabled)
             throw new ToolException(
-                "Attached photos are stored encrypted and no document encryption key is configured. Set GuardianEye:Documents:EncryptionKeySecretId and restart the gateway, then upload again."
+                "Attached photos are stored encrypted and no document encryption key is configured. Set Sailfold:Documents:EncryptionKeySecretId and restart the gateway, then upload again."
             );
         if (!Directory.Exists(root))
             throw new ToolException(

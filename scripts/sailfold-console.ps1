@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Shared helpers that show which script and function printed each message, such as
-  [backup-guardianeye.ps1:120 Invoke-Dump].
+  [backup-sailfold.ps1:120 Invoke-Dump].
 
 .DESCRIPTION
   Dot-source this file from any script under scripts/ and write human-facing messages with these functions instead of

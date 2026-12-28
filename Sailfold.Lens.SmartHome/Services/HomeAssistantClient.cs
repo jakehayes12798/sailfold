@@ -16,7 +16,7 @@ public enum HomeAssistantFailure
     /// <summary>The hub rejected the token.</summary>
     Unauthorized,
 
-    /// <summary>GuardianEye refused to send the request (address, redirect or read-only rule).</summary>
+    /// <summary>Sailfold refused to send the request (address, redirect or read-only rule).</summary>
     Refused,
 
     /// <summary>The hub answered with something unusable.</summary>
@@ -45,7 +45,7 @@ public sealed class HomeAssistantException(
 /// <param name="TimeZone">The hub's time zone name.</param>
 public sealed record HomeAssistantInfo(string? Version, string? TimeZone);
 
-/// <summary>One state object, reduced to what GuardianEye keeps. Times are UTC at microsecond precision.</summary>
+/// <summary>One state object, reduced to what Sailfold keeps. Times are UTC at microsecond precision.</summary>
 /// <param name="EntityId">The entity id.</param>
 /// <param name="State">The state value.</param>
 /// <param name="Name">The friendly name, or the entity id.</param>

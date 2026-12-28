@@ -5,7 +5,7 @@ Draft. Ideas worth pursuing, none of them promised or scheduled. Everything here
 ## Connecting a household's own apps
 
 - A connected-services link (planned): the web app links to other services the household runs.
-- Webhooks (planned): those services send events to GuardianEye, and GuardianEye can notify them, without either side reading the other's database.
+- Webhooks (planned): those services send events to Sailfold, and Sailfold can notify them, without either side reading the other's database.
 
 ## Household intelligence
 

@@ -125,8 +125,8 @@ function sharing(confirm: Handler) {
       sharedByYouOrYourChildren: shared ? [{ shareId: share, records: 'Synthetic records', with: 'Sam' }] : [],
       sharedWithYou: [],
     }),
-    list_guardianeye_action_history: () => [],
-    prepare_guardianeye_action: () => ({
+    list_sailfold_action_history: () => [],
+    prepare_sailfold_action: () => ({
       proposalId: id(1),
       idempotencyKey: id(2),
       hash: 'a'.repeat(64),
@@ -134,12 +134,12 @@ function sharing(confirm: Handler) {
       effect: 'Synthetic effect: Sam loses access now.',
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
     }),
-    confirm_guardianeye_action: async (args) => {
+    confirm_sailfold_action: async (args) => {
       const answer = await confirm(args);
       shared = false;
       return answer;
     },
-    deny_guardianeye_action: () => ({ outcome: 'denied' }),
+    deny_sailfold_action: () => ({ outcome: 'denied' }),
     // Listed so a direct call would be possible; the page must never make one.
     revoke_health_share: () => assert.fail('the browser revoked without approval'),
   });
@@ -153,7 +153,7 @@ test('stopping a share shows its effect first and runs once, only after approval
   await open('/dashboard/activity');
   await click(stop);
   await until(() => text().includes('Synthetic effect'), 'the effect to review');
-  assert.equal(called(fake, 'confirm_guardianeye_action').length, 0);
+  assert.equal(called(fake, 'confirm_sailfold_action').length, 0);
 
   const approve = button('Approve')!;
   await react.act(async () => {
@@ -161,8 +161,8 @@ test('stopping a share shows its effect first and runs once, only after approval
     approve.click();
   });
   await until(() => text().includes('Last approval: Completed.'), 'the outcome');
-  assert.equal(called(fake, 'confirm_guardianeye_action').length, 1);
-  assert.equal(called(fake, 'prepare_guardianeye_action').length, 1);
+  assert.equal(called(fake, 'confirm_sailfold_action').length, 1);
+  assert.equal(called(fake, 'prepare_sailfold_action').length, 1);
 });
 
 test('denying changes nothing', async () => {
@@ -171,7 +171,7 @@ test('denying changes nothing', async () => {
   await click(stop);
   await click('Deny');
   await until(() => text().includes('Denied, nothing changed'), 'the denial');
-  assert.equal(called(fake, 'confirm_guardianeye_action').length, 0);
+  assert.equal(called(fake, 'confirm_sailfold_action').length, 0);
 });
 
 test('an unanswered approval is repeated with the same proof, never prepared again', async () => {
@@ -186,9 +186,9 @@ test('an unanswered approval is repeated with the same proof, never prepared aga
   await until(() => text().includes('The result is not known'), 'the unknown result');
   await click('Send the approval again');
   await until(() => text().includes('Completed'), 'the receipt');
-  const [first, second] = called(fake, 'confirm_guardianeye_action');
+  const [first, second] = called(fake, 'confirm_sailfold_action');
   assert.deepEqual(first.args, second.args);
-  assert.equal(called(fake, 'prepare_guardianeye_action').length, 1);
+  assert.equal(called(fake, 'prepare_sailfold_action').length, 1);
 });
 
 test('an expired session returns to sign-in and shows no household data', async () => {
@@ -205,7 +205,7 @@ test('an expired session returns to sign-in and shows no household data', async 
 });
 
 const soon = () => new Date(Date.now() + 600_000).toISOString();
-const site = 'https://guardianeye.example';
+const site = 'https://sailfold.example';
 const started = (tool: string) => tool.startsWith('start_');
 const link = () => window.document.querySelector<HTMLAnchorElement>('a[target="_blank"]');
 
@@ -256,7 +256,7 @@ test('disconnecting a bank is prepared, shown and approved, never called directl
     }),
     start_plaid_link: () => ({}),
     disconnect_bank_connection: () => assert.fail('the direct tool must not be called'),
-    prepare_guardianeye_action: () => ({
+    prepare_sailfold_action: () => ({
       proposalId: id(1),
       idempotencyKey: id(2),
       hash: 'a'.repeat(64),
@@ -264,18 +264,18 @@ test('disconnecting a bank is prepared, shown and approved, never called directl
       effect: 'Synthetic effect: the bank is disconnected.',
       expiresAt: soon(),
     }),
-    confirm_guardianeye_action: () => ({ action: 'disconnect_bank_connection', id: id(1), receiptId: id(3), outcome: 'applied' }),
-    deny_guardianeye_action: () => ({}),
+    confirm_sailfold_action: () => ({ action: 'disconnect_bank_connection', id: id(1), receiptId: id(3), outcome: 'applied' }),
+    deny_sailfold_action: () => ({}),
   });
   await open('/dashboard/lenses/finance');
   await until(() => button('Reconnect'), 'the reconnect button');
   await click('Disconnect: Example Bank');
   await until(() => text().includes('Synthetic effect'), 'the exact effect');
-  assert.deepEqual(called(fake, 'prepare_guardianeye_action')[0].args, {
+  assert.deepEqual(called(fake, 'prepare_sailfold_action')[0].args, {
     action: 'disconnect_bank_connection',
     target: 'synthetic-item',
   });
-  assert.equal(called(fake, 'confirm_guardianeye_action').length, 0);
+  assert.equal(called(fake, 'confirm_sailfold_action').length, 0);
   await click('Approve');
   await until(() => text().includes('Last approval'), 'the outcome');
 });
@@ -404,7 +404,7 @@ test('a web member proposes a schedule, approves it, and can emergency pause', a
 
 test('pausing on the web shows the effect and waits for approval', async () => {
   const fake = monitored('active', {
-    prepare_guardianeye_action: () => ({
+    prepare_sailfold_action: () => ({
       proposalId: id(1),
       idempotencyKey: id(2),
       hash: 'b'.repeat(64),
@@ -412,15 +412,15 @@ test('pausing on the web shows the effect and waits for approval', async () => {
       effect: 'Synthetic effect: checks pause on every device.',
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
     }),
-    confirm_guardianeye_action: () => ({
+    confirm_sailfold_action: () => ({
       id: id(1), action: 'pause_personal_reminder_monitor', outcome: 'applied', receiptId: id(3),
     }),
-    deny_guardianeye_action: () => ({ outcome: 'denied' }),
+    deny_sailfold_action: () => ({ outcome: 'denied' }),
   });
   await open('/dashboard/activity');
   await click('Pause reminder checks: my reminder checks');
   await until(() => text().includes('Synthetic effect'), 'the effect to review');
-  assert.equal(called(fake, 'confirm_guardianeye_action').length, 0);
+  assert.equal(called(fake, 'confirm_sailfold_action').length, 0);
 
   await click('Approve');
   await until(() => text().includes('Reminder checks are paused.'), 'the receipt');

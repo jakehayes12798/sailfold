@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Guides first-time GuardianEye host setup on Windows and hands off to Claude.
+Guides first-time Sailfold host setup on Windows and hands off to Claude.
 .DESCRIPTION
 Run from an elevated PowerShell window as the Windows user who will own the installation.
 Use the same folders on later runs. The wizard reuses the existing database, service,
@@ -8,12 +8,12 @@ and published Lens files when they pass their checks.
 #>
 [CmdletBinding()]
 param(
-    [string]$InstallDir = 'C:\Dev\guardianeye\gateway',
-    [string]$ConfigDir = 'C:\ProgramData\GuardianEye',
+    [string]$InstallDir = 'C:\Dev\sailfold\gateway',
+    [string]$ConfigDir = 'C:\ProgramData\Sailfold',
     [string]$LogDir = 'C:\Dev\logs',
-    [string]$DocumentRoot = 'C:\Dev\guardianeye-documents',
-    [string]$PetsLensDir = 'C:\Dev\guardianeye\pets-lens',
-    [string]$HealthLensDir = 'C:\Dev\guardianeye\health-lens'
+    [string]$DocumentRoot = 'C:\Dev\sailfold-documents',
+    [string]$PetsLensDir = 'C:\Dev\sailfold\pets-lens',
+    [string]$HealthLensDir = 'C:\Dev\sailfold\health-lens'
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
@@ -94,7 +94,7 @@ function Set-SetupGatewaySettings([string]$Project) {
 
 function Get-SetupReport([string]$Project, [string]$Documents) {
     $PSNativeCommandUseErrorActionPreference = $false
-    $lines = @(& dotnet run --no-launch-profile --project $Project -- "--GuardianEye:Documents:Root=$Documents" --verify-setup)
+    $lines = @(& dotnet run --no-launch-profile --project $Project -- "--Sailfold:Documents:Root=$Documents" --verify-setup)
     $start = [Array]::IndexOf($lines, '[')
     $end = [Array]::LastIndexOf($lines, ']')
     if ($start -lt 0 -or $end -le $start) {
@@ -105,7 +105,7 @@ function Get-SetupReport([string]$Project, [string]$Documents) {
 
 function Invoke-SetupProject([string]$Project, [string[]]$Arguments, [string]$Recovery) {
     & dotnet run --no-launch-profile --project $Project -- @Arguments | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "GuardianEye command failed with exit code $LASTEXITCODE. $Recovery" }
+    if ($LASTEXITCODE -ne 0) { throw "Sailfold command failed with exit code $LASTEXITCODE. $Recovery" }
 }
 
 function Test-SetupHealth([string]$Base) {
@@ -146,10 +146,10 @@ function Initialize-SetupDocumentRoot([string]$Path) {
 
 function Set-SetupLensDocumentRoot([string]$Project, [string]$DocumentRoot) {
     $settings = Get-SetupUserSettings $Project
-    if ($settings['GuardianEye:Documents:Root'] -ceq $DocumentRoot) { return }
-    & dotnet user-secrets set 'GuardianEye:Documents:Root' $DocumentRoot --project $Project | Out-Null
+    if ($settings['Sailfold:Documents:Root'] -ceq $DocumentRoot) { return }
+    & dotnet user-secrets set 'Sailfold:Documents:Root' $DocumentRoot --project $Project | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "Could not save GuardianEye:Documents:Root for $Project. Check the Lens project path and .NET User Secrets access, then rerun setup."
+        throw "Could not save Sailfold:Documents:Root for $Project. Check the Lens project path and .NET User Secrets access, then rerun setup."
     }
 }
 function Invoke-SailfoldSetup {
@@ -159,12 +159,12 @@ function Invoke-SailfoldSetup {
     $pets = Join-Path $repo 'Sailfold.Lens.Pets'
     $health = Join-Path $repo 'Sailfold.Lens.Health'
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
-        throw 'The GuardianEye host wizard requires Windows. Use a supported Windows host to install the service.'
+        throw 'The Sailfold host wizard requires Windows. Use a supported Windows host to install the service.'
     }
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Installing GuardianEye requires local administrator access. Open PowerShell as administrator under the host owner account and rerun the wizard.'
+        throw 'Installing Sailfold requires local administrator access. Open PowerShell as administrator under the host owner account and rerun the wizard.'
     }
     Write-SailfoldHost '==> Checking host programs and Bitwarden access'
     foreach ($tool in 'dotnet', 'bws', 'tailscale') {
@@ -183,18 +183,18 @@ function Invoke-SailfoldSetup {
 
         Write-SailfoldHost '==> Auth0 and gateway settings'
         $settings = Set-SetupGatewaySettings $gateway
-        if (-not $env:GuardianEye__Database__ConnectionStringSecretId) {
-            $configured = $settings['GuardianEye:Database:ConnectionStringSecretId']
-            if (-not $configured) { $configured = (Get-SetupUserSettings $pets)['GuardianEye:Database:ConnectionStringSecretId'] }
-            if ($configured) { $env:GuardianEye__Database__ConnectionStringSecretId = $configured }
+        if (-not $env:Sailfold__Database__ConnectionStringSecretId) {
+            $configured = $settings['Sailfold:Database:ConnectionStringSecretId']
+            if (-not $configured) { $configured = (Get-SetupUserSettings $pets)['Sailfold:Database:ConnectionStringSecretId'] }
+            if ($configured) { $env:Sailfold__Database__ConnectionStringSecretId = $configured }
         }
         Invoke-SetupStep 'Bitwarden database secret and local database' {
-            -not [string]::IsNullOrWhiteSpace($env:GuardianEye__Database__ConnectionStringSecretId)
+            -not [string]::IsNullOrWhiteSpace($env:Sailfold__Database__ConnectionStringSecretId)
         } {
-            if (Get-Service 'GuardianEyeGateway' -ErrorAction SilentlyContinue) {
+            if (Get-Service 'SailfoldGateway' -ErrorAction SilentlyContinue) {
                 throw 'A Gateway service already exists but the database secret ID is missing. Restore the original Bitwarden secret ID before rerunning the wizard.'
             }
-            if ((Read-Host (Add-SailfoldSourceTag 'Type CREATE only if this host needs a new GuardianEye database')) -cne 'CREATE') {
+            if ((Read-Host (Add-SailfoldSourceTag 'Type CREATE only if this host needs a new Sailfold database')) -cne 'CREATE') {
                 throw 'Database setup stopped before creating anything. Set the existing database secret ID or confirm CREATE on a fresh host.'
             }
             & (Join-Path $PSScriptRoot 'setup-pets-database.ps1')
@@ -229,7 +229,7 @@ function Invoke-SailfoldSetup {
         }
 
         Invoke-SetupStep 'Windows Gateway service' {
-            $service = Get-Service 'GuardianEyeGateway' -ErrorAction SilentlyContinue
+            $service = Get-Service 'SailfoldGateway' -ErrorAction SilentlyContinue
             $service -and $service.Status -eq 'Running' -and
                 (Test-SetupInstalledGatewaySettings (Join-Path $ConfigDir 'gateway.settings.json') $settings) -and
                 (Test-Path -LiteralPath $DocumentRoot -PathType Container) -and
@@ -237,7 +237,7 @@ function Invoke-SailfoldSetup {
         } {
             $documentRootExists = Test-Path -LiteralPath $DocumentRoot -PathType Container
             Initialize-SetupDocumentRoot $DocumentRoot
-            $service = Get-Service 'GuardianEyeGateway' -ErrorAction SilentlyContinue
+            $service = Get-Service 'SailfoldGateway' -ErrorAction SilentlyContinue
             if ($service -and $documentRootExists -and (Test-SetupInstalledGatewaySettings (Join-Path $ConfigDir 'gateway.settings.json') $settings)) {
                 if ($service.Status -eq 'Stopped') { Start-Service -InputObject $service }
             } else {
@@ -282,7 +282,7 @@ function Invoke-SailfoldSetup {
         }
 
         Write-SailfoldHost 'Host setup passed. Open Claude as your normal Windows user.'
-        Write-SailfoldHost 'Ask Claude: Read docs/quickstart.md in this GuardianEye checkout and guide me through Lens setup.'
+        Write-SailfoldHost 'Ask Claude: Read docs/quickstart.md in this Sailfold checkout and guide me through Lens setup.'
         Write-SailfoldHost "Gateway connector URL: $public/mcp"
         Write-SailfoldHost "Local Lens folders: $PetsLensDir and $HealthLensDir"
     } finally { Pop-Location }

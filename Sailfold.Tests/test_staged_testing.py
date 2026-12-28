@@ -229,7 +229,7 @@ class ReconcileTests(unittest.TestCase):
             self.assertEqual("page-2", api.call_args.kwargs["cursor"])
             self.assertEqual(4, api.call_args.kwargs["number"])
         with patch("reconcile_staged_testing.graphql", return_value={"user": {"projectV2": {
-            **project, "title": "GuardianEye roadmap",
+            **project, "title": "Sailfold roadmap",
         }}}):
             with self.assertRaisesRegex(ProjectError, "Sailfold roadmap"):
                 Roadmap.load()

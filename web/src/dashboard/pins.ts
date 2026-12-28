@@ -6,7 +6,7 @@ export type Perspective = 'personal' | 'household';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-const key = (member: string, perspective: Perspective) => `guardianeye.pin.${member}.${perspective}`;
+const key = (member: string, perspective: Perspective) => `sailfold.pin.${member}.${perspective}`;
 
 const failed = (what: string, cause: unknown) =>
   new Error(

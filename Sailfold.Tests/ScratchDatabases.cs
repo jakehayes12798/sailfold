@@ -24,7 +24,7 @@ internal static partial class ScratchDatabases
     private static partial Regex ScratchName();
 
     /// <summary>The name of one database of a run. The scratch name is cut so the result fits PostgreSQL's 63 characters.</summary>
-    /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratch">The database named by SAILFOLD_TEST_DB.</param>
     /// <param name="runId">Eight hexadecimal characters that identify the test process.</param>
     /// <param name="suffix"><c>t</c> for the template, otherwise the clone's number.</param>
     /// <returns>A name that still contains "test" whenever <paramref name="scratch"/> does within its first 40 characters.</returns>
@@ -33,7 +33,7 @@ internal static partial class ScratchDatabases
 
     /// <summary>The run id in <paramref name="database"/> if this class made it for <paramref name="scratch"/>, otherwise null.</summary>
     /// <param name="database">A database name found on the server.</param>
-    /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratch">The database named by SAILFOLD_TEST_DB.</param>
     /// <returns>The run id, or null for any database that must be left alone.</returns>
     internal static string? RunOf(string database, string scratch)
     {
@@ -46,7 +46,7 @@ internal static partial class ScratchDatabases
     private static string Stem(string scratch) => scratch.Length > 40 ? scratch[..40] : scratch;
 
     /// <summary>Creates a migrated, empty database for one test class.</summary>
-    /// <param name="scratchConnectionString">The connection string named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratchConnectionString">The connection string named by SAILFOLD_TEST_DB.</param>
     /// <param name="migrate">Applies every migration to the database at the given connection string.</param>
     /// <returns>A connection string for the new database.</returns>
     /// <exception cref="InvalidOperationException">The role cannot create databases.</exception>
@@ -82,7 +82,7 @@ internal static partial class ScratchDatabases
     }
 
     /// <summary>Creates a database with no tables, for a test that applies migrations itself. Drop it with <see cref="Drop">Drop</see>.</summary>
-    /// <param name="scratchConnectionString">The connection string named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratchConnectionString">The connection string named by SAILFOLD_TEST_DB.</param>
     /// <returns>A connection string for the new database.</returns>
     /// <exception cref="InvalidOperationException">The role cannot create databases.</exception>
     public static string CreateEmpty(string scratchConnectionString)
@@ -106,7 +106,7 @@ internal static partial class ScratchDatabases
     }
 
     /// <summary>What to tell someone whose test role may not create databases.</summary>
-    /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratch">The database named by SAILFOLD_TEST_DB.</param>
     /// <param name="cause">PostgreSQL's message.</param>
     /// <returns>The error message.</returns>
     internal static string CannotCreate(string scratch, string cause) =>

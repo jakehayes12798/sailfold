@@ -1,4 +1,4 @@
-# Dot-sourced by backup-guardianeye.ps1 and its tests.
+# Dot-sourced by backup-sailfold.ps1 and its tests.
 function Invoke-SailfoldDump([string]$PgDump, [string[]]$Arguments) {
     # Windows PowerShell turns redirected native stderr into terminating errors under 'Stop', which would lose the exit code.
     $ErrorActionPreference = 'Continue'

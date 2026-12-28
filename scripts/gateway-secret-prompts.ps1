@@ -4,31 +4,31 @@
 # and copied by install-gateway-service.ps1. Update it in the same change that
 # adds, renames, or removes a Gateway BWS secret/project ID requirement.
 $script:GatewayBwsIdentifierManifest = @{
-    Database = 'GuardianEye:Database:ConnectionStringSecretId'
-    Documents = 'GuardianEye:Documents:EncryptionKeySecretId'
+    Database = 'Sailfold:Database:ConnectionStringSecretId'
+    Documents = 'Sailfold:Documents:EncryptionKeySecretId'
     Web = 'Gateway:Web:ClientSecretSecretId'
     HealthSystems = @{
-        ClientIdSecretId = 'GuardianEye:HealthSystems:ClientIdSecretId'
-        ClientSecretId = 'GuardianEye:HealthSystems:ClientSecretId'
-        TokenProjectId = 'GuardianEye:HealthSystems:TokenProjectId'
-        SystemClientIdSecretId = 'GuardianEye:HealthSystems:Systems:<slug>:ClientIdSecretId'
-        SystemClientSecretId = 'GuardianEye:HealthSystems:Systems:<slug>:ClientSecretId'
+        ClientIdSecretId = 'Sailfold:HealthSystems:ClientIdSecretId'
+        ClientSecretId = 'Sailfold:HealthSystems:ClientSecretId'
+        TokenProjectId = 'Sailfold:HealthSystems:TokenProjectId'
+        SystemClientIdSecretId = 'Sailfold:HealthSystems:Systems:<slug>:ClientIdSecretId'
+        SystemClientSecretId = 'Sailfold:HealthSystems:Systems:<slug>:ClientSecretId'
     }
     Plaid = @{
-        ClientIdSecretId = 'GuardianEye:Plaid:ClientIdSecretId'
-        ClientSecretSecretId = 'GuardianEye:Plaid:ClientSecretSecretId'
-        TokenProjectId = 'GuardianEye:Plaid:TokenProjectId'
+        ClientIdSecretId = 'Sailfold:Plaid:ClientIdSecretId'
+        ClientSecretSecretId = 'Sailfold:Plaid:ClientSecretSecretId'
+        TokenProjectId = 'Sailfold:Plaid:TokenProjectId'
     }
 }
 
 function Get-ConfiguredHealthSystemSlugs {
-    # Slugs <slug> of every GuardianEye:HealthSystems:Systems:<slug>:FhirBase that has a value.
+    # Slugs <slug> of every Sailfold:HealthSystems:Systems:<slug>:FhirBase that has a value.
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$Secrets)
 
     return @(
         $Secrets.Keys | ForEach-Object {
-            if ($_ -match '^GuardianEye:HealthSystems:Systems:(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*):FhirBase$' -and -not [string]::IsNullOrWhiteSpace($Secrets[$_])) {
+            if ($_ -match '^Sailfold:HealthSystems:Systems:(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*):FhirBase$' -and -not [string]::IsNullOrWhiteSpace($Secrets[$_])) {
                 $Matches.slug
             }
         } | Sort-Object -Unique
@@ -43,8 +43,8 @@ function Get-HealthSystemLabel {
         [Parameter(Mandatory)][string]$Slug
     )
 
-    $name = [string]$Secrets["GuardianEye:HealthSystems:Systems:${Slug}:Name"]
-    $fhirBase = [string]$Secrets["GuardianEye:HealthSystems:Systems:${Slug}:FhirBase"]
+    $name = [string]$Secrets["Sailfold:HealthSystems:Systems:${Slug}:Name"]
+    $fhirBase = [string]$Secrets["Sailfold:HealthSystems:Systems:${Slug}:FhirBase"]
     $uri = $null
     $hostName = ''
     if ([Uri]::TryCreate($fhirBase, [UriKind]::Absolute, [ref]$uri)) { $hostName = $uri.Host }
@@ -60,8 +60,8 @@ function Test-GatewayHealthSystemsConfigured {
 
     $systemSlugs = @(Get-ConfiguredHealthSystemSlugs -Secrets $Secrets)
     return $systemSlugs.Count -gt 0 -and
-        $Secrets.ContainsKey('GuardianEye:HealthSystems:RedirectUri') -and
-        $Secrets['GuardianEye:HealthSystems:RedirectUri'] -match '^https://'
+        $Secrets.ContainsKey('Sailfold:HealthSystems:RedirectUri') -and
+        $Secrets['Sailfold:HealthSystems:RedirectUri'] -match '^https://'
 }
 
 function Get-GatewayBwsIdentifierRequirements {
@@ -90,7 +90,7 @@ function Get-GatewayBwsIdentifierRequirements {
     # Plaid is configured when any of its direct client ID or required BWS references is present.
     # Prompt for the complete set so a partial setup cannot reach the installer.
     $plaidConfigured = @(
-        'GuardianEye:Plaid:ClientId',
+        'Sailfold:Plaid:ClientId',
         $script:GatewayBwsIdentifierManifest.Plaid.ClientIdSecretId,
         $script:GatewayBwsIdentifierManifest.Plaid.ClientSecretSecretId,
         $script:GatewayBwsIdentifierManifest.Plaid.TokenProjectId
@@ -119,7 +119,7 @@ function Get-GatewayBwsIdentifierRequirements {
         $defaultClientSecretIdKey = $script:GatewayBwsIdentifierManifest.HealthSystems.ClientSecretId
         $defaultClientSecretConfigured = -not [string]::IsNullOrWhiteSpace($Secrets[$defaultClientSecretIdKey])
         foreach ($slug in $systemSlugs) {
-            $prefix = "GuardianEye:HealthSystems:Systems:${slug}:"
+            $prefix = "Sailfold:HealthSystems:Systems:${slug}:"
             $systemLabel = Get-HealthSystemLabel -Secrets $Secrets -Slug $slug
             $systemClientIdSecretIdKey = $script:GatewayBwsIdentifierManifest.HealthSystems.SystemClientIdSecretId -replace '<slug>', [string]$slug
             if (-not [string]::IsNullOrWhiteSpace($Secrets[$systemClientIdSecretIdKey])) {
@@ -171,12 +171,12 @@ function Read-GatewayBwsIdentifier {
 }
 
 function Get-GatewayBwsExpectedName {
-    # The Bitwarden name to search for: the settings key without "GuardianEye:" and the trailing "Id",
+    # The Bitwarden name to search for: the settings key without "Sailfold:" and the trailing "Id",
     # with a doubled "SecretSecret" collapsed to "Secret". The database secret keeps the name the setup
     # scripts have always told households to create.
     param([Parameter(Mandatory)][string]$Key)
     if ($Key -eq $script:GatewayBwsIdentifierManifest.Database) { return 'Database:ConnectionString' }
-    return (($Key -replace '^GuardianEye:', '') -replace 'Id$', '') -replace 'SecretSecret$', 'Secret'
+    return (($Key -replace '^Sailfold:', '') -replace 'Id$', '') -replace 'SecretSecret$', 'Secret'
 }
 
 function Get-BwsSecretNames {

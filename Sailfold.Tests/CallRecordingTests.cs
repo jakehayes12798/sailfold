@@ -378,7 +378,7 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         using var _ = DbFixture.As(me.Login);
         var error = await Assert.ThrowsAsync<ToolException>(() => svc.ImportAsync(Req("me", file)));
 
-        Assert.Contains("GuardianEye:Documents:EncryptionKeySecretId", error.Message);
+        Assert.Contains("Sailfold:Documents:EncryptionKeySecretId", error.Message);
         Assert.Contains("docs/document-encryption.md", error.Message);
         Assert.True(File.Exists(Path.Combine(root, "Pending", file)));
         using var core = fx.Core();

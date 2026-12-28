@@ -2,11 +2,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace Sailfold.Lens.Mail;
 
-/// <summary>Settings for connecting Google mailboxes, read from <c>GuardianEye:Google</c>.</summary>
+/// <summary>Settings for connecting Google mailboxes, read from <c>Sailfold:Google</c>.</summary>
 public sealed class GoogleMailOptions
 {
     /// <summary>The configuration section.</summary>
-    public const string Section = "GuardianEye:Google";
+    public const string Section = "Sailfold:Google";
 
     /// <summary>Secrets Manager id of the OAuth web client's client id.</summary>
     public string? ClientIdSecretId { get; set; }

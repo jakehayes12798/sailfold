@@ -11,10 +11,10 @@ namespace Sailfold.Core.Configuration;
 public static class DatabaseConnection
 {
     /// <summary>Same key as <c>DatabaseConfig.ConnectionStringKey</c> in Sailfold.Data (a test keeps the two equal).</summary>
-    public const string ConnectionStringKey = "GuardianEye:Database:ConnectionString";
+    public const string ConnectionStringKey = "Sailfold:Database:ConnectionString";
 
     /// <summary>The Bitwarden Secrets Manager id of the secret that holds the connection string.</summary>
-    public const string SecretIdKey = "GuardianEye:Database:ConnectionStringSecretId";
+    public const string SecretIdKey = "Sailfold:Database:ConnectionStringSecretId";
 
     private const string ResolvedKey = "Database:ResolvedConnectionString";
 

@@ -63,13 +63,13 @@ function Test-DumpReadable {
 function Get-RecentBackup {
     <#
     .SYNOPSIS  The newest dump that is recent, non-empty and readable, or $null when there is none.
-    .PARAMETER Dir           Folder that holds guardianeye-*.dump files.
+    .PARAMETER Dir           Folder that holds sailfold-*.dump files.
     .PARAMETER MaxAgeHours   How recent a dump must be.
     .PARAMETER IsReadable    Script block that takes a file path and returns $true when the dump can be read.
     #>
     param([string]$Dir, [int]$MaxAgeHours, [scriptblock]$IsReadable)
     if (-not (Test-Path $Dir)) { return $null }
-    $recent = Get-ChildItem $Dir -Filter 'guardianeye-*.dump' -ErrorAction SilentlyContinue |
+    $recent = Get-ChildItem $Dir -Filter 'sailfold-*.dump' -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -gt (Get-Date).AddHours(-$MaxAgeHours) } |
         Sort-Object LastWriteTime -Descending
     foreach ($candidate in $recent) {
@@ -103,5 +103,5 @@ function New-CleanupTransactionSql {
     param([string]$Body, [bool]$Commit, [bool]$IncludeMonitorHistory = $false)
     $ending = if ($Commit) { 'COMMIT;' } else { 'ROLLBACK;' }
     $history = if ($IncludeMonitorHistory) { 'on' } else { 'off' }
-    return "BEGIN;`nSET LOCAL guardianeye.cleanup_monitor_events = '$history';`n" + $Body + "`n" + $ending
+    return "BEGIN;`nSET LOCAL sailfold.cleanup_monitor_events = '$history';`n" + $Body + "`n" + $ending
 }

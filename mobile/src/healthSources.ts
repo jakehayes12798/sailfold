@@ -112,7 +112,7 @@ export const stepSource: HealthSource = {
   items: (value) => summaries("step", 7, value, (item, invalid) => {
     const base = envelope(item, invalid);
     if (
-      item.kind !== "steps" || base.dataOrigin !== "app.guardianeye.mobile" ||
+      item.kind !== "steps" || base.dataOrigin !== "app.sailfold.mobile" ||
       !stepDate.test(base.sourceKey) || !base.sourceKey.endsWith(base.start.slice(0, 10))
     ) throw invalid();
     return { kind: "steps", ...base, total: whole(item.total, "steps", invalid) };
@@ -142,7 +142,7 @@ export const heartRateSource: HealthSource = {
   items: (value) => summaries("heart rate", 7, value, (item, invalid) => {
     const base = envelope(item, invalid);
     if (
-      item.kind !== "heart_rate" || base.dataOrigin !== "app.guardianeye.mobile" ||
+      item.kind !== "heart_rate" || base.dataOrigin !== "app.sailfold.mobile" ||
       !heartRateDate.test(base.sourceKey) || !base.sourceKey.endsWith(base.start.slice(0, 10))
     ) throw invalid();
     const result: HeartRateItem = { kind: "heart_rate", ...base };

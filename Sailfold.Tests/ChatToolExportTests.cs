@@ -12,11 +12,11 @@ namespace Sailfold.Tests;
 public class ChatToolExportTests
 {
     /// <summary>When set, the export is written to this file.</summary>
-    private const string OutputVariable = "GUARDIANEYE_EXPORT_TOOLS";
+    private const string OutputVariable = "SAILFOLD_EXPORT_TOOLS";
 
     /// <summary>
     /// Every registered tool exports with a description and an object schema. The export is also written to disk when
-    /// <c>GUARDIANEYE_EXPORT_TOOLS</c> names a file.
+    /// <c>SAILFOLD_EXPORT_TOOLS</c> names a file.
     /// </summary>
     [Fact]
     public void Gateway_tools_export_with_descriptions_and_object_schemas()

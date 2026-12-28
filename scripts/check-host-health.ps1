@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-  Checks a Windows or Linux GuardianEye host. Returns exit code 1 if any check fails.
+  Checks a Windows or Linux Sailfold host. Returns exit code 1 if any check fails.
 .DESCRIPTION
   Checks PostgreSQL availability, the local Gateway, the requested local Pets and Health
   Lenses, free space at each requested storage path, and the optional public Gateway URL.
   -EventLog writes one redacted Application event per failed run. Register the source once
-  while elevated with New-EventLog -LogName Application -Source GuardianEyeHealth.
+  while elevated with New-EventLog -LogName Application -Source SailfoldHealth.
   -BackupLogPath also fails the check when the last successful off-site backup is older than -MaximumBackupAgeHours.
   -AdminPort also fails the check when Tailscale Funnel maps the admin database explorer's port.
 #>
@@ -24,7 +24,7 @@ param(
     [string]$PetsLensDll,
     [string]$HealthLensDll,
     [ValidateNotNullOrEmpty()]
-    [string]$DiagnosticLogPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GuardianEye/Logs/host-health.log'),
+    [string]$DiagnosticLogPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Sailfold/Logs/host-health.log'),
     [switch]$EventLog,
     [string]$BackupLogPath,
     [ValidateRange(1, 8760)]
@@ -68,7 +68,7 @@ function Test-HealthResponse([uri]$Url, [bool]$Local) {
         } catch {
             throw "Health endpoint did not complete the HTTP request. The diagnostic log could not be written ($($_.Exception.GetBaseException().GetType().Name)). Check -DiagnosticLogPath and the monitor account's write permissions."
         }
-        throw 'Health endpoint did not complete the HTTP request. See the monitor diagnostic log for the cause (default: LocalAppData/GuardianEye/Logs/host-health.log under the monitor account).'
+        throw 'Health endpoint did not complete the HTTP request. See the monitor diagnostic log for the cause (default: LocalAppData/Sailfold/Logs/host-health.log under the monitor account).'
     }
 
     try {
@@ -171,7 +171,7 @@ $results = @(
             if (((Get-Date) - $at).TotalHours -gt $MaximumBackupAgeHours) {
                 throw "The last successful off-site backup was $($at.ToString('yyyy-MM-dd HH:mm')), more than $MaximumBackupAgeHours hours ago."
             }
-        } 'Read the FAILED lines in the backup log and run scripts/backup-guardianeye.ps1.'
+        } 'Read the FAILED lines in the backup log and run scripts/backup-sailfold.ps1.'
     }
     for ($index = 0; $index -lt $StoragePath.Count; $index++) {
         Check "Storage path $($index + 1)" {
@@ -196,9 +196,9 @@ if ($failed.Count -gt 0) {
         try {
             $message = ($failed | ForEach-Object { "$($_.Check) - $($_.Detail)" }) -join [Environment]::NewLine
             $message = Add-SailfoldSourceTag $message
-            Write-EventLog -LogName Application -Source GuardianEyeHealth -EventId 4601 -EntryType Error -Message $message
+            Write-EventLog -LogName Application -Source SailfoldHealth -EventId 4601 -EntryType Error -Message $message
         } catch {
-            Write-SailfoldWarning 'Could not write health event 4601. Register the GuardianEyeHealth Application source and check the monitor account permissions.'
+            Write-SailfoldWarning 'Could not write health event 4601. Register the SailfoldHealth Application source and check the monitor account permissions.'
         }
     }
     exit 1

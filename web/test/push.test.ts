@@ -46,7 +46,7 @@ function gateway(answers: { enrolled?: boolean; publicKey?: string | null; statu
     requests.push({
       path,
       body: init.body ? JSON.parse(String(init.body)) : undefined,
-      csrf: (init.headers as Record<string, string>)['GuardianEye-CSRF']!,
+      csrf: (init.headers as Record<string, string>)['Sailfold-CSRF']!,
     });
     if (answers.status && init.method === 'POST') return Response.json({ error: answers.error }, { status: answers.status });
     if (path === '/api/v1/web/push') return Response.json({ publicKey: answers.publicKey === undefined ? key : answers.publicKey });
@@ -191,6 +191,6 @@ test('a click opens only a reminder path of this app, reusing an open window', a
   const messages: unknown[] = [];
   const open = worker([{ postMessage: (message) => messages.push({ ...(message as object) }), focus: () => {} }]);
   await open.fire('notificationclick', click(`/activity/pets/${id}`));
-  assert.deepEqual(messages, [{ type: 'guardianeye:open', path: `/dashboard/activity/pets/${id}` }]);
+  assert.deepEqual(messages, [{ type: 'sailfold:open', path: `/dashboard/activity/pets/${id}` }]);
   assert.deepEqual(open.opened, []);
 });

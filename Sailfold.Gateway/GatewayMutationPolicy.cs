@@ -22,9 +22,9 @@ internal static class GatewayMutationPolicy
         new Dictionary<string, GatewayMutationKind>(StringComparer.Ordinal)
         {
             ["rename_mobile_device"] = GatewayMutationKind.Reversible,
-            ["prepare_guardianeye_action"] = GatewayMutationKind.Reversible,
-            ["confirm_guardianeye_action"] = GatewayMutationKind.Reversible,
-            ["deny_guardianeye_action"] = GatewayMutationKind.Reversible,
+            ["prepare_sailfold_action"] = GatewayMutationKind.Reversible,
+            ["confirm_sailfold_action"] = GatewayMutationKind.Reversible,
+            ["deny_sailfold_action"] = GatewayMutationKind.Reversible,
             [ActivityTools.MarkReadTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SetPreferencesTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SnoozeTool] = GatewayMutationKind.Reversible,
@@ -138,7 +138,7 @@ internal static class GatewayMutationPolicy
             A current confirmation is an explicit instruction from the signed-in person in this request for the exact operation, target and effect.
             Ask again if any part is unclear or changes, if the person previously approved a different operation, or if the preparation expires.
             The confirmation policy below guides clients. Legacy writes still enforce their existing server authorization and validation.
-            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_guardianeye_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report or delete_health_data and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name) as target, followed by confirm_guardianeye_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection or delete_health_data without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
+            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_sailfold_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report or delete_health_data and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name) as target, followed by confirm_sailfold_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection or delete_health_data without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
             """
         + "\n"
         + string.Join(

@@ -18,7 +18,7 @@ on:
         default: false
 
 concurrency:
-  group: guardianeye-roadmap-staged-testing
+  group: sailfold-roadmap-staged-testing
   cancel-in-progress: false
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
       github.repository == 'jakehayes12798/sailfold' &&
       github.ref == 'refs/heads/main' &&
       (github.event.action != 'edited' || github.event.changes.body != null) &&
-      (vars.GUARDIANEYE_STAGED_TESTING_ENABLED == 'true' || github.event_name == 'workflow_dispatch')
+      (vars.SAILFOLD_STAGED_TESTING_ENABLED == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,13 +44,13 @@ jobs:
 
       - name: Reconcile roadmap statuses
         env:
-          GH_TOKEN: ${{ secrets.GUARDIANEYE_PROJECT_TOKEN }}
-          STAGED_TESTING_ENABLED: ${{ vars.GUARDIANEYE_STAGED_TESTING_ENABLED }}
+          GH_TOKEN: ${{ secrets.SAILFOLD_PROJECT_TOKEN }}
+          STAGED_TESTING_ENABLED: ${{ vars.SAILFOLD_STAGED_TESTING_ENABLED }}
           STAGED_TESTING_APPLY: ${{ inputs.apply }}
           STAGED_TESTING_ISSUE: ${{ github.event.issue.number || inputs.issue || 0 }}
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "::error::Set the GUARDIANEYE_PROJECT_TOKEN repository secret before running staged testing."
+            echo "::error::Set the SAILFOLD_PROJECT_TOKEN repository secret before running staged testing."
             exit 1
           fi
           args=()

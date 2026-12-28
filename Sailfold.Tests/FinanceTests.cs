@@ -1452,10 +1452,10 @@ public sealed class PlaidEnvironmentTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:Plaid:ClientId"] = " synthetic-public-client-id ",
-                    ["GuardianEye:Plaid:ClientSecretSecretId"] = "synthetic-secret-id",
-                    ["GuardianEye:Plaid:TokenProjectId"] = "synthetic-project-id",
-                    ["GuardianEye:Plaid:PublicUrl"] = "https://example.test",
+                    ["Sailfold:Plaid:ClientId"] = " synthetic-public-client-id ",
+                    ["Sailfold:Plaid:ClientSecretSecretId"] = "synthetic-secret-id",
+                    ["Sailfold:Plaid:TokenProjectId"] = "synthetic-project-id",
+                    ["Sailfold:Plaid:PublicUrl"] = "https://example.test",
                 }
             )
             .Build();
@@ -1477,8 +1477,8 @@ public sealed class PlaidEnvironmentTests
             PlaidSecrets.ReadClientId(null, null)
         );
 
-        Assert.Contains("GuardianEye:Plaid:ClientId", exception.Message);
-        Assert.Contains("GuardianEye:Plaid:ClientIdSecretId", exception.Message);
+        Assert.Contains("Sailfold:Plaid:ClientId", exception.Message);
+        Assert.Contains("Sailfold:Plaid:ClientIdSecretId", exception.Message);
         Assert.Contains("BWS item id", exception.Message);
     }
 
@@ -1508,7 +1508,7 @@ public sealed class PlaidEnvironmentTests
                 .AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
-                        ["GuardianEye:Plaid:Environment"] = configured,
+                        ["Sailfold:Plaid:Environment"] = configured,
                     }
                 )
                 .Build()
@@ -1526,7 +1526,7 @@ public sealed class PlaidEnvironmentTests
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
-                new Dictionary<string, string?> { ["GuardianEye:Plaid:Environment"] = configured }
+                new Dictionary<string, string?> { ["Sailfold:Plaid:Environment"] = configured }
             )
             .Build();
 
@@ -1534,7 +1534,7 @@ public sealed class PlaidEnvironmentTests
             PlaidLinkOptions.From(configuration)
         );
 
-        Assert.Contains("GuardianEye:Plaid:Environment", exception.Message);
+        Assert.Contains("Sailfold:Plaid:Environment", exception.Message);
         Assert.Contains(configured, exception.Message);
         Assert.Contains("Production", exception.Message);
         Assert.Contains("Sandbox", exception.Message);

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Removes leftover test pets, test people and test providers from the GuardianEye household database.
+  Removes leftover test pets, test people and test providers from the Sailfold household database.
 
 .DESCRIPTION
   Database tests that ran before the scratch-database guard left machine-named pets (Portal-1a2b3c4d, Rls-...,
@@ -15,7 +15,7 @@
   person with a sign-in, bank link, health connection or mailbox that no test created is never removed. The report
   lists, for each person it would remove, how many records of each kind go with them.
 
-  -Apply needs a PostgreSQL dump from the last 24 hours (see scripts/backup-guardianeye.ps1) and asks you to type
+  -Apply needs a PostgreSQL dump from the last 24 hours (see scripts/backup-sailfold.ps1) and asks you to type
   the database name before it commits. The PostgreSQL admin password is asked for here, held only in this
   process's environment, and cleared when the script ends.
 
@@ -26,11 +26,11 @@
   brings it back. The delete protection on core.monitor_event is lifted inside the cleanup transaction only, then
   restored and checked. Other writes to that table wait while the run holds it, in a dry run too. Everything else that
   keeps a person still keeps them, and if removing one of these people fails, the whole run is aborted.
-.PARAMETER Database           The database to clean. Default guardianeye.
+.PARAMETER Database           The database to clean. Default sailfold.
 .PARAMETER PgHost             PostgreSQL host. Default localhost.
 .PARAMETER PgPort             PostgreSQL port. Default 5432.
 .PARAMETER AdminUser          A superuser login. Default postgres.
-.PARAMETER BackupDir          Where scripts/backup-guardianeye.ps1 writes dumps. Default C:\Dev\backups.
+.PARAMETER BackupDir          Where scripts/backup-sailfold.ps1 writes dumps. Default C:\Dev\backups.
 .PARAMETER MaxBackupAgeHours  How recent the newest dump must be to allow -Apply. Default 24.
 .PARAMETER PgBin              PostgreSQL's bin folder. Found automatically when it is on PATH or under Program Files.
 #>
@@ -38,7 +38,7 @@
 param(
     [switch]$Apply,
     [switch]$IncludeMonitorHistory,
-    [string]$Database = 'guardianeye',
+    [string]$Database = 'sailfold',
     [string]$PgHost = 'localhost',
     [int]$PgPort = 5432,
     [string]$AdminUser = 'postgres',
@@ -70,7 +70,7 @@ function Find-Psql {
 function Invoke-Cleanup {
     param([string]$Psql, [string]$SqlPath, [bool]$Commit)
     $body = Read-Utf8File -Path $SqlPath
-    $script = Join-Path ([IO.Path]::GetTempPath()) ("guardianeye-cleanup-{0}.sql" -f [guid]::NewGuid().ToString('N'))
+    $script = Join-Path ([IO.Path]::GetTempPath()) ("sailfold-cleanup-{0}.sql" -f [guid]::NewGuid().ToString('N'))
     try {
         Write-Utf8NoBomFile -Path $script -Text (New-CleanupTransactionSql -Body $body -Commit $Commit -IncludeMonitorHistory ([bool]$IncludeMonitorHistory))
         & $Psql -X -P pager=off -v ON_ERROR_STOP=1 -h $PgHost -p $PgPort -U $AdminUser -d $Database -f $script
@@ -94,7 +94,7 @@ if ($Apply) {
     }
     $backup = Get-RecentBackup -Dir $BackupDir -MaxAgeHours $MaxBackupAgeHours -IsReadable { param($file) Test-DumpReadable -PgRestore $pgRestore -Path $file -Database $Database }
     if (-not $backup) {
-        throw "No usable dump newer than $MaxBackupAgeHours hours was found in '$BackupDir' (a dump must be non-empty, readable by pg_restore --list, and taken from the database '$Database' that is being cleaned), and -Apply deletes data. Next step: run .\scripts\backup-guardianeye.ps1 -SkipUpload for this database, then run this again. If '$Database' is not the database that script backs up, take a pg_dump of it with -Fc and save it as guardianeye-<date>.dump in '$BackupDir'."
+        throw "No usable dump newer than $MaxBackupAgeHours hours was found in '$BackupDir' (a dump must be non-empty, readable by pg_restore --list, and taken from the database '$Database' that is being cleaned), and -Apply deletes data. Next step: run .\scripts\backup-sailfold.ps1 -SkipUpload for this database, then run this again. If '$Database' is not the database that script backs up, take a pg_dump of it with -Fc and save it as sailfold-<date>.dump in '$BackupDir'."
     }
     Write-SailfoldHost "Backup found: $($backup.FullName) ($($backup.LastWriteTime))"
 }

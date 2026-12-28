@@ -1,6 +1,6 @@
 # Security policy
 
-GuardianEye handles private household data on a machine the household runs. Security reports are welcome.
+Sailfold handles private household data on a machine the household runs. Security reports are welcome.
 
 ## Reporting a vulnerability
 

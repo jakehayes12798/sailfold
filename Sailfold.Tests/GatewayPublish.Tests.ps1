@@ -8,15 +8,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish of '$project' failed with exit code $LASTEXITCODE. Fix the build error above, then run this test again." }
 
     # Guards against a check that passes because nothing was published where it looked.
-    foreach ($required in 'GuardianEye.Gateway.dll', 'GuardianEye.Gateway.deps.json', 'Sailfold.Lens.Bills.History.dll') {
+    foreach ($required in 'Sailfold.Gateway.dll', 'Sailfold.Gateway.deps.json', 'Sailfold.Lens.Bills.History.dll') {
         if (-not (Test-Path (Join-Path $output $required))) { throw "The Gateway publish output has no '$required'. Check the project references in Sailfold.Gateway.csproj." }
     }
 
     $forbidden = @(Get-ChildItem -LiteralPath $output -Recurse -Force |
-        Where-Object { $_.Name -match 'playwright' -or $_.Name -match '^GuardianEye\.Lens\.Bills\.(dll|exe)$' } |
+        Where-Object { $_.Name -match 'playwright' -or $_.Name -match '^Sailfold\.Lens\.Bills\.(dll|exe)$' } |
         ForEach-Object { [IO.Path]::GetRelativePath($output, $_.FullName) })
-    if ((Get-Content -LiteralPath (Join-Path $output 'GuardianEye.Gateway.deps.json') -Raw) -match 'playwright|"GuardianEye\.Lens\.Bills/') {
-        $forbidden += 'GuardianEye.Gateway.deps.json names Playwright or Sailfold.Lens.Bills'
+    if ((Get-Content -LiteralPath (Join-Path $output 'Sailfold.Gateway.deps.json') -Raw) -match 'playwright|"Sailfold\.Lens\.Bills/') {
+        $forbidden += 'Sailfold.Gateway.deps.json names Playwright or Sailfold.Lens.Bills'
     }
     if ($forbidden.Count) {
         throw "The Gateway publish output must not contain Playwright or the Bills Lens, but has:`n$(($forbidden | Select-Object -First 10) -join "`n")`nMove what the Gateway needs into Sailfold.Lens.Bills.History and remove the project or package reference that brought these in (dotnet nuget why $project Microsoft.Playwright shows the path)."

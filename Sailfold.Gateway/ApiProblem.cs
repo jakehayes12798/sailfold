@@ -71,7 +71,7 @@ internal static class ProblemCodes
         };
 }
 
-/// <summary>An RFC 9457 Problem Details body with GuardianEye's extensions.</summary>
+/// <summary>An RFC 9457 Problem Details body with Sailfold's extensions.</summary>
 /// <param name="Type">The stable problem type URI.</param>
 /// <param name="Title">The problem type's summary.</param>
 /// <param name="Status">The HTTP status.</param>
@@ -98,12 +98,12 @@ internal sealed record ProblemBody(
 internal static class ApiProblem
 {
     /// <summary>The response header carrying the correlation identifier, on every JSON API response.</summary>
-    internal const string CorrelationHeader = "GuardianEye-Correlation-Id";
+    internal const string CorrelationHeader = "Sailfold-Correlation-Id";
 
     /// <summary>The content type of an error reply.</summary>
     internal const string ContentType = "application/problem+json";
 
-    private const string CorrelationItem = "GuardianEye.CorrelationId";
+    private const string CorrelationItem = "Sailfold.CorrelationId";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -214,7 +214,7 @@ internal static class ApiProblem
         code ??= ProblemCodes.For(status);
         var (slug, title) = ProblemCodes.All[code];
         return new(
-            "urn:guardianeye:problem:" + slug,
+            "urn:sailfold:problem:" + slug,
             title,
             status,
             detail,
@@ -249,7 +249,7 @@ internal static class ApiProblem
         {
             Instance = context.GetEndpoint() is RouteEndpoint
                 ? context.Request.PathBase.Add(context.Request.Path).ToUriComponent()
-                : "urn:guardianeye:request:" + id,
+                : "urn:sailfold:request:" + id,
             CorrelationId = id,
         };
         context.Response.StatusCode = body.Status;

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Sailfold.Gateway;
 
-/// <summary>Where the local chat model is and how it is run, from <c>GuardianEye:LocalChat</c>.</summary>
+/// <summary>Where the local chat model is and how it is run, from <c>Sailfold:LocalChat</c>.</summary>
 /// <param name="Endpoint">The model server's base address, always on this computer.</param>
 /// <param name="Model">The model's name on that server.</param>
 /// <param name="ContextLength">The context window, in tokens, the server is told to use.</param>
@@ -17,7 +17,7 @@ internal sealed record LocalChatOptions(
 )
 {
     /// <summary>The configuration section.</summary>
-    internal const string Section = "GuardianEye:LocalChat";
+    internal const string Section = "Sailfold:LocalChat";
 
     // The offered tools alone take about 7,000 tokens, so a smaller window would silently cut the prompt.
     internal const int MinContextLength = 12288;

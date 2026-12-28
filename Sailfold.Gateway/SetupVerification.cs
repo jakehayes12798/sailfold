@@ -37,12 +37,12 @@ public sealed class SetupVerification(
         JsonSerializer.Serialize(checks, Json);
 
     /// <summary>Checks local prerequisites, database migrations, running components, and basic access setup.</summary>
-    [McpServerTool(Name = "verify_guardianeye_setup", ReadOnly = true)]
+    [McpServerTool(Name = "verify_sailfold_setup", ReadOnly = true)]
     [Description(
         "Reports pass or fail and next steps for the Sailfold installation, without including credentials or household records."
     )]
     public Task<string> VerifyAsync(CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync("verify_guardianeye_setup", async () =>
+        ToolErrors.RunAsync("verify_sailfold_setup", async () =>
             FormatReport(await CheckAsync(cancellationToken))
         );
 
@@ -52,8 +52,8 @@ public sealed class SetupVerification(
     )
     {
         var checks = new List<SetupCheck> { CheckDatabaseSetting(configuration) };
-        var documentRoot = configuration["GuardianEye:Documents:Root"]
-            ?? "C:/Dev/guardianeye-documents";
+        var documentRoot = configuration["Sailfold:Documents:Root"]
+            ?? "C:/Dev/sailfold-documents";
         var hasDocuments = Directory.Exists(documentRoot);
         checks.Add(
             new(
@@ -61,7 +61,7 @@ public sealed class SetupVerification(
                 hasDocuments,
                 hasDocuments
                     ? "The configured documents folder exists."
-                    : "The documents folder is missing or inaccessible. Check GuardianEye:Documents:Root and the Gateway service's folder access."
+                    : "The documents folder is missing or inaccessible. Check Sailfold:Documents:Root and the Gateway service's folder access."
             )
         );
 

@@ -24,7 +24,7 @@ export async function prepareAction(
   invalid: string,
 ): Promise<Proposal> {
   const { proposalId, hash, idempotencyKey, action, effect, expiresAt } = object(
-    await gateway.call("prepare_guardianeye_action", args),
+    await gateway.call("prepare_sailfold_action", args),
   );
   const deadline = Date.parse(field(expiresAt));
   if (
@@ -47,7 +47,7 @@ export async function confirmAction(
 ): Promise<unknown> {
   const { proposalId, hash, idempotencyKey } = proposal;
   const { action, id, outcome, receiptId } = object(
-    await gateway.call("confirm_guardianeye_action", { proposalId, hash, idempotencyKey }),
+    await gateway.call("confirm_sailfold_action", { proposalId, hash, idempotencyKey }),
   );
   if (action !== expected || id !== proposalId || !identifier(receiptId))
     throw new GatewayError(mismatch);

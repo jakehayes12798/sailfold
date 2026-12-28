@@ -50,7 +50,7 @@ using Serilog.Events;
 static void LoadServiceConfiguration(IConfigurationBuilder configuration)
 {
     // The installer points the Gateway at its locked-down settings file.
-    if (Environment.GetEnvironmentVariable("GUARDIANEYE_GATEWAY_CONFIG") is { Length: > 0 } path)
+    if (Environment.GetEnvironmentVariable("SAILFOLD_GATEWAY_CONFIG") is { Length: > 0 } path)
         configuration.AddJsonFile(path, optional: false, reloadOnChange: false);
 }
 
@@ -73,13 +73,13 @@ if (args.Contains("--encrypt-document-store") || args.Contains("--verify-documen
     var documentBuilder = Host.CreateApplicationBuilder();
     documentBuilder.Configuration.AddUserSecrets<GatewayOptions>(optional: true);
     LoadServiceConfiguration(documentBuilder.Configuration);
-    var root = documentBuilder.Configuration["GuardianEye:Documents:Root"]
-        ?? "C:/Dev/guardianeye-documents";
+    var root = documentBuilder.Configuration["Sailfold:Documents:Root"]
+        ?? "C:/Dev/sailfold-documents";
     var files = DocumentFiles.FromConfiguration(documentBuilder.Configuration);
     var encrypt = args.Contains("--encrypt-document-store");
     if (encrypt && !files.EncryptionEnabled)
         throw new InvalidOperationException(
-            "Set GuardianEye:Documents:EncryptionKeySecretId before running --encrypt-document-store."
+            "Set Sailfold:Documents:EncryptionKeySecretId before running --encrypt-document-store."
         );
     var connection = DatabaseConnection.Resolve(
         documentBuilder.Configuration,
@@ -117,7 +117,7 @@ if (args.Contains("--encrypt-document-store") || args.Contains("--verify-documen
         {
             failed++;
             Console.Error.WriteLine(
-                $"Attached photo or video {photo.Id} could not be verified ({ex.GetType().Name}). Check GuardianEye:Attachments:Root and the document key, or restore the file from backup."
+                $"Attached photo or video {photo.Id} could not be verified ({ex.GetType().Name}). Check Sailfold:Attachments:Root and the document key, or restore the file from backup."
             );
         }
     }
@@ -180,16 +180,16 @@ if (args.Contains("--encrypt-document-store") || args.Contains("--verify-documen
 }
 
 // --== Administrative: bring every schema up to date (run on the PC, like the Lenses' own --migrate) ==-- //
-// Needs no gateway sign-in settings. Connects the way a local run does (the Secrets Manager id in GuardianEye__Database__ConnectionStringSecretId, or an
-// explicit GuardianEye__Database__ConnectionString) and applies the core, pets, health, finance, bills, smart home, vehicles and wellness migrations, which are safe to repeat.
+// Needs no gateway sign-in settings. Connects the way a local run does (the Secrets Manager id in Sailfold__Database__ConnectionStringSecretId, or an
+// explicit Sailfold__Database__ConnectionString) and applies the core, pets, health, finance, bills, smart home, vehicles and wellness migrations, which are safe to repeat.
 if (args.Contains("--migrate"))
 {
     var migrateBuilder = Host.CreateApplicationBuilder();
     migrateBuilder.Configuration.AddUserSecrets<GatewayOptions>(optional: true);
     SerilogSetup.Configure(
         includeConsoleSink: true,
-        path: migrateBuilder.Configuration["GuardianEye:Logging:FilePath"]
-            ?? "C:/Dev/logs/guardianeye-gateway.log"
+        path: migrateBuilder.Configuration["Sailfold:Logging:FilePath"]
+            ?? "C:/Dev/logs/sailfold-gateway.log"
     );
     // The progress lines below are the output; EF Core's per-statement logging would bury them.
     migrateBuilder.Logging.ClearProviders();
@@ -197,8 +197,8 @@ if (args.Contains("--migrate"))
         migrateBuilder.Configuration,
         "Sailfold.Gateway"
     );
-    var migrateDocuments = migrateBuilder.Configuration["GuardianEye:Documents:Root"]
-        ?? "C:/Dev/guardianeye-documents";
+    var migrateDocuments = migrateBuilder.Configuration["Sailfold:Documents:Root"]
+        ?? "C:/Dev/sailfold-documents";
     migrateBuilder.Services.AddPetsLens(migrateConnection, migrateDocuments);
     migrateBuilder.Services.AddHealthLens(migrateConnection, migrateDocuments);
     migrateBuilder.Services.AddFinanceLens(migrateConnection, migrateBuilder.Configuration);
@@ -248,7 +248,7 @@ else
     OpenApiExport.UseMadeUpSettings(builder);
 
 // --== Administrative: prove the gateway's own Secrets Manager token reaches only the gateway project (Issue #146) ==-- //
-// Run elevated with GUARDIANEYE_GATEWAY_CONFIG pointing at the installed settings file, so it checks the token and ids the service really uses.
+// Run elevated with SAILFOLD_GATEWAY_CONFIG pointing at the installed settings file, so it checks the token and ids the service really uses.
 // Prints pass or fail per check and never a secret's value.
 if (args.Contains("--verify-secrets-access"))
 {
@@ -304,8 +304,8 @@ if (args.Contains("--verify-setup"))
         return;
     }
 
-    var verifyRoot = builder.Configuration["GuardianEye:Documents:Root"]
-        ?? "C:/Dev/guardianeye-documents";
+    var verifyRoot = builder.Configuration["Sailfold:Documents:Root"]
+        ?? "C:/Dev/sailfold-documents";
     builder.Services.AddPetsLens(verifyConnection, verifyRoot);
     builder.Services.AddHealthLens(verifyConnection, verifyRoot);
     builder.Services.AddFinanceLens(verifyConnection, builder.Configuration);
@@ -336,7 +336,7 @@ if (args.Contains("--verify-setup"))
 var minimumLevel = builder.Environment.IsProduction()
     ? LogEventLevel.Information
     : LogEventLevel.Debug;
-var configuredMinimumLevel = builder.Configuration["GuardianEye:Logging:MinimumLevel"];
+var configuredMinimumLevel = builder.Configuration["Sailfold:Logging:MinimumLevel"];
 if (
     !string.IsNullOrWhiteSpace(configuredMinimumLevel)
     && (
@@ -345,13 +345,13 @@ if (
     )
 )
     throw new InvalidOperationException(
-        "GuardianEye:Logging:MinimumLevel must be a Serilog level such as Information or Debug."
+        "Sailfold:Logging:MinimumLevel must be a Serilog level such as Information or Debug."
     );
 
 SerilogSetup.Configure(
     includeConsoleSink: true,
-    path: builder.Configuration["GuardianEye:Logging:FilePath"]
-        ?? "C:/Dev/logs/guardianeye-gateway.log",
+    path: builder.Configuration["Sailfold:Logging:FilePath"]
+        ?? "C:/Dev/logs/sailfold-gateway.log",
     minimumLevel: minimumLevel,
     quietFrameworkCategories: builder.Environment.IsProduction()
         && minimumLevel == LogEventLevel.Information
@@ -362,10 +362,10 @@ options.Validate(builder.Environment.IsDevelopment());
 builder.WebHost.UseUrls(options.ListenUrls);
 
 // The installed service carries its own least-privilege role as an explicit connection string in its protected settings file; a local run
-// reads the shared connection string from Secrets Manager using the id in the GuardianEye__Database__ConnectionStringSecretId environment variable (or the gateway's User Secrets).
+// reads the shared connection string from Secrets Manager using the id in the Sailfold__Database__ConnectionStringSecretId environment variable (or the gateway's User Secrets).
 var connectionString = DatabaseConnection.Resolve(builder.Configuration, "Sailfold.Gateway");
-var documentRoot = builder.Configuration["GuardianEye:Documents:Root"]
-    ?? "C:/Dev/guardianeye-documents";
+var documentRoot = builder.Configuration["Sailfold:Documents:Root"]
+    ?? "C:/Dev/sailfold-documents";
 var documentFiles = DocumentFiles.FromConfiguration(builder.Configuration);
 builder.Services.AddPetsLens(connectionString, documentRoot, documentFiles);
 var attachmentRoot = builder.Configuration[AttachmentStore.RootKey] is { Length: > 0 } configuredRoot
@@ -401,7 +401,7 @@ builder.Services.AddWeatherLens(builder.Configuration);
 builder.Services.AddMediaLens();
 var smartHomeEnabled = builder.Services.AddSmartHomeLens(connectionString, builder.Configuration);
 
-// Which build each part is (git version stamped at build time), reported by the get_guardianeye_version tool and logged at startup.
+// Which build each part is (git version stamped at build time), reported by the get_sailfold_version tool and logged at startup.
 var componentVersions = new List<ComponentVersion>
 {
     new("gateway", BuildInfo.VersionOf<VersionTools>()),

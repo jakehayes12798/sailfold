@@ -56,7 +56,7 @@ internal static class WebPushEndpoints
                     if (publicKey is null)
                         return Problem(
                             503,
-                            "Browser notifications are not set up on this Gateway. The owner sets GuardianEye:WebPush:VapidKeySecretId (docs/notifications.md).",
+                            "Browser notifications are not set up on this Gateway. The owner sets Sailfold:WebPush:VapidKeySecretId (docs/notifications.md).",
                             ProblemCodes.NotConfigured
                         );
                     if (Invalid(subscription) is { } cause)

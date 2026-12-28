@@ -136,7 +136,7 @@ public sealed class Auth0ClaudeClientsScriptTests
             }
 
             // A developer's own tenant setting must not turn an offline check into a network call.
-            startInfo.Environment.Remove("GUARDIANEYE_AUTH0_DOMAIN");
+            startInfo.Environment.Remove("SAILFOLD_AUTH0_DOMAIN");
             startInfo.Environment["NO_COLOR"] = "1";
 
             using var process = Process.Start(startInfo);

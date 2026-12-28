@@ -103,7 +103,7 @@ public sealed class AttachmentTools(AttachmentStore store, GatewayOptions option
             )
         );
 
-    /// <summary>Removes a photo or video from GuardianEye.</summary>
+    /// <summary>Removes a photo or video from Sailfold.</summary>
     /// <param name="attachmentId">The id from <c>list_attachments</c>.</param>
     /// <returns>What was removed.</returns>
     [

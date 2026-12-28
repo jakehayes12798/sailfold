@@ -68,7 +68,7 @@ export const capabilities: readonly Capability[] = [
   {
     id: "approvals",
     title: "Approve or deny consequential actions",
-    tools: ["list_guardianeye_action_history", "prepare_guardianeye_action", "confirm_guardianeye_action"],
+    tools: ["list_sailfold_action_history", "prepare_sailfold_action", "confirm_sailfold_action"],
     support: both(yes),
   },
   {

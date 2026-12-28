@@ -60,7 +60,7 @@ function explorer(routes: Partial<Record<'tables' | 'status' | 'rows' | 'find', 
         name: 'Alex',
         csrfToken: 'synthetic-token',
         adminSite: true,
-        admin: { here: true, url: 'https://guardianeye.example:8443/dashboard/admin' },
+        admin: { here: true, url: 'https://sailfold.example:8443/dashboard/admin' },
       });
     const path = url.replace('/api/v1/web/admin/', '');
     const body = options?.body === undefined ? undefined : JSON.parse(options.body as string);

@@ -14,7 +14,7 @@ internal static class ApiCursor
     /// <summary>The longest cursor read back.</summary>
     internal const int MaxLength = 500_000;
 
-    private const string Purpose = "GuardianEye.ApiCursor.v1";
+    private const string Purpose = "Sailfold.ApiCursor.v1";
 
     /// <summary>Makes a cursor.</summary>
     /// <typeparam name="T">The position's type.</typeparam>

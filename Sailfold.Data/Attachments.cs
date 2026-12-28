@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Data;
 
-/// <summary>GuardianEye's own copy of a photo a member attached to a record or directly to a subject (ADR-0012).</summary>
+/// <summary>Sailfold's own copy of a photo a member attached to a record or directly to a subject (ADR-0012).</summary>
 public sealed class Attachment
 {
     /// <summary>The attachment's id.</summary>

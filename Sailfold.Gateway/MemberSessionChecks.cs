@@ -35,7 +35,7 @@ internal static class MemberSessionChecks
                         db,
                         http.User,
                         claim,
-                        http.Request.Headers["GuardianEye-Platform"].FirstOrDefault(),
+                        http.Request.Headers["Sailfold-Platform"].FirstOrDefault(),
                         http.RequestAborted,
                         category => reason = category
                     );
@@ -47,7 +47,7 @@ internal static class MemberSessionChecks
                             reference,
                             reason
                         );
-                        http.Response.Headers["GuardianEye-Session-Reference"] = reference;
+                        http.Response.Headers["Sailfold-Session-Reference"] = reference;
                         if (PhoneUpload.Noun(route) is { } noun)
                             await PhoneUpload
                                 .Error(

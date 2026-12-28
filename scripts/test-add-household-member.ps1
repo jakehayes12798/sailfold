@@ -111,7 +111,7 @@ function Invoke-GatewayInstaller([hashtable]$Arguments) {
 $Name = 'Synthetic member'
 $Subject = $newSubject
 $Access = 'read'
-$Auth0ActionName = 'GuardianEye allow-list'
+$Auth0ActionName = 'Sailfold allow-list'
 $InstallDir = 'D:\Synthetic\gateway'
 $ConfigDir = 'D:\Synthetic\config'
 $LogDir = 'D:\Synthetic\logs'

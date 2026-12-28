@@ -1,26 +1,26 @@
 <#
 .SYNOPSIS
-  Installs (or updates) the GuardianEye gateway as a Windows service that starts at boot, restarts itself after a
+  Installs (or updates) the Sailfold gateway as a Windows service that starts at boot, restarts itself after a
   crash, and runs as a limited virtual account instead of as you. DRAFT: review before running.
 
 .DESCRIPTION
   Run from an ELEVATED PowerShell prompt (Windows PowerShell 5.1 or PowerShell 7), as the same Windows user whose User Secrets hold the gateway settings.
   What it does:
-    1. Stops any hand-started gateway and the service, then publishes the gateway to -InstallDir (default C:\Dev\guardianeye\gateway).
+    1. Stops any hand-started gateway and the service, then publishes the gateway to -InstallDir (default C:\Dev\sailfold\gateway).
     2. Reads the gateway's User Secrets and the shared database connection string from Bitwarden Secrets Manager (with the HOST's token, BWS_ACCESS_TOKEN, only to read that
-       one secret), then writes the Gateway:* settings (never the dev signing key) to gateway.settings.json in -ConfigDir (default C:\ProgramData\GuardianEye), readable only
+       one secret), then writes the Gateway:* settings (never the dev signing key) to gateway.settings.json in -ConfigDir (default C:\ProgramData\Sailfold), readable only
        by SYSTEM, Administrators and the service. When document encryption, Plaid or a health portal is configured, the file also carries the GATEWAY'S OWN Secrets Manager
-       token (a separate machine account limited to the gateway project): -GatewayBwsAccessToken or GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN. The host's broad token is never
+       token (a separate machine account limited to the gateway project): -GatewayBwsAccessToken or SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN. The host's broad token is never
        written there, and the installer refuses to run without a gateway token instead of falling back to it (see -UseHostBwsToken).
-    3. Creates a least-privilege Postgres role (guardianeye_gateway): it can read, insert and update, but cannot
+    3. Creates a least-privilege Postgres role (sailfold_gateway): it can read, insert and update, but cannot
        delete (except pet aliases), cannot change the schema, and can only append to the change log. A new random
        password goes into the settings file and nowhere else. The Pets Lens you run locally keeps its own connection.
-    4. Creates the service 'GuardianEyeGateway' (delayed auto-start, depends on PostgreSQL, restarts on failure)
-       running as NT SERVICE\GuardianEyeGateway, and grants that account only the folder access it needs.
+    4. Creates the service 'SailfoldGateway' (delayed auto-start, depends on PostgreSQL, restarts on failure)
+       running as NT SERVICE\SailfoldGateway, and grants that account only the folder access it needs.
     5. Starts it and checks /healthz.
-  6. Registers the 'GuardianEye host watch' task (scripts/watch-host.ps1) as you, for storage and service status and alerts.
-  Folder options: -InstallDir, -ConfigDir, -LogDir (default C:\Dev\logs) and -DocumentRoot (default C:\Dev\guardianeye-documents; a
-  passed value overrides the GuardianEye:Documents:Root User Secret), and -AttachmentRoot (default D:\GuardianEye\attachments, for attached photos). Re-run it after changing gateway code or User Secrets (for example to add a user); use -SkipPublish if only the
+  6. Registers the 'Sailfold host watch' task (scripts/watch-host.ps1) as you, for storage and service status and alerts.
+  Folder options: -InstallDir, -ConfigDir, -LogDir (default C:\Dev\logs) and -DocumentRoot (default C:\Dev\sailfold-documents; a
+  passed value overrides the Sailfold:Documents:Root User Secret), and -AttachmentRoot (default D:\Sailfold\attachments, for attached photos). Re-run it after changing gateway code or User Secrets (for example to add a user); use -SkipPublish if only the
   settings changed. Nothing in it opens the gateway to the network: it stays on 127.0.0.1, reached through Funnel.
 
 .PARAMETER PostgresAdmin
@@ -30,7 +30,7 @@
   Optional. Supplied by republish-all.ps1 so it can ask once at the start of a release; when omitted the script asks.
 .PARAMETER GatewayBwsAccessToken
   The access token of the gateway's own Secrets Manager machine account, as a SecureString (for example: Read-Host 'Gateway token' -AsSecureString).
-  Alternative: set GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN in the elevated session. Needed whenever document encryption, Plaid or a health portal is configured.
+  Alternative: set SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN in the elevated session. Needed whenever document encryption, Plaid or a health portal is configured.
   It must not be the same as BWS_ACCESS_TOKEN. To rotate it, run again with -SkipPublish and the new token.
 .PARAMETER UseHostBwsToken
   Transitional escape hatch: copy the host's broad BWS_ACCESS_TOKEN into the gateway settings instead of a gateway token. Warns on every run. Not recommended: a
@@ -49,25 +49,30 @@ param(
     [securestring]$PostgresAdminPassword,
     [securestring]$GatewayBwsAccessToken,
     [switch]$UseHostBwsToken,
-    [string]$InstallDir = 'C:\Dev\guardianeye\gateway',
-    [string]$ConfigDir = 'C:\ProgramData\GuardianEye',
+    [string]$InstallDir = 'C:\Dev\sailfold\gateway',
+    [string]$ConfigDir = 'C:\ProgramData\Sailfold',
     [string]$LogDir = 'C:\Dev\logs',
-    [string]$DocumentRoot = 'C:\Dev\guardianeye-documents',
-    [string]$AttachmentRoot = 'D:\GuardianEye\attachments'
+    [string]$DocumentRoot = 'C:\Dev\sailfold-documents',
+    [string]$AttachmentRoot = 'D:\Sailfold\attachments'
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 
 $ErrorActionPreference = 'Stop'
 
-$ServiceName   = 'GuardianEyeGateway'
+$ServiceName   = 'SailfoldGateway'
 $ServiceAcct   = "NT SERVICE\$ServiceName"
 $InteractiveAcct = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $ConfigFile    = Join-Path $ConfigDir 'gateway.settings.json'
-$DbRole        = 'guardianeye_gateway'
+$DbRole        = 'sailfold_gateway'
 $RepoRoot      = Split-Path -Parent $PSScriptRoot
 $Project       = Join-Path $RepoRoot 'Sailfold.Gateway'
 $HealthUrl     = 'http://127.0.0.1:5180/healthz'
+
+# Compatibility: the service from before the rename listens on the same port and would answer the health check for this install.
+if (-not $Uninstall -and (Get-Service 'GuardianEyeGateway' -ErrorAction SilentlyContinue)) {
+    throw "The old 'GuardianEyeGateway' service is still installed, and it uses the same port as '$ServiceName'. Nothing was changed. Remove it with 'sc.exe stop GuardianEyeGateway' and 'sc.exe delete GuardianEyeGateway' from an elevated window (docs/rename-to-sailfold.md), then run this again."
+}
 . (Join-Path $PSScriptRoot 'set-private-folder-acl.ps1')
 . (Join-Path $PSScriptRoot 'gateway-bws-token.ps1')
 . (Join-Path $PSScriptRoot 'host-bws-token.ps1')
@@ -139,11 +144,11 @@ Start-Sleep -Seconds 2
 if (-not $SkipPublish) {
     Write-Step "Publishing the gateway to $InstallDir"
     # dotnet publish only overwrites a file when the new one is newer, so clear the old publish first or a stale dependency (such as an older database provider) survives.
-    if (Test-Path (Join-Path $InstallDir 'GuardianEye.Gateway.exe')) { Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force }
+    if (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe')) { Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force }
     & $dotnet publish $Project -c Release -o $InstallDir --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 }
-if (-not (Test-Path (Join-Path $InstallDir 'GuardianEye.Gateway.exe'))) { throw "Nothing published at $InstallDir (run without -SkipPublish)." }
+if (-not (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe'))) { throw "Nothing published at $InstallDir (run without -SkipPublish)." }
 
 # --== Least-privilege Postgres role ==-- #
 Write-Step "Creating or refreshing the '$DbRole' Postgres role"
@@ -173,21 +178,21 @@ $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $ConfigFile -Encoding u
 Write-Step "Creating or updating the '$ServiceName' service"
 $pgServices = @(Get-Service 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
 $pgService = Select-SailfoldPostgresService -ServiceName $pgServices -ServerVersionNum $serverVersion
-$binPath = "`"$InstallDir\GuardianEye.Gateway.exe`""
+$binPath = "`"$InstallDir\Sailfold.Gateway.exe`""
 if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {
     sc.exe config $ServiceName binPath= $binPath start= delayed-auto obj= $ServiceAcct | Out-Null
 } else {
-    sc.exe create $ServiceName binPath= $binPath start= delayed-auto obj= $ServiceAcct DisplayName= 'GuardianEye Gateway' | Out-Null
+    sc.exe create $ServiceName binPath= $binPath start= delayed-auto obj= $ServiceAcct DisplayName= 'Sailfold Gateway' | Out-Null
 }
 if ($LASTEXITCODE -ne 0) { throw 'Could not create or configure the service.' }
 if ($pgService) { sc.exe config $ServiceName depend= $pgService | Out-Null }
 elseif ($pgServices) {
     Write-SailfoldWarning "No PostgreSQL service matches the server on ${dbHost}:$dbPort (version number '$serverVersion'; installed: $($pgServices -join ', ')), so the gateway's service dependency was left as it was. Set it from an elevated prompt: sc.exe config $ServiceName depend= <service name>"
 }
-sc.exe description $ServiceName 'GuardianEye MCP gateway (loopback only; exposed through Tailscale Funnel).' | Out-Null
+sc.exe description $ServiceName 'Sailfold MCP gateway (loopback only; exposed through Tailscale Funnel).' | Out-Null
 sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
 New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name Environment -PropertyType MultiString -Force `
-    -Value @("GUARDIANEYE_GATEWAY_CONFIG=$ConfigFile", 'DOTNET_ENVIRONMENT=Production', 'ASPNETCORE_ENVIRONMENT=Production') | Out-Null
+    -Value @("SAILFOLD_GATEWAY_CONFIG=$ConfigFile", 'DOTNET_ENVIRONMENT=Production', 'ASPNETCORE_ENVIRONMENT=Production') | Out-Null
 
 # --== Folder permissions for the service account only ==-- #
 Write-Step 'Granting the service account its folder access'
@@ -215,9 +220,9 @@ for ($i = 0; $i -lt 30 -and -not $healthy; $i++) {
 $status = (Get-Service $ServiceName).Status
 if ($healthy) {
     Write-SailfoldHost "OK: '$ServiceName' is $status and $HealthUrl answers 200. It will start at boot and restart itself after a crash." -ForegroundColor Green
-    Write-SailfoldHost "Logs: $LogDir\guardianeye-gateway.log. After changing User Secrets (for example adding a user), re-run: .\scripts\install-gateway-service.ps1 -SkipPublish"
+    Write-SailfoldHost "Logs: $LogDir\sailfold-gateway.log. After changing User Secrets (for example adding a user), re-run: .\scripts\install-gateway-service.ps1 -SkipPublish"
 } else {
-    Write-SailfoldWarning "The service is $status but /healthz did not answer. Check $LogDir\guardianeye-gateway.log and Windows Event Viewer (Application) for 'GuardianEyeGateway'."
+    Write-SailfoldWarning "The service is $status but /healthz did not answer. Check $LogDir\sailfold-gateway.log and Windows Event Viewer (Application) for 'SailfoldGateway'."
     exit 1
 }
 

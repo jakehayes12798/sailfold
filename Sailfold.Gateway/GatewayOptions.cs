@@ -81,6 +81,7 @@ public class GatewayOptions
     public string? Authority { get; set; }
 
     /// <summary>The API identifier tokens must be issued for.</summary>
+    // Compatibility: identity provider APIs and issued tokens carry this identifier, so it keeps the old product name.
     public string Audience { get; set; } = "guardianeye-mcp";
 
     /// <summary>Development only: signs locally minted test tokens. Never set outside Development.</summary>
@@ -95,7 +96,7 @@ public class GatewayOptions
     /// </summary>
     public bool EnforceConnectorScopes { get; set; }
 
-    /// <summary>Auth0 native client IDs whose access also requires explicit GuardianEye scopes.</summary>
+    /// <summary>Auth0 native client IDs whose access also requires explicit Sailfold scopes.</summary>
     public string[] MobileClientIds { get; set; } = [];
 
     /// <summary>Signed session identifier stable over token renewals. Set only when issued for all native logins.</summary>
@@ -290,6 +291,7 @@ public static class GatewayPolicy
 {
     public const string KnownUser = "known-user";
     public const string AccessClaim = "ge:access";
+    // Compatibility: the scopes are permissions of the identity provider's API, granted to apps and connectors, so they keep the old name.
     public const string ReadScope = "guardianeye:read";
     public const string WriteScope = "guardianeye:write";
 
@@ -347,7 +349,7 @@ public static class GatewayPolicy
         "get_smart_home_history",
         "list_home_assistant_entities",
         "get_smart_home_control",
-        "get_guardianeye_version",
+        "get_sailfold_version",
         HostStatusTools.ToolName,
         HostStatusTools.FileCheckToolName,
         SignedInPersonTools.ToolName,
@@ -360,8 +362,8 @@ public static class GatewayPolicy
         InboundEventTools.SetupTool,
         PushTools.StatusTool,
         "get_mobile_authority",
-        "list_guardianeye_actions",
-        "list_guardianeye_action_history",
+        "list_sailfold_actions",
+        "list_sailfold_action_history",
         "list_call_recordings",
         "list_mailboxes",
         "search_email",
@@ -398,7 +400,7 @@ public static class GatewayPolicy
         {
             "write" => ReadTools.Contains(tool)
                 || GatewayMutationPolicy.Classify(tool) is not null
-                || tool == "verify_guardianeye_setup",
+                || tool == "verify_sailfold_setup",
             "read" => ReadTools.Contains(tool),
             _ => false,
         };
@@ -498,7 +500,7 @@ public class HouseholdAccessClaims(GatewayOptions options) : IClaimsTransformati
             .ToHashSet(StringComparer.Ordinal);
         var canRead = scopes.Contains(GatewayPolicy.ReadScope);
         var canWrite = scopes.Contains(GatewayPolicy.WriteScope);
-        // Mobile and web are GuardianEye's own apps; every other client is an AI connector.
+        // Mobile and web are Sailfold's own apps; every other client is an AI connector.
         var firstParty = options.IsMobile(clone) || options.IsWeb(clone);
         if (!firstParty)
             ReportConnectorScopes(clone, key, canRead, canWrite);
@@ -545,7 +547,7 @@ public class HouseholdAccessClaims(GatewayOptions options) : IClaimsTransformati
 /// <summary>Locally minted tokens for testing the gateway without an identity provider.</summary>
 public static class DevTokens
 {
-    public const string Issuer = "https://dev.guardianeye.local/";
+    public const string Issuer = "https://dev.sailfold.local/";
 
     public static string Mint(GatewayOptions options, string subject)
     {

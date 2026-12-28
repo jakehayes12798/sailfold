@@ -21,7 +21,7 @@ public sealed class ApiDocsTests
     [Fact]
     public async Task The_exported_document_is_deterministic_and_holds_only_the_json_api()
     {
-        var folder = Directory.CreateTempSubdirectory("guardianeye-openapi-test-");
+        var folder = Directory.CreateTempSubdirectory("sailfold-openapi-test-");
         try
         {
             var first = await ExportAsync(Path.Combine(folder.FullName, "first.json"));
@@ -165,12 +165,12 @@ public sealed class ApiDocsTests
     {
         var start = new ProcessStartInfo("dotnet")
         {
-            ArgumentList = { Path.Combine(AppContext.BaseDirectory, "GuardianEye.Gateway.dll"), OpenApiExport.Switch, path },
+            ArgumentList = { Path.Combine(AppContext.BaseDirectory, "Sailfold.Gateway.dll"), OpenApiExport.Switch, path },
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
         // Installed settings must not reach the export; either of these would make it open the secret store.
-        start.Environment["GuardianEye__Documents__EncryptionKeySecretId"] = "synthetic-secret-id";
+        start.Environment["Sailfold__Documents__EncryptionKeySecretId"] = "synthetic-secret-id";
         start.Environment["Gateway__Web__ClientSecretSecretId"] = "synthetic-secret-id";
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();

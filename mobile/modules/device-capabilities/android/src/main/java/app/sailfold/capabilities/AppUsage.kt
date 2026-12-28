@@ -19,10 +19,10 @@ internal object AppUsage {
   private const val VERSION = "mobile-usage-1"
 
   private fun device(context: Context) =
-    UsageDevice(HealthConnect.preferences(context, "guardianeye_usage_device"))
+    UsageDevice(HealthConnect.preferences(context, "sailfold_usage_device"))
 
   private fun queue(context: Context) =
-    SummaryUploadQueue(HealthConnect.preferences(context, "guardianeye_usage_upload_queue"))
+    SummaryUploadQueue(HealthConnect.preferences(context, "sailfold_usage_upload_queue"))
 
   private fun granted(context: Context): Boolean {
     val operations = context.getSystemService(AppOpsManager::class.java)

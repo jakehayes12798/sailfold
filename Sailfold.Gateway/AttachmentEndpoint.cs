@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Sailfold.Gateway;
 
 /// <summary>
-/// Uploads and serves attached photos and videos for GuardianEye's own apps: a phone session or a web app session. An AI connector's token is
+/// Uploads and serves attached photos and videos for Sailfold's own apps: a phone session or a web app session. An AI connector's token is
 /// refused here; an assistant receives a photo only through the <c>get_attachment</c> tool, one at a time, and never a video.
 /// </summary>
 internal static class AttachmentEndpoint
