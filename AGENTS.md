@@ -28,6 +28,10 @@ When squash-merging, set the commit subject to `(I #DDD) <PR title> (PR #PPP)`, 
 
 Anything the mobile app can do, an MCP client can do too. A tool may be mobile-only only if it needs the phone itself, is consent the assistant must not give itself, or would only duplicate the assistant; record which in `docs/mcp-tools.md`. See [the parity decision](docs/adr/0007-web-mobile-and-mcp-parity.md).
 
+## Database schema changes
+
+Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table has row-level security or is append-only) updates [the schema diagram](docs/database-schema.md) in the same PR. The file is generated, so do not edit it by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while the file is out of date.
+
 ## Formatting
 
 Do not run code formatters. CI does not check formatting.
