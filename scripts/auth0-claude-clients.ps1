@@ -31,6 +31,7 @@
 .PARAMETER Limit   The tenant's application limit (10 on the free plan).
 .PARAMETER CheckRegistrationRefused  Verify that the tenant refuses Dynamic Client Registration. Needs no credential.
 .PARAMETER RegistrationResponseJsonPath  Judge a saved {"status":403,"body":"...","issuer":"https://<domain>/"} response instead of calling the tenant (for testing).
+.PARAMETER MetadataJsonPath  Report on a saved copy of the tenant's public metadata instead of fetching it (for testing).
 .PARAMETER ClientsJsonPath  Read the application list from a JSON file instead of the API (for testing the selection logic).
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
@@ -42,6 +43,7 @@ param(
     [string[]]$Prune = @(),
     [int]$Limit = 10,
     [string]$ClientsJsonPath,
+    [string]$MetadataJsonPath,
     [switch]$CheckRegistrationRefused,
     [string]$RegistrationResponseJsonPath
 )
@@ -132,13 +134,28 @@ if ($CheckRegistrationRefused) {
     return
 }
 
+# Claude uses its published identity only when the tenant advertises CIMD and accepts public clients ("none").
+function Write-MetadataReport($meta) {
+    $cimd = [bool]$meta.client_id_metadata_document_supported
+    $methods = @($meta.token_endpoint_auth_methods_supported)
+    $public = $methods -contains 'none'
+    Write-SailfoldHost ("CIMD advertised:  " + $(if ($cimd) { 'yes' } else { 'no (not enabled, or not advertised under this name)' }))
+    Write-SailfoldHost ("Public clients:   " + $(if ($public) { 'yes' } else { 'no ("none" is not in token_endpoint_auth_methods_supported)' }))
+    Write-SailfoldHost ("Claude identity:  " + $(if ($cimd -and $public) { 'yes (Claude normally uses its published identity)' } else { 'no (Claude normally falls back to DCR, so keep DCR on)' }))
+    if ($methods -contains 'private_key_jwt') {
+        Write-SailfoldHost 'private_key_jwt is listed, so Claude can instead present https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client. If a sign-in fails with that client id, import it as well.'
+    }
+    Write-SailfoldHost ("DCR endpoint:     " + $(if ($meta.registration_endpoint) { 'present' } else { 'absent' }))
+}
+
 # --== 1. Public metadata (no credential) ==-- #
+if ($MetadataJsonPath) {
+    Write-MetadataReport (Get-Content $MetadataJsonPath -Raw | ConvertFrom-Json)
+    return
+}
 if ($Domain -or $ClientsJsonPath) {
     if ($Domain) {
-        $meta = Invoke-RestMethod -Uri "https://$Domain/.well-known/openid-configuration"
-        $cimd = $meta.PSObject.Properties['client_id_metadata_document_supported']
-        Write-SailfoldHost ("CIMD advertised:  " + $(if ($cimd -and $cimd.Value) { 'yes' } else { 'no (not enabled, or not advertised under this name)' }))
-        Write-SailfoldHost ("DCR endpoint:     " + $(if ($meta.registration_endpoint) { 'present' } else { 'absent' }))
+        Write-MetadataReport (Invoke-RestMethod -Uri "https://$Domain/.well-known/openid-configuration")
     }
 } else {
     throw 'Give -Domain (or set GUARDIANEYE_AUTH0_DOMAIN).'
