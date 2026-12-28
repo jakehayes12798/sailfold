@@ -69,10 +69,8 @@ $RepoRoot      = Split-Path -Parent $PSScriptRoot
 $Project       = Join-Path $RepoRoot 'Sailfold.Gateway'
 $HealthUrl     = 'http://127.0.0.1:5180/healthz'
 
-# Compatibility: the service from before the rename listens on the same port and would answer the health check for this install.
-if (-not $Uninstall -and (Get-Service 'GuardianEyeGateway' -ErrorAction SilentlyContinue)) {
-    throw "The old 'GuardianEyeGateway' service is still installed, and it uses the same port as '$ServiceName'. Nothing was changed. Remove it with 'sc.exe stop GuardianEyeGateway' and 'sc.exe delete GuardianEyeGateway' from an elevated window (docs/rename-to-sailfold.md), then run this again."
-}
+. (Join-Path $PSScriptRoot 'retired-gateway.ps1')
+Assert-RetiredGatewayServiceRemoved -Uninstall:$Uninstall
 . (Join-Path $PSScriptRoot 'set-private-folder-acl.ps1')
 . (Join-Path $PSScriptRoot 'gateway-bws-token.ps1')
 . (Join-Path $PSScriptRoot 'host-bws-token.ps1')

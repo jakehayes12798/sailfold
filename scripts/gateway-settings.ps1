@@ -4,6 +4,7 @@
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 . (Join-Path $PSScriptRoot 'user-secrets.ps1')
+. (Join-Path $PSScriptRoot 'retired-gateway.ps1')
 
 # Which User Secrets the service receives. The health system keys let the gateway finish a sign-in started from chat (ADR-0014): ids and addresses only, never a secret's value.
 $script:GatewayHealthSystemKeys = 'Sailfold:HealthSystems:ClientId', 'Sailfold:HealthSystems:ClientIdSecretId', 'Sailfold:HealthSystems:ClientSecretId', 'Sailfold:HealthSystems:RedirectUri', 'Sailfold:HealthSystems:TokenProjectId'
@@ -33,6 +34,7 @@ function Read-GatewayUserSecrets {
 
     $secrets = Read-SailfoldUserSecrets -Dotnet $Dotnet -Project $Project
     if ($secrets.Count -eq 0) { throw 'No User Secrets found. Run this as the same user that set them (not a different admin account or root).' }
+    Assert-NoRetiredSetting $secrets
 
     if ($secrets.Keys | Where-Object { $_ -like 'Sailfold:Epic:*' }) {
         throw 'Gateway User Secrets still contain positional portal settings. Run scripts/convert-health-system-secrets.ps1 before installing.'

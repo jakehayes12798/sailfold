@@ -24,6 +24,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $SecretsProject) { $SecretsProject = Join-Path (Split-Path -Parent $PSCommandPath) '../Sailfold.Gateway' }
 
 . "$PSScriptRoot\sailfold-secret-helpers.ps1"
+. "$PSScriptRoot\sailfold-backup-dump.ps1"
 
 function Get-RowCounts([string]$dbUser, [string]$password, [string]$db) {
     $env:PGPASSWORD = $password
@@ -50,9 +51,7 @@ try {
     if (-not $rclone) { throw 'rclone not found.' }
 
     # Newest dump on the remote.
-    # Compatibility: dumps made before the rename are named guardianeye-*.dump. Newest is by the time in the name, not the prefix.
-    $name = & $rclone lsf "$Remote/db" 2>$null | Where-Object { $_ -like 'sailfold-*.dump' -or $_ -like 'guardianeye-*.dump' } |
-        Sort-Object { $_ -replace '^[a-z]+-', '' } -Descending | Select-Object -First 1
+    $name = Select-SailfoldDump @(& $rclone lsf "$Remote/db" 2>$null)
     if (-not $name) { throw "No sailfold-*.dump or guardianeye-*.dump file was found in '$Remote/db'. Check -Remote (backups made before the rename are in gdrive-crypt:guardianeye-backups) and that rclone can list it." }
     Write-SailfoldHost "Downloading $name from $Remote/db ..."
     & $rclone copy "$Remote/db/$name" $work 2>$null

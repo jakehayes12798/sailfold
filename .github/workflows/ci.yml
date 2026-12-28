@@ -322,7 +322,12 @@ jobs:
         shell: pwsh
         run: ./Sailfold.Tests/SecretHelpers.Tests.ps1
 
-      - name: Test backup dump failure messages
+      - name: Test the gateway installers refuse names from before the rename
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/RetiredGateway.Tests.ps1
+
+      - name: Test backup dump selection and failure messages
         if: matrix.shard == 1
         shell: pwsh
         run: ./Sailfold.Tests/BackupDump.Tests.ps1
