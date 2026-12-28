@@ -122,6 +122,16 @@ internal class PhoneOtherAccount : CodedException(
 )
 
 /**
+ * The member part of an [account] key, which is the JSON array `[server address, member]`. The phone's owner
+ * is the member alone, so that moving the home server does not lock the owner out. Any other text is
+ * returned unchanged.
+ */
+internal fun ownerIdentity(account: String): String =
+  if (account.startsWith("[\"") && account.endsWith("\"]") && "\",\"" in account)
+    account.substringAfter("\",\"").removeSuffix("\"]")
+  else account
+
+/**
  * The member the phone's data belongs to, and the install's random app usage device identifier. A phone's
  * health and usage history is one person's, so once a member has collected either no other sign-in on the
  * phone may, until that member releases it.
@@ -131,8 +141,15 @@ internal class UsageDevice(
   private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
   /** True when [member] owns the phone and has collected app usage on this install. */
-  fun isRegistered(member: String): Boolean =
-    store.read(OWNER) == memberPreferenceKey(member) && store.read(ID) != null
+  fun isRegistered(member: String): Boolean = isOwner(store.read(OWNER), member) && store.read(ID) != null
+
+  /**
+   * Rewrites a claim that an earlier version saved for [member] at this server address, so that it
+   * still holds after the address changes. A failed write is retried by the next claim.
+   */
+  fun migrate(member: String) {
+    if (store.read(OWNER) == memberPreferenceKey(member)) store.write(OWNER, ownerKey(member))
+  }
 
   /**
    * Claims the phone's data for [member] on first use.
@@ -142,7 +159,7 @@ internal class UsageDevice(
    */
   fun claimOwner(member: String) {
     requireOwnerOrNone(member)
-    requireSaved(store.write(OWNER, memberPreferenceKey(member)))
+    requireSaved(store.write(OWNER, ownerKey(member)))
   }
 
   /**
@@ -180,8 +197,14 @@ internal class UsageDevice(
 
   private fun requireOwnerOrNone(member: String) {
     val owner = store.read(OWNER)
-    if (owner != null && owner != memberPreferenceKey(member)) throw PhoneOtherAccount()
+    if (owner != null && !isOwner(owner, member)) throw PhoneOtherAccount()
   }
+
+  private fun ownerKey(member: String): String = memberPreferenceKey(ownerIdentity(member))
+
+  // Earlier versions saved the claim for the server address and member together.
+  private fun isOwner(owner: String?, member: String): Boolean =
+    owner == ownerKey(member) || owner == memberPreferenceKey(member)
 
   private fun requireSaved(saved: Boolean) {
     check(saved) { "The phone owner setting could not be saved. Check device storage and try again." }

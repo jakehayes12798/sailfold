@@ -13,7 +13,7 @@ const native = bridge?.inspectHealthSync ? bridge : undefined;
 const release = (bridge as { releasePhone?: (account: string) => Promise<void> } | null)?.releasePhone;
 
 /** One card for each kind of summary, each with its own permission, checkpoint and saved uploads. */
-export function HealthSummaries(props: { gateway: Gateway; member: string }) {
+export function HealthSummaries(props: { gateway: Gateway; member: string; onReleased?: () => void }) {
   return (
     <>
       {healthSources.map((source) => <HealthCard key={source.kind} source={source} {...props} />)}
@@ -23,7 +23,7 @@ export function HealthSummaries(props: { gateway: Gateway; member: string }) {
 }
 
 /** Lets the phone's owner give it up, so another member can sync its health and app usage data. */
-function PhoneOwner({ gateway, member }: { gateway: Gateway; member: string }) {
+function PhoneOwner({ gateway, member, onReleased }: { gateway: Gateway; member: string; onReleased?: () => void }) {
   const { ready } = useScreenSession();
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState("");
@@ -36,11 +36,12 @@ function PhoneOwner({ gateway, member }: { gateway: Gateway; member: string }) {
     try {
       await release!(JSON.stringify([gateway.origin, member]));
       setNotice("This phone is released. The next member to sync health or app usage from it becomes its owner.");
+      onReleased?.();
     } catch (cause) {
       const code = safeErrorCode(cause);
       console.warn("Sailfold health sync diagnostic", { operation: "release phone", code });
       setError(code === "ERR_PHONE_OTHER_ACCOUNT"
-        ? "Only the member this phone’s data belongs to can release it. Ask them to sign in here and release it."
+        ? "Only the member this phone’s data belongs to can release it. Ask them to sign in here and release it. If that is you and the server address changed before Sailfold was updated, clear Sailfold’s storage in Android settings, then sign in again."
         : "Sailfold couldn’t release this phone (" + code + "). Check device storage and try again.");
     }
   }
