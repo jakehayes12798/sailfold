@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.WebSockets;
 using Sailfold.Lens.SmartHome.Services;
 
 namespace Sailfold.Tests;
@@ -193,6 +194,41 @@ public sealed class SmartHomeSubscriptionTests
             await sending;
         }
         await ClosedAsync(hub);
+    }
+
+    /// <summary>A connection that ends while a message is being written to it, as a server's does when the client hangs up.</summary>
+    private sealed class EndingStream : MemoryStream
+    {
+        public WebSocket? Socket { get; set; }
+
+        public override ValueTask WriteAsync(
+            ReadOnlyMemory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Socket!.Abort();
+            return ValueTask.CompletedTask;
+        }
+
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            Task.FromException(new ObjectDisposedException("HttpResponseStream"));
+    }
+
+    [Fact]
+    public async Task A_client_that_hangs_up_during_a_send_does_not_fail_the_fake_hub()
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        var stream = new EndingStream();
+        using var socket = WebSocket.CreateFromStream(
+            stream,
+            new WebSocketCreationOptions { IsServer = true }
+        );
+        stream.Socket = socket;
+        hub.Subscribe(socket);
+
+        await hub.SendRawAsync("{}");
+
+        Assert.Equal(WebSocketState.Aborted, socket.State);
     }
 
     [Fact]
