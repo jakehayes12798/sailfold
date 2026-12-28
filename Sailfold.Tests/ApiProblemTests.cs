@@ -195,8 +195,8 @@ public sealed class ApiProblemTests
     [Theory]
     [InlineData("/web/signout", "Gateway:Web:ClientId")]
     [InlineData("/api/v1/web/signout", "Gateway:Web:ClientId")]
-    [InlineData("/web/push/subscription", "GuardianEye:WebPush:VapidKeySecretId")]
-    [InlineData("/api/v1/web/push/subscription", "GuardianEye:WebPush:VapidKeySecretId")]
+    [InlineData("/web/push/subscription", "Sailfold:WebPush:VapidKeySecretId")]
+    [InlineData("/api/v1/web/push/subscription", "Sailfold:WebPush:VapidKeySecretId")]
     public async Task A_feature_that_is_not_set_up_is_problem_details(string path, string setting)
     {
         var push = path.Contains("push", StringComparison.Ordinal);
@@ -254,7 +254,7 @@ public sealed class ApiProblemTests
         Assert.Equal(status, body.GetProperty("status").GetInt32());
         Assert.Equal(code, body.GetProperty("code").GetString());
         var (slug, title) = ProblemCodes.All[code];
-        Assert.Equal("urn:guardianeye:problem:" + slug, body.GetProperty("type").GetString());
+        Assert.Equal("urn:sailfold:problem:" + slug, body.GetProperty("type").GetString());
         Assert.Equal(title, body.GetProperty("title").GetString());
         Assert.NotEmpty(body.GetProperty("detail").GetString()!);
         Assert.Equal(
