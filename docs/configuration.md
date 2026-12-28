@@ -128,7 +128,9 @@ With Dynamic Client Registration (DCR) on, anyone can register an application on
 4. Remove and re-add each connector, choosing its published identity rather than automatic registration, and confirm it works.
 5. Turn DCR off, then delete old registrations (`-Prune`), and confirm refusal with `-CheckRegistrationRefused`. If a connector you need stops working, turn DCR back on while you fix it.
 
-Claude normally uses its published identity only when the tenant's metadata at `https://<tenant>/.well-known/openid-configuration` has `client_id_metadata_document_supported` set to `true` and lists `"none"` in `token_endpoint_auth_methods_supported`; otherwise it falls back to DCR ([Claude connector authentication](https://claude.com/docs/connectors/building/authentication)). Confirm both before turning DCR off.
+Claude normally uses its published identity only when the tenant's metadata at `https://<tenant>/.well-known/openid-configuration` has `client_id_metadata_document_supported` set to `true` and lists `"none"` in `token_endpoint_auth_methods_supported`; otherwise it falls back to DCR ([Claude connector authentication](https://claude.com/docs/connectors/building/authentication)). Confirm both before turning DCR off; `scripts\auth0-claude-clients.ps1 -Domain <tenant>` reports them.
+
+If the metadata also lists `private_key_jwt`, Claude can instead present a second identity, `https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client`. If a sign-in fails after DCR is off and the identity provider's log shows that client id, import that URL too and grant it the same access.
 
 #### Add a connector after DCR is off
 
