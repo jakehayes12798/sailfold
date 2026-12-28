@@ -76,7 +76,7 @@ public sealed class RestoreHardeningTests(DbFixture fx) : IClassFixture<DbFixtur
             INSERT INTO vehicles.vehicle_driver (vehicle_id, person_id, created_at, updated_at)
             VALUES ('{vehicle}', '{grantee}', now(), now());
             INSERT INTO core.named_location (id, owner_person_id, name, latitude, longitude, is_shared, created_at, updated_at)
-            VALUES (gen_random_uuid(), '{owner}', 'synthetic {owner:N}', 0, 0, true, now(), now());
+            VALUES (gen_random_uuid(), '{owner}', 'place {vehicle.ToString()[..8]}', 0, 0, true, now(), now());
             """);
 
         await Execute(connection, command);
