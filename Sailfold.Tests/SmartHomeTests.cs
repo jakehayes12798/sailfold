@@ -87,6 +87,9 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
         services.AddSingleton<TimeProvider>(_clock);
         services.AddSmartHomeLens(fx.ConnectionString, config);
         services.AddSingleton<ISecretStore>(_secrets);
+        services.AddSingleton(_ => FakeHomeAssistant.Client());
+        services.AddSingleton(_ => FakeHomeAssistant.ControlClient());
+        services.AddSingleton(_ => FakeHomeAssistant.LiveClient());
         services.AddSingleton<SmartHomeTools>();
         services.AddSingleton<SmartHomeControlTools>();
         _services = services.BuildServiceProvider();

@@ -1,7 +1,12 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
+using System.Net.Security;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using Sailfold.Lens.SmartHome.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -9,11 +14,35 @@ using Microsoft.Extensions.Logging;
 
 namespace Sailfold.Tests;
 
-/// <summary>A synthetic Home Assistant REST and WebSocket API on loopback. No test ever contacts a real hub.</summary>
+/// <summary>A synthetic Home Assistant REST and WebSocket API over https on loopback. No test ever contacts a real hub.</summary>
 internal sealed class FakeHomeAssistant : IAsyncDisposable
 {
     /// <summary>The only token the fake accepts.</summary>
     public const string Token = "synthetic-long-lived-token-0123456789abcdef";
+
+    private static readonly X509Certificate2 Certificate = CreateCertificate();
+
+    /// <summary>Accepts the fake's self-signed certificate and no other.</summary>
+    public static readonly RemoteCertificateValidationCallback Trust = (_, certificate, _, _) =>
+        certificate?.GetCertHashString() == Certificate.GetCertHashString();
+
+    private static X509Certificate2 CreateCertificate()
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(names.Build());
+        using var created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        // Windows cannot serve TLS from the in-memory key, so the certificate is loaded again from its export.
+        return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pfx), null);
+    }
+
+    public static HomeAssistantClient Client() => new(null, Trust);
+
+    public static HomeAssistantControlClient ControlClient() => new(null, Trust);
+
+    public static HomeAssistantLiveClient LiveClient() => new(null, Trust);
 
     private WebApplication _app = null!;
 
@@ -89,7 +118,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
         var hub = new FakeHomeAssistant();
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0, l => l.UseHttps(Certificate)));
         hub._app = builder.Build();
         hub._app.UseWebSockets();
         hub._app.Run(hub.HandleAsync);

@@ -415,7 +415,7 @@ public sealed partial class SmartHomeTests
     public async Task The_control_client_sends_nothing_but_light_and_switch_calls(string entityId)
     {
         await using var hub = await FakeHomeAssistant.StartAsync();
-        using var client = new HomeAssistantControlClient();
+        using var client = FakeHomeAssistant.ControlClient();
 
         var error = await Assert.ThrowsAsync<HomeAssistantControlException>(() =>
             client.SwitchAsync(hub.Origin, FakeHomeAssistant.Token, entityId, true)

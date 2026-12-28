@@ -16,7 +16,7 @@ public sealed class SmartHomeConnection
     public Guid Id { get; set; } = Guid.NewGuid();
 
 
-    /// <summary>The operator-approved origin, such as <c>http://homeassistant.local:8123</c>.</summary>
+    /// <summary>The operator-approved origin, such as <c>https://homeassistant.example.ts.net</c>.</summary>
     public string Origin { get; set; } = "";
 
     /// <summary>The Secrets Manager id of the access token; null once the token has been deleted.</summary>

@@ -161,7 +161,7 @@ public sealed partial class GatewayRouteTests
                     ["Sailfold:Database:ConnectionString"] = "Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=1",
                     ["Sailfold:Documents:Root"] = Path.Combine(folder, "documents"),
                     ["Sailfold:Logging:FilePath"] = Path.Combine(folder, "gateway.log"),
-                    ["Sailfold:SmartHome:AllowedOrigins:0"] = "http://homeassistant.test:8123",
+                    ["Sailfold:SmartHome:AllowedOrigins:0"] = "https://homeassistant.test:8123",
                     ["Sailfold:SmartHome:Owner"] = "https://idp.test/|alex",
                     ["Sailfold:SmartHome:TokenProjectId"] = "synthetic-project",
                 }
