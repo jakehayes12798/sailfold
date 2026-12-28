@@ -16,6 +16,8 @@ Type `\x auto` and `\pset pager off` for readable output; `\q` quits. In pgAdmin
 
 ## Find your way around
 
+The [database schema](database-schema.md) shows every table, column and relationship.
+
 | Schema | Contents |
 |---|---|
 | `core` | People, pets, sharing, documents, reminders, recordings, goals, audit |

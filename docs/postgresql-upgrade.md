@@ -2,6 +2,8 @@
 
 Draft: these steps have not been rehearsed on a real host. Read them through first, and do not remove PostgreSQL 17 until step 7 has passed for a few days.
 
+Change one thing at a time: apply pending Sailfold updates and migrations before this move, or after it has settled.
+
 PostgreSQL does not open a 17 data folder with 18, so the data is moved with a dump and restore into a new 18 server beside the old one. The 17 server is left unchanged, which is the way back. Allow free disk space for a second copy of the database plus the dump.
 
 ## 1. Back up and stop writing
@@ -22,7 +24,13 @@ pg_lsclusters
 
 `pg_lsclusters` shows 17 on port 5432 and a new, empty 18 cluster on another port, usually 5433. Below, `5433` means the 18 port.
 
-Compare `postgresql.conf` and `pg_hba.conf` of the two servers and carry over your changes. In particular, `listen_addresses` on 18 must stay `localhost`.
+Compare `postgresql.conf` and `pg_hba.conf` of the two servers and carry over your changes. In particular, `listen_addresses` on 18 must be `localhost`. The Windows installer may set `*`, which listens on every network interface, so check it rather than assume:
+
+```powershell
+& "$bin\psql.exe" -h localhost -p 5433 -U postgres -Atc "ALTER SYSTEM SET listen_addresses = 'localhost'"
+```
+
+It takes effect when 18 restarts in step 6. `$bin` is defined in step 3. Also confirm `SHOW data_checksums` returns `on`, the default for a new 18 server.
 
 ## 3. Dump from 17 with the 18 tools
 
@@ -50,21 +58,52 @@ The second command lists the databases. Dump each one that you want to keep:
 
 The first command reports that the role `postgres` already exists; any other error must be fixed before going on. It recreates the application and backup roles with their passwords, so the stored connection strings keep working. Run the second command once for each dump.
 
+Then collect planner statistics, which the dump does not carry:
+
+```powershell
+& "$bin\vacuumdb.exe" -h localhost -p 5433 -U postgres -d guardianeye --analyze-in-stages
+```
+
 ## 5. Compare
 
-On both ports, count the rows of the main tables and confirm they match. Then confirm the application role is still restricted:
+Count the rows of every table on both servers. The command prints only the tables that differ, so no output means they match. It asks for the password once per server unless `PGPASSWORD` is set:
+
+```powershell
+$count = @'
+SELECT format('SELECT %L, count(*) FROM %I.%I;', schemaname || '.' || tablename, schemaname, tablename)
+FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY schemaname, tablename
+\gexec
+'@
+$old = $count | & "$bin\psql.exe" -h localhost -p 5432 -U postgres -d guardianeye -At
+$new = $count | & "$bin\psql.exe" -h localhost -p 5433 -U postgres -d guardianeye -At
+Compare-Object $old $new
+```
+
+Then confirm the application role is still restricted:
 
 ```powershell
 & "$bin\psql.exe" -h localhost -p 5433 -U postgres -d postgres -Atc "select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'guardianeye%'"
 ```
 
-`guardianeye` must show `f|f`, and `guardianeye_backup` `f|t`.
+`guardianeye` and, if the gateway is installed, `guardianeye_gateway` must show `f|f`. `guardianeye_backup` must show `f|t`.
 
 ## 6. Switch ports
 
 Give 18 the port 17 used, so no connection string changes.
 
 Windows: set `port = 5433` in 17's `postgresql.conf` and `port = 5432` in 18's, stop the `postgresql-x64-17` service, set it to Manual start, and restart `postgresql-x64-18`.
+
+On Windows, the gateway service also names the PostgreSQL service it depends on, and that name does not change by itself. Left alone, starting the gateway starts 17 again, and after 17 is uninstalled the gateway does not start at all. From an elevated window, point it at 18 and check the result:
+
+```powershell
+sc.exe config GuardianEyeGateway depend= postgresql-x64-18
+```
+
+```powershell
+sc.exe qc GuardianEyeGateway
+```
+
+Skip this if the gateway service is not installed.
 
 Linux:
 

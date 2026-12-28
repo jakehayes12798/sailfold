@@ -73,6 +73,7 @@ $HealthUrl     = 'http://127.0.0.1:5180/healthz'
 . (Join-Path $PSScriptRoot 'host-bws-token.ps1')
 . (Join-Path $PSScriptRoot 'gateway-settings.ps1')
 . (Join-Path $PSScriptRoot 'gateway-document-acl.ps1')
+. (Join-Path $PSScriptRoot 'postgres-service.ps1')
 
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 
@@ -157,6 +158,8 @@ $env:PGPASSWORD = $adminPlain
 try {
     $sql | & $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -v ON_ERROR_STOP=1 -q -f - | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'psql failed to create or update the gateway role.' }
+    # Which server the gateway connects to decides which Windows service it depends on.
+    $serverVersion = "$(& $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -tAc 'SHOW server_version_num')"
 } finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue; $adminPlain = $null }
 
 # --== Settings file (written before the ACLs are tightened; contains the new DB password) ==-- #
@@ -168,7 +171,8 @@ $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $ConfigFile -Encoding u
 
 # --== The service ==-- #
 Write-Step "Creating or updating the '$ServiceName' service"
-$pgService = Get-Service 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Name
+$pgServices = @(Get-Service 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+$pgService = Select-SailfoldPostgresService -ServiceName $pgServices -ServerVersionNum $serverVersion
 $binPath = "`"$InstallDir\GuardianEye.Gateway.exe`""
 if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {
     sc.exe config $ServiceName binPath= $binPath start= delayed-auto obj= $ServiceAcct | Out-Null
@@ -177,6 +181,9 @@ if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {
 }
 if ($LASTEXITCODE -ne 0) { throw 'Could not create or configure the service.' }
 if ($pgService) { sc.exe config $ServiceName depend= $pgService | Out-Null }
+elseif ($pgServices) {
+    Write-SailfoldWarning "No PostgreSQL service matches the server on ${dbHost}:$dbPort (version number '$serverVersion'; installed: $($pgServices -join ', ')), so the gateway's service dependency was left as it was. Set it from an elevated prompt: sc.exe config $ServiceName depend= <service name>"
+}
 sc.exe description $ServiceName 'GuardianEye MCP gateway (loopback only; exposed through Tailscale Funnel).' | Out-Null
 sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
 New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name Environment -PropertyType MultiString -Force `
