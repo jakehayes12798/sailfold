@@ -589,7 +589,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.QueryCanceled)
             {
-                throw new AdminRequestException("The query ran longer than 10 seconds and was stopped. Add a filter or choose an indexed column to sort by.", StatusCodes.Status503ServiceUnavailable);
+                throw new AdminRequestException("The query ran longer than 10 seconds and was stopped. Add a filter, or sort by a date, number or id column: sorting or filtering a text column cannot use its index.", StatusCodes.Status503ServiceUnavailable);
             }
             // Nothing was written; the transaction is rolled back.
         }

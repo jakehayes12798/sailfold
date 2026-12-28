@@ -30,6 +30,7 @@ public class SerilogSetupTests
 
     [Theory]
     [InlineData("/health-systems/callback", "?code=abc&state=xyz")]
+    [InlineData("/health-systems/connect", "?state=xyz")]
     [InlineData("/Health-Systems/Callback", "?code=abc")]
     [InlineData("/plaid/link", "?state=abc123")]
     [InlineData("/Plaid/Link", "?state=abc123")]

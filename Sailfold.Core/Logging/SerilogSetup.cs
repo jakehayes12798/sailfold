@@ -12,7 +12,7 @@ public static class SerilogSetup
     private static readonly string[] SignInPaths =
     [
         "/google/",
-        "/health-systems/callback",
+        "/health-systems/",
         "/plaid/",
         "/smarthome/confirm",
         "/smarthome/connect",
