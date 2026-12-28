@@ -213,8 +213,7 @@ if (args.Contains("--migrate"))
     await MigrateAsync<PetsDbContext>("pets");
     await MigrateAsync<HealthDbContext>("health");
     await MigrateAsync<FinanceDbContext>("finance");
-    await migrateHost.Services.GetRequiredService<BillHistory>().MigrateAsync();
-    Console.WriteLine("  bills: migrated");
+    await MigrateAsync<BillsDbContext>("bills");
     await MigrateAsync<SmartHomeDbContext>("smarthome");
     await MigrateAsync<VehiclesDbContext>("vehicles");
     await MigrateAsync<WellnessDbContext>("wellness");

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Sailfold.Lens.Bills.Models;
 using Npgsql;
 using NpgsqlTypes;
@@ -7,41 +8,15 @@ namespace Sailfold.Lens.Bills.Services;
 /// <summary>Stores successful local Bills Lens observations in PostgreSQL.</summary>
 public sealed class BillHistory(NpgsqlDataSource database)
 {
-    /// <summary>Installs the Bills schema using the local database owner connection.</summary>
+    /// <summary>Applies the <c>bills</c> migrations using the local database owner connection.</summary>
+    /// <param name="cancellationToken">Cancels the migration.</param>
+    /// <returns>A task that completes when the schema is up to date.</returns>
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = await database.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        const string sql = """
-            SELECT pg_advisory_xact_lock(564948891279841443);
-            CREATE SCHEMA IF NOT EXISTS bills;
-            CREATE TABLE IF NOT EXISTS bills.observations (
-                id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                source text NOT NULL,
-                name text NOT NULL,
-                amount numeric NOT NULL,
-                due_date date,
-                payment_url text NOT NULL,
-                created_at timestamptz NOT NULL,
-                updated_at timestamptz NOT NULL,
-                UNIQUE NULLS NOT DISTINCT (source, amount, due_date)
-            );
-            -- A table an earlier release made keeps its rows; only the two time columns are renamed (docs/standards/database.md).
-            DO $$ BEGIN
-                IF EXISTS (SELECT 1 FROM information_schema.columns
-                           WHERE table_schema = 'bills' AND table_name = 'observations' AND column_name = 'first_fetched_at') THEN
-                    ALTER TABLE bills.observations RENAME COLUMN first_fetched_at TO created_at;
-                    ALTER TABLE bills.observations RENAME COLUMN fetched_at TO updated_at;
-                END IF;
-            END $$;
-            CREATE INDEX IF NOT EXISTS ix_bills_observations_fetched
-                ON bills.observations (updated_at DESC, id DESC);
-            CREATE INDEX IF NOT EXISTS ix_bills_observations_source_fetched
-                ON bills.observations (source, updated_at DESC, id DESC);
-            """;
-        await using var command = new NpgsqlCommand(sql, connection, transaction);
-        await command.ExecuteNonQueryAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        var options = new DbContextOptionsBuilder<BillsDbContext>();
+        BillsDbContext.Configure(options, database);
+        await using var context = new BillsDbContext(options.Options);
+        await context.Database.MigrateAsync(cancellationToken);
     }
 
     /// <summary>Saves a successful observation or returns the last stored bill alongside a failed refresh status.</summary>

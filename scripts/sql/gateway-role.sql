@@ -7,9 +7,9 @@ DO $$ BEGIN
 END $$;
 ALTER ROLE __ROLE__ LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '__PASSWORD__';
 GRANT CONNECT ON DATABASE "__DB__" TO __ROLE__;
-GRANT USAGE ON SCHEMA core, pets, health, finance, smarthome, vehicles, wellness TO __ROLE__;
+GRANT USAGE ON SCHEMA core, pets, health, finance, bills, smarthome, vehicles, wellness TO __ROLE__;
 DO $$ DECLARE t record; BEGIN
-  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'pets', 'health', 'finance', 'smarthome', 'vehicles', 'wellness') LOOP
+  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'pets', 'health', 'finance', 'bills', 'smarthome', 'vehicles', 'wellness') LOOP
     EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
     IF t.tablename LIKE '\_\_ef\_migrations%' THEN
       EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
@@ -23,17 +23,6 @@ DO $$ DECLARE t record; BEGIN
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
     END IF;
   END LOOP;
-END $$;
--- Bill history is read-only for the gateway: list_bill_history reads it, and only the host's Bills Lens writes it. The schema
--- exists only once the gateway or the Bills Lens has run --migrate, so this is skipped until then.
-DO $$ DECLARE t record; BEGIN
-  IF EXISTS (SELECT FROM pg_namespace WHERE nspname = 'bills') THEN
-    GRANT USAGE ON SCHEMA bills TO __ROLE__;
-    FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'bills' LOOP
-      EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
-      EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
-    END LOOP;
-  END IF;
 END $$;
 GRANT DELETE ON pets.pet_alias TO __ROLE__;
 GRANT DELETE ON finance.credit_report TO __ROLE__;
