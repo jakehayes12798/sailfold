@@ -176,12 +176,14 @@ public class MailboxProtocolTests
                 "family",
                 shared,
                 "https://accounts.google.com/x?a=1&b=2"
-            )
+            ),
+            "<a href=\"next\">next</a>"
         );
 
         Assert.Contains(expected, page);
         Assert.DoesNotContain("<script>", page);
-        Assert.Contains("a=1&amp;b=2", page);
+        // The page before the button holds no Google address; only the requester's browser is given it.
+        Assert.DoesNotContain("accounts.google.com", page);
     }
 }
 
@@ -330,6 +332,28 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
             v.StartsWith("synthetic-refresh-", StringComparison.Ordinal)
         );
         Assert.Empty(h.Google.Revoked);
+    }
+
+    /// <summary>A browser that is not the requester's connects nothing and leaves no token behind.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_sign_in_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var h = NewHarness();
+        var owner = fx.NewPerson();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+        string state;
+        using (DbFixture.As(owner.Login))
+            state = (await h.Service.StartAsync(Alias(), false)).Url.Split("state=")[1];
+
+        var (connected, message) = await h.Service.CompleteAsync(state, "synthetic-code", null, browser);
+
+        Assert.False(connected);
+        Assert.Contains("not signed in as the person who asked", message);
+        Assert.DoesNotContain(h.Secrets.Values.Values, v => v.StartsWith("synthetic-refresh-", StringComparison.Ordinal));
+        await using var core = fx.Core();
+        Assert.False(await core.ConnectedMailboxes.AnyAsync(m => m.OwnerPersonId == owner.Id));
     }
 
     [DbFact]
