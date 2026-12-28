@@ -1,6 +1,6 @@
 # Deleting a person's health data blanks the content in append-only logs
 
-- Status: Accepted
+- Status: Accepted. [ADR-0024](0024-operational-records-are-pruned.md) supersedes keeping the access log indefinitely.
 
 ## Context
 

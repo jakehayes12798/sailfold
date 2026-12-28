@@ -13,7 +13,7 @@ using Npgsql;
 namespace Sailfold.Tests;
 
 /// <summary>
-/// One database belongs to one household (ADR-0024): no table but <c>household</c> may carry a household key or a household
+/// One database belongs to one household (ADR-0025): no table but <c>household</c> may carry a household key or a household
 /// policy, and a database from an earlier release upgrades to that shape without losing rows.
 /// </summary>
 public sealed class HouseholdKeyRemovalTests(DbFixture fx) : IClassFixture<DbFixture>

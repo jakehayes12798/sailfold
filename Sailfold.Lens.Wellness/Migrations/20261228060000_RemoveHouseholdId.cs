@@ -4,7 +4,7 @@ using Sailfold.Data;
 
 namespace Sailfold.Lens.Wellness.Migrations;
 
-/// <summary>Removes the household ID columns, household row-level security and what depended on them (ADR-0024).</summary>
+/// <summary>Removes the household ID columns, household row-level security and what depended on them (ADR-0025).</summary>
 [DbContext(typeof(WellnessDbContext))]
 [Migration("20261228060000_RemoveHouseholdId")]
 public sealed class RemoveHouseholdId : Migration

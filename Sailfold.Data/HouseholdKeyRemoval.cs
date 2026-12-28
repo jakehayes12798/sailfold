@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Sailfold.Data;
 
 /// <summary>
-/// The SQL shared by the migrations that remove the household ID and household row-level security (ADR-0024). Each lens has
+/// The SQL shared by the migrations that remove the household ID and household row-level security (ADR-0025). Each lens has
 /// its own migration history, so every step is safe to repeat and works in whichever order the histories are applied.
 /// </summary>
 public static class HouseholdKeyRemoval
@@ -62,6 +62,6 @@ public static class HouseholdKeyRemoval
     /// <returns>The exception to throw.</returns>
     public static NotSupportedException CannotRevert(string migration) =>
         new(
-            $"The migration '{migration}' cannot be reverted: it drops the household ID columns and row-level security (ADR-0024). Next step: restore the backup taken before the upgrade, then run the matching older release."
+            $"The migration '{migration}' cannot be reverted: it drops the household ID columns and row-level security (ADR-0025). Next step: restore the backup taken before the upgrade, then run the matching older release."
         );
 }

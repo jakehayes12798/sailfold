@@ -60,7 +60,7 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 
 ### Upgrading past the household key removal
 
-One release removes the household key and row-level security ([ADR-0024](adr/0024-one-database-needs-no-household-key.md)). It drops columns, so it cannot be undone in place.
+One release removes the household key and row-level security ([ADR-0025](adr/0025-one-database-needs-no-household-key.md)). It drops columns, so it cannot be undone in place.
 
 1. Run the backup and `.\scripts\restore-test.ps1`, and keep that dump.
 2. Run `.\scripts\republish-all.ps1`. It migrates every schema with the services stopped (on Linux, stop the gateway, then run `./scripts/linux/setup-database.ps1` and reinstall it). The migration stops without changing that schema if `core.household` has more than one row.
@@ -168,6 +168,8 @@ The report is `file-check.json` beside the Gateway log (`Gateway:FileCheck:Repor
 | Backup log shows FAILED | Read the line. Expired token: `rclone config reconnect <remote>:` |
 
 Audit trail: record changes are written to append-only change logs with actor and origin, and the Gateway log names each remote tool call and caller without arguments.
+
+Retention: the gateway removes sync runs and inbound webhook events after 90 days, and access log entries and reminder monitor events after one year, at start and then daily ([what is kept longer](adr/0024-operational-records-are-pruned.md)). A table it cannot prune is logged as `Old records in <table> were not removed`, with the cause and the next step. After upgrading to a version that adds pruning, run `--migrate` and then the service installer, which grants the gateway role the pruning function.
 
 ### Connector sign-in blocked by the application limit
 

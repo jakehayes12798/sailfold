@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Sailfold.Data.Migrations;
 
-/// <summary>Removes the household ID columns, household row-level security and what depended on them (ADR-0024).</summary>
+/// <summary>Removes the household ID columns, household row-level security and what depended on them (ADR-0025).</summary>
 public partial class RemoveHouseholdId : Migration
 {
     /// <inheritdoc />

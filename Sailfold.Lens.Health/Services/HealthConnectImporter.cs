@@ -129,10 +129,12 @@ public sealed class HealthConnectImporter(
 
         if (await db.IngestRuns.AnyAsync(r => r.Id == runId && r.SubjectId == subjectId, ct))
         {
+            // A batch sent again after its run was pruned is logged a second time, so take the newest entry.
             var previous = await db
                 .ChangeLog.Where(r => r.RecordId == runId && r.Kind == "ingest_run")
+                .OrderByDescending(r => r.At)
                 .Select(r => r.After)
-                .SingleAsync(ct);
+                .FirstAsync(ct);
             using var log = JsonDocument.Parse(previous!);
             if (log.RootElement.GetProperty("batchHash").GetString() != batchHash)
                 throw new ToolException(
