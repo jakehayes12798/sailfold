@@ -94,7 +94,7 @@ The list, which covers only the integrations you have set up:
 | Auth0 web application | New callback URL (`/web/signin-callback`) and logout URL |
 | Google, health systems, Plaid | New redirect URIs at each provider. Linked banks keep the old webhook address until linked again. |
 | MCP clients | Remove the connector and add the new `/mcp` URL |
-| Android app | **Server address** on the sign-in screen ([mobile setup](mobile-setup.md#change-the-server-address)) |
+| Android app | **Server address** on the sign-in screen ([mobile setup](mobile-setup.md#change-the-server-address)). A build whose audience is not `<address>/mcp` needs a new build instead |
 | Web notifications, webhook senders, links already sent | Turn notifications on again, update sender URLs, create links again |
 | Anything else naming the old address | Bookmarks, scheduled health checks, other apps' `.env` files, domain redirects |
 
