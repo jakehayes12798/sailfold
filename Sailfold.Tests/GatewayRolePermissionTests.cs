@@ -55,7 +55,7 @@ public sealed class GatewayRolePermissionTests
         var grantIndex = installer.IndexOf(grant, StringComparison.Ordinal);
 
         Assert.True(grantIndex > revokeIndex && revokeIndex >= 0);
-        Assert.Contains("'call_recording_audit') THEN", installer, StringComparison.Ordinal);
+        Assert.Contains("'core.call_recording_audit',", installer, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "GRANT DELETE ON core TO __ROLE__",
             installer,

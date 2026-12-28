@@ -78,7 +78,8 @@ public static partial class HouseholdRowLevelSecurity
             $function$;
             SELECT set_config('guardianeye.household_id', '', false);
             SELECT set_config('guardianeye.household_id',
-                COALESCE((SELECT "Id"::text FROM core.household ORDER BY "Id" LIMIT 1), ''), false);
+                -- The core migrations may already have renamed "Id" to id, so the column is read by either name.
+                COALESCE((SELECT COALESCE(to_jsonb(h)->>'id', to_jsonb(h)->>'Id') FROM core.household h ORDER BY 1 LIMIT 1), ''), false);
             """
         );
 

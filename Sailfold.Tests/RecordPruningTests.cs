@@ -223,7 +223,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         await PruneAsync();
 
         await using var core = fx.Core();
-        var left = await core.Database.SqlQuery<Guid>($"""SELECT "Version" AS "Value" FROM core.monitor_event""").ToListAsync();
+        var left = await core.Database.SqlQuery<Guid>($"""SELECT version AS "Value" FROM core.monitor_event""").ToListAsync();
         Assert.Contains(newestButOld, left);
         Assert.Contains(recent, left);
         Assert.Contains(latest, left);
@@ -246,10 +246,10 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         foreach (
             var sql in new[]
             {
-                $"""DELETE FROM core.access_log WHERE "Id" = '{old.Id}'""",
-                $"""DELETE FROM core.monitor_event WHERE "PersonId" = '{owner.Id}'""",
-                $"""SET LOCAL guardianeye.log_pruning = 'on'; DELETE FROM core.access_log WHERE "Id" = '{recent.Id}'""",
-                $"""SET LOCAL guardianeye.log_pruning = 'on'; UPDATE core.access_log SET "Count" = 9 WHERE "Id" = '{old.Id}'""",
+                $"""DELETE FROM core.access_log WHERE id = '{old.Id}'""",
+                $"""DELETE FROM core.monitor_event WHERE person_id = '{owner.Id}'""",
+                $"""SET LOCAL guardianeye.log_pruning = 'on'; DELETE FROM core.access_log WHERE id = '{recent.Id}'""",
+                $"""SET LOCAL guardianeye.log_pruning = 'on'; UPDATE core.access_log SET count = 9 WHERE id = '{old.Id}'""",
                 "TRUNCATE core.access_log",
                 "TRUNCATE core.monitor_event",
             }
@@ -324,7 +324,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         var version = Guid.NewGuid();
         await core.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.monitor_event ("Version","PersonId","AccountId","SessionId","State","Operation","IntervalDays","At")
+            INSERT INTO core.monitor_event (version,person_id,account_id,session_id,state,operation,interval_days,created_at)
             VALUES ({version},{personId},{account},{Guid.NewGuid()},'active','approve',1,{at.ToUniversalTime()})
             """
         );

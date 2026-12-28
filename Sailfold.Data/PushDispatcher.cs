@@ -166,9 +166,9 @@ public sealed class PushDispatcher(
             var preference = await db
                 .Database.SqlQuery<Preference>(
                     $"""
-                    SELECT "CareReminders","QuietStart","QuietEnd","TimeZone","DailyLimit"
+                    SELECT care_reminders AS "CareReminders",quiet_start AS "QuietStart",quiet_end AS "QuietEnd",time_zone AS "TimeZone",daily_limit AS "DailyLimit"
                     FROM core.activity_notification_preference
-                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId}
+                    WHERE account_id={account.Id} AND person_id={account.PersonId}
                     """
                 )
                 .SingleOrDefaultAsync(cancellationToken);
@@ -202,8 +202,8 @@ public sealed class PushDispatcher(
             var snoozedUntil = await db
                 .Database.SqlQuery<DateTimeOffset>(
                     $"""
-                    SELECT "Until" AS "Value" FROM core.activity_snooze
-                    WHERE "AccountId"={account.Id} AND "PersonId"={account.PersonId} AND "EventId"={eventId}
+                    SELECT until AS "Value" FROM core.activity_snooze
+                    WHERE account_id={account.Id} AND person_id={account.PersonId} AND event_id={eventId}
                     """
                 )
                 .ToListAsync(cancellationToken);
@@ -225,11 +225,11 @@ public sealed class PushDispatcher(
                 var others = await db
                     .Database.SqlQuery<int>(
                         $"""
-                        SELECT count(DISTINCT (d."EventId", d."Revision"))::int AS "Value"
+                        SELECT count(DISTINCT (d.event_id, d.revision))::int AS "Value"
                         FROM core.push_delivery d
-                        JOIN core.push_registration r ON r."Id" = d."RegistrationId"
-                        WHERE r."AccountId"={account.Id} AND d."PersonId"={account.PersonId} AND d."SentAt" > {dayAgo}
-                          AND NOT (d."EventId"={eventId} AND d."Revision"={current.UpdatedAt})
+                        JOIN core.push_registration r ON r.id = d.registration_id
+                        WHERE r.account_id={account.Id} AND d.person_id={account.PersonId} AND d.sent_at > {dayAgo}
+                          AND NOT (d.event_id={eventId} AND d.revision={current.UpdatedAt})
                         """
                     )
                     .SingleAsync(cancellationToken);
@@ -256,10 +256,10 @@ public sealed class PushDispatcher(
             {
                 var claimed = await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO core.push_delivery ("RegistrationId","EventId","Revision","PersonId","SentAt")
+                    INSERT INTO core.push_delivery (registration_id,event_id,revision,person_id,sent_at)
                     VALUES ({device.Id},{eventId},{current.UpdatedAt},{account.PersonId},{now.ToUniversalTime()})
-                    ON CONFLICT ("RegistrationId","EventId","Revision") DO UPDATE SET "SentAt"=EXCLUDED."SentAt"
-                    WHERE push_delivery."SentAt" < {rearmed}
+                    ON CONFLICT (registration_id,event_id,revision) DO UPDATE SET sent_at=EXCLUDED.sent_at
+                    WHERE push_delivery.sent_at < {rearmed}
                     """,
                     cancellationToken
                 );
@@ -327,7 +327,7 @@ public sealed class PushDispatcher(
         db.Database.ExecuteSqlAsync(
             $"""
             DELETE FROM core.push_delivery
-            WHERE "RegistrationId"={registrationId} AND "EventId"={eventId} AND "Revision"={revision}
+            WHERE registration_id={registrationId} AND event_id={eventId} AND revision={revision}
             """,
             CancellationToken.None
         );

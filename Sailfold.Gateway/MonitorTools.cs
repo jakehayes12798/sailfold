@@ -34,9 +34,9 @@ public sealed class MonitorTools(
     private static IQueryable<Entry> History(CoreDbContext db, MemberSession owner) =>
         db.Database.SqlQuery<Entry>(
             $"""
-            SELECT "Version","State","Operation","IntervalDays","At","LastCheck"
-            FROM core.monitor_event WHERE "AccountId"={owner.AccountId} AND "PersonId"={owner.PersonId}
-            ORDER BY "Sequence" DESC LIMIT 20
+            SELECT version AS "Version",state AS "State",operation AS "Operation",interval_days AS "IntervalDays",created_at AS "At",last_check AS "LastCheck"
+            FROM core.monitor_event WHERE account_id={owner.AccountId} AND person_id={owner.PersonId}
+            ORDER BY sequence DESC LIMIT 20
             """
         );
 
@@ -51,7 +51,7 @@ public sealed class MonitorTools(
             .PersonAccounts.FromSql(
                 $"""
                 SELECT * FROM core.person_account
-                WHERE "Id"={caller.AccountId} AND "PersonId"={caller.PersonId} AND "Login"={AuditContext.Current.Actor}
+                WHERE id={caller.AccountId} AND person_id={caller.PersonId} AND login={AuditContext.Current.Actor}
                 FOR UPDATE
                 """
             )
@@ -77,7 +77,7 @@ public sealed class MonitorTools(
     ) =>
         db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.monitor_event ("Version","PersonId","AccountId","SessionId","State","Operation","IntervalDays","At","LastCheck")
+            INSERT INTO core.monitor_event (version,person_id,account_id,session_id,state,operation,interval_days,created_at,last_check)
             VALUES ({entry.Version},{caller.PersonId},{caller.AccountId},{caller.Id},{entry.State},{entry.Operation},{entry.IntervalDays},{entry.At},{entry.LastCheck})
             """,
             ct

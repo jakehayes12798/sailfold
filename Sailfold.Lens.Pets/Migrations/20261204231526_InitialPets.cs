@@ -79,7 +79,6 @@ namespace Sailfold.Lens.Pets.Migrations
                         column: x => x.SubjectId,
                         principalSchema: "core",
                         principalTable: "data_subject",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict
                     );
                 }
@@ -123,7 +122,6 @@ namespace Sailfold.Lens.Pets.Migrations
                         column: x => x.SourceDocumentId,
                         principalSchema: "core",
                         principalTable: "source_document",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull
                     );
                 }
@@ -165,7 +163,6 @@ namespace Sailfold.Lens.Pets.Migrations
                         column: x => x.SourceDocumentId,
                         principalSchema: "core",
                         principalTable: "source_document",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull
                     );
                 }
@@ -215,7 +212,6 @@ namespace Sailfold.Lens.Pets.Migrations
                         column: x => x.SourceDocumentId,
                         principalSchema: "core",
                         principalTable: "source_document",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull
                     );
                 }
@@ -270,7 +266,6 @@ namespace Sailfold.Lens.Pets.Migrations
                         column: x => x.SourceDocumentId,
                         principalSchema: "core",
                         principalTable: "source_document",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull
                     );
                     table.ForeignKey(
@@ -319,7 +314,6 @@ namespace Sailfold.Lens.Pets.Migrations
                         column: x => x.SourceDocumentId,
                         principalSchema: "core",
                         principalTable: "source_document",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull
                     );
                     table.ForeignKey(

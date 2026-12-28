@@ -185,6 +185,6 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
     // Serialize grant and revoke writes from the same owner so retries never create duplicate grants or events.
     private static Task LockOwnerAsync(CoreDbContext core, Guid ownerId) =>
         core.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM core.data_subject WHERE \"Id\" = {ownerId} FOR NO KEY UPDATE"
+            $"SELECT 1 FROM core.data_subject WHERE id = {ownerId} FOR NO KEY UPDATE"
         );
 }

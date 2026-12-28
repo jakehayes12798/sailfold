@@ -32,9 +32,9 @@ public sealed class HealthConnectionMigrationTests
             var provider = Guid.NewGuid();
             var connection = Guid.NewGuid();
             await health.Database.ExecuteSqlAsync(
-                $"""INSERT INTO core.household ("Id","Name","CreatedAt") VALUES ({household},'Synthetic home',now())""");
+                $"""INSERT INTO core.household (id,name,created_at) VALUES ({household},'Synthetic home',now())""");
             await health.Database.ExecuteSqlAsync(
-                $"""INSERT INTO core.data_subject ("Id","Kind","DisplayName","CreatedAt") VALUES ({person},'Person','Synthetic person',now())""");
+                $"""INSERT INTO core.data_subject (id,kind,display_name,created_at) VALUES ({person},'Person','Synthetic person',now())""");
             await health.Database.ExecuteSqlAsync(
                 $"""INSERT INTO health.provider ("Id","HouseholdId","Name","CreatedAt") VALUES ({provider},{household},'Synthetic provider',now())""");
             await health.Database.ExecuteSqlAsync(

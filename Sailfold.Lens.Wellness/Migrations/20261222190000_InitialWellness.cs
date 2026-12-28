@@ -17,8 +17,8 @@ public sealed class InitialWellness : Migration
             CREATE SCHEMA IF NOT EXISTS wellness;
             CREATE TABLE wellness.usage_device (
                 "Id" uuid PRIMARY KEY,
-                "HouseholdId" uuid NOT NULL REFERENCES core.household("Id"),
-                "SubjectId" uuid NOT NULL REFERENCES core.data_subject("Id"),
+                "HouseholdId" uuid NOT NULL REFERENCES core.household,
+                "SubjectId" uuid NOT NULL REFERENCES core.data_subject,
                 "Label" varchar(48),
                 "Access" varchar(10) NOT NULL CHECK ("Access" IN ('granted', 'revoked')),
                 "TimeZone" varchar(64) NOT NULL,
@@ -30,8 +30,8 @@ public sealed class InitialWellness : Migration
             CREATE TABLE wellness.usage_day (
                 "DeviceId" uuid NOT NULL REFERENCES wellness.usage_device("Id") ON DELETE CASCADE,
                 "Date" date NOT NULL,
-                "HouseholdId" uuid NOT NULL REFERENCES core.household("Id"),
-                "SubjectId" uuid NOT NULL REFERENCES core.data_subject("Id"),
+                "HouseholdId" uuid NOT NULL REFERENCES core.household,
+                "SubjectId" uuid NOT NULL REFERENCES core.data_subject,
                 "StartsAt" timestamptz NOT NULL,
                 "EndsAt" timestamptz NOT NULL,
                 "TimeZone" varchar(64) NOT NULL,
@@ -45,8 +45,8 @@ public sealed class InitialWellness : Migration
                 "DeviceId" uuid NOT NULL,
                 "Date" date NOT NULL,
                 "Package" varchar(255) NOT NULL,
-                "HouseholdId" uuid NOT NULL REFERENCES core.household("Id"),
-                "SubjectId" uuid NOT NULL REFERENCES core.data_subject("Id"),
+                "HouseholdId" uuid NOT NULL REFERENCES core.household,
+                "SubjectId" uuid NOT NULL REFERENCES core.data_subject,
                 "Seconds" integer NOT NULL CHECK ("Seconds" > 0),
                 "Label" varchar(100),
                 "Category" varchar(20),

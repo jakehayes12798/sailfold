@@ -93,7 +93,7 @@ export type Group = 'Identifiers and links' | 'Values' | 'Provenance and timesta
 /** Sorts a record's columns into the groups the record view shows apart. */
 export function columnGroup(table: Table, column: Column): Group {
   if (column.type === 'jsonb' || column.type === 'json' || column.type === 'bytea') return 'Raw payloads';
-  if (/^(Source|Origin|RequestId|Actor|IngestRun|MappingVer|ContentHash)|(At|By)$|^LastSync/.test(column.name))
+  if (/^(source|origin|request_id|actor|ingest_run|mapping_ver|content_hash)|_(at|by)$|^last_sync/.test(column.name))
     return 'Provenance and timestamps';
   if (column.primaryKey || table.foreignKeys.some((k) => k.columns.includes(column.name)) || column.type === 'uuid')
     return 'Identifiers and links';

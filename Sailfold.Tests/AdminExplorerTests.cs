@@ -216,12 +216,12 @@ public sealed class AdminExplorerGateTests
     public void No_visible_column_has_a_credential_name()
     {
         // A host name the connection trusts for sign-in, not a credential.
-        string[] reviewed = ["health.health_connection.TrustedAuthorizationHost"];
+        string[] reviewed = ["health.connection.trusted_authorization_host"];
         var suspicious = AdminColumnPolicy.Classified
             .Where(c => c.Value && !reviewed.Contains(c.Key) && AdminColumnPolicy.LooksSecretName(c.Key.Split('.')[2]))
             .Select(c => c.Key);
         Assert.Empty(suspicious);
-        Assert.False(AdminColumnPolicy.IsVisible("pets.care_share", "CredentialHash"));
+        Assert.False(AdminColumnPolicy.IsVisible("pets.care_share", "credential_hash"));
         Assert.False(AdminColumnPolicy.IsVisible("pets.care_share", "SomeNewColumn"));
     }
 }
@@ -270,16 +270,16 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         }
         using var caller = DbFixture.As(login);
 
-        var rows = Json(await Explorer().RowsAsync(new("core.connected_mailbox", Full: true, Filters: [new("OwnerPersonId", "eq", person.ToString())]), default));
+        var rows = Json(await Explorer().RowsAsync(new("core.connected_mailbox", Full: true, Filters: [new("owner_person_id", "eq", person.ToString())]), default));
         Assert.Equal(1, rows.GetProperty("total").GetInt64());
         Assert.DoesNotContain(secret, rows.GetRawText());
-        Assert.Contains("TokenSecretId", rows.GetProperty("hidden").EnumerateArray().Select(h => h.GetString()));
+        Assert.Contains("token_secret_id", rows.GetProperty("hidden").EnumerateArray().Select(h => h.GetString()));
 
         Assert.Equal(0, Json(await Explorer().RowsAsync(new("core.connected_mailbox", Search: secret), default)).GetProperty("total").GetInt64());
         foreach (var request in new AdminRowsRequest[]
         {
-            new("core.connected_mailbox", Sort: "TokenSecretId"),
-            new("core.connected_mailbox", Filters: [new("TokenSecretId", "contains", "synthetic")]),
+            new("core.connected_mailbox", Sort: "token_secret_id"),
+            new("core.connected_mailbox", Filters: [new("token_secret_id", "contains", "synthetic")]),
         })
             await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().RowsAsync(request, default));
     }
@@ -297,8 +297,8 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             new("core.data_subject", Size: 1000),
             new("core.data_subject", Page: 1_000_000, Size: 100),
             new("core.data_subject", Sort: "Id\" DESC; --"),
-            new("core.data_subject", Filters: [new("Id", "like", "x")]),
-            new("core.data_subject", Filters: [new("Id", "eq", "not-a-uuid")]),
+            new("core.data_subject", Filters: [new("id", "like", "x")]),
+            new("core.data_subject", Filters: [new("id", "eq", "not-a-uuid")]),
             new("core.data_subject", Search: new string('x', 500)),
         })
         {
@@ -312,7 +312,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         await db.Database.OpenConnectionAsync();
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         await using var transaction = await AdminExplorer.BeginReadOnlyAsync(connection, default);
-        await using var write = new NpgsqlCommand("UPDATE core.household SET \"Name\" = \"Name\"", connection, transaction);
+        await using var write = new NpgsqlCommand("UPDATE core.household SET name = name", connection, transaction);
         var error = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync());
         Assert.Equal(PostgresErrorCodes.ReadOnlySqlTransaction, error.SqlState);
     }
@@ -333,7 +333,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             await core.SaveChangesAsync();
         }
         using (DbFixture.As(admin.Login))
-            await Explorer().RowsAsync(new("core.connected_mailbox", Filters: [new("Id", "eq", mailbox.ToString())]), default);
+            await Explorer().RowsAsync(new("core.connected_mailbox", Filters: [new("id", "eq", mailbox.ToString())]), default);
 
         await using var log = fx.Core();
         var entry = await log.AccessLog.SingleAsync(l => l.SubjectId == member.Id);
@@ -374,7 +374,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             var reads = new Dictionary<string, Func<AdminExplorer, Task<object>>?>
             {
                 ["/web/admin/tables"] = null,
-                ["/web/admin/rows"] = e => e.RowsAsync(new("finance.plaid_item", Filters: [new("Id", "eq", item.Id.ToString())]), default),
+                ["/web/admin/rows"] = e => e.RowsAsync(new("finance.plaid_item", Filters: [new("id", "eq", item.Id.ToString())]), default),
                 ["/web/admin/find"] = e => e.FindAsync(item.Id.ToString(), default),
                 ["/web/admin/status"] = e => e.StatusAsync(default),
             };
@@ -422,9 +422,9 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
     {
         using var caller = DbFixture.As(fx.NewPerson("Owner").Login);
         var species = await NewPets("b", "a", null, "b", null, "c", "a");
-        foreach (var sort in new string?[] { null, "Breed", "-Breed", "SubjectId", "-SubjectId" })
+        foreach (var sort in new string?[] { null, "breed", "-breed", "subject_id", "-subject_id" })
         {
-            var all = await Page(new("pets.pet", Limit: 100, Sort: sort, Filters: [new("Species", "eq", species)]));
+            var all = await Page(new("pets.pet", Limit: 100, Sort: sort, Filters: [new("species", "eq", species)]));
             var expected = Ids(all);
             Assert.Equal(7, expected.Count);
             Assert.False(all.GetProperty("hasMore").GetBoolean());
@@ -434,7 +434,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             string? cursor = null;
             do
             {
-                var page = await Page(new("pets.pet", Limit: 2, Cursor: cursor, Sort: sort, Filters: [new("Species", "eq", species)]));
+                var page = await Page(new("pets.pet", Limit: 2, Cursor: cursor, Sort: sort, Filters: [new("species", "eq", species)]));
                 Assert.Equal(7, page.GetProperty("total").GetInt64());
                 Assert.InRange(page.GetProperty("items").GetArrayLength(), 1, 2);
                 seen.AddRange(Ids(page));
@@ -456,7 +456,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         var other = fx.NewPerson("Other");
         using var caller = DbFixture.As(owner.Login);
         var species = await NewPets("a", "b", "c");
-        AdminRowsQuery first = new("pets.pet", Limit: 1, Sort: "Breed", Filters: [new("Species", "eq", species)]);
+        AdminRowsQuery first = new("pets.pet", Limit: 1, Sort: "breed", Filters: [new("species", "eq", species)]);
         var cursor = (await Page(first, owner.Login)).GetProperty("nextCursor").GetString()!;
         Assert.DoesNotContain(species, cursor);
         // The same account and query go on, at any page size.
@@ -470,9 +470,9 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             (first with { Cursor = new string('A', ApiCursor.MaxLength + 1) }, owner.Login),
             (first with { Cursor = cursor }, other.Login),
             (first with { Cursor = cursor, Table = "core.data_subject", Sort = null, Filters = null }, owner.Login),
-            (first with { Cursor = cursor, Sort = "-Breed" }, owner.Login),
+            (first with { Cursor = cursor, Sort = "-breed" }, owner.Login),
             (first with { Cursor = cursor, Search = "a" }, owner.Login),
-            (first with { Cursor = cursor, Filters = [new("Species", "eq", "another")] }, owner.Login),
+            (first with { Cursor = cursor, Filters = [new("species", "eq", "another")] }, owner.Login),
         })
         {
             var refused = await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().PageAsync(request, account, default));
@@ -485,8 +485,8 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             (first with { Limit = 0 }, "limit is 0"),
             (first with { Limit = 101 }, "limit is 101"),
             (first with { Sort = "Breed,Color" }, "sort by"),
-            (first with { Filters = [new("Breed", "like", "x")] }, "op is not"),
-            (first with { Filters = [.. Enumerable.Repeat(new AdminFilter("Breed", "notnull", null), 11)] }, "at most 10"),
+            (first with { Filters = [new("breed", "like", "x")] }, "op is not"),
+            (first with { Filters = [.. Enumerable.Repeat(new AdminFilter("breed", "notnull", null), 11)] }, "at most 10"),
             (JsonSerializer.Deserialize<AdminRowsQuery>("""{"table":"pets.pet","page":2}""", JsonSerializerOptions.Web)!, "does not accept"),
         })
         {
@@ -499,7 +499,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         Json(await Explorer().PageAsync(query, account, default));
 
     private static List<string> Ids(JsonElement page) =>
-        page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("SubjectId").GetString()!).ToList();
+        page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("subject_id").GetString()!).ToList();
 
     /// <summary>Adds one synthetic pet per breed under a species of their own, and returns the species.</summary>
     private async Task<string> NewPets(params string?[] breeds)

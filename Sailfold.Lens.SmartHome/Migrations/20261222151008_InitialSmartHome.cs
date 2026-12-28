@@ -80,7 +80,6 @@ public partial class InitialSmartHome : Migration
                     column: x => x.HouseholdId,
                     principalSchema: "core",
                     principalTable: "household",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }
@@ -163,7 +162,6 @@ public partial class InitialSmartHome : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }
@@ -253,7 +251,6 @@ public partial class InitialSmartHome : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(

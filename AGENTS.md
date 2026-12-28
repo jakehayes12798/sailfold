@@ -30,6 +30,8 @@ Anything the mobile app can do, an MCP client can do too. A tool may be mobile-o
 
 ## Database schema changes
 
+Name tables and columns, and add timestamps, by the [database standard](docs/standards/database.md); `DatabaseNamingTests` fails when a table or column breaks a naming or timestamp rule.
+
 Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table is append-only) updates [the schema diagram](docs/database-schema.md) and its [DBML copy](docs/database-schema.dbml) in the same PR. Both files are generated, so do not edit them by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while either file is out of date.
 
 ## Formatting

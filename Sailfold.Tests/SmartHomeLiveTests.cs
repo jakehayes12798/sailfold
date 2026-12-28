@@ -86,7 +86,7 @@ public sealed partial class SmartHomeTests
                     SELECT to_jsonb(t)::text AS "Value" FROM smarthome.entity t
                     UNION ALL SELECT to_jsonb(t)::text FROM smarthome.state_change t
                     UNION ALL SELECT to_jsonb(t)::text FROM smarthome.sync_run t
-                    UNION ALL SELECT to_jsonb(t)::text FROM core.access_log t WHERE "Domain" = 'smarthome'
+                    UNION ALL SELECT to_jsonb(t)::text FROM core.access_log t WHERE domain = 'smarthome'
                     """
                 )
                 .ToListAsync();

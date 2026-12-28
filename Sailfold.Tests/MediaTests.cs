@@ -143,47 +143,55 @@ public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
     }
 
+    /// <summary>
+    /// A database of its own is stopped before the removal, filled, then upgraded: later migrations cannot be reverted, so the old
+    /// state is reached by stopping short rather than by going back.
+    /// </summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
     [DbFact]
     public async Task Upgrading_drops_the_linked_accounts_and_their_open_alert_and_keeps_the_watch_list()
     {
-        await EmptyWatchListAsync();
-        var person = fx.NewPerson();
-        using (DbFixture.As(person.Login))
-            await NewService().AddToWatchListAsync("Beacon Harbor", "movie", 1999);
-        await using var core = fx.Core();
-        await using var transaction = await core.Database.BeginTransactionAsync();
-        var migrations = core.GetService<IMigrator>();
-        const MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.NoTransactions;
-        const string before = "20261227042921_AddInboundWebhooks";
-        const string after = "20261227054719_RemoveMediaLinks";
+        var database = ScratchDatabases.CreateEmpty(Environment.GetEnvironmentVariable(DbFactAttribute.Variable)!);
+        try
+        {
+            await using var core = new CoreDbContext(
+                new DbContextOptionsBuilder<CoreDbContext>().UseSailfoldPostgres(database, CoreModel.Schema).Options);
+            var migrations = core.GetService<IMigrator>();
+            await migrations.MigrateAsync("20261227042921_AddInboundWebhooks");
 
-        // Back to a database as the last release left it, holding a link and alerts.
-        await core.Database.ExecuteSqlRawAsync(migrations.GenerateScript(after, before, options));
-        await core.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO core.media_link ("Id","HouseholdId","PersonId","IsShared","AccountName","ProtectedToken","LinkedAt")
-            VALUES ({Guid.NewGuid()},{fx.HouseholdId},{person.Id},false,'synthetic',{new byte[] { 1 }},now())
-            """
-        );
-        foreach (var key in new[] { "retired-check", "backup" })
+            var household = Guid.NewGuid();
+            var person = Guid.NewGuid();
             await core.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO core.host_alert ("Id","Key","Active","Body","ChangedAt","RaisedAt")
-                VALUES ({Guid.NewGuid()},{key},true,'Synthetic problem',now(),now())
-                """
+                $"""INSERT INTO core.household ("Id","Name","CreatedAt") VALUES ({household},'Synthetic home',now())""");
+            // That release forced row-level security, so the rows are written on one connection that names the household.
+            await core.Database.OpenConnectionAsync();
+            await core.Database.ExecuteSqlAsync($"""SELECT set_config('guardianeye.household_id', {household.ToString()}, false)""");
+            await core.Database.ExecuteSqlAsync(
+                $"""INSERT INTO core.data_subject ("Id","HouseholdId","Kind","DisplayName","CreatedAt") VALUES ({person},{household},'Person','Synthetic person',now())""");
+            await core.Database.ExecuteSqlAsync(
+                $"""INSERT INTO core.watch_list_entry ("Id","HouseholdId","Title","TitleKey","Kind","Year","AddedByPersonId","AddedAt") VALUES ({Guid.NewGuid()},{household},'Beacon Harbor','beacon harbor','movie',1999,{person},now())""");
+            await core.Database.ExecuteSqlAsync(
+                $"""INSERT INTO core.media_link ("Id","HouseholdId","PersonId","IsShared","AccountName","ProtectedToken","LinkedAt") VALUES ({Guid.NewGuid()},{household},{person},false,'synthetic',{new byte[] { 1 }},now())""");
+            foreach (var key in new[] { "retired-check", "backup" })
+                await core.Database.ExecuteSqlAsync(
+                    $"""INSERT INTO core.host_alert ("Id","HouseholdId","Key","Active","Body","ChangedAt","RaisedAt") VALUES ({Guid.NewGuid()},{household},{key},true,'Synthetic problem',now(),now())""");
+
+            await migrations.MigrateAsync();
+
+            Assert.False(
+                await core
+                    .Database.SqlQuery<bool>($"""SELECT to_regclass('core.media_link') IS NOT NULL AS "Value" """)
+                    .SingleAsync()
             );
-
-        await core.Database.ExecuteSqlRawAsync(migrations.GenerateScript(before, after, options));
-
-        Assert.False(
-            await core
-                .Database.SqlQuery<bool>($"""SELECT to_regclass('core.media_link') IS NOT NULL AS "Value" """)
-                .SingleAsync()
-        );
-        Assert.Equal(
-            ["backup"],
-            await core.Database.SqlQuery<string>($"""SELECT "Key" AS "Value" FROM core.host_alert""").ToListAsync()
-        );
-        Assert.Equal("Beacon Harbor", Assert.Single(await core.WatchList.AsNoTracking().ToListAsync()).Title);
+            Assert.Equal(
+                ["backup"],
+                await core.Database.SqlQuery<string>($"""SELECT key AS "Value" FROM core.host_alert""").ToListAsync()
+            );
+            Assert.Equal("Beacon Harbor", Assert.Single(await core.WatchList.AsNoTracking().ToListAsync()).Title);
+        }
+        finally
+        {
+            ScratchDatabases.Drop(database);
+        }
     }
 }

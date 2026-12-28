@@ -344,7 +344,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
                 1L,
                 await db
                     .Database.SqlQuery<long>(
-                        $"""SELECT COUNT(*) AS "Value" FROM core.activity_read_receipt WHERE "AccountId"={one.AccountId} AND "EventId"={shared.Id}"""
+                        $"""SELECT COUNT(*) AS "Value" FROM core.activity_read_receipt WHERE account_id={one.AccountId} AND event_id={shared.Id}"""
                     )
                     .SingleAsync()
             );
@@ -1049,7 +1049,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
                 .ExecuteDeleteAsync();
             var events = await db
                 .Database.SqlQuery<Guid>(
-                    $"""SELECT "Version" AS "Value" FROM core.monitor_event WHERE "AccountId"={session.AccountId}"""
+                    $"""SELECT version AS "Value" FROM core.monitor_event WHERE account_id={session.AccountId}"""
                 )
                 .ToListAsync();
             Assert.Contains(stopped, events);

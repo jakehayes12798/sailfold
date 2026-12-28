@@ -42,7 +42,7 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
 
         b.Entity<HealthConnection>(e =>
         {
-            e.ToTable("health_connection", Schema);
+            e.ToTable("connection", Schema);
             e.HasKey(x => x.Id);
             e.Property(x => x.FhirBase).IsRequired().HasMaxLength(500);
             e.Property(x => x.PatientFhirId).IsRequired().HasMaxLength(200);
@@ -166,6 +166,7 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
             e.Property(x => x.RequestId).IsRequired().HasMaxLength(100);
             e.HasIndex(x => x.At);
         });
+        DatabaseNaming.Apply(b);
     }
 }
 

@@ -22,14 +22,22 @@ public sealed class BillHistory(NpgsqlDataSource database)
                 amount numeric NOT NULL,
                 due_date date,
                 payment_url text NOT NULL,
-                first_fetched_at timestamptz NOT NULL,
-                fetched_at timestamptz NOT NULL,
+                created_at timestamptz NOT NULL,
+                updated_at timestamptz NOT NULL,
                 UNIQUE NULLS NOT DISTINCT (source, amount, due_date)
             );
+            -- A table an earlier release made keeps its rows; only the two time columns are renamed (docs/standards/database.md).
+            DO $$ BEGIN
+                IF EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = 'bills' AND table_name = 'observations' AND column_name = 'first_fetched_at') THEN
+                    ALTER TABLE bills.observations RENAME COLUMN first_fetched_at TO created_at;
+                    ALTER TABLE bills.observations RENAME COLUMN fetched_at TO updated_at;
+                END IF;
+            END $$;
             CREATE INDEX IF NOT EXISTS ix_bills_observations_fetched
-                ON bills.observations (fetched_at DESC, id DESC);
+                ON bills.observations (updated_at DESC, id DESC);
             CREATE INDEX IF NOT EXISTS ix_bills_observations_source_fetched
-                ON bills.observations (source, fetched_at DESC, id DESC);
+                ON bills.observations (source, updated_at DESC, id DESC);
             """;
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         await command.ExecuteNonQueryAsync(cancellationToken);
@@ -47,12 +55,12 @@ public sealed class BillHistory(NpgsqlDataSource database)
         {
             const string sql = """
                 INSERT INTO bills.observations
-                    (source, name, amount, due_date, payment_url, first_fetched_at, fetched_at)
+                    (source, name, amount, due_date, payment_url, created_at, updated_at)
                 VALUES (@source, @name, @amount, @due, @url, @at, @at)
                 ON CONFLICT (source, amount, due_date) DO UPDATE
                 SET name = EXCLUDED.name, payment_url = EXCLUDED.payment_url,
-                    fetched_at = EXCLUDED.fetched_at
-                WHERE bills.observations.fetched_at <= EXCLUDED.fetched_at
+                    updated_at = EXCLUDED.updated_at
+                WHERE bills.observations.updated_at <= EXCLUDED.updated_at
                 """;
             await using var command = database.CreateCommand(sql);
             command.Parameters.AddWithValue("source", source);
@@ -92,13 +100,13 @@ public sealed class BillHistory(NpgsqlDataSource database)
             );
 
         const string sql = """
-            SELECT name, amount, due_date, payment_url, fetched_at
+            SELECT name, amount, due_date, payment_url, updated_at
             FROM bills.observations
             """;
         await using var command = database.CreateCommand(
             sql
                 + (source is null ? "" : "\nWHERE source = @source")
-                + "\nORDER BY fetched_at DESC, id DESC LIMIT @limit"
+                + "\nORDER BY updated_at DESC, id DESC LIMIT @limit"
         );
         if (source is not null)
             command.Parameters.AddWithValue("source", source);

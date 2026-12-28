@@ -164,7 +164,7 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.DoesNotContain("1.375", compactText);
         Assert.DoesNotContain("synthetic end of visit text", compactText);
         Assert.DoesNotContain("null", compactText);
-        Assert.DoesNotContain("\"PetId\"", compactText);
+        Assert.DoesNotContain("pet_id", compactText);
         Assert.Equal("Creatinine", root.GetProperty("labTestsOnRecord")[0].GetString());
         Assert.Contains("full=true", root.GetProperty("moreAvailable").GetString());
         Assert.Contains("get_measurement_history", root.GetProperty("moreAvailable").GetString());

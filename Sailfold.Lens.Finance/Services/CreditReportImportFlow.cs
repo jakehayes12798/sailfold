@@ -328,7 +328,7 @@ public sealed class CreditReportImportFlow
                             is PostgresException
                             {
                                 SqlState: PostgresErrorCodes.UniqueViolation,
-                                ConstraintName: "IX_credit_report_SubjectId_ContentHash",
+                                ConstraintName: "IX_credit_report_subject_id_content_hash",
                             }
                     )
                 {

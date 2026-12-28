@@ -122,8 +122,8 @@ internal static class WebPushEndpoints
                         : await db.Database.ExecuteSqlAsync(
                             $"""
                             DELETE FROM core.push_registration
-                            WHERE "Provider"={PushDispatcher.WebPush} AND "AccountId"={session.AccountId}
-                              AND "Token"={removal.Endpoint}
+                            WHERE provider={PushDispatcher.WebPush} AND account_id={session.AccountId}
+                              AND token={removal.Endpoint}
                             """,
                             context.RequestAborted
                         );
@@ -168,29 +168,29 @@ internal static class WebPushEndpoints
         await db.Database.ExecuteSqlAsync(
             $"""
             DELETE FROM core.push_registration
-            WHERE "Provider"={PushDispatcher.WebPush} AND "Token"={endpoint} AND "P256dh"={key} AND "Auth"={auth}
-              AND "AccountId"<>{session.AccountId}
+            WHERE provider={PushDispatcher.WebPush} AND token={endpoint} AND p256dh={key} AND auth={auth}
+              AND account_id<>{session.AccountId}
             """,
             ct
         );
         if (!subscription.Enable)
             return await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.push_registration SET "WebSessionId"={session.Id},"SignedInAt"={signedIn}
-                WHERE "Provider"={PushDispatcher.WebPush} AND "Token"={endpoint} AND "P256dh"={key} AND "Auth"={auth}
-                  AND "AccountId"={session.AccountId} AND "PersonId"={session.PersonId}
+                UPDATE core.push_registration SET web_session_id={session.Id},signed_in_at={signedIn}
+                WHERE provider={PushDispatcher.WebPush} AND token={endpoint} AND p256dh={key} AND auth={auth}
+                  AND account_id={session.AccountId} AND person_id={session.PersonId}
                 """,
                 ct
             ) > 0;
         var saved = await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO core.push_registration
-                ("Id","PersonId","AccountId","Provider","Token","PermissionGranted","UpdatedAt","P256dh","Auth","WebSessionId","SignedInAt")
-            SELECT {Guid.NewGuid()},a."PersonId",a."Id",{PushDispatcher.WebPush},{endpoint},true,now(),{key},{auth},{session.Id},{signedIn}
-            FROM core.person_account a WHERE a."Id"={session.AccountId} AND a."PersonId"={session.PersonId}
-            ON CONFLICT ("Token") WHERE "Provider"='webpush' DO UPDATE SET "P256dh"=EXCLUDED."P256dh","Auth"=EXCLUDED."Auth",
-                "PersonId"=EXCLUDED."PersonId","WebSessionId"=EXCLUDED."WebSessionId","SignedInAt"=EXCLUDED."SignedInAt","UpdatedAt"=now()
-            WHERE push_registration."AccountId"=EXCLUDED."AccountId"
+                (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,web_session_id,signed_in_at)
+            SELECT {Guid.NewGuid()},a.person_id,a.id,{PushDispatcher.WebPush},{endpoint},true,now(),{key},{auth},{session.Id},{signedIn}
+            FROM core.person_account a WHERE a.id={session.AccountId} AND a.person_id={session.PersonId}
+            ON CONFLICT (token) WHERE provider='webpush' DO UPDATE SET p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth,
+                person_id=EXCLUDED.person_id,web_session_id=EXCLUDED.web_session_id,signed_in_at=EXCLUDED.signed_in_at,updated_at=now()
+            WHERE push_registration.account_id=EXCLUDED.account_id
             """,
             ct
         );
@@ -213,7 +213,7 @@ internal static class WebPushEndpoints
             await db.Database.ExecuteSqlAsync(
                 $"""
                 DELETE FROM core.push_registration
-                WHERE "Provider"={PushDispatcher.WebPush} AND "WebSessionId"={session}
+                WHERE provider={PushDispatcher.WebPush} AND web_session_id={session}
                 """,
                 context.RequestAborted
             );

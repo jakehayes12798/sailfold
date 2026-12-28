@@ -1,4 +1,5 @@
 using Sailfold.Lens.Wellness.Models;
+using Sailfold.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Lens.Wellness;
@@ -48,5 +49,6 @@ public sealed class WellnessDbContext(DbContextOptions<WellnessDbContext> option
                 x.Package,
             });
         });
+        DatabaseNaming.Apply(modelBuilder);
     }
 }

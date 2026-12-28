@@ -8,8 +8,8 @@ Table bills.observations {
   "amount" "numeric" [not null]
   "due_date" "date"
   "payment_url" "text" [not null]
-  "first_fetched_at" "timestamptz" [not null]
-  "fetched_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
     ("source", "amount", "due_date") [unique]
@@ -17,394 +17,427 @@ Table bills.observations {
 }
 
 Table core.access_grant {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "GranteeId" "uuid" [not null]
-  "Domain" "varchar(50)" [not null]
-  "IncludesSensitive" "boolean" [not null]
-  "Level" "varchar(20)" [not null]
-  "CreatedAt" "timestamptz" [not null]
-  "CreatedBy" "uuid"
-  "ExpiresAt" "timestamptz"
-  "RevokedAt" "timestamptz"
-  "RevokedBy" "uuid"
-  "Note" "varchar(1000)"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "grantee_id" "uuid" [not null]
+  "domain" "varchar(50)" [not null]
+  "includes_sensitive" "boolean" [not null]
+  "level" "varchar(20)" [not null]
+  "created_at" "timestamptz" [not null]
+  "created_by" "uuid"
+  "expires_at" "timestamptz"
+  "revoked_at" "timestamptz"
+  "revoked_by" "uuid"
+  "note" "varchar(1000)"
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.access_log {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "CallerPersonId" "uuid"
-  "Actor" "varchar(400)" [not null]
-  "SubjectId" "uuid"
-  "Domain" "varchar(50)" [not null]
-  "Tool" "varchar(100)" [not null]
-  "Outcome" "varchar(20)" [not null]
-  "Count" "integer" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "caller_person_id" "uuid"
+  "actor" "varchar(400)" [not null]
+  "subject_id" "uuid"
+  "domain" "varchar(50)" [not null]
+  "tool" "varchar(100)" [not null]
+  "outcome" "varchar(20)" [not null]
+  "count" "integer" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table core.activity_notification_preference {
-  "AccountId" "uuid" [pk]
-  "PersonId" "uuid" [not null]
-  "CareReminders" "boolean" [not null]
-  "QuietStart" "integer"
-  "QuietEnd" "integer"
-  "TimeZone" "varchar(100)" [not null]
-  "DailyLimit" "integer"
+  "account_id" "uuid" [pk]
+  "person_id" "uuid" [not null]
+  "care_reminders" "boolean" [not null]
+  "quiet_start" "integer"
+  "quiet_end" "integer"
+  "time_zone" "varchar(100)" [not null]
+  "daily_limit" "integer"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.activity_read_receipt {
-  "AccountId" "uuid" [not null]
-  "PersonId" "uuid" [not null]
-  "EventId" "uuid" [not null]
-  "Revision" "timestamptz" [not null]
+  "account_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "event_id" "uuid" [not null]
+  "revision" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("AccountId", "EventId") [pk]
+    ("account_id", "event_id") [pk]
   }
 }
 
 Table core.activity_snooze {
-  "AccountId" "uuid" [not null]
-  "PersonId" "uuid" [not null]
-  "EventId" "uuid" [not null]
-  "Until" "timestamptz" [not null]
+  "account_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "event_id" "uuid" [not null]
+  "until" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("AccountId", "EventId") [pk]
+    ("account_id", "event_id") [pk]
   }
 }
 
 Table core.attachment {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "Domain" "varchar(50)" [not null]
-  "RecordKind" "varchar(30)" [not null]
-  "RecordId" "uuid" [not null]
-  "FileName" "varchar(255)" [not null]
-  "ContentType" "varchar(100)" [not null]
-  "Sha256" "varchar(64)" [not null]
-  "SizeBytes" "bigint" [not null]
-  "StoragePath" "varchar(200)" [not null]
-  "Caption" "varchar(500)"
-  "AddedAt" "timestamptz" [not null]
-  "AddedBy" "varchar(400)" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "domain" "varchar(50)" [not null]
+  "record_kind" "varchar(30)" [not null]
+  "record_id" "uuid" [not null]
+  "file_name" "varchar(255)" [not null]
+  "content_type" "varchar(100)" [not null]
+  "sha256" "varchar(64)" [not null]
+  "size_bytes" "bigint" [not null]
+  "storage_path" "varchar(200)" [not null]
+  "caption" "varchar(500)"
+  "created_at" "timestamptz" [not null]
+  "added_by" "varchar(400)" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("RecordKind", "RecordId", "Sha256") [unique]
+    ("record_kind", "record_id", "sha256") [unique]
   }
 }
 
 Table core.attachment_audit {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "AttachmentId" "uuid" [not null]
-  "SubjectId" "uuid" [not null]
-  "Action" "varchar(20)" [not null]
-  "Sha256" "varchar(64)" [not null]
-  "CallerPersonId" "uuid"
-  "Actor" "varchar(400)" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "attachment_id" "uuid" [not null]
+  "subject_id" "uuid" [not null]
+  "action" "varchar(20)" [not null]
+  "sha256" "varchar(64)" [not null]
+  "caller_person_id" "uuid"
+  "actor" "varchar(400)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table core.call_recording {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "FileName" "varchar(255)" [not null]
-  "ContentType" "varchar(100)" [not null]
-  "Sha256" "varchar(64)" [not null, unique]
-  "SizeBytes" "bigint" [not null]
-  "DurationSeconds" "integer"
-  "StoragePath" "varchar(1000)" [not null]
-  "Counterparty" "varchar(200)"
-  "CalledAt" "timestamptz"
-  "Direction" "varchar(20)" [not null]
-  "CapturedHow" "varchar(30)" [not null]
-  "Source" "varchar(200)"
-  "ConsentNote" "varchar(500)" [not null]
-  "Notes" "varchar(2000)"
-  "ExpiresOn" "date"
-  "ImportedAt" "timestamptz" [not null]
-  "ImportedBy" "varchar(400)" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "file_name" "varchar(255)" [not null]
+  "content_type" "varchar(100)" [not null]
+  "sha256" "varchar(64)" [not null, unique]
+  "size_bytes" "bigint" [not null]
+  "duration_seconds" "integer"
+  "storage_path" "varchar(1000)" [not null]
+  "counterparty" "varchar(200)"
+  "called_at" "timestamptz"
+  "direction" "varchar(20)" [not null]
+  "captured_how" "varchar(30)" [not null]
+  "source" "varchar(200)"
+  "consent_note" "varchar(500)" [not null]
+  "notes" "varchar(2000)"
+  "expires_on" "date"
+  "created_at" "timestamptz" [not null]
+  "imported_by" "varchar(400)" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.call_recording_audit {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "RecordingId" "uuid" [not null]
-  "SubjectId" "uuid" [not null]
-  "Action" "varchar(20)" [not null]
-  "Sha256" "varchar(64)" [not null]
-  "SizeBytes" "bigint" [not null]
-  "CallerPersonId" "uuid"
-  "Actor" "varchar(400)" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "recording_id" "uuid" [not null]
+  "subject_id" "uuid" [not null]
+  "action" "varchar(20)" [not null]
+  "sha256" "varchar(64)" [not null]
+  "size_bytes" "bigint" [not null]
+  "caller_person_id" "uuid"
+  "actor" "varchar(400)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table core.call_recording_transcript {
-  "RecordingId" "uuid" [pk]
-  "Text" "varchar(24000)" [not null]
-  "EngineVersion" "varchar(80)" [not null]
-  "Model" "varchar(120)" [not null]
-  "Language" "varchar(16)"
-  "GeneratedAt" "timestamptz" [not null]
+  "recording_id" "uuid" [pk]
+  "text" "varchar(24000)" [not null]
+  "engine_version" "varchar(80)" [not null]
+  "model" "varchar(120)" [not null]
+  "language" "varchar(16)"
+  "generated_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.care_reminder {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "Domain" "varchar(30)" [not null]
-  "EventKey" "varchar(500)" [not null]
-  "ItemKind" "varchar(40)" [not null]
-  "ItemDisplay" "varchar(500)" [not null]
-  "DueOn" "date"
-  "DueDateIsManual" "boolean" [not null]
-  "OptedIn" "boolean" [not null]
-  "Status" "varchar(20)" [not null]
-  "UpdatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "domain" "varchar(30)" [not null]
+  "event_key" "varchar(500)" [not null]
+  "item_kind" "varchar(40)" [not null]
+  "item_display" "varchar(500)" [not null]
+  "due_on" "date"
+  "due_date_is_manual" "boolean" [not null]
+  "opted_in" "boolean" [not null]
+  "status" "varchar(20)" [not null]
+  "updated_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
 
   indexes {
-    ("Domain", "EventKey") [unique]
+    ("domain", "event_key") [unique]
   }
 }
 
 Table core.commitment {
-  "Id" "uuid" [pk]
-  "OwnerPersonId" "uuid" [not null]
-  "Title" "varchar(200)" [not null]
-  "TitleKey" "varchar(200)" [not null]
-  "DueOn" "date"
-  "Status" "varchar(20)" [not null]
-  "Visibility" "varchar(20)" [not null]
-  "SharedWith" "uuid[]" [not null]
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "title" "varchar(200)" [not null]
+  "title_key" "varchar(200)" [not null]
+  "due_on" "date"
+  "status" "varchar(20)" [not null]
+  "visibility" "varchar(20)" [not null]
+  "shared_with" "uuid[]" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("OwnerPersonId", "TitleKey", "DueOn") [unique, note: 'where (("Status")::text = \'open\'::text)']
+    ("owner_person_id", "title_key", "due_on") [unique, note: 'where ((status)::text = \'open\'::text)']
   }
 }
 
 Table core.commitment_event {
-  "Id" "uuid" [pk]
-  "CommitmentId" "uuid" [not null]
-  "ActorPersonId" "uuid" [not null]
-  "Action" "varchar(30)" [not null]
-  "DueOn" "date"
-  "Visibility" "varchar(20)" [not null]
-  "At" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "commitment_id" "uuid" [not null]
+  "actor_person_id" "uuid" [not null]
+  "action" "varchar(30)" [not null]
+  "due_on" "date"
+  "visibility" "varchar(20)" [not null]
+  "created_at" "timestamptz" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table core.confirmed_action_proposal {
-  "Id" "uuid" [pk]
-  "AccountId" "uuid" [not null]
-  "PersonId" "uuid" [not null]
-  "SessionId" "uuid" [not null]
-  "Action" "varchar(80)" [not null]
-  "ResourceVersion" "uuid" [not null]
-  "Hash" "varchar(64)" [not null]
-  "IdempotencyKey" "uuid" [not null]
-  "PreparedAt" "timestamptz" [not null]
-  "ExpiresAt" "timestamptz" [not null]
-  "ReceiptId" "uuid"
-  "CompletedAt" "timestamptz"
-  "Outcome" "varchar(32)"
+  "id" "uuid" [pk]
+  "account_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "session_id" "uuid" [not null]
+  "action" "varchar(80)" [not null]
+  "resource_version" "uuid" [not null]
+  "hash" "varchar(64)" [not null]
+  "idempotency_key" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "expires_at" "timestamptz" [not null]
+  "receipt_id" "uuid"
+  "completed_at" "timestamptz"
+  "outcome" "varchar(32)"
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.connected_mailbox {
-  "Id" "uuid" [pk]
-  "OwnerPersonId" "uuid" [not null]
-  "Alias" "varchar(40)" [not null]
-  "IsShared" "boolean" [not null]
-  "TokenSecretId" "varchar(100)" [not null]
-  "ConnectedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "alias" "varchar(40)" [not null]
+  "is_shared" "boolean" [not null]
+  "token_secret_id" "varchar(100)" [not null]
+  "connected_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("Alias") [unique, note: 'where "IsShared"']
-    ("OwnerPersonId", "Alias") [unique]
+    ("alias") [unique, note: 'where is_shared']
+    ("owner_person_id", "alias") [unique]
   }
 }
 
 Table core.connected_service {
-  "Id" "uuid" [pk]
-  "Name" "varchar(60)" [not null]
-  "NameKey" "varchar(60)" [not null, unique]
-  "Subtitle" "varchar(120)"
-  "Url" "varchar(500)"
-  "IconKey" "varchar(30)" [not null]
-  "SortOrder" "integer" [not null]
-  "IsEnabled" "boolean" [not null]
+  "id" "uuid" [pk]
+  "name" "varchar(60)" [not null]
+  "name_key" "varchar(60)" [not null, unique]
+  "subtitle" "varchar(120)"
+  "url" "varchar(500)"
+  "icon_key" "varchar(30)" [not null]
+  "sort_order" "integer" [not null]
+  "is_enabled" "boolean" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.data_subject {
-  "Id" "uuid" [pk]
-  "Kind" "varchar(20)" [not null]
-  "DisplayName" "varchar(200)" [not null]
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "kind" "varchar(20)" [not null]
+  "display_name" "varchar(200)" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("Kind", "DisplayName") [unique]
+    ("kind", "display_name") [unique]
   }
 }
 
 Table core.fact_claim {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "Lens" "varchar(50)" [not null]
-  "FactKey" "varchar(500)" [not null]
-  "Value" "jsonb" [not null]
-  "SourceKind" "varchar(30)" [not null]
-  "ClaimType" "varchar(30)" [not null]
-  "ClaimStatus" "varchar(20)" [not null]
-  "Source" "varchar(500)" [not null]
-  "AssertedAt" "timestamptz" [not null]
-  "ActorSubjectId" "uuid"
-  "SourceDocumentId" "uuid"
-  "IsEffective" "boolean" [not null]
-  "SupersedesId" "uuid"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "lens" "varchar(50)" [not null]
+  "fact_key" "varchar(500)" [not null]
+  "value" "jsonb" [not null]
+  "source_kind" "varchar(30)" [not null]
+  "claim_type" "varchar(30)" [not null]
+  "claim_status" "varchar(20)" [not null]
+  "source" "varchar(500)" [not null]
+  "asserted_at" "timestamptz" [not null]
+  "actor_subject_id" "uuid"
+  "source_document_id" "uuid"
+  "is_effective" "boolean" [not null]
+  "supersedes_id" "uuid"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("SubjectId", "Lens", "FactKey") [unique, note: 'where "IsEffective"']
+    ("subject_id", "lens", "fact_key") [unique, note: 'where is_effective']
   }
 }
 
 Table core.fact_conflict {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "Lens" "varchar(50)" [not null]
-  "FactKey" "varchar(500)" [not null]
-  "ExistingClaimId" "uuid" [not null]
-  "IncomingClaimId" "uuid" [not null]
-  "OpenedAt" "timestamptz" [not null]
-  "ResolvedAt" "timestamptz"
-  "Resolution" "varchar(30)"
-  "ResolvedClaimId" "uuid"
-  "ResolvedBy" "uuid"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "lens" "varchar(50)" [not null]
+  "fact_key" "varchar(500)" [not null]
+  "existing_claim_id" "uuid" [not null]
+  "incoming_claim_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "resolved_at" "timestamptz"
+  "resolution" "varchar(30)"
+  "resolved_claim_id" "uuid"
+  "resolved_by" "uuid"
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.goal {
-  "Id" "uuid" [pk]
-  "OwnerPersonId" "uuid" [not null]
-  "Title" "varchar(200)" [not null]
-  "TitleKey" "varchar(200)" [not null]
-  "Target" "numeric(18,4)" [not null]
-  "Unit" "varchar(40)" [not null]
-  "Period" "varchar(10)" [not null]
-  "Weekdays" "integer" [not null]
-  "TimeZone" "varchar(100)" [not null]
-  "StartsOn" "date" [not null]
-  "EndsOn" "date"
-  "ArchivedOn" "date"
-  "CreatedAt" "timestamptz" [not null]
-  "CreatedBy" "varchar(400)" [not null]
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "title" "varchar(200)" [not null]
+  "title_key" "varchar(200)" [not null]
+  "target" "numeric(18,4)" [not null]
+  "unit" "varchar(40)" [not null]
+  "period" "varchar(10)" [not null]
+  "weekdays" "integer" [not null]
+  "time_zone" "varchar(100)" [not null]
+  "starts_on" "date" [not null]
+  "ends_on" "date"
+  "archived_on" "date"
+  "created_at" "timestamptz" [not null]
+  "created_by" "varchar(400)" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("OwnerPersonId", "TitleKey") [unique, note: 'where ("ArchivedOn" IS NULL)']
+    ("owner_person_id", "title_key") [unique, note: 'where (archived_on IS NULL)']
   }
 }
 
 Table core.goal_check_in {
-  "Id" "uuid" [pk]
-  "GoalId" "uuid" [not null]
-  "Date" "date" [not null]
-  "Amount" "numeric(18,4)" [not null]
-  "Note" "varchar(1000)"
-  "RecordedAt" "timestamptz" [not null]
-  "RecordedBy" "varchar(400)" [not null]
-  "SupersedesId" "uuid" [unique]
-  "IsSuperseded" "boolean" [not null]
-  "IsRemoval" "boolean" [not null]
-  "Evidence" "varchar(300)"
+  "id" "uuid" [pk]
+  "goal_id" "uuid" [not null]
+  "date" "date" [not null]
+  "amount" "numeric(18,4)" [not null]
+  "note" "varchar(1000)"
+  "created_at" "timestamptz" [not null]
+  "recorded_by" "varchar(400)" [not null]
+  "supersedes_id" "uuid" [unique]
+  "is_superseded" "boolean" [not null]
+  "is_removal" "boolean" [not null]
+  "evidence" "varchar(300)"
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("GoalId", "Date", "Evidence") [unique, note: 'where (("Evidence" IS NOT NULL) AND (NOT "IsSuperseded") AND (NOT "IsRemoval"))']
+    ("goal_id", "date", "evidence") [unique, note: 'where ((evidence IS NOT NULL) AND (NOT is_superseded) AND (NOT is_removal))']
   }
 }
 
 Table core.goal_pause {
-  "Id" "uuid" [pk]
-  "GoalId" "uuid" [not null]
-  "StartsOn" "date" [not null]
-  "EndsOn" "date"
+  "id" "uuid" [pk]
+  "goal_id" "uuid" [not null]
+  "starts_on" "date" [not null]
+  "ends_on" "date"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.goal_share {
-  "Id" "uuid" [pk]
-  "GoalId" "uuid" [not null]
-  "GranteePersonId" "uuid" [not null]
-  "CreatedAt" "timestamptz" [not null]
-  "CreatedBy" "uuid" [not null]
-  "RevokedAt" "timestamptz"
-  "RevokedBy" "uuid"
+  "id" "uuid" [pk]
+  "goal_id" "uuid" [not null]
+  "grantee_person_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "created_by" "uuid" [not null]
+  "revoked_at" "timestamptz"
+  "revoked_by" "uuid"
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("GoalId", "GranteePersonId") [unique, note: 'where ("RevokedAt" IS NULL)']
+    ("goal_id", "grantee_person_id") [unique, note: 'where (revoked_at IS NULL)']
   }
 }
 
 Table core.grant_event {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "GrantId" "uuid" [not null]
-  "Action" "varchar(20)" [not null]
-  "SubjectId" "uuid" [not null]
-  "GranteeId" "uuid" [not null]
-  "Domain" "varchar(50)" [not null]
-  "IncludesSensitive" "boolean" [not null]
-  "ActorPersonId" "uuid"
-  "Actor" "varchar(400)" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
-  "Note" "varchar(1000)"
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "grant_id" "uuid" [not null]
+  "action" "varchar(20)" [not null]
+  "subject_id" "uuid" [not null]
+  "grantee_id" "uuid" [not null]
+  "domain" "varchar(50)" [not null]
+  "includes_sensitive" "boolean" [not null]
+  "actor_person_id" "uuid"
+  "actor" "varchar(400)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
+  "note" "varchar(1000)"
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table core.guardianship {
-  "Id" "uuid" [pk]
-  "GuardianId" "uuid" [not null]
-  "ChildId" "uuid" [not null]
-  "StartsOn" "date" [not null]
-  "EndsOn" "date"
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "guardian_id" "uuid" [not null]
+  "child_id" "uuid" [not null]
+  "starts_on" "date" [not null]
+  "ends_on" "date"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.host_alert {
-  "Id" "uuid" [pk]
-  "Key" "varchar(100)" [not null, unique]
-  "Active" "boolean" [not null]
-  "Body" "varchar(200)" [not null]
-  "ChangedAt" "timestamptz" [not null]
-  "RaisedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "key" "varchar(100)" [not null, unique]
+  "active" "boolean" [not null]
+  "body" "varchar(200)" [not null]
+  "changed_at" "timestamptz" [not null]
+  "raised_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.host_alert_delivery {
-  "RegistrationId" "uuid" [not null]
-  "AlertId" "uuid" [not null]
-  "Revision" "timestamptz" [not null]
-  "PersonId" "uuid" [not null]
-  "SentAt" "timestamptz" [not null]
+  "registration_id" "uuid" [not null]
+  "alert_id" "uuid" [not null]
+  "revision" "timestamptz" [not null]
+  "person_id" "uuid" [not null]
+  "sent_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("RegistrationId", "AlertId", "Revision") [pk]
+    ("registration_id", "alert_id", "revision") [pk]
   }
 }
 
 Table core.household {
-  "Id" "uuid" [pk]
-  "Name" "varchar(200)" [not null]
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "name" "varchar(200)" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
     (`(true)`) [unique]
@@ -412,22 +445,25 @@ Table core.household {
 }
 
 Table core.inbound_event {
-  "Id" "uuid" [pk]
-  "DeliveryId" "varchar(200)" [not null, unique]
-  "Type" "varchar(40)" [not null]
-  "Title" "varchar(200)" [not null]
-  "Detail" "varchar(1000)"
-  "Url" "varchar(500)"
-  "OccurredAt" "timestamptz" [not null]
-  "ReceivedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "delivery_id" "varchar(200)" [not null, unique]
+  "type" "varchar(40)" [not null]
+  "title" "varchar(200)" [not null]
+  "detail" "varchar(1000)"
+  "url" "varchar(500)"
+  "occurred_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.inbound_webhook {
-  "Id" "uuid" [pk]
-  "TokenHash" "bytea" [not null, unique]
-  "SecretHash" "bytea" [not null]
-  "SealedSigningKey" "bytea"
-  "IssuedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "token_hash" "bytea" [not null, unique]
+  "secret_hash" "bytea" [not null]
+  "sealed_signing_key" "bytea"
+  "issued_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
     (`(true)`) [unique]
@@ -435,856 +471,921 @@ Table core.inbound_webhook {
 }
 
 Table core.mobile_session {
-  "Id" "uuid" [pk]
-  "PersonId" "uuid" [not null]
-  "AccountId" "uuid"
-  "SessionHash" "text" [not null]
-  "Platform" "text" [not null]
-  "Label" "varchar(48)" [not null]
-  "LastSeen" "timestamptz" [not null]
-  "RevokedAt" "timestamptz"
-  "LoginHash" "bytea" [not null]
+  "id" "uuid" [pk]
+  "person_id" "uuid" [not null]
+  "account_id" "uuid"
+  "session_hash" "text" [not null]
+  "platform" "text" [not null]
+  "label" "varchar(48)" [not null]
+  "last_seen" "timestamptz" [not null]
+  "revoked_at" "timestamptz"
+  "login_hash" "bytea" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("AccountId", "SessionHash") [unique]
-    ("LoginHash", "SessionHash") [unique]
+    ("account_id", "session_hash") [unique]
+    ("login_hash", "session_hash") [unique]
   }
 }
 
 Table core.monitor_event {
-  "Sequence" "bigint" [pk]
-  "Version" "uuid" [not null, unique]
-  "PersonId" "uuid" [not null]
-  "AccountId" "uuid" [not null]
-  "SessionId" "uuid" [not null]
-  "State" "text" [not null]
-  "Operation" "text" [not null]
-  "IntervalDays" "integer" [not null]
-  "At" "timestamptz" [not null]
-  "LastCheck" "timestamptz"
+  "sequence" "bigint" [pk]
+  "version" "uuid" [not null, unique]
+  "person_id" "uuid" [not null]
+  "account_id" "uuid" [not null]
+  "session_id" "uuid" [not null]
+  "state" "text" [not null]
+  "operation" "text" [not null]
+  "interval_days" "integer" [not null]
+  "created_at" "timestamptz" [not null]
+  "last_check" "timestamptz"
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table core.named_location {
-  "Id" "uuid" [pk]
-  "OwnerPersonId" "uuid" [not null]
-  "Name" "varchar(40)" [not null]
-  "Latitude" "float8" [not null]
-  "Longitude" "float8" [not null]
-  "IsShared" "boolean" [not null]
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "name" "varchar(40)" [not null]
+  "latitude" "float8" [not null]
+  "longitude" "float8" [not null]
+  "is_shared" "boolean" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("Name") [unique, note: 'where "IsShared"']
-    ("OwnerPersonId", "Name") [unique]
+    ("name") [unique, note: 'where is_shared']
+    ("owner_person_id", "name") [unique]
   }
 }
 
 Table core.person_account {
-  "Id" "uuid" [pk]
-  "Login" "varchar(400)" [not null, unique]
-  "PersonId" "uuid" [not null]
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "login" "varchar(400)" [not null, unique]
+  "person_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.push_delivery {
-  "RegistrationId" "uuid" [not null]
-  "EventId" "uuid" [not null]
-  "Revision" "timestamptz" [not null]
-  "PersonId" "uuid" [not null]
-  "SentAt" "timestamptz" [not null]
+  "registration_id" "uuid" [not null]
+  "event_id" "uuid" [not null]
+  "revision" "timestamptz" [not null]
+  "person_id" "uuid" [not null]
+  "sent_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("RegistrationId", "EventId", "Revision") [pk]
+    ("registration_id", "event_id", "revision") [pk]
   }
 }
 
 Table core.push_registration {
-  "Id" "uuid" [pk]
-  "PersonId" "uuid" [not null]
-  "AccountId" "uuid" [not null]
-  "SessionId" "uuid" [unique]
-  "Provider" "varchar(10)" [not null]
-  "Token" "varchar(4096)"
-  "PermissionGranted" "boolean" [not null]
-  "UpdatedAt" "timestamptz" [not null]
-  "P256dh" "varchar(100)"
-  "Auth" "varchar(50)"
-  "WebSessionId" "uuid"
-  "SignedInAt" "timestamptz"
+  "id" "uuid" [pk]
+  "person_id" "uuid" [not null]
+  "account_id" "uuid" [not null]
+  "session_id" "uuid" [unique]
+  "provider" "varchar(10)" [not null]
+  "token" "varchar(4096)"
+  "permission_granted" "boolean" [not null]
+  "updated_at" "timestamptz" [not null]
+  "p256dh" "varchar(100)"
+  "auth" "varchar(50)"
+  "web_session_id" "uuid"
+  "signed_in_at" "timestamptz"
+  "created_at" "timestamptz" [not null]
 
   indexes {
-    ("Token") [unique, note: 'where (("Provider")::text = \'webpush\'::text)']
+    ("token") [unique, note: 'where ((provider)::text = \'webpush\'::text)']
   }
 }
 
 Table core.source_document {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid"
-  "Domain" "varchar(50)" [not null]
-  "FileName" "varchar(500)" [not null]
-  "ContentType" "varchar(100)" [not null]
-  "Sha256" "varchar(64)" [not null, unique]
-  "SizeBytes" "bigint" [not null]
-  "StoragePath" "varchar(1000)" [not null]
-  "ImportedAt" "timestamptz" [not null]
-  "Notes" "text"
+  "id" "uuid" [pk]
+  "subject_id" "uuid"
+  "domain" "varchar(50)" [not null]
+  "file_name" "varchar(500)" [not null]
+  "content_type" "varchar(100)" [not null]
+  "sha256" "varchar(64)" [not null, unique]
+  "size_bytes" "bigint" [not null]
+  "storage_path" "varchar(1000)" [not null]
+  "created_at" "timestamptz" [not null]
+  "notes" "text"
+  "updated_at" "timestamptz" [not null]
 }
 
 Table core.watch_list_entry {
-  "Id" "uuid" [pk]
-  "Title" "varchar(200)" [not null]
-  "TitleKey" "varchar(200)" [not null]
-  "Kind" "varchar(10)" [not null]
-  "Year" "integer"
-  "AddedByPersonId" "uuid" [not null]
-  "AddedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "title" "varchar(200)" [not null]
+  "title_key" "varchar(200)" [not null]
+  "kind" "varchar(10)" [not null]
+  "year" "integer"
+  "added_by_person_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("TitleKey", "Kind", "Year") [unique]
+    ("title_key", "kind", "year") [unique]
   }
 }
 
 Table finance.account {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "PlaidItemId" "uuid" [not null]
-  "PlaidAccountId" "varchar(100)" [not null, unique]
-  "Name" "varchar(200)" [not null]
-  "OfficialName" "varchar(200)"
-  "Mask" "varchar(20)"
-  "Type" "varchar(50)" [not null]
-  "Subtype" "varchar(50)"
-  "CurrentBalance" "numeric(18,2)"
-  "AvailableBalance" "numeric(18,2)"
-  "IsoCurrencyCode" "varchar(10)"
-  "UpdatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "plaid_item_id" "uuid" [not null]
+  "plaid_account_id" "varchar(100)" [not null, unique]
+  "name" "varchar(200)" [not null]
+  "official_name" "varchar(200)"
+  "mask" "varchar(20)"
+  "type" "varchar(50)" [not null]
+  "subtype" "varchar(50)"
+  "current_balance" "numeric(18,2)"
+  "available_balance" "numeric(18,2)"
+  "iso_currency_code" "varchar(10)"
+  "updated_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
 }
 
 Table finance.change_log {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "Action" "varchar(20)" [not null]
-  "Kind" "varchar(50)" [not null]
-  "RecordId" "uuid" [not null]
-  "SubjectId" "uuid"
-  "Before" "jsonb"
-  "After" "jsonb"
-  "Actor" "varchar(400)" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "action" "varchar(20)" [not null]
+  "kind" "varchar(50)" [not null]
+  "record_id" "uuid" [not null]
+  "subject_id" "uuid"
+  "before" "jsonb"
+  "after" "jsonb"
+  "actor" "varchar(400)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table finance.credit_report {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "Bureau" "varchar(20)" [not null]
-  "ReportDate" "date" [not null]
-  "PageCount" "integer" [not null]
-  "ImportedAt" "timestamptz" [not null]
-  "ContentHash" "varchar(64)" [not null]
-  "ExtractedPages" "jsonb" [not null]
-  "StructuredSections" "jsonb" [not null]
-  "LiabilitiesIndexed" "boolean" [not null]
-  "SourcePdfSha256" "varchar(64)"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "bureau" "varchar(20)" [not null]
+  "report_date" "date" [not null]
+  "page_count" "integer" [not null]
+  "created_at" "timestamptz" [not null]
+  "content_hash" "varchar(64)" [not null]
+  "extracted_pages" "jsonb" [not null]
+  "structured_sections" "jsonb" [not null]
+  "liabilities_indexed" "boolean" [not null]
+  "source_pdf_sha256" "varchar(64)"
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("Id", "SubjectId") [unique]
-    ("SubjectId", "ContentHash") [unique]
-  }
-}
-
-Table finance.finance_transaction {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "FinanceAccountId" "uuid" [not null]
-  "PlaidTransactionId" "varchar(100)" [not null]
-  "Version" "integer" [not null]
-  "IsCurrent" "boolean" [not null]
-  "Amount" "numeric(18,2)" [not null]
-  "IsoCurrencyCode" "varchar(10)"
-  "Date" "date" [not null]
-  "AuthorizedDate" "date"
-  "MerchantName" "varchar(200)"
-  "Name" "varchar(200)" [not null]
-  "CategoryPrimary" "varchar(100)"
-  "CategoryDetailed" "varchar(100)"
-  "Pending" "boolean" [not null]
-  "IngestRunId" "uuid" [not null]
-  "IngestedAt" "timestamptz" [not null]
-  "SupersededAt" "timestamptz"
-
-  indexes {
-    ("PlaidTransactionId", "Version") [unique]
+    ("id", "subject_id") [unique]
+    ("subject_id", "content_hash") [unique]
   }
 }
 
 Table finance.ingest_run {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "PlaidItemId" "uuid" [not null]
-  "StartedAt" "timestamptz" [not null]
-  "FinishedAt" "timestamptz"
-  "Outcome" "varchar(20)" [not null]
-  "Added" "integer" [not null]
-  "Modified" "integer" [not null]
-  "Removed" "integer" [not null]
-  "Warnings" "jsonb" [not null]
-  "Actor" "varchar(400)" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "plaid_item_id" "uuid" [not null]
+  "started_at" "timestamptz" [not null]
+  "finished_at" "timestamptz"
+  "outcome" "varchar(20)" [not null]
+  "added" "integer" [not null]
+  "modified" "integer" [not null]
+  "removed" "integer" [not null]
+  "warnings" "jsonb" [not null]
+  "actor" "varchar(400)" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table finance.investment_holding {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "FinanceAccountId" "uuid" [not null]
-  "PlaidSecurityId" "varchar(100)" [not null]
-  "Name" "varchar(200)"
-  "Ticker" "varchar(50)"
-  "SecurityType" "varchar(50)"
-  "Quantity" "numeric(28,10)"
-  "Price" "numeric(28,10)"
-  "PriceAsOf" "date"
-  "MarketValue" "numeric(18,2)"
-  "IsoCurrencyCode" "varchar(10)"
-  "UpdatedAt" "timestamptz" [not null]
-  "RemovedAt" "timestamptz"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "finance_account_id" "uuid" [not null]
+  "plaid_security_id" "varchar(100)" [not null]
+  "name" "varchar(200)"
+  "ticker" "varchar(50)"
+  "security_type" "varchar(50)"
+  "quantity" "numeric(28,10)"
+  "price" "numeric(28,10)"
+  "price_as_of" "date"
+  "market_value" "numeric(18,2)"
+  "iso_currency_code" "varchar(10)"
+  "updated_at" "timestamptz" [not null]
+  "removed_at" "timestamptz"
+  "created_at" "timestamptz" [not null]
 
   indexes {
-    ("FinanceAccountId", "PlaidSecurityId") [unique]
+    ("finance_account_id", "plaid_security_id") [unique]
   }
 }
 
 Table finance.liability {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("Id", "SubjectId") [unique]
+    ("id", "subject_id") [unique]
   }
 }
 
 Table finance.liability_observation {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "CreditReportId" "uuid" [not null]
-  "SourcePosition" "integer" [not null]
-  "LiabilityId" "uuid"
-  "CreditorKey" "varchar(200)" [not null]
-  "Values" "jsonb" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "credit_report_id" "uuid" [not null]
+  "source_position" "integer" [not null]
+  "liability_id" "uuid"
+  "creditor_key" "varchar(200)" [not null]
+  "values" "jsonb" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("CreditReportId", "LiabilityId") [unique]
-    ("CreditReportId", "SourcePosition") [unique]
+    ("credit_report_id", "liability_id") [unique]
+    ("credit_report_id", "source_position") [unique]
   }
 }
 
 Table finance.plaid_item {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "ItemId" "varchar(100)" [not null, unique]
-  "AccessTokenSecretId" "varchar(100)" [not null]
-  "InstitutionName" "varchar(200)" [not null]
-  "Status" "varchar(20)" [not null]
-  "Cursor" "varchar(2000)"
-  "ConnectedAt" "timestamptz" [not null]
-  "LastSyncedAt" "timestamptz"
-  "LastError" "varchar(1000)"
-  "Investments" "boolean" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "item_id" "varchar(100)" [not null, unique]
+  "access_token_secret_id" "varchar(100)" [not null]
+  "institution_name" "varchar(200)" [not null]
+  "status" "varchar(20)" [not null]
+  "cursor" "varchar(2000)"
+  "connected_at" "timestamptz" [not null]
+  "last_synced_at" "timestamptz"
+  "last_error" "varchar(1000)"
+  "investments" "boolean" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table finance.recurring_decision {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "SeriesId" "varchar(32)" [not null]
-  "Status" "varchar(20)"
-  "DisplayName" "varchar(100)"
-  "Cadence" "varchar(20)"
-  "CancelledOn" "date"
-  "MergedIntoSeriesId" "varchar(32)"
-  "UpdatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "series_id" "varchar(32)" [not null]
+  "status" "varchar(20)"
+  "display_name" "varchar(100)"
+  "cadence" "varchar(20)"
+  "cancelled_on" "date"
+  "merged_into_series_id" "varchar(32)"
+  "updated_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
 
   indexes {
-    ("SubjectId", "SeriesId") [unique]
+    ("subject_id", "series_id") [unique]
+  }
+}
+
+Table finance.transaction {
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "finance_account_id" "uuid" [not null]
+  "plaid_transaction_id" "varchar(100)" [not null]
+  "version" "integer" [not null]
+  "is_current" "boolean" [not null]
+  "amount" "numeric(18,2)" [not null]
+  "iso_currency_code" "varchar(10)"
+  "date" "date" [not null]
+  "authorized_date" "date"
+  "merchant_name" "varchar(200)"
+  "name" "varchar(200)" [not null]
+  "category_primary" "varchar(100)"
+  "category_detailed" "varchar(100)"
+  "pending" "boolean" [not null]
+  "ingest_run_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "superseded_at" "timestamptz"
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("plaid_transaction_id", "version") [unique]
   }
 }
 
 Table health.change_log {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "Action" "varchar(20)" [not null]
-  "Kind" "varchar(50)" [not null]
-  "RecordId" "uuid" [not null]
-  "SubjectId" "uuid"
-  "Before" "jsonb"
-  "After" "jsonb"
-  "Actor" "varchar(400)" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "action" "varchar(20)" [not null]
+  "kind" "varchar(50)" [not null]
+  "record_id" "uuid" [not null]
+  "subject_id" "uuid"
+  "before" "jsonb"
+  "after" "jsonb"
+  "actor" "varchar(400)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
-Table health.data_deletion {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "RequestedBy" "uuid" [not null]
-  "At" "timestamptz" [not null]
-  "CompletedAt" "timestamptz"
-  "Counts" "jsonb" [not null]
-  "Pending" "jsonb" [not null]
-}
-
-Table health.health_connection {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "ProviderId" "uuid" [not null]
-  "FhirBase" "varchar(500)" [not null]
-  "PatientFhirId" "varchar(200)" [not null]
-  "RefreshTokenSecretId" "varchar(100)" [not null]
-  "Status" "varchar(20)" [not null]
-  "ConnectedAt" "timestamptz" [not null]
-  "LastSyncedAt" "timestamptz"
-  "LastError" "varchar(1000)"
-  "ClientSecretId" "varchar(100)"
-  "ClientId" "varchar(200)"
-  "PublicClient" "boolean" [not null]
-  "TrustedAuthorizationHost" "varchar(253)"
+Table health.connection {
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "provider_id" "uuid" [not null]
+  "fhir_base" "varchar(500)" [not null]
+  "patient_fhir_id" "varchar(200)" [not null]
+  "refresh_token_secret_id" "varchar(100)" [not null]
+  "status" "varchar(20)" [not null]
+  "connected_at" "timestamptz" [not null]
+  "last_synced_at" "timestamptz"
+  "last_error" "varchar(1000)"
+  "client_secret_id" "varchar(100)"
+  "client_id" "varchar(200)"
+  "public_client" "boolean" [not null]
+  "trusted_authorization_host" "varchar(253)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("SubjectId", "ProviderId") [unique]
+    ("subject_id", "provider_id") [unique]
   }
 }
 
+Table health.data_deletion {
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "requested_by" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "completed_at" "timestamptz"
+  "counts" "jsonb" [not null]
+  "pending" "jsonb" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
 Table health.ingest_run {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "ProviderId" "uuid"
-  "SourceDocumentId" "uuid"
-  "StartedAt" "timestamptz" [not null]
-  "FinishedAt" "timestamptz"
-  "Outcome" "varchar(20)" [not null]
-  "Added" "integer" [not null]
-  "Updated" "integer" [not null]
-  "Skipped" "integer" [not null]
-  "Unsupported" "integer" [not null]
-  "Warnings" "jsonb" [not null]
-  "MapperVersion" "varchar(50)" [not null]
-  "Actor" "varchar(400)" [not null]
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "provider_id" "uuid"
+  "source_document_id" "uuid"
+  "started_at" "timestamptz" [not null]
+  "finished_at" "timestamptz"
+  "outcome" "varchar(20)" [not null]
+  "added" "integer" [not null]
+  "updated" "integer" [not null]
+  "skipped" "integer" [not null]
+  "unsupported" "integer" [not null]
+  "warnings" "jsonb" [not null]
+  "mapper_version" "varchar(50)" [not null]
+  "actor" "varchar(400)" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table health.provider {
-  "Id" "uuid" [pk]
-  "Name" "varchar(200)" [not null, unique]
-  "Kind" "varchar(50)"
-  "DefaultSensitivity" "varchar(20)" [not null]
-  "Notes" "varchar(2000)"
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "name" "varchar(200)" [not null, unique]
+  "kind" "varchar(50)"
+  "default_sensitivity" "varchar(20)" [not null]
+  "notes" "varchar(2000)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table health.resource {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "ResourceType" "varchar(50)" [not null]
-  "FhirId" "varchar(200)" [not null]
-  "Version" "integer" [not null]
-  "IsCurrent" "boolean" [not null]
-  "Resource" "jsonb" [not null]
-  "EffectiveAt" "timestamptz"
-  "CodeSystem" "varchar(300)"
-  "Code" "varchar(100)"
-  "Display" "varchar(500)"
-  "Sensitivity" "varchar(20)" [not null]
-  "ProviderId" "uuid"
-  "SourceDocumentId" "uuid"
-  "IngestRunId" "uuid"
-  "SourceRecordId" "varchar(200)"
-  "ContentHash" "varchar(64)" [not null]
-  "MappingVersion" "varchar(50)" [not null]
-  "IngestedAt" "timestamptz" [not null]
-  "SupersededAt" "timestamptz"
-  "SourceKind" "varchar(30)" [not null]
-  "SourceType" "varchar(30)" [not null]
-  "ReporterId" "uuid"
-  "AssertedAt" "timestamptz" [not null]
-  "ClaimStatus" "varchar(20)" [not null]
-  "FactClaimId" "uuid"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "resource_type" "varchar(50)" [not null]
+  "fhir_id" "varchar(200)" [not null]
+  "version" "integer" [not null]
+  "is_current" "boolean" [not null]
+  "resource" "jsonb" [not null]
+  "effective_at" "timestamptz"
+  "code_system" "varchar(300)"
+  "code" "varchar(100)"
+  "display" "varchar(500)"
+  "sensitivity" "varchar(20)" [not null]
+  "provider_id" "uuid"
+  "source_document_id" "uuid"
+  "ingest_run_id" "uuid"
+  "source_record_id" "varchar(200)"
+  "content_hash" "varchar(64)" [not null]
+  "mapping_version" "varchar(50)" [not null]
+  "created_at" "timestamptz" [not null]
+  "superseded_at" "timestamptz"
+  "source_kind" "varchar(30)" [not null]
+  "source_type" "varchar(30)" [not null]
+  "reporter_id" "uuid"
+  "asserted_at" "timestamptz" [not null]
+  "claim_status" "varchar(20)" [not null]
+  "fact_claim_id" "uuid"
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("FactClaimId") [unique, note: 'where ("FactClaimId" IS NOT NULL)']
-    ("SubjectId", "ContentHash") [unique]
+    ("fact_claim_id") [unique, note: 'where (fact_claim_id IS NOT NULL)']
+    ("subject_id", "content_hash") [unique]
   }
 }
 
 Table pets.care_share {
-  "Id" "uuid" [pk]
-  "CreatedBy" "uuid" [not null]
-  "PetIds" "uuid[]" [not null]
-  "CredentialHash" "varchar(64)" [not null, unique]
-  "CreatedAt" "timestamptz" [not null]
-  "ExpiresAt" "timestamptz" [not null]
-  "RevokedAt" "timestamptz"
+  "id" "uuid" [pk]
+  "created_by" "uuid" [not null]
+  "pet_ids" "uuid[]" [not null]
+  "credential_hash" "varchar(64)" [not null, unique]
+  "created_at" "timestamptz" [not null]
+  "expires_at" "timestamptz" [not null]
+  "revoked_at" "timestamptz"
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.change_log {
-  "Id" "uuid" [pk]
-  "At" "timestamptz" [not null]
-  "Action" "varchar(20)" [not null]
-  "Kind" "varchar(30)" [not null]
-  "RecordId" "uuid" [not null]
-  "PetId" "uuid"
-  "Before" "jsonb" [not null]
-  "After" "jsonb"
-  "Actor" "varchar(300)" [not null]
-  "Origin" "varchar(20)" [not null]
-  "RequestId" "varchar(100)" [not null]
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "action" "varchar(20)" [not null]
+  "kind" "varchar(30)" [not null]
+  "record_id" "uuid" [not null]
+  "pet_id" "uuid"
+  "before" "jsonb" [not null]
+  "after" "jsonb"
+  "actor" "varchar(300)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
 Table pets.clinic {
-  "Id" "uuid" [pk]
-  "Name" "varchar(200)" [not null]
-  "NameKey" "varchar(200)" [not null, unique]
-  "PortalAddress" "varchar(500)" [not null]
-  "PortalKind" "varchar(50)"
-  "CreatedAt" "timestamptz" [not null]
-  "UpdatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "name" "varchar(200)" [not null]
+  "name_key" "varchar(200)" [not null, unique]
+  "portal_address" "varchar(500)" [not null]
+  "portal_kind" "varchar(50)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.condition {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "Name" "varchar(200)" [not null]
-  "Status" "varchar(20)" [not null]
-  "OnsetOn" "date"
-  "ResolvedOn" "date"
-  "Notes" "text"
-  "SourceDocumentId" "uuid"
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "name" "varchar(200)" [not null]
+  "status" "varchar(20)" [not null]
+  "onset_on" "date"
+  "resolved_on" "date"
+  "notes" "text"
+  "source_document_id" "uuid"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.extraction_candidate {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "SourceDocumentId" "uuid" [not null]
-  "Kind" "varchar(20)" [not null]
-  "CandidateKey" "varchar(64)" [not null]
-  "Page" "integer" [not null]
-  "Sequence" "integer" [not null]
-  "Excerpt" "varchar(600)" [not null]
-  "ProposedJson" "jsonb" [not null]
-  "ReviewedJson" "jsonb"
-  "FlagsJson" "jsonb" [not null]
-  "Status" "varchar(20)" [not null]
-  "RecordId" "uuid"
-  "MatchedRecordId" "uuid"
-  "ExtractedAt" "timestamptz" [not null]
-  "DecidedAt" "timestamptz"
-  "DecidedBy" "varchar(300)"
-  "DecisionNote" "varchar(500)"
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "source_document_id" "uuid" [not null]
+  "kind" "varchar(20)" [not null]
+  "candidate_key" "varchar(64)" [not null]
+  "page" "integer" [not null]
+  "sequence" "integer" [not null]
+  "excerpt" "varchar(600)" [not null]
+  "proposed_json" "jsonb" [not null]
+  "reviewed_json" "jsonb"
+  "flags_json" "jsonb" [not null]
+  "status" "varchar(20)" [not null]
+  "record_id" "uuid"
+  "matched_record_id" "uuid"
+  "created_at" "timestamptz" [not null]
+  "decided_at" "timestamptz"
+  "decided_by" "varchar(300)"
+  "decision_note" "varchar(500)"
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("SourceDocumentId", "PetId", "CandidateKey") [unique]
+    ("source_document_id", "pet_id", "candidate_key") [unique]
   }
 }
 
 Table pets.measurement {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "Kind" "varchar(100)" [not null]
-  "Value" "numeric(14,4)" [not null]
-  "Unit" "varchar(30)"
-  "ObservedOn" "date" [not null]
-  "ReferenceRange" "text"
-  "Code" "varchar(50)"
-  "VisitId" "uuid"
-  "SourceDocumentId" "uuid"
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "kind" "varchar(100)" [not null]
+  "value" "numeric(14,4)" [not null]
+  "unit" "varchar(30)"
+  "observed_on" "date" [not null]
+  "reference_range" "text"
+  "code" "varchar(50)"
+  "visit_id" "uuid"
+  "source_document_id" "uuid"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.medication {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "Name" "varchar(200)" [not null]
-  "Dose" "text"
-  "Route" "text"
-  "Frequency" "text"
-  "StartedOn" "date"
-  "EndedOn" "date"
-  "Reason" "text"
-  "SourceDocumentId" "uuid"
-  "NextDueOn" "date"
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "name" "varchar(200)" [not null]
+  "dose" "text"
+  "route" "text"
+  "frequency" "text"
+  "started_on" "date"
+  "ended_on" "date"
+  "reason" "text"
+  "source_document_id" "uuid"
+  "next_due_on" "date"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.pet {
-  "SubjectId" "uuid" [pk]
-  "Species" "varchar(50)" [not null]
-  "SpeciesCode" "varchar(50)"
-  "Breed" "varchar(100)"
-  "BreedCode" "varchar(50)"
-  "ReproductiveStatus" "varchar(20)"
-  "Sex" "varchar(30)"
-  "Color" "varchar(100)"
-  "BirthDate" "date"
-  "BirthDateApproximate" "boolean" [not null]
-  "AcquiredOn" "date"
-  "Status" "varchar(20)" [not null]
-  "StatusDate" "date"
-  "Microchip" "varchar(50)"
-  "Notes" "text"
+  "subject_id" "uuid" [pk]
+  "species" "varchar(50)" [not null]
+  "species_code" "varchar(50)"
+  "breed" "varchar(100)"
+  "breed_code" "varchar(50)"
+  "reproductive_status" "varchar(20)"
+  "sex" "varchar(30)"
+  "color" "varchar(100)"
+  "birth_date" "date"
+  "birth_date_approximate" "boolean" [not null]
+  "acquired_on" "date"
+  "status" "varchar(20)" [not null]
+  "status_date" "date"
+  "microchip" "varchar(50)"
+  "notes" "text"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.pet_alias {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "Alias" "varchar(200)" [not null]
-  "AliasKey" "text" [not null, unique]
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "alias" "varchar(200)" [not null]
+  "alias_key" "text" [not null, unique]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.vaccination {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "Vaccine" "varchar(200)" [not null]
-  "AdministeredOn" "date" [not null]
-  "NextDueOn" "date"
-  "LotNumber" "text"
-  "Manufacturer" "text"
-  "VisitId" "uuid"
-  "SourceDocumentId" "uuid"
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "vaccine" "varchar(200)" [not null]
+  "administered_on" "date" [not null]
+  "next_due_on" "date"
+  "lot_number" "text"
+  "manufacturer" "text"
+  "visit_id" "uuid"
+  "source_document_id" "uuid"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table pets.visit {
-  "Id" "uuid" [pk]
-  "PetId" "uuid" [not null]
-  "Date" "date" [not null]
-  "Clinic" "varchar(200)"
-  "Veterinarian" "varchar(200)"
-  "Reason" "text"
-  "Summary" "text"
-  "Cost" "numeric(10,2)"
-  "SourceDocumentId" "uuid"
+  "id" "uuid" [pk]
+  "pet_id" "uuid" [not null]
+  "date" "date" [not null]
+  "clinic" "varchar(200)"
+  "veterinarian" "varchar(200)"
+  "reason" "text"
+  "summary" "text"
+  "cost" "numeric(10,2)"
+  "source_document_id" "uuid"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table smarthome.connection {
-  "Id" "uuid" [pk]
-  "Origin" "varchar(300)" [not null]
-  "TokenSecretId" "varchar(100)"
-  "Status" "varchar(20)" [not null]
-  "HubTimeZone" "varchar(100)"
-  "HubVersion" "varchar(50)"
-  "ConnectedBy" "varchar(400)" [not null]
-  "ConnectedAt" "timestamptz" [not null]
-  "DisconnectedAt" "timestamptz"
-  "LastSyncAt" "timestamptz"
-  "LastSuccessAt" "timestamptz"
-  "LastError" "varchar(1000)"
+  "id" "uuid" [pk]
+  "origin" "varchar(300)" [not null]
+  "token_secret_id" "varchar(100)"
+  "status" "varchar(20)" [not null]
+  "hub_time_zone" "varchar(100)"
+  "hub_version" "varchar(50)"
+  "connected_by" "varchar(400)" [not null]
+  "connected_at" "timestamptz" [not null]
+  "disconnected_at" "timestamptz"
+  "last_sync_at" "timestamptz"
+  "last_success_at" "timestamptz"
+  "last_error" "varchar(1000)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    (`(true)`) [unique, note: 'where (("Status")::text <> \'disconnected\'::text)']
+    (`(true)`) [unique, note: 'where ((status)::text <> \'disconnected\'::text)']
   }
 }
 
 Table smarthome.control_event {
-  "Id" "uuid" [pk]
-  "RequestId" "uuid" [not null]
-  "PersonId" "uuid" [not null]
-  "ExternalId" "varchar(255)" [not null]
-  "Action" "varchar(20)" [not null]
-  "Outcome" "varchar(20)" [not null]
-  "Detail" "varchar(1000)"
-  "At" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "request_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "external_id" "varchar(255)" [not null]
+  "action" "varchar(20)" [not null]
+  "outcome" "varchar(20)" [not null]
+  "detail" "varchar(1000)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table smarthome.entity {
-  "Id" "uuid" [pk]
-  "ConnectionId" "uuid" [not null]
-  "ExternalId" "varchar(255)" [not null]
-  "SubjectId" "uuid"
-  "Active" "boolean" [not null]
-  "Name" "varchar(200)" [not null]
-  "Domain" "varchar(50)" [not null]
-  "State" "varchar(255)"
-  "Attributes" "jsonb"
-  "SourceChangedAt" "timestamptz"
-  "SourceUpdatedAt" "timestamptz"
-  "SourceReportedAt" "timestamptz"
-  "RefreshedAt" "timestamptz"
-  "Missing" "boolean" [not null]
-  "BaselineUpdatedAt" "timestamptz" [not null]
-  "HistorySyncedThrough" "timestamptz"
-  "AllowedAt" "timestamptz" [not null]
-  "ControlEnabledAt" "timestamptz"
-  "ControllerIds" "uuid[]" [not null]
+  "id" "uuid" [pk]
+  "connection_id" "uuid" [not null]
+  "external_id" "varchar(255)" [not null]
+  "subject_id" "uuid"
+  "active" "boolean" [not null]
+  "name" "varchar(200)" [not null]
+  "domain" "varchar(50)" [not null]
+  "state" "varchar(255)"
+  "attributes" "jsonb"
+  "source_changed_at" "timestamptz"
+  "source_updated_at" "timestamptz"
+  "source_reported_at" "timestamptz"
+  "refreshed_at" "timestamptz"
+  "missing" "boolean" [not null]
+  "baseline_updated_at" "timestamptz" [not null]
+  "history_synced_through" "timestamptz"
+  "allowed_at" "timestamptz" [not null]
+  "control_enabled_at" "timestamptz"
+  "controller_ids" "uuid[]" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("ConnectionId", "ExternalId") [unique]
+    ("connection_id", "external_id") [unique]
   }
 }
 
 Table smarthome.state_change {
-  "Id" "uuid" [pk]
-  "EntityId" "uuid" [not null]
-  "SubjectId" "uuid"
-  "State" "varchar(255)" [not null]
-  "Attributes" "jsonb" [not null]
-  "SourceChangedAt" "timestamptz" [not null]
-  "SourceUpdatedAt" "timestamptz" [not null]
-  "RecordedAt" "timestamptz" [not null]
-  "SyncRunId" "uuid" [not null]
+  "id" "uuid" [pk]
+  "entity_id" "uuid" [not null]
+  "subject_id" "uuid"
+  "state" "varchar(255)" [not null]
+  "attributes" "jsonb" [not null]
+  "source_changed_at" "timestamptz" [not null]
+  "source_updated_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "sync_run_id" "uuid" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("EntityId", "SourceUpdatedAt") [unique]
+    ("entity_id", "source_updated_at") [unique]
   }
 }
 
 Table smarthome.sync_run {
-  "Id" "uuid" [pk]
-  "ConnectionId" "uuid" [not null]
-  "Actor" "varchar(400)" [not null]
-  "StartedAt" "timestamptz" [not null]
-  "FinishedAt" "timestamptz" [not null]
-  "Outcome" "varchar(20)" [not null]
-  "Added" "integer" [not null]
-  "Error" "varchar(1000)"
+  "id" "uuid" [pk]
+  "connection_id" "uuid" [not null]
+  "actor" "varchar(400)" [not null]
+  "started_at" "timestamptz" [not null]
+  "finished_at" "timestamptz" [not null]
+  "outcome" "varchar(20)" [not null]
+  "added" "integer" [not null]
+  "error" "varchar(1000)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
 Table vehicles.odometer_reading {
-  "Id" "uuid" [pk]
-  "ReadOn" "date" [not null]
-  "Value" "integer" [not null]
-  "Confidence" "varchar(20)" [not null]
-  "CorrectsId" "uuid" [unique]
-  "CorrectionReason" "varchar(500)"
-  "SupersededAt" "timestamptz"
-  "VehicleId" "uuid" [not null]
-  "Source" "varchar(20)" [not null]
-  "RecordedAt" "timestamptz" [not null]
-  "RecordedByPersonId" "uuid" [not null]
+  "id" "uuid" [pk]
+  "read_on" "date" [not null]
+  "value" "integer" [not null]
+  "confidence" "varchar(20)" [not null]
+  "corrects_id" "uuid" [unique]
+  "correction_reason" "varchar(500)"
+  "superseded_at" "timestamptz"
+  "vehicle_id" "uuid" [not null]
+  "source" "varchar(20)" [not null]
+  "created_at" "timestamptz" [not null]
+  "recorded_by_person_id" "uuid" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("VehicleId", "ReadOn", "Value") [unique, note: 'where ("SupersededAt" IS NULL)']
+    ("vehicle_id", "read_on", "value") [unique, note: 'where (superseded_at IS NULL)']
   }
 }
 
 Table vehicles.renewal {
-  "Id" "uuid" [pk]
-  "Kind" "varchar(30)" [not null]
-  "DueOn" "date" [not null]
-  "Note" "varchar(500)"
-  "ClosedAt" "timestamptz"
-  "ClosedAs" "varchar(20)"
-  "VehicleId" "uuid" [not null]
-  "Source" "varchar(20)" [not null]
-  "RecordedAt" "timestamptz" [not null]
-  "RecordedByPersonId" "uuid" [not null]
+  "id" "uuid" [pk]
+  "kind" "varchar(30)" [not null]
+  "due_on" "date" [not null]
+  "note" "varchar(500)"
+  "closed_at" "timestamptz"
+  "closed_as" "varchar(20)"
+  "vehicle_id" "uuid" [not null]
+  "source" "varchar(20)" [not null]
+  "created_at" "timestamptz" [not null]
+  "recorded_by_person_id" "uuid" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("VehicleId", "Kind", "DueOn") [unique, note: 'where (("ClosedAs")::text IS DISTINCT FROM \'cancelled\'::text)']
+    ("vehicle_id", "kind", "due_on") [unique, note: 'where ((closed_as)::text IS DISTINCT FROM \'cancelled\'::text)']
   }
 }
 
 Table vehicles.service_record {
-  "Id" "uuid" [pk]
-  "Category" "varchar(30)" [not null]
-  "Description" "varchar(500)" [not null]
-  "DescriptionKey" "varchar(500)" [not null]
-  "PerformedOn" "date" [not null]
-  "Odometer" "integer"
-  "Cost" "numeric(12,2)"
-  "Currency" "varchar(3)"
-  "Vendor" "varchar(200)"
-  "NextDueOn" "date"
-  "NextDueOdometer" "integer"
-  "NextDueBasis" "varchar(20)"
-  "VoidedAt" "timestamptz"
-  "VoidReason" "varchar(500)"
-  "VehicleId" "uuid" [not null]
-  "Source" "varchar(20)" [not null]
-  "RecordedAt" "timestamptz" [not null]
-  "RecordedByPersonId" "uuid" [not null]
+  "id" "uuid" [pk]
+  "category" "varchar(30)" [not null]
+  "description" "varchar(500)" [not null]
+  "description_key" "varchar(500)" [not null]
+  "performed_on" "date" [not null]
+  "odometer" "integer"
+  "cost" "numeric(12,2)"
+  "currency" "varchar(3)"
+  "vendor" "varchar(200)"
+  "next_due_on" "date"
+  "next_due_odometer" "integer"
+  "next_due_basis" "varchar(20)"
+  "voided_at" "timestamptz"
+  "void_reason" "varchar(500)"
+  "vehicle_id" "uuid" [not null]
+  "source" "varchar(20)" [not null]
+  "created_at" "timestamptz" [not null]
+  "recorded_by_person_id" "uuid" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("VehicleId", "PerformedOn", "Category", "DescriptionKey") [unique, note: 'where ("VoidedAt" IS NULL)']
+    ("vehicle_id", "performed_on", "category", "description_key") [unique, note: 'where (voided_at IS NULL)']
   }
 }
 
 Table vehicles.vehicle {
-  "Id" "uuid" [pk]
-  "OwnerPersonId" "uuid" [not null]
-  "Name" "varchar(100)" [not null]
-  "NameKey" "varchar(100)" [not null]
-  "Make" "varchar(100)"
-  "Model" "varchar(100)"
-  "ModelYear" "integer"
-  "DistanceUnit" "varchar(2)" [not null]
-  "ProtectedVin" "bytea"
-  "CreatedAt" "timestamptz" [not null]
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "name" "varchar(100)" [not null]
+  "name_key" "varchar(100)" [not null]
+  "make" "varchar(100)"
+  "model" "varchar(100)"
+  "model_year" "integer"
+  "distance_unit" "varchar(2)" [not null]
+  "protected_vin" "bytea"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("OwnerPersonId", "NameKey") [unique]
+    ("owner_person_id", "name_key") [unique]
   }
 }
 
 Table vehicles.vehicle_driver {
-  "VehicleId" "uuid" [not null]
-  "PersonId" "uuid" [not null]
+  "vehicle_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("VehicleId", "PersonId") [pk]
+    ("vehicle_id", "person_id") [pk]
   }
 }
 
 Table wellness.usage_app {
-  "DeviceId" "uuid" [not null]
-  "Date" "date" [not null]
-  "Package" "varchar(255)" [not null]
-  "SubjectId" "uuid" [not null]
-  "Seconds" "integer" [not null]
-  "Label" "varchar(100)"
-  "Category" "varchar(20)"
+  "device_id" "uuid" [not null]
+  "date" "date" [not null]
+  "package" "varchar(255)" [not null]
+  "subject_id" "uuid" [not null]
+  "seconds" "integer" [not null]
+  "label" "varchar(100)"
+  "category" "varchar(20)"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("DeviceId", "Date", "Package") [pk]
+    ("device_id", "date", "package") [pk]
   }
 }
 
 Table wellness.usage_day {
-  "DeviceId" "uuid" [not null]
-  "Date" "date" [not null]
-  "SubjectId" "uuid" [not null]
-  "StartsAt" "timestamptz" [not null]
-  "EndsAt" "timestamptz" [not null]
-  "TimeZone" "varchar(64)" [not null]
-  "Complete" "boolean" [not null]
-  "TotalSeconds" "integer" [not null]
-  "CollectedAt" "timestamptz" [not null]
+  "device_id" "uuid" [not null]
+  "date" "date" [not null]
+  "subject_id" "uuid" [not null]
+  "starts_at" "timestamptz" [not null]
+  "ends_at" "timestamptz" [not null]
+  "time_zone" "varchar(64)" [not null]
+  "complete" "boolean" [not null]
+  "total_seconds" "integer" [not null]
+  "collected_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 
   indexes {
-    ("DeviceId", "Date") [pk]
+    ("device_id", "date") [pk]
   }
 }
 
 Table wellness.usage_device {
-  "Id" "uuid" [pk]
-  "SubjectId" "uuid" [not null]
-  "Label" "varchar(48)"
-  "Access" "varchar(10)" [not null]
-  "TimeZone" "varchar(64)" [not null]
-  "LastCollectedAt" "timestamptz" [not null]
-  "LastSyncedAt" "timestamptz" [not null]
-  "RemovedAt" "timestamptz"
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "label" "varchar(48)"
+  "access" "varchar(10)" [not null]
+  "time_zone" "varchar(64)" [not null]
+  "last_collected_at" "timestamptz" [not null]
+  "last_synced_at" "timestamptz" [not null]
+  "removed_at" "timestamptz"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
 }
 
-Ref: core.access_grant."GranteeId" > core.data_subject."Id"
-Ref: core.access_grant."SubjectId" > core.data_subject."Id"
-Ref: core.activity_notification_preference."PersonId" > core.data_subject."Id"
-Ref: core.activity_notification_preference."AccountId" - core.person_account."Id"
-Ref: core.activity_read_receipt."EventId" > core.care_reminder."Id"
-Ref: core.activity_read_receipt."PersonId" > core.data_subject."Id"
-Ref: core.activity_read_receipt."AccountId" > core.person_account."Id"
-Ref: core.activity_snooze."EventId" > core.care_reminder."Id"
-Ref: core.activity_snooze."PersonId" > core.data_subject."Id"
-Ref: core.activity_snooze."AccountId" > core.person_account."Id"
-Ref: core.attachment."SubjectId" > core.data_subject."Id"
-Ref: core.call_recording_transcript."RecordingId" - core.call_recording."Id"
-Ref: core.call_recording."SubjectId" > core.data_subject."Id"
-Ref: core.care_reminder."SubjectId" > core.data_subject."Id"
-Ref: core.commitment_event."CommitmentId" > core.commitment."Id"
-Ref: core.commitment_event."ActorPersonId" > core.data_subject."Id"
-Ref: core.commitment."OwnerPersonId" > core.data_subject."Id"
-Ref: core.connected_mailbox."OwnerPersonId" > core.data_subject."Id"
-Ref: core.fact_claim."ActorSubjectId" > core.data_subject."Id"
-Ref: core.fact_claim."SubjectId" > core.data_subject."Id"
-Ref: core.fact_claim."SupersedesId" > core.fact_claim."Id"
-Ref: core.fact_claim."SourceDocumentId" > core.source_document."Id"
-Ref: core.fact_conflict."ResolvedBy" > core.data_subject."Id"
-Ref: core.fact_conflict."SubjectId" > core.data_subject."Id"
-Ref: core.fact_conflict."ExistingClaimId" > core.fact_claim."Id"
-Ref: core.fact_conflict."IncomingClaimId" > core.fact_claim."Id"
-Ref: core.fact_conflict."ResolvedClaimId" > core.fact_claim."Id"
-Ref: core.goal_check_in."SupersedesId" - core.goal_check_in."Id"
-Ref: core.goal_check_in."GoalId" > core.goal."Id"
-Ref: core.goal_pause."GoalId" > core.goal."Id"
-Ref: core.goal_share."GranteePersonId" > core.data_subject."Id"
-Ref: core.goal_share."GoalId" > core.goal."Id"
-Ref: core.goal."OwnerPersonId" > core.data_subject."Id"
-Ref: core.guardianship."ChildId" > core.data_subject."Id"
-Ref: core.guardianship."GuardianId" > core.data_subject."Id"
-Ref: core.host_alert_delivery."PersonId" > core.data_subject."Id"
-Ref: core.host_alert_delivery."AlertId" > core.host_alert."Id"
-Ref: core.host_alert_delivery."RegistrationId" > core.push_registration."Id"
-Ref: core.mobile_session."PersonId" > core.data_subject."Id"
-Ref: core.mobile_session."AccountId" > core.person_account."Id"
-Ref: core.monitor_event."PersonId" > core.data_subject."Id"
-Ref: core.named_location."OwnerPersonId" > core.data_subject."Id"
-Ref: core.person_account."PersonId" > core.data_subject."Id"
-Ref: core.push_delivery."EventId" > core.care_reminder."Id"
-Ref: core.push_delivery."PersonId" > core.data_subject."Id"
-Ref: core.push_delivery."RegistrationId" > core.push_registration."Id"
-Ref: core.push_registration."PersonId" > core.data_subject."Id"
-Ref: core.push_registration."SessionId" - core.mobile_session."Id"
-Ref: core.push_registration."AccountId" > core.person_account."Id"
-Ref: core.source_document."SubjectId" > core.data_subject."Id"
-Ref: core.watch_list_entry."AddedByPersonId" > core.data_subject."Id"
-Ref: finance.account."SubjectId" > core.data_subject."Id"
-Ref: finance.account."PlaidItemId" > finance.plaid_item."Id"
-Ref: finance.credit_report."SubjectId" > core.data_subject."Id"
-Ref: finance.finance_transaction."SubjectId" > core.data_subject."Id"
-Ref: finance.finance_transaction."FinanceAccountId" > finance.account."Id"
-Ref: finance.finance_transaction."IngestRunId" > finance.ingest_run."Id"
-Ref: finance.ingest_run."SubjectId" > core.data_subject."Id"
-Ref: finance.ingest_run."PlaidItemId" > finance.plaid_item."Id"
-Ref: finance.investment_holding."SubjectId" > core.data_subject."Id"
-Ref: finance.investment_holding."FinanceAccountId" > finance.account."Id"
-Ref: finance.liability_observation.("CreditReportId", "SubjectId") > finance.credit_report.("Id", "SubjectId")
-Ref: finance.liability_observation.("LiabilityId", "SubjectId") > finance.liability.("Id", "SubjectId")
-Ref: finance.liability."SubjectId" > core.data_subject."Id"
-Ref: finance.plaid_item."SubjectId" > core.data_subject."Id"
-Ref: finance.recurring_decision."SubjectId" > core.data_subject."Id"
-Ref: health.health_connection."SubjectId" > core.data_subject."Id"
-Ref: health.health_connection."ProviderId" > health.provider."Id"
-Ref: health.ingest_run."SubjectId" > core.data_subject."Id"
-Ref: health.resource."ReporterId" > core.data_subject."Id"
-Ref: health.resource."SubjectId" > core.data_subject."Id"
-Ref: health.resource."FactClaimId" > core.fact_claim."Id"
-Ref: health.resource."SourceDocumentId" > core.source_document."Id"
-Ref: health.resource."IngestRunId" > health.ingest_run."Id"
-Ref: health.resource."ProviderId" > health.provider."Id"
-Ref: pets.care_share."CreatedBy" > core.data_subject."Id"
-Ref: pets.condition."SourceDocumentId" > core.source_document."Id"
-Ref: pets.condition."PetId" > pets.pet."SubjectId"
-Ref: pets.extraction_candidate."SourceDocumentId" > core.source_document."Id"
-Ref: pets.extraction_candidate."PetId" > pets.pet."SubjectId"
-Ref: pets.measurement."SourceDocumentId" > core.source_document."Id"
-Ref: pets.measurement."PetId" > pets.pet."SubjectId"
-Ref: pets.measurement."VisitId" > pets.visit."Id"
-Ref: pets.medication."SourceDocumentId" > core.source_document."Id"
-Ref: pets.medication."PetId" > pets.pet."SubjectId"
-Ref: pets.pet_alias."PetId" > pets.pet."SubjectId"
-Ref: pets.pet."SubjectId" - core.data_subject."Id"
-Ref: pets.vaccination."SourceDocumentId" > core.source_document."Id"
-Ref: pets.vaccination."PetId" > pets.pet."SubjectId"
-Ref: pets.vaccination."VisitId" > pets.visit."Id"
-Ref: pets.visit."SourceDocumentId" > core.source_document."Id"
-Ref: pets.visit."PetId" > pets.pet."SubjectId"
-Ref: smarthome.entity."SubjectId" > core.data_subject."Id"
-Ref: smarthome.entity."ConnectionId" > smarthome.connection."Id"
-Ref: smarthome.state_change."SubjectId" > core.data_subject."Id"
-Ref: smarthome.state_change."EntityId" > smarthome.entity."Id"
-Ref: smarthome.state_change."SyncRunId" > smarthome.sync_run."Id"
-Ref: smarthome.sync_run."ConnectionId" > smarthome.connection."Id"
-Ref: vehicles.odometer_reading."VehicleId" > vehicles.vehicle."Id"
-Ref: vehicles.renewal."VehicleId" > vehicles.vehicle."Id"
-Ref: vehicles.service_record."VehicleId" > vehicles.vehicle."Id"
-Ref: vehicles.vehicle_driver."PersonId" > core.data_subject."Id"
-Ref: vehicles.vehicle_driver."VehicleId" > vehicles.vehicle."Id"
-Ref: vehicles.vehicle."OwnerPersonId" > core.data_subject."Id"
-Ref: wellness.usage_app."SubjectId" > core.data_subject."Id"
-Ref: wellness.usage_app.("DeviceId", "Date") > wellness.usage_day.("DeviceId", "Date")
-Ref: wellness.usage_day."SubjectId" > core.data_subject."Id"
-Ref: wellness.usage_day."DeviceId" > wellness.usage_device."Id"
-Ref: wellness.usage_device."SubjectId" > core.data_subject."Id"
+Ref: core.access_grant."grantee_id" > core.data_subject."id"
+Ref: core.access_grant."subject_id" > core.data_subject."id"
+Ref: core.activity_notification_preference."person_id" > core.data_subject."id"
+Ref: core.activity_notification_preference."account_id" - core.person_account."id"
+Ref: core.activity_read_receipt."event_id" > core.care_reminder."id"
+Ref: core.activity_read_receipt."person_id" > core.data_subject."id"
+Ref: core.activity_read_receipt."account_id" > core.person_account."id"
+Ref: core.activity_snooze."event_id" > core.care_reminder."id"
+Ref: core.activity_snooze."person_id" > core.data_subject."id"
+Ref: core.activity_snooze."account_id" > core.person_account."id"
+Ref: core.attachment."subject_id" > core.data_subject."id"
+Ref: core.call_recording_transcript."recording_id" - core.call_recording."id"
+Ref: core.call_recording."subject_id" > core.data_subject."id"
+Ref: core.care_reminder."subject_id" > core.data_subject."id"
+Ref: core.commitment_event."commitment_id" > core.commitment."id"
+Ref: core.commitment_event."actor_person_id" > core.data_subject."id"
+Ref: core.commitment."owner_person_id" > core.data_subject."id"
+Ref: core.connected_mailbox."owner_person_id" > core.data_subject."id"
+Ref: core.fact_claim."actor_subject_id" > core.data_subject."id"
+Ref: core.fact_claim."subject_id" > core.data_subject."id"
+Ref: core.fact_claim."supersedes_id" > core.fact_claim."id"
+Ref: core.fact_claim."source_document_id" > core.source_document."id"
+Ref: core.fact_conflict."resolved_by" > core.data_subject."id"
+Ref: core.fact_conflict."subject_id" > core.data_subject."id"
+Ref: core.fact_conflict."existing_claim_id" > core.fact_claim."id"
+Ref: core.fact_conflict."incoming_claim_id" > core.fact_claim."id"
+Ref: core.fact_conflict."resolved_claim_id" > core.fact_claim."id"
+Ref: core.goal_check_in."supersedes_id" - core.goal_check_in."id"
+Ref: core.goal_check_in."goal_id" > core.goal."id"
+Ref: core.goal_pause."goal_id" > core.goal."id"
+Ref: core.goal_share."grantee_person_id" > core.data_subject."id"
+Ref: core.goal_share."goal_id" > core.goal."id"
+Ref: core.goal."owner_person_id" > core.data_subject."id"
+Ref: core.guardianship."child_id" > core.data_subject."id"
+Ref: core.guardianship."guardian_id" > core.data_subject."id"
+Ref: core.host_alert_delivery."person_id" > core.data_subject."id"
+Ref: core.host_alert_delivery."alert_id" > core.host_alert."id"
+Ref: core.host_alert_delivery."registration_id" > core.push_registration."id"
+Ref: core.mobile_session."person_id" > core.data_subject."id"
+Ref: core.mobile_session."account_id" > core.person_account."id"
+Ref: core.monitor_event."person_id" > core.data_subject."id"
+Ref: core.named_location."owner_person_id" > core.data_subject."id"
+Ref: core.person_account."person_id" > core.data_subject."id"
+Ref: core.push_delivery."event_id" > core.care_reminder."id"
+Ref: core.push_delivery."person_id" > core.data_subject."id"
+Ref: core.push_delivery."registration_id" > core.push_registration."id"
+Ref: core.push_registration."person_id" > core.data_subject."id"
+Ref: core.push_registration."session_id" - core.mobile_session."id"
+Ref: core.push_registration."account_id" > core.person_account."id"
+Ref: core.source_document."subject_id" > core.data_subject."id"
+Ref: core.watch_list_entry."added_by_person_id" > core.data_subject."id"
+Ref: finance.account."subject_id" > core.data_subject."id"
+Ref: finance.account."plaid_item_id" > finance.plaid_item."id"
+Ref: finance.credit_report."subject_id" > core.data_subject."id"
+Ref: finance.ingest_run."subject_id" > core.data_subject."id"
+Ref: finance.ingest_run."plaid_item_id" > finance.plaid_item."id"
+Ref: finance.investment_holding."subject_id" > core.data_subject."id"
+Ref: finance.investment_holding."finance_account_id" > finance.account."id"
+Ref: finance.liability_observation.("credit_report_id", "subject_id") > finance.credit_report.("id", "subject_id")
+Ref: finance.liability_observation.("liability_id", "subject_id") > finance.liability.("id", "subject_id")
+Ref: finance.liability."subject_id" > core.data_subject."id"
+Ref: finance.plaid_item."subject_id" > core.data_subject."id"
+Ref: finance.recurring_decision."subject_id" > core.data_subject."id"
+Ref: finance.transaction."subject_id" > core.data_subject."id"
+Ref: finance.transaction."finance_account_id" > finance.account."id"
+Ref: finance.transaction."ingest_run_id" > finance.ingest_run."id"
+Ref: health.connection."subject_id" > core.data_subject."id"
+Ref: health.connection."provider_id" > health.provider."id"
+Ref: health.ingest_run."subject_id" > core.data_subject."id"
+Ref: health.resource."reporter_id" > core.data_subject."id"
+Ref: health.resource."subject_id" > core.data_subject."id"
+Ref: health.resource."fact_claim_id" > core.fact_claim."id"
+Ref: health.resource."source_document_id" > core.source_document."id"
+Ref: health.resource."ingest_run_id" > health.ingest_run."id"
+Ref: health.resource."provider_id" > health.provider."id"
+Ref: pets.care_share."created_by" > core.data_subject."id"
+Ref: pets.condition."source_document_id" > core.source_document."id"
+Ref: pets.condition."pet_id" > pets.pet."subject_id"
+Ref: pets.extraction_candidate."source_document_id" > core.source_document."id"
+Ref: pets.extraction_candidate."pet_id" > pets.pet."subject_id"
+Ref: pets.measurement."source_document_id" > core.source_document."id"
+Ref: pets.measurement."pet_id" > pets.pet."subject_id"
+Ref: pets.measurement."visit_id" > pets.visit."id"
+Ref: pets.medication."source_document_id" > core.source_document."id"
+Ref: pets.medication."pet_id" > pets.pet."subject_id"
+Ref: pets.pet_alias."pet_id" > pets.pet."subject_id"
+Ref: pets.pet."subject_id" - core.data_subject."id"
+Ref: pets.vaccination."source_document_id" > core.source_document."id"
+Ref: pets.vaccination."pet_id" > pets.pet."subject_id"
+Ref: pets.vaccination."visit_id" > pets.visit."id"
+Ref: pets.visit."source_document_id" > core.source_document."id"
+Ref: pets.visit."pet_id" > pets.pet."subject_id"
+Ref: smarthome.entity."subject_id" > core.data_subject."id"
+Ref: smarthome.entity."connection_id" > smarthome.connection."id"
+Ref: smarthome.state_change."subject_id" > core.data_subject."id"
+Ref: smarthome.state_change."entity_id" > smarthome.entity."id"
+Ref: smarthome.state_change."sync_run_id" > smarthome.sync_run."id"
+Ref: smarthome.sync_run."connection_id" > smarthome.connection."id"
+Ref: vehicles.odometer_reading."vehicle_id" > vehicles.vehicle."id"
+Ref: vehicles.renewal."vehicle_id" > vehicles.vehicle."id"
+Ref: vehicles.service_record."vehicle_id" > vehicles.vehicle."id"
+Ref: vehicles.vehicle_driver."person_id" > core.data_subject."id"
+Ref: vehicles.vehicle_driver."vehicle_id" > vehicles.vehicle."id"
+Ref: vehicles.vehicle."owner_person_id" > core.data_subject."id"
+Ref: wellness.usage_app."subject_id" > core.data_subject."id"
+Ref: wellness.usage_app.("device_id", "date") > wellness.usage_day.("device_id", "date")
+Ref: wellness.usage_day."subject_id" > core.data_subject."id"
+Ref: wellness.usage_day."device_id" > wellness.usage_device."id"
+Ref: wellness.usage_device."subject_id" > core.data_subject."id"
 
 TableGroup bills {
   bills.observations
@@ -1335,19 +1436,19 @@ TableGroup finance {
   finance.account
   finance.change_log
   finance.credit_report
-  finance.finance_transaction
   finance.ingest_run
   finance.investment_holding
   finance.liability
   finance.liability_observation
   finance.plaid_item
   finance.recurring_decision
+  finance.transaction
 }
 
 TableGroup health {
   health.change_log
+  health.connection
   health.data_deletion
-  health.health_connection
   health.ingest_run
   health.provider
   health.resource

@@ -77,8 +77,8 @@ public sealed class HouseholdKeyRemovalTests(DbFixture fx) : IClassFixture<DbFix
             await Migrate(database, upgrade: true);
 
             Assert.Empty(await Column(old, Leftovers));
-            Assert.Equal(["Synthetic person"], await Column(old, "SELECT \"DisplayName\" FROM core.data_subject"));
-            Assert.Equal(["watch"], await Column(old, "SELECT \"Key\" FROM core.host_alert"));
+            Assert.Equal(["Synthetic person"], await Column(old, "SELECT display_name FROM core.data_subject"));
+            Assert.Equal(["watch"], await Column(old, "SELECT key FROM core.host_alert"));
         }
         finally
         {

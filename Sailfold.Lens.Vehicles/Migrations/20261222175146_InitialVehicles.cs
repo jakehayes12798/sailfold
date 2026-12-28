@@ -67,7 +67,6 @@ public partial class InitialVehicles : Migration
                     column: x => x.OwnerPersonId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }
@@ -291,7 +290,6 @@ public partial class InitialVehicles : Migration
                     column: x => x.PersonId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(

@@ -201,9 +201,9 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.push_registration ("Id","PersonId","AccountId","Provider","Token","PermissionGranted","UpdatedAt","P256dh","Auth","SignedInAt")
-            SELECT {Guid.NewGuid()},a."PersonId",a."Id",'webpush',{token},true,now(),'synthetic-key','synthetic-auth',{Noon}
-            FROM core.person_account a WHERE a."Login"={person.Login}
+            INSERT INTO core.push_registration (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,signed_in_at)
+            SELECT {Guid.NewGuid()},a.person_id,a.id,'webpush',{token},true,now(),'synthetic-key','synthetic-auth',{Noon}
+            FROM core.person_account a WHERE a.login={person.Login}
             """
         );
         return (person.Login, person.Id, token);
@@ -281,8 +281,8 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using (var db = fx.Core())
             await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_notification_preference ("AccountId","PersonId","CareReminders","QuietStart","QuietEnd","TimeZone")
-                SELECT "Id","PersonId",false,660,780,'UTC' FROM core.person_account WHERE "Login"={admin.Login}
+                INSERT INTO core.activity_notification_preference (account_id,person_id,care_reminders,quiet_start,quiet_end,time_zone)
+                SELECT id,person_id,false,660,780,'UTC' FROM core.person_account WHERE login={admin.Login}
                 """
             );
         var provider = new FakeProvider();
