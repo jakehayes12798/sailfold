@@ -14,7 +14,7 @@ Day-to-day running and recovery of a Windows host. Settings, secrets, sign-in an
 | Document and attachment folders | Original files, call recordings, photos and videos |
 | Backups | Nightly dump and encrypted off-site copy |
 
-Logs are `sailfold-gateway.log` and `sailfold-backup.log` in the log folder. For temporary debugging set `Sailfold:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
+Logs are `sailfold-gateway.log` and `sailfold-backup.log` in the log folder. On Windows the Gateway log, `host-status.json` and `file-check.json` are in its `gateway` subfolder, the only part the service can write; the installer also stops other local accounts writing to the folders above the program and log folders. For temporary debugging set `Sailfold:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
 
 ## Operating cost and CI budget
 
@@ -46,6 +46,8 @@ Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.p
 | `cleanup-test-data.ps1`, `create-test-database.ps1` | Test data and tests |
 
 `republish-all.ps1` needs an elevated terminal. Before it stops anything it checks that the Secrets Manager IDs the Gateway needs are set, searching Bitwarden by name for missing ones; `-RepromptAllSecrets` re-enters them. It interrupts the Gateway while it runs. Take a backup before a migration that changes existing data. If a migration fails, leave the Gateway stopped until the schema and recovery plan are checked, because earlier schemas may already have migrated. `-SkipGateway` and `-SkipLenses` skip migrations.
+
+On a Windows host installed before the folders above the program and log folders were protected, run `install-gateway-service.ps1` or `republish-all.ps1` elevated once before publishing a Lens from an unelevated terminal; until then the publisher cannot set those permissions and stops with that instruction.
 
 Lens publishing swaps a fresh build into place. If Windows blocks the swap, close connected MCP clients and retry. Reconnect with `/mcp` afterwards.
 
@@ -149,7 +151,7 @@ Administrators can ask `get_storage_status` for free space, top-level folder siz
 2. Run `.\scripts\republish-all.ps1` elevated. It registers the `Sailfold host watch` task (`watch-host.ps1`), which runs every five minutes as you and writes `host-status.json` beside the Gateway log.
 3. Turn on [notifications](notifications.md) as an administrator.
 
-Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them.
+Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them. With a log folder other than `C:\Dev\logs`, add `-LogDir` naming its `gateway` subfolder.
 
 ### Check stored files for damage
 
