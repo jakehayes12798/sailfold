@@ -1,4 +1,4 @@
-# Sets the document store permissions for the installed gateway. Needs set-private-folder-acl.ps1 dot-sourced first.
+# Sets the log, document and attachment folder permissions for the installed gateway. Needs set-private-folder-acl.ps1 dot-sourced first.
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 
@@ -22,6 +22,28 @@ function Set-GatewayDocumentFolderAcl {
     foreach ($sub in $writable) {
         Set-SailfoldPrivateFolderAcl -Path (Join-Path $DocumentRoot $sub) -InteractiveAccount $InteractiveAccount -InteractiveAccess M -ServiceAccount $ServiceAccount -ServiceAccess M
     }
+}
+
+# The gateway writes only to its own folder under the log folder. The backup and Lens logs stay above it, out of its reach.
+function Get-GatewayLogFolder {
+    param([Parameter(Mandatory)][string]$LogDir)
+    Join-Path $LogDir 'gateway'
+}
+
+function Set-GatewayLogFolderAcl {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$LogDir,
+        [Parameter(Mandatory)][string]$InteractiveAccount,
+        [Parameter(Mandatory)][string]$ServiceAccount
+    )
+
+    $gatewayLogs = Get-GatewayLogFolder -LogDir $LogDir
+    New-Item -ItemType Directory -Force $gatewayLogs | Out-Null
+    Set-SailfoldPrivateFolderAcl -Path $LogDir -InteractiveAccount $InteractiveAccount -InteractiveAccess M
+    # Earlier installs granted the service the whole log folder.
+    Invoke-SailfoldIcacls -Path $LogDir -Purpose 'remove the service account''s earlier access' -Arguments @('/remove:g', $ServiceAccount, '/T', '/C')
+    Set-SailfoldPrivateFolderAcl -Path $gatewayLogs -InteractiveAccount $InteractiveAccount -InteractiveAccess M -ServiceAccount $ServiceAccount -ServiceAccess M
 }
 
 # Attached photos (ADR-0012). The gateway adds and removes them; the owner's backup task reads them.

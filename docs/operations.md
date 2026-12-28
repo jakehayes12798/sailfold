@@ -14,7 +14,7 @@ Day-to-day running and recovery of a Windows host. Settings, secrets, sign-in an
 | Document and attachment folders | Original files, call recordings, photos and videos |
 | Backups | Nightly dump and encrypted off-site copy |
 
-Logs are `sailfold-gateway.log` and `sailfold-backup.log` in the log folder. For temporary debugging set `Sailfold:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
+Logs are `sailfold-gateway.log` and `sailfold-backup.log` in the log folder. On Windows the Gateway log, `host-status.json` and `file-check.json` are in its `gateway` subfolder, the only part the service can write; the installer also stops other local accounts writing to the folders above the program and log folders. For temporary debugging set `Sailfold:Logging:MinimumLevel` to `Debug`, run `install-gateway-service.ps1 -SkipPublish`, and remove it afterwards. See [architecture](architecture.md) for how the pieces fit, and [database by hand](database-by-hand.md) to read records without any AI service.
 
 ## Operating cost and CI budget
 

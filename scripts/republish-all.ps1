@@ -151,7 +151,7 @@ if ($fullRelease) {
     $previousDocumentRoot = $env:Sailfold__Documents__Root
     try {
         $env:Sailfold__Database__ConnectionStringSecretId = $databaseSecretId
-        if ($PSBoundParameters.ContainsKey('LogDir')) { $env:Sailfold__Logging__FilePath = Join-Path $LogDir 'sailfold-gateway.log' }
+        if ($PSBoundParameters.ContainsKey('LogDir')) { $env:Sailfold__Logging__FilePath = Join-Path (Join-Path $LogDir 'gateway') 'sailfold-gateway.log' }
         if ($PSBoundParameters.ContainsKey('DocumentRoot')) { $env:Sailfold__Documents__Root = $DocumentRoot }
         & dotnet run --project $gatewayProject -c Release --no-build -- --migrate
         if ($LASTEXITCODE -ne 0) {
