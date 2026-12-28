@@ -157,7 +157,18 @@ jobs:
       - name: Publish the release
         if: needs.plan.outputs.publish == 'true' && env.DRY_RUN != 'true'
         run: |
-          gh release create "${{ needs.plan.outputs.version }}" --target "$(git rev-parse HEAD)"             --title "${{ needs.plan.outputs.version }}" --notes-file notes.md "$RUNNER_TEMP/openapi/openapi.json"
+          version="${{ needs.plan.outputs.version }}"
+          # "Re-run failed jobs" comes back here with the release already created, so finish it instead of creating it again.
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release $version already exists. Keeping its notes."
+            if ! gh release view "$version" --json assets --jq '.assets[].name' | grep -qx openapi.json; then
+              gh release upload "$version" "$RUNNER_TEMP/openapi/openapi.json"
+            fi
+            gh release edit "$version" --draft=false
+            gh release view "$version" --json body --jq .body > notes.md
+          else
+            gh release create "${{ needs.plan.outputs.version }}" --target "$(git rev-parse HEAD)"             --title "${{ needs.plan.outputs.version }}" --notes-file notes.md "$RUNNER_TEMP/openapi/openapi.json"
+          fi
 
       - name: Reuse the published notes when only the changelog is missing
         if: needs.plan.outputs.publish != 'true' && needs.plan.outputs.changelog == 'true' && env.DRY_RUN != 'true'

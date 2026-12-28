@@ -69,6 +69,16 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 self.assertNotRegex(commands(job), r"\b(dotnet|npm|pnpm|pip)\b")
                 self.assertFalse([s for s in job["steps"] if "setup-" in s.get("uses", "")])
 
+    def test_publishing_again_finishes_the_existing_release(self):
+        steps = self.release["jobs"]["publish"]["steps"]
+        script = next(s["run"] for s in steps if s.get("name") == "Publish the release")
+        existing, create = script.split("else", 1)
+        self.assertIn("if gh release view", existing)
+        self.assertNotIn("gh release create", existing)
+        self.assertIn("gh release upload", existing)
+        self.assertIn("--json body --jq .body > notes.md", existing)
+        self.assertIn("gh release create", create)
+
 
 class DependencyPinTests(unittest.TestCase):
     """Packages, tools and images come from a reviewed version and hash."""
