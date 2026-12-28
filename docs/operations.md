@@ -136,7 +136,7 @@ For unattended checks, register the event source once (`New-EventLog -LogName Ap
 
 ### Watch storage and services
 
-Administrators can ask `get_storage_status` for free space, top-level folder sizes, drive health and the last successful backup, and get a push when a drive runs low or the backup goes stale, and again when it recovers. Windows only.
+Administrators can ask `get_storage_status` for free space, top-level folder sizes, drive health, the last successful backup and whether the media server is answering, and get a push when a drive runs low, the media server stops answering or the backup goes stale, and again when it recovers. Windows only.
 
 1. Name the administrators (logins already in `Gateway:Users`; without this, `Gateway:Admin:Users` is used):
 
@@ -146,6 +146,33 @@ Administrators can ask `get_storage_status` for free space, top-level folder siz
 
 2. Run `.\scripts\republish-all.ps1` elevated. It registers the `GuardianEye host watch` task (`watch-host.ps1`), which runs every five minutes as you and writes `host-status.json` beside the Gateway log.
 3. Turn on [notifications](notifications.md) as an administrator.
+
+#### Media server and outside monitor
+
+Both are optional and off until set. Run these as the user who runs the watch. The next run, at most five minutes later, picks them up.
+
+To watch a media server, save the address that answers HTTP 200 while it runs. Jellyfin's is `/health`, under its base URL if it has one:
+
+```powershell
+dotnet user-secrets set "HostWatch:MediaServerUrl" "http://127.0.0.1:8096/health" --project Sailfold.Gateway
+```
+
+The Gateway cannot send a push about itself, PostgreSQL or a computer that is off, so [Healthchecks.io](https://healthchecks.io) watches for those:
+
+1. Add a check used only for this. Set **Period** to 5 minutes and **Grace** to 30 minutes, which rides out a restart or a long folder scan, and choose how it notifies you.
+2. Copy its ping URL. It works like a password: do not put it in a file in this repository, an issue or a chat. Then save it:
+
+   ```powershell
+   dotnet user-secrets set "HostWatch:PingUrl" "<your ping URL>" --project Sailfold.Gateway
+   ```
+
+3. Run the task once and check that the Healthchecks page shows a ping:
+
+   ```powershell
+   Start-ScheduledTask -TaskName 'GuardianEye host watch'
+   ```
+
+The watch pings the check while PostgreSQL and the Gateway answer and pings its `/fail` address when either does not, so a republish can report one short failure. If the pings stop, Healthchecks reports it after the grace time.
 
 Folder names appear in the answer, so they reach the AI service. Defaults are 10 GiB free and a backup at most 36 hours old; re-register with `watch-host.ps1 -Register -MinimumFreeGiB 50` to change them.
 

@@ -3,8 +3,14 @@
   Records the home server's storage and service status for the gateway to report and alert on. Windows only.
 .DESCRIPTION
   Writes host-status.json under -LogDir: free space per fixed drive, drive health as Windows reports it, usage by top-level
-  folder and the last successful off-site backup. Low space and backup age are judged by
-  check-host-health.ps1, so both agree. It runs as the owner, not as the gateway service, because the service cannot read
+  folder and the last successful off-site backup. Low space, backup age, PostgreSQL and the Gateway are judged by
+  check-host-health.ps1, so both agree.
+
+  Two optional Gateway User Secrets add service checks:
+    HostWatch:MediaServerUrl  The media server's health address. It is running when that answers HTTP 200.
+    HostWatch:PingUrl         A Healthchecks.io ping URL. It is pinged when PostgreSQL and the Gateway answer, and its /fail
+                              address when either does not. A stopped check or computer sends nothing, which Healthchecks
+                              reports. The URL works like a password, so it is never written to the status file or a log. It runs as the owner, not as the gateway service, because the service cannot read
   most folders or drive health. The gateway only reads the file (docs/operations.md, "Watch storage and services").
   Folder sizes are slow to add up, so they are refreshed every -FolderScanHours and reused in between. Folders the account
   cannot read are marked incomplete. File names are never recorded.
@@ -14,6 +20,10 @@
   The off-site backup is stale when its last success is older than this.
 .PARAMETER BackupLogPath
   The backup log. Defaults to guardianeye-backup.log under -LogDir. -NoBackup skips the backup.
+.PARAMETER PostgresPort
+  The port PostgreSQL listens on.
+.PARAMETER PgIsReady
+  pg_isready, when it is not in the usual PostgreSQL folder.
 .PARAMETER Register
   Registers a task that runs this check every five minutes as the current user, whether or not they are signed in, and exit.
   Needs an elevated prompt.
@@ -28,12 +38,15 @@ param(
     [string]$BackupLogPath,
     [switch]$NoBackup,
     [ValidateRange(1, 720)][int]$FolderScanHours = 24,
+    [ValidateRange(1, 65535)][int]$PostgresPort = 5432,
+    [string]$PgIsReady,
     [switch]$Register,
     [switch]$Unregister
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 . (Join-Path $PSScriptRoot 'host-backup-log.ps1')
+. (Join-Path $PSScriptRoot 'user-secrets.ps1')
 $ErrorActionPreference = 'Stop'
 $taskName = 'GuardianEye host watch'
 if (-not $BackupLogPath) { $BackupLogPath = Join-Path $LogDir 'guardianeye-backup.log' }
@@ -46,7 +59,8 @@ if ($Unregister) {
 
 if ($Register) {
     $self = (Resolve-Path $PSCommandPath).Path
-    $taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$self`" -LogDir `"$LogDir`" -MinimumFreeGiB $MinimumFreeGiB -MaximumBackupAgeHours $MaximumBackupAgeHours -BackupLogPath `"$BackupLogPath`" -FolderScanHours $FolderScanHours"
+    $taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$self`" -LogDir `"$LogDir`" -MinimumFreeGiB $MinimumFreeGiB -MaximumBackupAgeHours $MaximumBackupAgeHours -BackupLogPath `"$BackupLogPath`" -FolderScanHours $FolderScanHours -PostgresPort $PostgresPort"
+    if ($PgIsReady) { $taskArgs += " -PgIsReady `"$PgIsReady`"" }
     if ($NoBackup) { $taskArgs += ' -NoBackup' }
     $exe = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
     if (-not $exe) { $exe = (Get-Command powershell).Source }
@@ -94,8 +108,25 @@ function Get-TopFolderUsage([string]$Drive) {
     }
 }
 
+function Write-WatchLog([string]$Text) {
+    # The detail behind a short message in the status file. Never pass it the ping URL.
+    try {
+        Add-Content -LiteralPath (Join-Path $LogDir 'host-watch.log') -Value (Add-SailfoldSourceTag "[$([DateTimeOffset]::UtcNow.ToString('o'))] $Text")
+    } catch {
+        Write-SailfoldWarning "host-watch.log under $LogDir could not be written ($($_.Exception.Message)). Check the watch task account's permissions."
+    }
+}
+
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $problems = @()
+
+$settings = @{}
+try {
+    $settings = Read-SailfoldUserSecrets -Project (Join-Path $PSScriptRoot '../Sailfold.Gateway') -NextStep 'run the watch as the user who set the secrets.'
+} catch {
+    Write-WatchLog $_.Exception.Message
+    $problems += 'User Secrets could not be read, so the media server is not checked and Healthchecks is not pinged. See host-watch.log beside the Gateway log for the cause.'
+}
 
 $disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object { $_.Size })
 if (-not $disks.Count) { throw 'Windows reported no fixed drives (Win32_LogicalDisk, DriveType=3). Check the Windows Management Instrumentation service, then run watch-host.ps1 again.' }
@@ -104,7 +135,9 @@ $probe = @{
     StoragePath       = @($disks | ForEach-Object { Join-Path $_.DeviceID ([IO.Path]::DirectorySeparatorChar) })
     MinimumFreeGiB    = $MinimumFreeGiB
     DiagnosticLogPath = Join-Path $LogDir 'host-watch.log'
+    PostgresPort      = $PostgresPort
 }
+if ($PgIsReady) { $probe.PgIsReady = $PgIsReady }
 if (-not $NoBackup) { $probe.BackupLogPath = $BackupLogPath; $probe.MaximumBackupAgeHours = $MaximumBackupAgeHours }
 $results = @(& (Join-Path $PSScriptRoot 'check-host-health.ps1') @probe)
 function Test-Failed([string]$Name) { [bool]@($results | Where-Object { $_.Check -eq $Name -and $_.Status -eq 'Failed' }).Count }
@@ -139,6 +172,24 @@ if (-not $NoBackup) {
     $backup = [pscustomobject]@{ lastSuccess = $at; stale = Test-Failed 'Off-site backup' }
 }
 
+$mediaServerRunning = $null
+$mediaServerUrl = "$($settings['HostWatch:MediaServerUrl'])".Trim()
+if ($mediaServerUrl) {
+    $target = $null
+    if (-not [Uri]::TryCreate($mediaServerUrl, [UriKind]::Absolute, [ref]$target) -or $target.Scheme -notin 'http', 'https' -or $target.UserInfo) {
+        $problems += 'HostWatch:MediaServerUrl is not an http or https address without a user name, so the media server is not checked. Set it to the health address, for example http://127.0.0.1:8096/health.'
+    } else {
+        try {
+            $code = (Invoke-WebRequest -Uri $target -UseBasicParsing -TimeoutSec 8 -MaximumRedirection 0).StatusCode
+            $mediaServerRunning = $code -eq 200
+            if (-not $mediaServerRunning) { Write-WatchLog "The media server health address answered HTTP $code, not 200." }
+        } catch {
+            $mediaServerRunning = $false
+            Write-WatchLog "The media server health address did not answer: $($_.Exception.Message)"
+        }
+    }
+}
+
 $previous = $null
 if (Test-Path -LiteralPath $statusPath) {
     try { $previous = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json } catch {
@@ -155,12 +206,32 @@ $status = [ordered]@{
     drives           = @($drives)
     driveHealth      = $health
     backup           = $backup
+    mediaServerRunning = $mediaServerRunning
     foldersCheckedAt = $foldersCheckedAt
     folders          = $folders
     problems         = @($problems)
 }
 # Saved before the folder scan, which can take many minutes, so alerts are not held up by it.
 Save-Status $status
+
+# Tells the outside monitor. After the save, so a success is never reported for a status that could not be written.
+$pingUrl = "$($settings['HostWatch:PingUrl'])".Trim().TrimEnd('/')
+if ($pingUrl) {
+    $pingProblem = $null
+    if ($pingUrl -notmatch '^https://') {
+        $pingProblem = 'HostWatch:PingUrl does not start with https://, so Healthchecks was not pinged. Copy the ping URL from the check on healthchecks.io and set it again.'
+    } else {
+        if ((Test-Failed 'PostgreSQL') -or (Test-Failed 'Local Gateway')) { $pingUrl += '/fail' }
+        try { Invoke-WebRequest -Uri $pingUrl -UseBasicParsing -TimeoutSec 10 | Out-Null } catch {
+            # Only the type: the exception text can repeat the URL.
+            $pingProblem = "The Healthchecks ping was not delivered ($($_.Exception.GetType().Name)). Check the internet connection and HostWatch:PingUrl."
+        }
+    }
+    if ($pingProblem) {
+        $status.problems += $pingProblem
+        Save-Status $status
+    }
+}
 
 # PowerShell 7 reads the timestamp back as a date, Windows PowerShell as text; the cast accepts both.
 if (-not $status.foldersCheckedAt -or ([DateTimeOffset]::Now - [DateTimeOffset]$status.foldersCheckedAt).TotalHours -ge $FolderScanHours) {

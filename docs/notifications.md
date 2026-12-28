@@ -45,7 +45,7 @@ The app registers its token with `register_push_device` when permission is grant
 
 ## Home server alerts
 
-Administrators receive an alert when a problem starts and another when it ends, such as low disk space or a stale backup. Quiet hours hold them. See [watching storage and services](operations.md#watch-storage-and-services).
+Administrators receive an alert when a problem starts and another when it ends, such as low disk space, a media server that stops answering or a stale backup. Quiet hours hold them. See [watching storage and services](operations.md#watch-storage-and-services).
 
 ## Not built
 

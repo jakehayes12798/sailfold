@@ -200,7 +200,7 @@ Set-GatewayAttachmentFolderAcl -AttachmentRoot $AttachmentRoot -InteractiveAccou
 
 # --== Host watch ==-- #
 Write-Step 'Registering the storage and service watch'
-try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $LogDir } catch {
+try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $LogDir -PostgresPort $dbPort } catch {
     Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register from an elevated prompt." -ErrorRecord $_
 }
 
