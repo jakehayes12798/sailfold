@@ -247,3 +247,52 @@ test('a status or search that cannot be read shows why beside the rest of the pa
   await click('Find');
   await until(() => alert()?.includes('rate limit'), 'the rate limit');
 });
+
+const key = { name: 'fk_visit_pet', table: 'pets.visit', columns: ['PetId'], target: 'pets.pet', targetColumns: ['Id'] };
+const linkedVisit: Table = { ...visit, columns: [...visit.columns, column('PetId')], foreignKeys: [key] };
+const pet: Table = { ...visit, name: 'pets.pet', columns: [column('Id', true), column('Name')], referencedBy: [key] };
+
+/** A button inside the page's content, where the table list beside it has ones of the same name. */
+async function follow(name: string) {
+  const link = () => [...window.document.querySelectorAll<HTMLButtonElement>('section button')].find((b) => b.textContent === name);
+  await until(link, `the "${name}" link`);
+  await react.act(async () => link()!.click());
+}
+
+const heading = () => window.document.querySelector('section h2')?.textContent;
+
+test('a record and a schema show their relationships, and each foreign key can be followed', async () => {
+  const rows: Record<string, Record<string, string>> = {
+    'pets.visit': { Id: 'visit-1', Reason: 'Synthetic checkup', PetId: 'pet-1' },
+    'pets.pet': { Id: 'pet-1', Name: 'Synthetic Pet' },
+  };
+  const fake = explorer({
+    tables: () => ({ body: { tables: [linkedVisit, pet] } }),
+    rows: (body) => {
+      const { table } = body as RowsRequest;
+      return { body: { table, total: 1, items: [rows[table]], nextCursor: null, hasMore: false, hidden: [] } };
+    },
+  });
+  await openTable();
+  await click('Open');
+  await until(() => text().includes('Related records'), 'the record');
+
+  await follow('PetId → pets.pet');
+  await until(() => text().includes('Synthetic Pet'), 'the related pet');
+  assert.equal(heading(), 'pets.pet');
+  assert.deepEqual(fake.asked().at(-1)!.filters, [{ column: 'Id', op: 'eq', value: 'pet-1' }]);
+
+  await click('Open');
+  await follow('pets.visit rows that point here');
+  await until(() => heading() === 'pets.visit', 'the rows that point to the pet');
+  assert.deepEqual(fake.asked().at(-1)!.filters, [{ column: 'PetId', op: 'eq', value: 'pet-1' }]);
+
+  await click('Schema');
+  assert.equal(heading(), 'Schema of pets.visit');
+  assert.ok(text().includes('Relationships') && text().includes('PetId → pets.pet'));
+  await follow('pets.pet');
+  assert.equal(heading(), 'Schema of pets.pet');
+  assert.ok(text().includes('Referenced by pets.visit (PetId)'));
+  await follow('pets.visit');
+  assert.equal(heading(), 'Schema of pets.visit');
+});

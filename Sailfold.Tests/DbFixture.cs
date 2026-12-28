@@ -15,6 +15,7 @@ using Sailfold.Lens.Vehicles;
 using Sailfold.Lens.Wellness;
 using Sailfold.Lens.Wellness.Tools;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -163,6 +164,40 @@ public sealed class DbFixture : IDisposable
         where T : notnull => Services!.GetRequiredService<T>();
 
     public CoreDbContext Core() => Get<IDbContextFactory<CoreDbContext>>().CreateDbContext();
+
+    /// <summary>
+    /// A core database factory whose first save lets another writer finish just before it, so a concurrency refusal
+    /// happens every time instead of by luck.
+    /// </summary>
+    /// <param name="otherWriter">What the other caller does between this caller's read and save.</param>
+    /// <returns>The factory.</returns>
+    public IDbContextFactory<CoreDbContext> CoreAfter(Func<Task> otherWriter) =>
+        new RacingCoreFactory(
+            new DbContextOptionsBuilder<CoreDbContext>(Get<DbContextOptions<CoreDbContext>>())
+                .AddInterceptors(new BeforeFirstSave(otherWriter))
+                .Options
+        );
+
+    private sealed class RacingCoreFactory(DbContextOptions<CoreDbContext> options) : IDbContextFactory<CoreDbContext>
+    {
+        public CoreDbContext CreateDbContext() => new(options);
+    }
+
+    private sealed class BeforeFirstSave(Func<Task> otherWriter) : SaveChangesInterceptor
+    {
+        private Func<Task>? pending = otherWriter;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (Interlocked.Exchange(ref pending, null) is { } write)
+                await write();
+            return result;
+        }
+    }
 
     public FinanceDbContext Finance() =>
         Get<IDbContextFactory<FinanceDbContext>>().CreateDbContext();
