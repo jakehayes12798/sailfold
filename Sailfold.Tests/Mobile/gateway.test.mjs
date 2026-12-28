@@ -101,7 +101,7 @@ test("SSE ignores unrelated notifications, rejects mismatched ids and hides malf
   for (const text of ["private", '{"jsonrpc":"2.0","id":2,"result":1}'])
     assert.throws(
       () => responseResult(text, "application/json", 1),
-      /gateway version/,
+      /server version/,
     );
 });
 for (const [status, error] of [

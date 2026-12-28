@@ -403,7 +403,7 @@ function Picture({ photo }: { photo: Photo }) {
       <Note>This browser cannot show HEIC photos. Download it to view it, or open Sailfold in Safari.</Note>
     ) : (
       <Failed
-        message="This photo could not be shown. Your sign-in or access may have ended, or the Gateway could not read it."
+        message="This photo could not be shown. Your sign-in or access may have ended, or your home server could not read it."
         onRetry={() => {
           setFailed(false);
           setAttempt((count) => count + 1);

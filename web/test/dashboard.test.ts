@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer, type ViteDevServer } from 'vite';
+import { message } from '@sailfold/shared/client';
 import { dashboard } from '@sailfold/shared/dashboard';
 import { views } from '@sailfold/shared/lensViews';
 import { dayName, mostUrgent, recordPath, scope } from '../src/dashboard/model.ts';
@@ -148,6 +149,10 @@ test('a pin is kept per member and perspective, and only the tool name is stored
     throw new DOMException('synthetic', 'SecurityError');
   };
   assert.throws(() => loadPin('one', 'personal', blocked), /could not read your pinned card \(SecurityError\)/);
+  assert.throws(
+    () => loadPin('one', 'personal', blocked),
+    (cause) => /Allow site storage for Sailfold/.test(message(cause)),
+  );
   assert.throws(() => storePin('one', 'personal', 'x', blocked), /could not save/);
 });
 
@@ -173,4 +178,16 @@ test('an in-app link navigates without reloading, but a modified click is left t
   click({ button: 1 });
   assert.deepEqual(visited, ['/dashboard/lenses']);
   assert.equal(prevented, 1);
+});
+
+test('a card shows its checked time the way this device writes times', async (context) => {
+  const calls: unknown[][] = [];
+  context.mock.method(Date.prototype, 'toLocaleTimeString', (...args: unknown[]) => (calls.push(args), 'device time'));
+  const page = await render('dashboard/Cards.tsx', 'DashboardCard', {
+    ...card,
+    view: reminders,
+    answer: { items: [[]], error: '', checkedAt: now.getTime() },
+  });
+  assert.match(page, /Checked device time/);
+  assert.deepEqual(calls, [[]]);
 });

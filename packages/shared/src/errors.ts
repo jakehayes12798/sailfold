@@ -21,10 +21,15 @@ export class SessionError extends GatewayError {
     );
   }
 }
+/**
+ * The sentence a member sees for a failure. A GatewayError already names its cause and next step. Anything else is
+ * replaced, and its class name (never its text, which may hold records) is logged first.
+ */
 export function message(error: unknown) {
-  return error instanceof GatewayError
-    ? error.message
-    : "Sailfold could not finish the request. Check your network and reconnect.";
+  if (error instanceof GatewayError) return error.message;
+  const name = error instanceof Error && /^[A-Za-z0-9_.-]{1,64}$/.test(error.name) ? error.name : "unclassified";
+  console.warn("Sailfold request diagnostic", { name });
+  return "Sailfold could not finish the request. Check your network and reconnect.";
 }
 
 /**

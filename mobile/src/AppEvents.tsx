@@ -14,7 +14,7 @@ export function AppEvents({ gateway }: { gateway: Gateway }) {
       tool="list_webhook_events"
       args={{ limit: 50 }}
       title="From your apps"
-      emptyMessage="No app has sent an event yet. Set one up under Household, Integrations."
+      emptyMessage="No app has sent an event yet. Set one up under Household, Connections."
       filterable
       limit={10}
       project={(data) =>

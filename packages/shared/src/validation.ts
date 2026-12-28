@@ -16,7 +16,7 @@ export const emptyId = "00000000-0000-0000-0000-000000000000";
 /** The error for a response whose shape a client cannot trust. */
 export function malformed() {
   return new GatewayError(
-    "The gateway sent an unexpected response. Check the gateway version and reconnect.",
+    "Your home server sent an unexpected response. Check the server version and reconnect.",
   );
 }
 

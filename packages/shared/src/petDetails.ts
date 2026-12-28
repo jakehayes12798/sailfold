@@ -12,7 +12,7 @@ export function petDetails(id: string): View {
       const profile = object(record.profile);
       if (field(profile.id).toLowerCase() !== id)
         throw new GatewayError(
-          "The gateway returned a record for a different pet or an older record format. Go back to Household pets and reopen the selected pet.",
+          "Your home server returned a record for a different pet or an older record format. Go back to Household pets and reopen the selected pet.",
         );
       const visits = rows(record.visits);
       const vaccinations = rows(record.vaccinations);

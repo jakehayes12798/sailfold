@@ -116,7 +116,7 @@ export function Chat({ gateway }: { gateway: WebGateway }) {
     <section aria-label="Your own questions">
       <h2>Ask in your own words</h2>
       <p className="muted small">
-        A model on your home computer reads records you have access to and cannot change them. It can be wrong, so check the records.
+        A model on your home server reads records you have access to and cannot change them. It can be wrong, so check the records.
         Each question is answered on its own. Email questions search your mail provider, film and show questions search your media
         server, and weather comes from the National Weather Service.
       </p>

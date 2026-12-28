@@ -86,3 +86,33 @@ test("temporary drafts handle warm shares, expiry and exact draft discard", asyn
   }
   assert.equal(listener, undefined);
 });
+
+test("an inbox failure shows and logs a safe code, not the raw error", async () => {
+  const RecordingInbox = screen("RecordingInbox", {
+    "./RecordingReview": { RecordingReview: "RecordingReview" },
+    "./RecordingPlayback": { RecordingPlayback: "RecordingPlayback" },
+    "./recordingShares": {
+      recordingShares: {
+        snapshot: async () => {
+          throw Object.assign(new Error("synthetic private text"), { code: "E_SYNTHETIC" });
+        },
+        discard: async () => {},
+        subscribe: () => ({ remove: () => {} }),
+      },
+    },
+  });
+  const warn = console.warn;
+  const logged = [];
+  console.warn = (...args) => logged.push(args);
+  let view;
+  try {
+    view = await mount(RecordingInbox, {});
+    const shown = JSON.stringify(view.find("Label").map(({ children }) => children));
+    assert.match(shown, /E_SYNTHETIC/);
+    assert.doesNotMatch(shown, /synthetic private text/);
+    assert.deepEqual(logged, [["Sailfold audio inbox diagnostic", { operation: "snapshot", code: "E_SYNTHETIC" }]]);
+  } finally {
+    console.warn = warn;
+    await view?.close();
+  }
+});

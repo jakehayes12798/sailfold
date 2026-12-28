@@ -84,7 +84,7 @@ export function recordingPreview(value: unknown) {
     !(Date.parse(draft.expiresAt) > Date.now())
   )
     throw new GatewayError(
-      "The Gateway did not return a valid current recording review. Start the review again.",
+      "Your home server did not return a valid current recording review. Start the review again.",
     );
   return {
     id: draft.draftId,

@@ -14,7 +14,7 @@ test("capabilities drive each view, personal reads use me and never guess a subj
   });
   assert.match(row.value, /0/);
   assert.ok(!JSON.stringify(row).includes("hidden"));
-  assert.throws(() => options[0].project({}), /gateway version/);
+  assert.throws(() => options[0].project({}), /server version/);
 });
 test("Lens adapters preserve provenance and order due items by date", () => {
   const project = (tool) => views.find((view) => view.tool === tool).project;

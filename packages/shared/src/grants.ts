@@ -46,13 +46,13 @@ export async function revoke(gateway: Pick<GatewayClient, "call" | "has">, id: s
     const proposal = await prepareAction(
       gateway,
       { action, target: id },
-      "The gateway returned an invalid or expired revocation proposal. Refresh sharing before trying again.",
+      "Your home server returned an invalid or expired revocation proposal. Refresh sharing before trying again.",
     );
     const outcome = await confirmAction(
       gateway,
       action,
       proposal,
-      "The gateway did not confirm this share was revoked. Refresh sharing to check its status.",
+      "Your home server did not confirm this share was revoked. Refresh sharing to check its status.",
     );
     if (outcome === "applied") return;
     throw new GatewayError(
@@ -60,12 +60,12 @@ export async function revoke(gateway: Pick<GatewayClient, "call" | "has">, id: s
         ? "The approval expired before it was confirmed. Refresh sharing, then revoke the share again."
         : outcome === "resource-changed"
           ? "This share changed before it could be revoked. Refresh sharing to check its status."
-          : "The gateway did not confirm this share was revoked. Refresh sharing to check its status.",
+          : "Your home server did not confirm this share was revoked. Refresh sharing to check its status.",
     );
   }
   const result = object(await gateway.call(action, { shareId: id }));
   if (result.revoked !== id)
     throw new GatewayError(
-      "The gateway did not confirm this share was revoked. Refresh sharing to check its status.",
+      "Your home server did not confirm this share was revoked. Refresh sharing to check its status.",
     );
 }

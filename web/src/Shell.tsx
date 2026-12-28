@@ -77,7 +77,7 @@ export function Shell({
           {explorer && (
             <ButtonLink href={explorer}>
               <Icon of={Database} />
-              Data explorer (home PC or tailnet)
+              Data explorer (home server or tailnet)
             </ButtonLink>
           )}
           <Button onClick={onSignOut}>

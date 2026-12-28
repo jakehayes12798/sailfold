@@ -240,9 +240,11 @@
     return { source: 'shepherd-pet-portal', version: 1, pets };
   }
 
+  const count = (list, noun) => `${list.length} ${noun}${list.length === 1 ? '' : 's'}`;
+
   function preview(data) {
     return data.pets.flatMap((pet) => [
-      `${pet.name}: ${pet.visits.length} visits, ${pet.weights.length} weights, ${pet.vaccinations.length} vaccinations`,
+      `${pet.name}: ${count(pet.visits, 'visit')}, ${count(pet.weights, 'weight')}, ${count(pet.vaccinations, 'vaccination')}`,
       ...pet.visits.map((v) => `  visit ${[v.date, v.clinic, v.reason, v.summary].filter(Boolean).join(', ')}`),
       ...pet.weights.map((w) => `  weight ${w.date}, ${w.value} ${w.unit}`),
       ...pet.vaccinations.map((v) =>
