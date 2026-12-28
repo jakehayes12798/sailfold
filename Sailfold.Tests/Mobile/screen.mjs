@@ -43,6 +43,7 @@ export function mobileModule(file, dependencies = {}) {
     // What native.ts needs to keep and switch the server address.
     "expo-file-system": { Paths: {}, File: class { exists = false; } },
     "./push": { pushDevice: null },
+    "./recordingShares": { recordingShares: undefined },
     "./pushState": { disablePush: async () => {} },
     "./AppEvents": { AppEvents: "AppEvents" },
     "./AppEventSetup": { AppEventSetup: "AppEventSetup" },

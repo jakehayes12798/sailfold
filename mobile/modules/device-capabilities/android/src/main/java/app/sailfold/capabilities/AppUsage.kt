@@ -18,7 +18,8 @@ import java.time.temporal.ChronoUnit
 internal object AppUsage {
   private const val VERSION = "mobile-usage-1"
 
-  private fun device(context: Context) =
+  /** The phone's owner claim, shared by app usage and Health Connect. */
+  internal fun device(context: Context) =
     UsageDevice(HealthConnect.preferences(context, "sailfold_usage_device"))
 
   private fun queue(context: Context) =
@@ -36,7 +37,7 @@ internal object AppUsage {
   }
 
   fun inspect(context: Context, member: String): Map<String, Any> =
-    mapOf("granted" to granted(context), "registered" to device(context).isOwner(member))
+    mapOf("granted" to granted(context), "registered" to device(context).isRegistered(member))
 
   fun openSettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -25,6 +25,7 @@ import { useCaptureSettings } from "./captureSettings";
 import { Workspace } from "./Workspace";
 import type { Navigation } from "./navigation";
 import { RecordingInbox } from "./RecordingInbox";
+import { recordingShares } from "./recordingShares";
 import { shouldReconnectOnResume } from "./lifecycle";
 import { Action, Label } from "./ui";
 import { pushDevice } from "./push";
@@ -52,6 +53,30 @@ type AndroidCheckpoint = { member: string; navigation?: Navigation };
 let androidCheckpoint: AndroidCheckpoint | undefined;
 // A tapped notification, kept through sign-in and Activity recreation until a screen opens it.
 let tappedRoute: string | undefined;
+
+// The member whose session this process last held. Shared audio drafts are theirs, not the next person's.
+let draftOwner: string | undefined;
+
+async function discardDrafts() {
+  try {
+    await recordingShares?.clear();
+    // Kept after a failure, so the next member to sign in tries again.
+    draftOwner = undefined;
+  } catch (error) {
+    console.warn("Sailfold recording share diagnostic", { operation: "clear", code: safeErrorCode(error) });
+  }
+}
+
+/** Removes what a rejected or expired session would leave behind: drafts and push delivery. */
+function leaveSession() {
+  return Promise.all([
+    discardDrafts(),
+    // The session is already rejected, so only this phone's push token can be withdrawn.
+    disablePush(undefined, pushDevice, (error) =>
+      console.warn("Sailfold push diagnostic", { operation: "expired", code: safeErrorCode(error) }),
+    ),
+  ]);
+}
 
 // Step durations only, so a slow sign-out can be traced in the device log.
 async function timed<T>(step: string, work: () => Promise<T>): Promise<T> {
@@ -176,6 +201,8 @@ export default function App() {
   // Set from the moment sign-out starts, so a resume can't reconnect over it.
   const leaving = useRef(false);
   const revocation = useRef<(() => Promise<void>) | undefined>(undefined);
+  // A sign-in waits for this, so late cleanup cannot undo the new session's push registration.
+  const cleanup = useRef<Promise<unknown> | undefined>(undefined);
   const [signOutError, setSignOutError] = useState("");
   if (offline && authenticated.current) needsValidation.current = true;
 
@@ -268,6 +295,7 @@ export default function App() {
     running.current = true;
     try {
       await server.change(input);
+      await discardDrafts();
       if (!mounted.current) return;
       authenticated.current = false;
       needsValidation.current = false;
@@ -331,11 +359,13 @@ export default function App() {
         );
         leavingGateway?.close();
         discard();
+        await discardDrafts();
         await timed("end-session", () => account.logout());
         leaving.current = false;
         if (mounted.current) setStage("signed-out");
         return;
       }
+      if (operation === "login" || operation === "unlock") await cleanup.current;
       if (operation === "unlock") {
         discard();
         setStage("connecting");
@@ -361,6 +391,9 @@ export default function App() {
       if (reopening.current && reopening.current.member !== member)
         throw new SessionError();
       if (previous.current && previous.current.member !== member) discard();
+      if (draftOwner !== undefined && draftOwner !== member) await discardDrafts();
+      draftOwner ??= member;
+      if (!mounted.current) return;
       const gateway: Gateway =
         current.current ??
         account.gateway((reason) => {
@@ -371,6 +404,7 @@ export default function App() {
           discard();
           setDiagnostic(reason);
           setStage("expired");
+          cleanup.current = leaveSession();
           void account.clear().catch((error) => setDiagnostic(message(error)));
         }, member, (reason) => {
           if (mounted.current && current.current === gateway) lock(reason);
@@ -402,10 +436,12 @@ export default function App() {
         needsValidation.current = false;
         discard();
         setStage("expired");
-        if (shouldClear)
+        if (shouldClear) {
+          cleanup.current = leaveSession();
           void account
             .clear()
             .catch((reason) => setDiagnostic(message(reason)));
+        }
       } else if (authenticated.current) {
         if (error instanceof AccessError) {
           discard();
