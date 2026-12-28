@@ -163,6 +163,8 @@ The report is `file-check.json` beside the Gateway log (`Gateway:FileCheck:Repor
 
 Audit trail: record changes are written to append-only change logs with actor and origin, and the Gateway log names each remote tool call and caller without arguments.
 
+Retention: the gateway removes sync runs and inbound webhook events after 90 days, and access log entries and reminder monitor events after one year, at start and then daily ([what is kept longer](adr/0024-operational-records-are-pruned.md)). A table it cannot prune is logged as `Old records in <table> were not removed`, with the cause and the next step. After upgrading to a version that adds pruning, run `--migrate` and then the service installer, which grants the gateway role the pruning function.
+
 ### Connector sign-in blocked by the application limit
 
 With Dynamic Client Registration (DCR) on, each time an AI connector is added or retried it can register a new application in the Auth0 tenant. Auth0's [entity limit policy](https://auth0.com/docs/troubleshoot/customer-support/operational-policies/entity-limit-policy) lists 10 applications for the Free plan (checked 2026-12-27). The policy does not say how registered clients are counted, but stale registrations have filled a tenant to that limit here.

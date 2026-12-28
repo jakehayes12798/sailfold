@@ -83,6 +83,20 @@ public sealed class GatewayRolePermissionTests
         );
     }
 
+    /// <summary>Confirms the service role can run the pruning function but gets no direct delete on the append-only logs.</summary>
+    [Fact]
+    public void Installer_lets_the_service_prune_only_through_the_function()
+    {
+        var repositoryRoot = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
+        );
+        var installer = RoleSql(repositoryRoot);
+
+        Assert.Contains("GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("GRANT DELETE ON core.access_log", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("GRANT DELETE ON core.monitor_event", installer, StringComparison.Ordinal);
+    }
+
     /// <summary>Confirms the service role can release a push delivery claim and drop a shared phone's earlier enrollment.</summary>
     [Theory]
     [InlineData("core.push_registration")]

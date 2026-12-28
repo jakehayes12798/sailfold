@@ -49,6 +49,8 @@ GRANT DELETE ON core.push_delivery TO __ROLE__;
 GRANT DELETE ON core.host_alert_delivery TO __ROLE__;
 -- Deleting one phone's app usage (ADR-0021).
 GRANT DELETE ON wellness.usage_day, wellness.usage_app TO __ROLE__;
+-- Removing old operational records (ADR-0024); the function is the only way the append-only logs lose rows.
+GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;
 -- Deleting a person's Health Lens data (ADR-0011).
 GRANT DELETE ON health.resource, health.ingest_run, health.health_connection, health.provider TO __ROLE__;
 GRANT DELETE ON core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant TO __ROLE__;
