@@ -256,13 +256,12 @@ public sealed class ChangedMessageDatabaseTests(DbFixture fx) : IClassFixture<Db
         await using (var core = fx.Core())
         await using (var db = fx.Pets())
         {
-            // The tools refuse a second pet of the same name, so the rows are stored directly.
-            foreach (var displayName in new[] { shared, shared.ToUpperInvariant() })
-            {
-                var subject = new DataSubject { Kind = DataSubjectKind.Pet, DisplayName = displayName };
-                core.DataSubjects.Add(subject);
-                db.Pets.Add(new Pet { SubjectId = subject.Id, Species = "Cat" });
-            }
+            // The tools refuse an alias that is another pet's name, so the rows are stored directly.
+            var named = new DataSubject { Kind = DataSubjectKind.Pet, DisplayName = shared };
+            var other = new DataSubject { Kind = DataSubjectKind.Pet, DisplayName = Unique("Other") };
+            core.DataSubjects.AddRange(named, other);
+            db.Pets.Add(new Pet { SubjectId = named.Id, Species = "Cat" });
+            db.Pets.Add(new Pet { SubjectId = other.Id, Species = "Cat", Aliases = [new PetAlias { Alias = shared }] });
             await core.SaveChangesAsync();
             await db.SaveChangesAsync();
         }
