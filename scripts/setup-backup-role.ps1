@@ -50,7 +50,7 @@ try {
     Invoke-AdminSql "ALTER ROLE sailfold_backup PASSWORD '$password';"
     $connectionString = "Host=$PgHost;Port=$PgPort;Database=$Database;Username=sailfold_backup;Password=$password"
 
-    Set-Clipboard -Value $connectionString
+    Set-SailfoldSecretClipboard $connectionString
     try {
         Write-SailfoldHost 'The backup connection string is on the clipboard. In the Bitwarden HOST project, create or update the secret Sailfold:Database:BackupConnectionString with it.'
         $secretId = Read-Host (Add-SailfoldSourceTag "That secret's ID")

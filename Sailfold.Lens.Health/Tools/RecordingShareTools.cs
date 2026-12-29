@@ -88,7 +88,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                     CreatedBy = owner.Id,
                 };
                 core.AccessGrants.Add(grant);
-                AccessService.RecordGrantEvent(core, grant, "created", owner.Id);
+                HouseholdAccess.RecordGrantEvent(core, grant, "created", owner.Id);
                 await core.SaveChangesAsync();
             }
             await transaction.CommitAsync();
@@ -158,7 +158,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             {
                 grant.RevokedAt = DateTimeOffset.UtcNow;
                 grant.RevokedBy = owner.Id;
-                AccessService.RecordGrantEvent(core, grant, "revoked", owner.Id);
+                HouseholdAccess.RecordGrantEvent(core, grant, "revoked", owner.Id);
                 await core.SaveChangesAsync();
             }
             await transaction.CommitAsync();

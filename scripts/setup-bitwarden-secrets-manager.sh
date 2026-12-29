@@ -246,10 +246,15 @@ step "Grant it access to the Sailfold project (read is enough for now)."
 step "Open the machine account → Access tokens → New access token."
 step "Name it anything (e.g. \"host\"). Leave it never-expiring unless you want otherwise."
 step "Copy the token the instant it's shown — Bitwarden will not show it again."
+session_token="${BWS_ACCESS_TOKEN:-}"
 ask_secret BWS_ACCESS_TOKEN "Paste the access token:"
-write_env BWS_ACCESS_TOKEN "$BWS_ACCESS_TOKEN"
+BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-$session_token}"
 export BWS_ACCESS_TOKEN
-note "Saved to $ENV_FILE as a local backup copy (that file is .gitignore'd)."
+note "The token is not written to any file. Keep your own copy in your password manager."
+if grep -q '^BWS_ACCESS_TOKEN=' "$ENV_FILE" 2>/dev/null; then
+  warn "$ENV_FILE still holds a BWS_ACCESS_TOKEN line from an earlier run."
+  warn "Delete that line. If anything else could have read the file, replace the token in Bitwarden."
+fi
 
 # ── Stage 5: install the bws CLI ───────────────────────────────────────────
 stage "Install the bws CLI"
@@ -272,13 +277,17 @@ say "to it. This sets it as a persistent Windows user environment variable inste
 # Passed via the already-exported env var (read as $env:BWS_ACCESS_TOKEN on the
 # PowerShell side), not interpolated into the command string — a token containing
 # quotes or other special characters would otherwise corrupt or inject into it.
-if powershell.exe -NoProfile -Command \
+if [[ -z "$BWS_ACCESS_TOKEN" ]]; then
+  # Setting the variable to an empty value would delete one saved by an earlier run.
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — no token was entered; re-run this wizard with it")
+  warn "no access token was entered, so the Windows User environment variable is left as it is"
+elif powershell.exe -NoProfile -Command \
     '[Environment]::SetEnvironmentVariable("BWS_ACCESS_TOKEN", $env:BWS_ACCESS_TOKEN, "User")' \
     >/dev/null 2>&1; then
   note "✓ set BWS_ACCESS_TOKEN as a persistent Windows User environment variable"
 else
-  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — set it by hand: setx BWS_ACCESS_TOKEN \"<token>\"")
-  warn "couldn't set it automatically — run this yourself: setx BWS_ACCESS_TOKEN \"<token>\""
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — add it under 'Edit environment variables for your account'")
+  warn "couldn't set it automatically — add BWS_ACCESS_TOKEN under 'Edit environment variables for your account'"
 fi
 warn "Windows apps only pick up new user env vars at their NEXT launch —"
 warn "fully quit and reopen Claude Desktop / Codex (not just close the window)"

@@ -378,7 +378,7 @@ public sealed class HealthDataDeletionService(
             foreach (var grant in plan.Grants)
             {
                 grant.Note = null;
-                AccessService.RecordGrantEvent(core, grant, "deleted", me);
+                HouseholdAccess.RecordGrantEvent(core, grant, "deleted", me);
                 core.AccessGrants.Remove(grant);
             }
             await core.SaveChangesAsync();
