@@ -1,4 +1,4 @@
-# Checks the Linux host scripts against stand-ins for sudo, dotnet, bws and the web request, so nothing on this machine changes.
+# Checks the Linux host scripts against stand-ins for sudo, dotnet, npm, bws and the web request, so nothing on this machine changes.
 # Where systemd-analyze exists (the CI runner), the filled unit files are also checked by systemd itself.
 $ErrorActionPreference = 'Stop'
 $scripts = Join-Path $PSScriptRoot '../scripts'
@@ -34,10 +34,17 @@ function global:Start-Sleep { }
 $saved = $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGPASSWORD
 $savedRuntime = $env:XDG_RUNTIME_DIR
 $savedSecretId = $env:Sailfold__Database__ConnectionStringSecretId
+$savedPath = $env:PATH
 $temp = [IO.Directory]::CreateTempSubdirectory('ge-linux-test-').FullName
 try {
     $global:SailfoldLinuxTestHost = $true
     $env:Sailfold__Database__ConnectionStringSecretId = $null
+    # The installer builds the web app with whatever npm is on PATH, so a stand-in goes first: no real install or build runs.
+    $npm = Join-Path $temp ($IsWindows ? 'bin/npm.cmd' : 'bin/npm')
+    New-Item -ItemType Directory -Force (Split-Path $npm) | Out-Null
+    [IO.File]::WriteAllText($npm, ($IsWindows ? "@exit /b 0`r`n" : "#!/bin/sh`nexit 0`n"))
+    if (-not $IsWindows) { [IO.File]::SetUnixFileMode($npm, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
+    $env:PATH = (Split-Path $npm) + [IO.Path]::PathSeparator + $env:PATH
     $env:BWS_ACCESS_TOKEN = 'synthetic-host-token'
     $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN = 'synthetic-gateway-token'
     $global:geSecrets = @(
@@ -190,6 +197,7 @@ try {
     $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGPASSWORD = $saved
     $env:XDG_RUNTIME_DIR = $savedRuntime
     $env:Sailfold__Database__ConnectionStringSecretId = $savedSecretId
+    $env:PATH = $savedPath
     Remove-Variable -Name SailfoldLinuxTestHost, geCalls, geFiles, geSql, geSecrets, geListFails -Scope Global -ErrorAction SilentlyContinue
     Remove-Item -Path Function:\sudo, Function:\setfacl, Function:\synthetic-dotnet, Function:\bws, Function:\Invoke-WebRequest, Function:\Start-Sleep, Function:\dotnet, Function:\Read-Host, 'Function:\/opt/synthetic-sdk/dotnet' -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
