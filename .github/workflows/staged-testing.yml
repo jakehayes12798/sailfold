@@ -40,7 +40,8 @@ jobs:
           persist-credentials: false
 
       - name: Install the checklist parser
-        run: python3 -m pip install --user -r .github/scripts/requirements-staged-testing.txt
+        run: |
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-staged-testing.txt
 
       - name: Reconcile roadmap statuses
         env:

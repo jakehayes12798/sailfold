@@ -185,6 +185,11 @@ class DeviceCapabilitiesModule : Module() {
       AppUsage.reset(context, member)
     }
 
+    AsyncFunction("releasePhone") { member: String ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      AppUsage.device(context).release(member)
+    }
+
     AsyncFunction("loadUsageQueue") { member: String ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       AppUsage.loadQueue(context, member)

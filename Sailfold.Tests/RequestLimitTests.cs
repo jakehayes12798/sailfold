@@ -59,7 +59,7 @@ public sealed class RequestLimitTests
             "https://example.test"
         );
 
-        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(token));
+        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(token, Guid.NewGuid()));
     }
 
     /// <summary>A third upload waits for a slot, and freeing a slot twice adds none.</summary>

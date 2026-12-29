@@ -4,6 +4,7 @@ using Sailfold.Core.Configuration;
 using Sailfold.Core.Logging;
 using Sailfold.Core.Tools;
 using Sailfold.Lens.Bills.Interfaces;
+using Sailfold.Lens.Bills.Models;
 using Sailfold.Lens.Bills.Services;
 using Sailfold.Lens.Bills.Sources;
 using Sailfold.Lens.Bills.Tools;
@@ -52,21 +53,29 @@ internal static class Program
 
             results = results.OrderBy(r => r.DueDate).ToList();
 
-            Log.Information("--- RESULTS ---");
-            foreach (var bill in results)
-            {
-                Log.Information(
-                    "Fetched bill {Name} due {DueDate:d} for {AmountDue:c}: {@Bill}",
-                    bill.Name,
-                    bill.DueDate,
-                    bill.AmountDue,
-                    bill
-                );
-            }
+            Report(results, Console.Out, Log.Logger);
         }
         finally
         {
             await Log.CloseAndFlushAsync();
+        }
+    }
+
+    /// <summary>
+    /// Shows each bill on the console. The log, which goes to disk and Seq, gets only the source and whether it succeeded.
+    /// </summary>
+    /// <param name="bills">The fetched bills.</param>
+    /// <param name="console">Where the details are shown.</param>
+    /// <param name="log">The logger.</param>
+    internal static void Report(IEnumerable<BillReport> bills, TextWriter console, Serilog.ILogger log)
+    {
+        console.WriteLine("--- RESULTS ---");
+        foreach (var bill in bills)
+        {
+            console.WriteLine(
+                $"{bill.Name}: {bill.AmountDue:c} due {bill.DueDate:d}{(bill.IsCached ? " (stored)" : "")} {bill.PaymentUrl} {bill.Message}"
+            );
+            log.Information("Bill source {Source} finished, success {Success}", bill.Name, bill.Success);
         }
     }
 

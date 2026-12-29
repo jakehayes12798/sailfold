@@ -8,23 +8,34 @@ namespace Sailfold.Core.Logging;
 /// </summary>
 public static class SerilogSetup
 {
+    /// <summary>The path prefixes whose query strings carry one-use sign-in values.</summary>
+    private static readonly string[] SignInPaths =
+    [
+        "/google/",
+        "/health-systems/",
+        "/plaid/",
+        "/smarthome/confirm",
+        "/smarthome/connect",
+        "/web/signin",
+    ];
+
     /// <summary>
-    /// True for ASP.NET request lines whose query string carries a one-use credential. The portal returns its authorization
-    /// code and state to <c>/health-systems/callback</c>; the Plaid link page carries a one-use state in <c>/plaid/link</c>, and
-    /// the Home Assistant pages in <c>/smarthome/connect</c> and <c>/smarthome/confirm</c>.
-    /// Drop those lines from every sink; the handlers log safe outcome details separately.
+    /// True for ASP.NET log lines that hold a sign-in value: a request line for one of the sign-in or provider callback
+    /// addresses that has a query string, or a redirect line whose destination has one. Drop those lines from every sink; the
+    /// handlers log safe outcome details separately.
     /// </summary>
+    /// <param name="logEvent">The line being written.</param>
+    /// <returns>True when the line must not be written.</returns>
     public static bool CarriesSignInSecrets(LogEvent logEvent) =>
-        logEvent.Properties.TryGetValue("Path", out var path)
-        && path is ScalarValue { Value: string p }
-        && (
-            p.StartsWith("/health-systems/callback", StringComparison.OrdinalIgnoreCase)
-            || p.StartsWith("/plaid/", StringComparison.OrdinalIgnoreCase)
-            || p.StartsWith("/smarthome/connect", StringComparison.OrdinalIgnoreCase)
-            || p.StartsWith("/smarthome/confirm", StringComparison.OrdinalIgnoreCase)
-        )
-        && logEvent.Properties.TryGetValue("QueryString", out var query)
-        && query is ScalarValue { Value: string { Length: > 0 } };
+        (Text(logEvent, "Destination")?.Contains('?') ?? false)
+        || Text(logEvent, "Path") is { } path
+            && SignInPaths.Any(prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            && Text(logEvent, "QueryString") is { Length: > 0 };
+
+    private static string? Text(LogEvent logEvent, string property) =>
+        logEvent.Properties.TryGetValue(property, out var value) && value is ScalarValue scalar
+            ? scalar.Value?.ToString()
+            : null;
 
     private const string WindowsLogFolder = "C:/Dev/logs/";
 

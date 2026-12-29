@@ -72,6 +72,11 @@ try {
     Assert-True ($registered[0].Every.TotalMinutes -eq 5 -and $registered[0].Principal -eq 'S4U Limited') 'every five minutes, unelevated'
     Assert-True ($registered[0].Arguments -like '*watch-host.ps1*' -and $registered[0].Arguments -like "*-LogDir `"$logs`"*") 'the task runs this script with the log folder'
 
+    # The documented command names no folders: the status must go where the gateway reads it, the backup log stays above it.
+    & $watch -Register | Out-Null
+    Assert-True ($registered[1].Arguments -like '*-LogDir "C:\Dev\logs\gateway"*') 'the default status folder is the gateway log folder'
+    Assert-True ($registered[1].Arguments -like '*-BackupLogPath "C:\Dev\logs?sailfold-backup.log"*') 'the default backup log is above the gateway log folder'
+
     Write-Output 'Host watch checks passed.'
 } finally {
     Remove-Item -LiteralPath $dir -Recurse -Force

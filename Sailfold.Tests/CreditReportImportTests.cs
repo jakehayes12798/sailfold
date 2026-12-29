@@ -259,14 +259,14 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             using (DbFixture.As(person.Login))
                 (url, _, _) = await flow.StartAsync("me");
             var token = url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..];
-            return await flow.PreviewAsync(token, pdf.ToArray());
+            return await flow.PreviewAsync(token, pdf.ToArray(), person.Id);
         }
 
         var firstDraft = await CreateDraftAsync();
         var secondDraft = await CreateDraftAsync();
         var confirmations = await Task.WhenAll(
-            flow.ConfirmAsync(firstDraft.DraftToken, "Experian", reportDate, firstDraft.Pages),
-            flow.ConfirmAsync(secondDraft.DraftToken, "Experian", reportDate, secondDraft.Pages)
+            flow.ConfirmAsync(firstDraft.DraftToken, "Experian", reportDate, firstDraft.Pages, person.Id),
+            flow.ConfirmAsync(secondDraft.DraftToken, "Experian", reportDate, secondDraft.Pages, person.Id)
         );
 
         Assert.Equal(confirmations[0].ReportId, confirmations[1].ReportId);
@@ -286,7 +286,8 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         var tokenWithUnderscore = await Assert.ThrowsAsync<CreditReportImportException>(() =>
             flow.PreviewAsync(
                 "valid_token",
-                CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report")
+                CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report"),
+                person.Id
             )
         );
         Assert.Contains("expired or was already used", tokenWithUnderscore.Message);
@@ -296,14 +297,25 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         Assert.StartsWith("https://gateway.test.example/finance/credit-report/import#state=", url);
         var state = url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..];
 
-        flow.RequireActiveUploadLink(state);
+        flow.RequireActiveUploadLink(state, person.Id);
+        // Without the requester's session the link names nobody, reads no file and stays usable.
+        Guid? someoneElse = fx.NewPerson().Id;
+        foreach (var browser in new[] { null, someoneElse })
+        {
+            Assert.Throws<CreditReportImportException>(() => flow.Recipient(state, browser));
+            var refused = await Assert.ThrowsAsync<CreditReportImportException>(() =>
+                flow.PreviewAsync(state, CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report"), browser)
+            );
+            Assert.Contains("not signed in", refused.Message);
+        }
+        Assert.Equal(person.Name, flow.Recipient(state, person.Id));
 
         var empty = await Assert.ThrowsAsync<CreditReportImportException>(() => flow.PreviewAsync(state, []));
         Assert.Contains("is empty", empty.Message);
 
         var malformed = Encoding.ASCII.GetBytes("not a pdf");
         await Assert.ThrowsAsync<CreditReportImportException>(() =>
-            flow.PreviewAsync(state, malformed)
+            flow.PreviewAsync(state, malformed, person.Id)
         );
         Assert.All(malformed, value => Assert.Equal(0, value));
 
@@ -321,9 +333,17 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         var sourceFingerprint = Convert.ToHexString(
             System.Security.Cryptography.SHA256.HashData(pdf)
         );
-        var preview = await flow.PreviewAsync(state, pdf);
-        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(state));
-        flow.RequireActiveReviewDraft(preview.DraftToken);
+        var preview = await flow.PreviewAsync(state, pdf, person.Id);
+        Assert.Equal(person.Name, preview.PersonName);
+        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(state, person.Id));
+        flow.RequireActiveReviewDraft(preview.DraftToken, person.Id);
+        foreach (var browser in new[] { null, someoneElse })
+        {
+            Assert.Throws<CreditReportImportException>(() => flow.RequireActiveReviewDraft(preview.DraftToken, browser));
+            await Assert.ThrowsAsync<CreditReportImportException>(() =>
+                flow.ConfirmAsync(preview.DraftToken, "Experian", DateOnly.FromDateTime(DateTime.UtcNow), preview.Pages, browser)
+            );
+        }
         Assert.All(pdf, value => Assert.Equal(0, value));
         Assert.Equal("Experian", preview.Bureau);
         Assert.Equal(reportDate, preview.ReportDate);
@@ -339,7 +359,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
                 await db.CreditReports.Where(report => report.SubjectId == person.Id).ToListAsync()
             );
         await Assert.ThrowsAsync<CreditReportImportException>(() =>
-            flow.ConfirmAsync(preview.DraftToken, "Experian", null, preview.Pages)
+            flow.ConfirmAsync(preview.DraftToken, "Experian", null, preview.Pages, person.Id)
         );
         var reviewedPages = preview
             .Pages.Select(page =>
@@ -360,7 +380,8 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             preview.DraftToken,
             "Experian",
             reportDate,
-            reviewedPages
+            reviewedPages,
+            person.Id
         );
         Assert.False(saved.WasDuplicate);
         await using (var db = fx.Finance())
@@ -398,12 +419,13 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             "Creditor: Nelnet Student Loan (verified)",
             "Account Status: Open"
         );
-        var duplicatePreview = await flow.PreviewAsync(duplicateState, duplicatePdf);
+        var duplicatePreview = await flow.PreviewAsync(duplicateState, duplicatePdf, person.Id);
         var duplicate = await flow.ConfirmAsync(
             duplicatePreview.DraftToken,
             "Experian",
             reportDate,
-            duplicatePreview.Pages
+            duplicatePreview.Pages,
+            person.Id
         );
         Assert.True(duplicate.WasDuplicate);
         Assert.Equal(saved.ReportId, duplicate.ReportId);

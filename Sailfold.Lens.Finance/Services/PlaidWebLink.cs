@@ -164,7 +164,8 @@ public sealed class PlaidWebLink(
             subject.Id,
             DateTimeOffset.UtcNow + PlaidLinkStore.Lifetime,
             reconnectItemId is { Length: > 0 } ? reconnectItemId : null,
-            investments
+            investments,
+            subject.Name
         );
         await access.LogAsync(caller, subject.Id, "start_plaid_link", "allowed", 0);
         return ($"{Base}/plaid/link?state={pending.State}", subject.Name, pending.ExpiresAt);
@@ -236,6 +237,11 @@ public sealed class PlaidWebLink(
     /// <summary>The link token for the hosted page, by state; null when the state is unknown or expired. Does not consume the state.</summary>
     public string? LinkTokenFor(string? state) => store.PeekForPage(state)?.LinkToken;
 
+    /// <summary>The pending link behind a state, for the Gateway's pages. Does not use a page read or consume it.</summary>
+    /// <param name="state">The state from the link.</param>
+    /// <returns>The pending link, or <see langword="null"/> when it is unknown or expired.</returns>
+    public PendingPlaidLink? Find(string? state) => store.Peek(state);
+
     /// <summary>
     /// Finishes a Link session the browser reports as successful. A link that would repeat an already saved account is refused
     /// before the public token is exchanged, so no access token or row is created. Never puts a token or secret in the message.
@@ -244,6 +250,7 @@ public sealed class PlaidWebLink(
     /// <param name="publicToken">Plaid's one-time token; not needed for a reconnect.</param>
     /// <param name="institutionName">The institution name Link reported.</param>
     /// <param name="accounts">The accounts Link reported; required for a new link.</param>
+    /// <param name="browserPersonId">The person the reporting browser is signed in as; nothing is stored unless they asked for the link.</param>
     /// <param name="ct">Request cancellation.</param>
     /// <returns>What happened, with a message safe to show on the hosted page.</returns>
     public async Task<PlaidCallbackResult> CompleteAsync(
@@ -251,6 +258,7 @@ public sealed class PlaidWebLink(
         string? publicToken,
         string? institutionName,
         IReadOnlyList<LinkedAccountInfo?>? accounts,
+        Guid? browserPersonId,
         CancellationToken ct = default
     )
     {
@@ -259,6 +267,11 @@ public sealed class PlaidWebLink(
             return new PlaidCallbackResult(
                 PlaidCallbackKind.Expired,
                 "This link has expired or was already used. Ask your assistant for a new one."
+            );
+        if (browserPersonId != pending.CallerPersonId)
+            return new PlaidCallbackResult(
+                PlaidCallbackKind.Failed,
+                "Nothing was linked, because this browser is not signed in as the person who asked for the link. Ask your assistant for a new link, then open it in a browser signed in to your own Sailfold web app."
             );
         // Plaid's update mode (a reconnect) keeps the existing access token valid and needs no public-token exchange.
         var reconnecting = pending.ReconnectItemId is { Length: > 0 };
