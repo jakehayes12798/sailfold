@@ -95,6 +95,30 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
         return (person.Login, person.Id, item.Id, account);
     }
 
+    /// <summary>A refusal of Sailfold's own during an investment sync is kept, not replaced by a holdings description.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task An_investment_sync_keeps_the_cause_of_our_own_refusal()
+    {
+        var (_, _, item, account) = await Linked();
+        var source = Reset(Account(account));
+        source.HoldingsFailure = new ToolException("Synthetic refusal. Try the synthetic next step.");
+        try
+        {
+            using (DbFixture.As("local"))
+                await Assert.ThrowsAsync<ToolException>(() => fx.Get<PlaidWebLink>().SyncAsync(item));
+        }
+        finally
+        {
+            source.Reset();
+        }
+
+        await using var db = fx.Finance();
+        var error = (await db.PlaidItems.SingleAsync(i => i.Id == item)).LastError;
+        Assert.Contains("Synthetic refusal. Try the synthetic next step.", error);
+        Assert.Contains("in the Gateway log", error);
+    }
+
     private async Task<JsonElement> Tool(string login, string? person = null)
     {
         using var scope = DbFixture.As(login);

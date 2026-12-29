@@ -434,6 +434,7 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
                 Tools.UpdateAsync(id, "dismiss", owner.Id.ToString())
             );
             Assert.Contains("guardian", refused.Message);
+            Assert.Contains("Ask them to review it with list_recurring_charges", refused.Message);
         }
 
         using (DbFixture.As(stranger.Login))

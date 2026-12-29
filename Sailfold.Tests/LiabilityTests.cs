@@ -232,6 +232,7 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
                 Tools.ResolveAsync(Guid.NewGuid().ToString(), "new", owner.Id.ToString())
             );
             Assert.Contains("Only the person or their active guardian", error.Message);
+            Assert.Contains("Ask them to review the observation in list_liabilities", error.Message);
         }
         using (DbFixture.As(outsider.Login))
         {

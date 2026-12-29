@@ -279,6 +279,10 @@ public class PetPdfExtractionTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.True(second.AlreadyApproved);
         Assert.Equal(first.RecordId, second.RecordId);
         Assert.Equal(1, await RecordCount(petId));
+        var refused = await FailureOf(() => Extraction.RejectAsync(id, null));
+        Assert.Contains("was already approved", refused);
+        Assert.Contains("call delete_record on the host with kind", refused);
+        Assert.Contains($"id {first.RecordId}", refused);
     }
 
     // --== CORRECTION ==-- //

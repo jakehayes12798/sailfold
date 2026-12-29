@@ -33,6 +33,7 @@ function Set-GatewayAttachmentFolderAcl { param($AttachmentRoot, $InteractiveAcc
 $global:LASTEXITCODE = 0
 if ($args[0] -eq 'user-secrets') { return $global:gwSecrets }
 $global:gwCalls.Add('publish')
+if ($global:gwPublishFails) { $global:LASTEXITCODE = 8; return }
 Set-Content (Join-Path $args[[Array]::IndexOf($args, '-o') + 1] 'Sailfold.Gateway.exe') 'new build'
 '@
 
@@ -54,7 +55,7 @@ Set-Content (Join-Path $args[[Array]::IndexOf($args, '-o') + 1] 'Sailfold.Gatewa
     function global:Stop-Service { param($Name, $ErrorAction) $global:gwCalls.Add('stop'); $global:gwStatus = 'Stopped' }
     function global:Start-Service { param($Name) $global:gwCalls.Add('start'); $global:gwStatus = 'Running' }
     function global:Get-CimInstance { }
-    function global:sc.exe { $global:LASTEXITCODE = 0 }
+    function global:sc.exe { $global:LASTEXITCODE = [int]$global:gwScExit }
     function global:New-ItemProperty { param($Path, $Name, $PropertyType, $Value, [switch]$Force) }
     function global:Invoke-WebRequest { param($Uri, [switch]$UseBasicParsing, $TimeoutSec) [pscustomobject]@{ StatusCode = 200 } }
     function global:Start-Sleep { }
@@ -103,16 +104,25 @@ Set-Content (Join-Path $args[[Array]::IndexOf($args, '-o') + 1] 'Sailfold.Gatewa
     foreach ($was in 'Running', 'Stopped') {
         $global:gwStatus = $was
         $failure = Invoke-Install
-        Assert-True ($failure -like '*rolled back*synthetic failure*STATEMENT:  GRANT SELECT ON missing*') "the failed statement is named: $failure"
+        Assert-True ($failure -like '*rolled back*synthetic failure*STATEMENT:  GRANT SELECT ON missing*run the installer again*') "the failed statement is named: $failure"
         $want = if ($was -eq 'Running') { 'publish,stop,role,start' } else { 'publish,stop,role' }
         Assert-True (($global:gwCalls -join ',') -eq $want -and $global:gwStatus -eq $was) "a $was service ends $was`: $($global:gwCalls -join ',')"
         Assert-True ((Get-Build) -eq 'old build' -and -not (Test-Path "$config/gateway.settings.json")) 'the previous build and settings stay'
         Assert-True (-not (Get-ChildItem $temp -Filter 'install.staging-*')) 'the temporary build folder is removed after a failure'
     }
+    $global:gwRoleFails = $false
+    $global:gwStatus = 'Running'
+    $global:gwPublishFails = $true
+    $failure = Invoke-Install
+    Assert-True ($failure -like '*Publishing * failed (exit 8)*not touched*fix it and run the installer again*') "a failed publish is named with the next step: $failure"
+    $global:gwPublishFails = $false
+    $global:gwScExit = 1072
+    $failure = Invoke-Install
+    Assert-True ($failure -like "*Could not create or configure the service 'SailfoldGateway' (sc.exe exit 1072)*elevated prompt*run the installer again*") "a failed service change is named with the next step: $failure"
     Write-Output 'Windows gateway install checks passed.'
 } finally {
     $env:PATH, $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:Sailfold__Database__ConnectionStringSecretId = $saved
-    Remove-Variable -Name gwCalls, gwSecrets, gwApplied, gwStatus, gwRoleFails -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name gwCalls, gwSecrets, gwApplied, gwStatus, gwRoleFails, gwPublishFails, gwScExit -Scope Global -ErrorAction SilentlyContinue
     Remove-Item -Path Function:\synthetic-psql, Function:\Get-Service, Function:\Stop-Service, Function:\Start-Service, Function:\Get-CimInstance, Function:\sc.exe, Function:\New-ItemProperty, Function:\Invoke-WebRequest, Function:\Start-Sleep, Function:\bws -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }
