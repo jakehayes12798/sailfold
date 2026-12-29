@@ -251,7 +251,7 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task Finance_tools_age_a_credit_report_by_the_households_day()
     {
-        var owner = fx.NewPerson("Credit");
+        var owner = fx.NewPerson();
         using var _ = DbFixture.As(owner.Login);
         await using (var finance = fx.Finance())
         {
