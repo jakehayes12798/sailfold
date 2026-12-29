@@ -1,6 +1,8 @@
 using Sailfold.Core;
 using System.Globalization;
 using Sailfold.Data;
+using Sailfold.Lens.Finance;
+using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Health.Models;
 using Microsoft.EntityFrameworkCore;
@@ -152,6 +154,8 @@ internal sealed class AlertRules(
 internal sealed class AlertRuleWorker(
     AlertRules rules,
     CareReminderRefresh refresh,
+    LiabilityLedger liabilities,
+    IDbContextFactory<FinanceDbContext> financeFactory,
     TimeProvider time,
     ILogger<AlertRuleWorker> logger
 ) : PeriodicWorker(time, logger, TimeSpan.FromHours(1))
@@ -171,5 +175,6 @@ internal sealed class AlertRuleWorker(
                 result.Resolved
             );
         await refresh.RunAsync(cancellationToken);
+        await liabilities.IndexPendingReportsAsync(financeFactory, logger, cancellationToken);
     }
 }

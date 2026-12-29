@@ -1,5 +1,6 @@
 using System.Text;
 using Sailfold.Data;
+using Sailfold.Lens.Health;
 using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,30 @@ public sealed class HealthReimportTests(DbFixture fx) : IClassFixture<DbFixture>
             File.Delete(Sailfold.Core.Import.DocumentFiles.ResolveStoredPath(fx.DocumentRoot, document.StoragePath));
         }
         Assert.Equal((0, 0, 0), await importer.ReimportStoredXmlAsync());
+    }
+
+    [DbFact]
+    public async Task Staging_treats_its_file_as_temporary()
+    {
+        var importer = new HealthImporter(
+            fx.Get<IDbContextFactory<HealthDbContext>>(),
+            fx.Get<IDbContextFactory<Sailfold.Data.CoreDbContext>>(),
+            fx.DocumentRoot
+        )
+        {
+            WriteStagedAsync = async (path, content) =>
+            {
+                await File.WriteAllBytesAsync(path, content[..1]);
+                throw new IOException("Synthetic write failure.");
+            },
+        };
+        var name = $"partial-{Guid.NewGuid():N}.xml";
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            importer.StageAndImportAsync(Guid.NewGuid(), new Provider { Name = "Synthetic" }, name, [1, 2])
+        );
+
+        Assert.False(File.Exists(Path.Combine(fx.DocumentRoot, "Pending", name)));
     }
 
     private async Task<int> ResourceCountAsync(Guid subject)

@@ -42,7 +42,10 @@ public sealed class LiabilityTools(
             var (subject, caller) = await access.ResolveAsync(person, ListTool);
             await access.RequireSensitiveReportAccessAsync(subject, caller, ListTool);
             await using var db = await dbFactory.CreateDbContextAsync();
-            await ledger.EnsureIndexedAsync(db, subject.Id);
+            var indexPending = !await IndexIfAllowedAsync(db, caller, subject.Id)
+                && await db.CreditReports.AnyAsync(report =>
+                    report.SubjectId == subject.Id && !report.LiabilitiesIndexed
+                );
 
             var history = await History(db, subject.Id).ToListAsync();
             var known = history.Where(entry => entry.Observation.LiabilityId.HasValue).ToList();
@@ -76,7 +79,12 @@ public sealed class LiabilityTools(
                 {
                     person = subject.Name,
                     reminder = CreditReportFreshness.ReminderFor(latest, clock),
-                    note = "Figures come from reviewed reports as of the stated report dates. Null values were unavailable.",
+                    note = "Figures come from reviewed reports as of the stated report dates. Null values were unavailable."
+                        + (
+                            indexPending
+                                ? " Some older reports are not yet included; the Gateway's hourly pass adds them, so try again later."
+                                : ""
+                        ),
                     liabilities,
                     pending,
                 },
@@ -100,7 +108,7 @@ public sealed class LiabilityTools(
             var (subject, caller) = await access.ResolveAsync(person, HistoryTool);
             await access.RequireSensitiveReportAccessAsync(subject, caller, HistoryTool);
             await using var db = await dbFactory.CreateDbContextAsync();
-            await ledger.EnsureIndexedAsync(db, subject.Id);
+            await IndexIfAllowedAsync(db, caller, subject.Id);
             var id = ParseId(liabilityId, "liabilityId");
             var observations = await History(db, subject.Id, id).ToListAsync();
             if (observations.Count == 0)
@@ -211,6 +219,19 @@ public sealed class LiabilityTools(
             await access.LogAsync(caller, subject.Id, ResolveTool, "allowed", 1);
             return JsonSerializer.Serialize(new { liabilityId = observation.LiabilityId }, Json);
         });
+
+    // Only a caller who may change the person's records stores anything from a read; the Gateway's pass covers the rest.
+    private async Task<bool> IndexIfAllowedAsync(FinanceDbContext db, Caller caller, Guid subjectId)
+    {
+        if (
+            !AuditContext.Current.MayWrite
+            || caller.PersonId is not { } callerId
+            || !await access.CanManageAsync(callerId, subjectId)
+        )
+            return false;
+        await ledger.EnsureIndexedAsync(db, subjectId);
+        return true;
+    }
 
     private static IQueryable<HistoryEntry> History(
         FinanceDbContext db,

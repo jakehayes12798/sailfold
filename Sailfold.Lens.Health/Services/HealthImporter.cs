@@ -298,9 +298,9 @@ public class HealthImporter(
         var pending = Path.Combine(root, "Pending");
         Directory.CreateDirectory(pending);
         var staged = Path.Combine(pending, fileName);
-        await File.WriteAllBytesAsync(staged, content);
         try
         {
+            await WriteStagedAsync(staged, content);
             return await ImportAsync(
                 subjectId,
                 provider,
@@ -315,6 +315,10 @@ public class HealthImporter(
             File.Delete(staged);
         }
     }
+
+    // Replaced by tests to make a write stop part-way.
+    internal Func<string, byte[], Task> WriteStagedAsync { get; set; } =
+        (path, content) => File.WriteAllBytesAsync(path, content);
 
     private async Task MarkRunFailedAsync(
         Guid runId,
