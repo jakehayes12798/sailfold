@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comingUp, needsYou } from "../../packages/shared/src/attention.ts";
+import { comingUp, daysUntil, needsYou, openReminders } from "../../packages/shared/src/attention.ts";
 
 const now = new Date(2026, 11, 23, 9);
 const view = { tool: "get_health_reminders", emptyMessage: "", project: () => [] };
@@ -27,4 +27,17 @@ test("what is coming up is only what is still ahead, earliest first, with dates 
     { title: "Ahead", value: "Due Thursday, December 24", detail: "Biscuit" },
     { title: "Ahead later", value: "Due Wednesday, December 30", detail: "" },
   ]);
+});
+
+test("open reminders leave out finished and undated rows, earliest first", () => {
+  assert.deepEqual(
+    openReminders(data).map((row) => row.item),
+    ["Late b", "Late a", "Today", "Ahead", "Ahead later"],
+  );
+});
+
+test("days until a date count from the local day and go negative once it has passed", () => {
+  assert.equal(daysUntil("2026-12-30", now), 7);
+  assert.equal(daysUntil("2026-12-23", new Date(2026, 11, 23, 23, 59)), 0);
+  assert.equal(daysUntil("2026-12-01", now), -22);
 });
