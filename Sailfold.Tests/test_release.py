@@ -7,9 +7,12 @@ import sys
 import tempfile
 import unittest
 
-from release_plan import plan
+SCRIPTS = pathlib.Path(__file__).resolve().parents[1] / ".github" / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 
-PREPEND = pathlib.Path(__file__).with_name("prepend-release-notes.py")
+from release_plan import plan  # noqa: E402
+
+PREPEND = SCRIPTS / "prepend-release-notes.py"
 TODAY = datetime.date(2030, 3, 18)
 OLD, LAST, NEW = "v2030.03.04", "v2030.03.11", "v2030.03.18"
 

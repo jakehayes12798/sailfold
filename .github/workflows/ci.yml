@@ -55,7 +55,7 @@ jobs:
       - name: Check discussion and issue form templates
         run: python3 .github/scripts/check_github_forms.py
 
-      - name: Test staged testing transitions and repository settings
+      - name: Test staged testing transitions, repository settings and release decisions
         run: python3 -m unittest discover -s Sailfold.Tests -p "test_*.py"
 
   mobile:

@@ -34,6 +34,7 @@ CHECKED_ELSEWHERE = (
     ".github/workflows/staged-testing.yml",
     "Sailfold.Tests/test_staged_testing.py",
     "Sailfold.Tests/test_repository_hardening.py",
+    "Sailfold.Tests/test_release.py",
 )
 
 
