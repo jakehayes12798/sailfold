@@ -280,7 +280,7 @@ public sealed class ChangedMessageDatabaseTests(DbFixture fx) : IClassFixture<Db
     {
         const string vin = "1HGCM82633A004352";
         var files = new DocumentFiles(RandomNumberGenerator.GetBytes(32));
-        using var _ = DbFixture.As(fx.NewPerson("Driver").Login);
+        using var _ = DbFixture.As(fx.NewPerson().Login);
         var read = ActivatorUtilities.CreateInstance<VehicleReadTools>(fx.Services!, files);
         var write = ActivatorUtilities.CreateInstance<VehicleWriteTools>(fx.Services!, files);
 
@@ -336,7 +336,7 @@ public sealed class ChangedMessageDatabaseTests(DbFixture fx) : IClassFixture<Db
     [DbFact]
     public async Task Health_tool_refusals_say_what_to_do()
     {
-        using var _ = DbFixture.As(fx.NewPerson("Patient").Login);
+        using var _ = DbFixture.As(fx.NewPerson().Login);
 
         AssertSays(
             await RefusalAsync(() =>

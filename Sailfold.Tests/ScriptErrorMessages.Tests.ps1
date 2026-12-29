@@ -160,7 +160,8 @@ function Set-SailfoldPrivateFileAcl { param($Path, $InteractiveAccount, $Interac
 } finally {
     $env:BWS_ACCESS_TOKEN, $env:PGPASSWORD, $env:LOCALAPPDATA, $env:Sailfold__Database__ConnectionStringSecretId = $saved
     Remove-Variable -Name msg -Scope Global -ErrorAction SilentlyContinue
-    foreach ($name in 'psql', 'pg_restore', 'pg_dump') { Remove-Item -LiteralPath "Alias:\$(Join-Path $bin "$name$suffix")" -ErrorAction SilentlyContinue }
+    # The Alias: drive reads a Linux path as folders, so the aliases are removed by name.
+    foreach ($name in 'psql', 'pg_restore', 'pg_dump') { try { Remove-Alias -Name (Join-Path $bin "$name$suffix") -Scope Global -Force } catch { Write-Verbose "No stand-in to remove for $name." } }
     Remove-Item -Path Function:\Get-Command, Function:\bws, Function:\Read-Host, Function:\stub-rclone, Function:\stub-psql, Function:\stub-pg_restore, Function:\stub-pg_dump, Function:\dotnet -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }
