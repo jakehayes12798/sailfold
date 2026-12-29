@@ -198,7 +198,7 @@ public partial class HealthSystemSignInTests
 
         using (await c.Gate.TryEnterAsync(TimeSpan.Zero))
         {
-            var refused = await Assert.ThrowsAsync<ToolException>(() =>
+            var refused = await Assert.ThrowsAsync<HealthSyncRunningException>(() =>
                 c.Disconnect.DisconnectAsync(c.Person, c.Provider.Name, code));
             Assert.Contains("sync is running", refused.Message);
         }

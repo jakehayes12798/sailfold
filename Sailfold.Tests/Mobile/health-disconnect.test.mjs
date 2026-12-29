@@ -87,7 +87,7 @@ test("approving disconnects, reports it and reads the list again", async () => {
 });
 
 test("an outcome that did not disconnect names the cause and next step", async () => {
-  for (const outcome of ["cleanup-pending", "resource-changed", "expired"]) {
+  for (const outcome of ["cleanup-pending", "sync-running", "resource-changed", "expired"]) {
     const { view, labels, choose } = await open({ outcome });
     await choose();
     await view.press("Disconnect");
@@ -115,7 +115,7 @@ test("an unanswered approval can be sent again with the same proof", async () =>
   const { view, calls, labels, choose } = await open({ fail });
   await choose();
   await view.press("Disconnect");
-  assert.match(labels(), /result is not known\. Synthetic timeout\..*Wait a minute/);
+  assert.match(labels(), /result is not known\. Synthetic timeout\..*Send the approval again\. If it keeps failing/);
   delete fail.confirm_sailfold_action;
   await view.press("Send the approval again");
   assert.deepEqual(calls[2], calls[1]);
