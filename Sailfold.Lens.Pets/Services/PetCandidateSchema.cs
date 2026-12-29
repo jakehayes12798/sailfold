@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -149,13 +150,7 @@ internal static class PetCandidateSchema
         {
             case CandidateFieldType.Date:
                 if (
-                    DateOnly.TryParseExact(
-                        raw,
-                        "yyyy-MM-dd",
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.None,
-                        out var date
-                    )
+                    IsoDate.TryParse(raw, out var date)
                 )
                     return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 problems.Add(

@@ -60,9 +60,9 @@ function Get-GatewayAdminConnection {
     # The host's own token (not the gateway's) reads the database connection secret, which is deliberately kept OUTSIDE the gateway project: the running gateway never reads it.
     if (-not $env:BWS_ACCESS_TOKEN) { [void](Import-HostBwsToken) }
     if (-not $env:BWS_ACCESS_TOKEN) { throw 'The host token is needed to read the database connection secret, and BWS_ACCESS_TOKEN is not set in this session (on Windows, nor saved with Save-HostBwsToken). Set it from your password manager, then run the installer again. It is used only to read that one secret and is not written to the gateway settings.' }
-    $bwsOutput = & bws secret get $connectionStringSecretId 2>$null | Out-String
-    if ($LASTEXITCODE -ne 0) { throw "Could not retrieve database secret '$connectionStringSecretId' from Bitwarden Secrets Manager (bws exit $LASTEXITCODE). Check the network, that BWS_ACCESS_TOKEN is current and that its machine account can read this secret, then run the installer again." }
-    try { $adminConn = ($bwsOutput | ConvertFrom-Json).value } catch { throw 'Bitwarden returned an unreadable database secret response.' }
+    $read = Invoke-SailfoldVaultRead $connectionStringSecretId
+    if ($read.ExitCode -ne 0) { throw "Could not retrieve database secret '$connectionStringSecretId' from Bitwarden Secrets Manager (bws exit $($read.ExitCode)). Check the network, that BWS_ACCESS_TOKEN is current and that its machine account can read this secret, then run the installer again." }
+    try { $adminConn = ($read.Response | ConvertFrom-Json).value } catch { throw 'Bitwarden returned an unreadable database secret response.' }
     if (-not $adminConn) { throw "Bitwarden secret '$connectionStringSecretId' has no value." }
     $conn = ConvertFrom-SailfoldConnectionString $adminConn
     $result = [pscustomobject]@{

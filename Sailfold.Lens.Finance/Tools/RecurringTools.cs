@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
@@ -187,13 +188,7 @@ public sealed class RecurringTools(
             var cancelled = clock.Today();
             if (
                 !string.IsNullOrWhiteSpace(cancelledOn)
-                && !DateOnly.TryParseExact(
-                    cancelledOn.Trim(),
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out cancelled
-                )
+                && !IsoDate.TryParse(cancelledOn.Trim(), out cancelled)
             )
                 throw new ToolException($"'{cancelledOn}' is not a date. Use yyyy-MM-dd.");
 

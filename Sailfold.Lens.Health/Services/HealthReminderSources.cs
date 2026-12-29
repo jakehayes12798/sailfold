@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Text.Json;
 using Sailfold.Data;
@@ -149,13 +150,7 @@ public static class HealthReminderSources
         if (value is null)
             return null;
         var dateText = value.Length > 10 && value[10] == 'T' ? value[..10] : value;
-        return DateOnly.TryParseExact(
-            dateText,
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
+        return IsoDate.TryParse(dateText, out var date)
             ? date
             : null;
     }

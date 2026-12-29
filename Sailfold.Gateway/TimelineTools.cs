@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -249,13 +250,7 @@ public sealed class TimelineTools(
 
     private static DateOnly? Date(string? value, string name) =>
         string.IsNullOrWhiteSpace(value) ? null
-        : DateOnly.TryParseExact(
-            value.Trim(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
+        : IsoDate.TryParse(value.Trim(), out var date)
             ? date
         : throw new ToolException(
             $"The timeline '{name}' value '{value}' is not a date. Use yyyy-MM-dd."

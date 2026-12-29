@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Text.Json;
 using Sailfold.Lens.Health.Models;
@@ -171,13 +172,7 @@ public static class LabOrders
 
     private static DateOnly? Date(string? value) =>
         value is { Length: >= 10 }
-        && DateOnly.TryParseExact(
-            value[..10],
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
+        && IsoDate.TryParse(value[..10], out var date)
             ? date
             : null;
 }

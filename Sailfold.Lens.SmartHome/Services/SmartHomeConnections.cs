@@ -118,10 +118,8 @@ public sealed class SmartHomeConnections(
         "water_heater",
     ];
 
-    private readonly Lock _pendingLock = new();
-
     // One hub per household, so one pending link is enough; a new link replaces the old one. Lost on restart, which only means asking again.
-    private PendingConnect? _pending;
+    private readonly PendingLinks<PendingConnect> _pending = new(clock, p => p.ExpiresAt);
 
     private sealed class PendingConnect(
         string state,
@@ -134,7 +132,6 @@ public sealed class SmartHomeConnections(
         public string Origin { get; } = origin;
         public string Login { get; } = login;
         public DateTimeOffset ExpiresAt { get; } = expiresAt;
-        public int Attempts { get; set; }
     }
 
     /// <summary>Creates a one-use link to the page where the owner enters the access token.</summary>
@@ -155,8 +152,7 @@ public sealed class SmartHomeConnections(
             viewer.Caller.Login,
             clock.GetUtcNow() + LinkLifetime
         );
-        lock (_pendingLock)
-            _pending = pending;
+        _pending.TryAdd(pending.State, pending, _ => true);
         await access.LogAsync(viewer.Caller, null, tool, "allowed", 0);
         return (
             $"{options.PublicUrl.TrimEnd('/')}/smarthome/connect?state={pending.State}",
@@ -168,7 +164,7 @@ public sealed class SmartHomeConnections(
     /// <summary>The origin a live link connects to, or null when the link is unknown, used or expired.</summary>
     /// <param name="state">The link's state value.</param>
     /// <returns>The origin.</returns>
-    public string? PendingOrigin(string? state) => Peek(state)?.Origin;
+    public string? PendingOrigin(string? state) => _pending.Peek(state)?.Origin;
 
     /// <summary>Finishes a connection from the gateway page: proves the token works, stores it in Secrets Manager and saves the connection.</summary>
     /// <param name="state">The link's state value.</param>
@@ -185,18 +181,8 @@ public sealed class SmartHomeConnections(
             false,
             "This link has expired or was already used. Ask your assistant for a new one."
         );
-        PendingConnect? pending;
-        lock (_pendingLock)
-        {
-            pending = Peek(state);
-            if (pending is null)
-                return expired;
-            if (++pending.Attempts > MaxAttempts)
-            {
-                _pending = null;
-                return expired;
-            }
-        }
+        if (_pending.Attempt(state, MaxAttempts, dropWhenExceeded: true) is not { } pending)
+            return expired;
         token = token?.Trim() ?? "";
         if (token.Length is < 20 or > 4096 || token.Any(c => c is <= ' ' or > '~'))
             return new(
@@ -209,12 +195,8 @@ public sealed class SmartHomeConnections(
         {
             var viewer = await access.OwnerAsync("connect_home_assistant");
             var info = await client.GetInfoAsync(pending.Origin, token, ct);
-            lock (_pendingLock)
-            {
-                if (!ReferenceEquals(_pending, pending))
-                    return expired;
-                _pending = null;
-            }
+            if (!_pending.Remove(pending.State))
+                return expired;
             using var held = await gate.EnterAsync(ct);
             await SaveAsync(pending.Origin, token, info, pending.Login, ct);
             gate.NotifyChanged();
@@ -567,14 +549,6 @@ public sealed class SmartHomeConnections(
             return false;
         }
     }
-
-    private PendingConnect? Peek(string? state) =>
-        _pending is { } p
-        && !string.IsNullOrEmpty(state)
-        && p.State == state
-        && p.ExpiresAt > clock.GetUtcNow()
-            ? p
-            : null;
 
     private static string DomainOf(string entityId) => entityId.Split('.')[0];
 }

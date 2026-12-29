@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -230,12 +231,15 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
             );
         });
 
-    private static Guid ParseRecordingId(string value) =>
-        Guid.TryParse(value, out var id) && id != Guid.Empty
-            ? id
-            : throw new ToolException(
+    private static Guid ParseRecordingId(string value)
+    {
+        Exception Invalid() =>
+            new ToolException(
                 "The recording id must be a nonempty GUID. Call list_call_recordings and copy the id from the result."
             );
+        var id = ToolIds.Parse(value, Invalid);
+        return id != Guid.Empty ? id : throw Invalid();
+    }
 
     private static DateTimeOffset? ParseTime(string? value, string name)
     {
@@ -260,13 +264,7 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
         if (string.IsNullOrWhiteSpace(value))
             return null;
         if (
-            DateOnly.TryParseExact(
-                value.Trim(),
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var parsed
-            )
+            IsoDate.TryParse(value.Trim(), out var parsed)
         )
             return parsed;
         throw new ToolException(

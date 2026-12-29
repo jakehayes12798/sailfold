@@ -286,11 +286,10 @@ public sealed class LiabilityTools(
     }
 
     private static Guid ParseId(string id, string argument) =>
-        Guid.TryParse(id, out var parsed)
-            ? parsed
-            : throw new ToolException(
-                $"{argument} is not a valid ID. Copy the ID from list_liabilities and retry."
-            );
+        ToolIds.Parse(
+            id,
+            () => new ToolException($"{argument} is not a valid ID. Copy the ID from list_liabilities and retry.")
+        );
 
     private sealed record HistoryEntry(
         LiabilityObservation Observation,

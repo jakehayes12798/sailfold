@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Sailfold.Core.Auditing;
@@ -81,7 +80,7 @@ public sealed partial class MailboxService(
     private const string NotFound =
         "No connected mailbox with that name is available to you. Next step: call list_mailboxes, or connect one with start_mailbox_connection.";
 
-    private readonly ConcurrentDictionary<string, PendingMailbox> _pending = new();
+    private readonly PendingLinks<PendingMailbox> _pending = new(clock, p => p.ExpiresAt);
 
     /// <summary>Lists the mailboxes the caller may use.</summary>
     /// <param name="ct">Cancels the call.</param>
@@ -130,13 +129,6 @@ public sealed partial class MailboxService(
             );
 
         var now = clock.GetUtcNow();
-        foreach (var (state, p) in _pending)
-            if (p.ExpiresAt <= now || (p.PersonId == me && p.Alias == name))
-                _pending.TryRemove(state, out _);
-        if (_pending.Count >= MaxPending)
-            throw new ToolException(
-                "Too many mailbox sign-ins are waiting. Try again in a few minutes."
-            );
         var pending = new PendingMailbox(
             GoogleOAuth.NewSecret(),
             GoogleOAuth.NewSecret(),
@@ -147,7 +139,10 @@ public sealed partial class MailboxService(
             shared,
             now + LinkLifetime
         );
-        _pending[pending.State] = pending;
+        if (!_pending.TryAdd(pending.State, pending, p => p.PersonId == me && p.Alias == name, MaxPending))
+            throw new ToolException(
+                "Too many mailbox sign-ins are waiting. Try again in a few minutes."
+            );
         await LogAsync(core, caller, me, "start_mailbox_connection", "allowed", 0);
         var origin = new Uri(options.RedirectUri!).GetLeftPart(UriPartial.Authority);
         return ($"{origin}/google/connect?state={pending.State}", pending.ExpiresAt);
@@ -159,11 +154,7 @@ public sealed partial class MailboxService(
     /// <returns>The details, or null.</returns>
     public async Task<MailboxConsent?> ConsentAsync(string? state, CancellationToken ct = default)
     {
-        if (
-            state is null
-            || !_pending.TryGetValue(state, out var p)
-            || p.ExpiresAt <= clock.GetUtcNow()
-        )
+        if (_pending.Peek(state) is not { } p)
             return null;
         var clientId = await secrets.ReadAsync(options.ClientIdSecretId!, ct);
         return new MailboxConsent(
@@ -188,11 +179,7 @@ public sealed partial class MailboxService(
         Guid? browserPersonId
     )
     {
-        if (
-            state is null
-            || !_pending.TryRemove(state, out var p)
-            || p.ExpiresAt <= clock.GetUtcNow()
-        )
+        if (_pending.Take(state) is not { } p)
             return (
                 false,
                 "This link has expired or was already used. Ask your assistant for a new one."

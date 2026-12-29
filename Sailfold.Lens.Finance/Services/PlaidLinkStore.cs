@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Sailfold.Core.Tools;
 
@@ -34,9 +33,7 @@ public sealed class PlaidLinkStore(TimeProvider? clock = null, int capacity = 50
     /// <summary>How long a pending link stays usable.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
-    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private readonly ConcurrentDictionary<string, PendingPlaidLink> _pending = new();
-    private readonly ConcurrentDictionary<string, int> _pageAttempts = new();
+    private readonly PendingLinks<PendingPlaidLink> _pending = new(clock ?? TimeProvider.System, p => p.ExpiresAt);
     private const int MaxPageAttempts = 10;
 
     /// <summary>Starts a link session and returns it. Any earlier one for the same person is dropped. Fails when too many are waiting.</summary>
@@ -51,15 +48,6 @@ public sealed class PlaidLinkStore(TimeProvider? clock = null, int capacity = 50
         string personName = ""
     )
     {
-        var now = _clock.GetUtcNow();
-        Purge(now);
-        foreach (var old in _pending.Values.Where(p => p.SubjectId == subjectId))
-        {
-            _pending.TryRemove(old.State, out _);
-            _pageAttempts.TryRemove(old.State, out _);
-        }
-        if (_pending.Count >= capacity)
-            throw new ToolException("Too many links are waiting. Try again in a few minutes.");
         var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         var entry = new PendingPlaidLink(
             state,
@@ -74,46 +62,18 @@ public sealed class PlaidLinkStore(TimeProvider? clock = null, int capacity = 50
         {
             PersonName = personName,
         };
-        _pending[state] = entry;
+        if (!_pending.TryAdd(state, entry, p => p.SubjectId == subjectId, capacity))
+            throw new ToolException("Too many links are waiting. Try again in a few minutes.");
         return entry;
     }
 
     /// <summary>Looks up a session by state without consuming it (the hosted page may be loaded more than once before Link completes).</summary>
-    public PendingPlaidLink? Peek(string? state)
-    {
-        if (string.IsNullOrEmpty(state) || !_pending.TryGetValue(state, out var entry))
-            return null;
-        return entry.ExpiresAt > _clock.GetUtcNow() ? entry : null;
-    }
+    public PendingPlaidLink? Peek(string? state) => _pending.Peek(state);
 
     /// <summary>Looks up a pending page state while limiting repeated reads of its link token.</summary>
-    public PendingPlaidLink? PeekForPage(string? state)
-    {
-        var entry = Peek(state);
-        if (entry is null)
-            return null;
-
-        var attempts = _pageAttempts.AddOrUpdate(state!, 1, (_, count) => count + 1);
-        return attempts <= MaxPageAttempts ? entry : null;
-    }
+    public PendingPlaidLink? PeekForPage(string? state) =>
+        _pending.Attempt(state, MaxPageAttempts, dropWhenExceeded: false);
 
     /// <summary>Consumes a state once, on a successful callback. Null when it is unknown, already used or expired.</summary>
-    public PendingPlaidLink? Take(string? state)
-    {
-        if (!string.IsNullOrEmpty(state))
-            _pageAttempts.TryRemove(state, out _);
-        if (string.IsNullOrEmpty(state) || !_pending.TryRemove(state, out var entry))
-            return null;
-        return entry.ExpiresAt > _clock.GetUtcNow() ? entry : null;
-    }
-
-    private void Purge(DateTimeOffset now)
-    {
-        foreach (var (state, p) in _pending)
-            if (p.ExpiresAt <= now)
-            {
-                _pending.TryRemove(state, out _);
-                _pageAttempts.TryRemove(state, out _);
-            }
-    }
+    public PendingPlaidLink? Take(string? state) => _pending.Take(state);
 }

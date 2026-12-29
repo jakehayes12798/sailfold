@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
@@ -122,13 +123,7 @@ public partial class HealthTools
             );
             await RequireManageAsync(subject, caller, "set_health_reminder_due_date");
             if (
-                !DateOnly.TryParseExact(
-                    dueOn,
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out var date
-                )
+                !IsoDate.TryParse(dueOn, out var date)
             )
                 throw new ArgumentException(
                     $"'{dueOn}' is not a due date in yyyy-MM-dd format. Provide a complete calendar date and retry.",
@@ -323,10 +318,11 @@ public partial class HealthTools
     }
 
     private static Guid ParseGuid(string value, string kind) =>
-        Guid.TryParse(value, out var id)
-            ? id
-            : throw new ArgumentException(
+        ToolIds.Parse(
+            value,
+            () => new ArgumentException(
                 $"'{value}' is not a {kind} id. Copy an id returned by the Health Lens and retry.",
                 nameof(value)
-            );
+            )
+        );
 }
