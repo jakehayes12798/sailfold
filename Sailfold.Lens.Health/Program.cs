@@ -255,28 +255,18 @@ try
                 providerName
             );
             var secretId = Arg(args, "--health-secret-id");
-            var profile = await Sailfold
-                .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
-                .ResolveHostProfileAsync(
-                    fhirBase,
-                    secretId,
-                    (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
-                    CancellationToken.None
-                );
-            var summary = await connector.ConnectAsync(
+            var summary = await Sailfold.Lens.Health.Services.HealthHostSignIn.ConnectAsync(
+                Sailfold.Lens.Health.Services.HealthSystemOptions.From(builder.Configuration),
+                connector,
                 http,
                 fhirBase,
-                profile.ClientId,
-                profile.ClientSecret,
+                secretId,
+                (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
                 8765,
                 Console.WriteLine,
                 who.Id,
                 provider,
-                CancellationToken.None,
-                builder.Configuration["Sailfold:HealthSystems:RedirectUri"],
-                profile.ClientSecretId,
-                profile.PublicClient,
-                profile.TrustedAuthorizationHost
+                CancellationToken.None
             );
             foreach (var w in summary.Warnings)
                 Console.WriteLine("Warning: " + w);
@@ -299,7 +289,7 @@ try
                     "The Epic sandbox holds made-up patients. Use --dry-run with it; nothing from it may be stored in a real person's record."
                 );
             // A confidential client's secret lives in Bitwarden Secrets Manager; the config holds only the secret's id.
-            var profile = isSandbox
+            var sandboxProfile = isSandbox
                 ? new Sailfold.Lens.Health.Services.HealthClientProfile(
                     builder.Configuration["Sailfold:HealthSystems:NonProdClientId"]
                         ?? throw new InvalidOperationException(
@@ -313,14 +303,7 @@ try
                     false,
                     null
                 )
-                : await Sailfold
-                    .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
-                    .ResolveHostProfileAsync(
-                        fhirBase,
-                        null,
-                        (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
-                        CancellationToken.None
-                    );
+                : null;
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             {
                 Timeout = TimeSpan.FromSeconds(60),
@@ -330,16 +313,16 @@ try
                 throw new InvalidOperationException(
                     "--probe-refresh is for the sandbox with --dry-run only."
                 );
-            var fetched = await Sailfold.Lens.Health.Services.SmartFhirSync.RunAsync(
+            var fetched = await Sailfold.Lens.Health.Services.HealthHostSignIn.ReadOnceAsync(
+                Sailfold.Lens.Health.Services.HealthSystemOptions.From(builder.Configuration),
+                sandboxProfile,
                 http,
                 fhirBase,
-                profile.ClientId,
+                (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
                 8765,
                 Console.WriteLine,
-                CancellationToken.None,
                 probe,
-                profile.ClientSecret,
-                profile.TrustedAuthorizationHost
+                CancellationToken.None
             );
             foreach (var note in fetched.Notes)
                 Console.WriteLine("Note: " + note);

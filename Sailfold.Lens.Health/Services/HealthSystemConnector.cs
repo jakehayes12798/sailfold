@@ -112,6 +112,7 @@ public sealed class HealthSystemConnector(
     /// <param name="ct">Cancellation.</param>
     /// <param name="redirectUri">The redirect address, when not the local default.</param>
     /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
+    /// <param name="openBrowser">Opens the sign-in address; null opens the system browser.</param>
     public async Task<HealthImportSummary> ConnectAsync(
         HttpClient http,
         string fhirBase,
@@ -125,7 +126,8 @@ public sealed class HealthSystemConnector(
         string? redirectUri = null,
         string? clientSecretId = null,
         bool publicClient = false,
-        string? trustedAuthorizationHost = null
+        string? trustedAuthorizationHost = null,
+        Action<string>? openBrowser = null
     )
     {
         var tokens = await SmartFhirSync.SignInAsync(
@@ -138,7 +140,8 @@ public sealed class HealthSystemConnector(
             offlineAccess: true,
             publicClient ? null : clientSecret,
             redirectUri,
-            trustedAuthorizationHost
+            trustedAuthorizationHost,
+            openBrowser
         );
         return await CompleteConnectionAsync(
             http,
