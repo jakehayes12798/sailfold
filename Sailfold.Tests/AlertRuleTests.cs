@@ -120,6 +120,34 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
 
     /// <summary>Each condition raises one alert, only its owner sees it, sources are untouched and it clears itself.</summary>
     [DbFact]
+    public async Task A_connection_being_disconnected_raises_no_alert()
+    {
+        var owner = await Enroll();
+        var now = DateTimeOffset.UtcNow;
+        await using (var health = fx.Health())
+        {
+            var provider = new Provider { Name = "Synthetic disconnect provider " + Guid.NewGuid().ToString("N") };
+            health.Providers.Add(provider);
+            health.HealthConnections.Add(new HealthConnection
+            {
+                SubjectId = owner.Id,
+                ProviderId = provider.Id,
+                FhirBase = "https://fhir.test.example",
+                PatientFhirId = "synthetic-disconnecting",
+                RefreshTokenSecretId = "synthetic",
+                Status = HealthConnection.Disconnecting,
+                ConnectedAt = now.AddDays(-30),
+                LastSyncedAt = now.AddDays(-10),
+            });
+            await health.SaveChangesAsync();
+        }
+
+        await Rules(now).EvaluateAsync();
+
+        Assert.Empty(await Alerts(owner.Id));
+    }
+
+    [DbFact]
     public async Task Rules_raise_one_owner_only_alert_per_condition_and_resolve_it()
     {
         var owner = await Enroll();

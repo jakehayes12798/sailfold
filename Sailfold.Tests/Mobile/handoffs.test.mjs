@@ -80,6 +80,15 @@ test("Health distinguishes partial imports, failed sync and sign-in without expo
   assert.doesNotMatch(JSON.stringify([partial, failed, login]), /private/);
 });
 
+test("Health says an unfinished disconnection needs repeating, not another sync", () => {
+  const [stuck] = connections(
+    { connections: [{ status: "disconnecting", lastError: "private" }] },
+    false,
+  );
+  assert.match(stuck.value, /Disconnecting did not finish.*disconnect it again/);
+  assert.doesNotMatch(stuck.value, /next sync|private/);
+});
+
 const origin = "https://gateway.example.test";
 const valid = {
   linkUrl: origin + "/plaid/link?state=abc",

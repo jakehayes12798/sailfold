@@ -90,3 +90,46 @@ test('Finance says how many accounts and how old the oldest balance is, with no 
   assert.match(text(), /oldest was retrieved December 1, 2026/);
   assert.doesNotMatch(window.document.querySelector('.band')!.textContent!, /30/);
 });
+
+test('refreshing the accounts list updates the Finance header too', async () => {
+  let accounts = [{ name: 'A', currentBalance: 10, retrievedAt: '2026-12-01T12:00:00Z' }];
+  gatewayFor({ list_finance_accounts: () => ({ accounts }) });
+  await open('/dashboard/lenses/finance');
+  await until(() => text().includes('1 account.'), 'the summary');
+  accounts = [...accounts, { name: 'B', currentBalance: 20, retrievedAt: '2026-12-05T12:00:00Z' }];
+  await click('Refresh My accounts · cached balances');
+  await until(() => text().includes('2 accounts.'), 'the refreshed header');
+});
+
+test('a people list that fails says why and can be asked again, while your own records stay', async () => {
+  let fails = true;
+  gatewayFor({
+    list_health_people: () => {
+      if (fails) throw new Error('Synthetic people failure.');
+      return { people: [{ id: 'a', name: 'Synthetic Self', relationship: 'you' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] };
+    },
+    get_health_reminders: () => [],
+  });
+  await open('/dashboard/lenses/health');
+  await until(() => text().includes('could not list whose records you can see'), 'the failure');
+  assert.match(text(), /My reminders/);
+  fails = false;
+  await click('Try again');
+  await until(() => text().includes('Synthetic Child'), 'the person switcher');
+  assert.doesNotMatch(text(), /could not list/);
+});
+
+test('switching person closes the photos opened for the last one', async () => {
+  gatewayFor({
+    list_health_people: () => ({ people: [{ id: 'a', name: 'Synthetic Self', relationship: 'you' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] }),
+    search_health_records: () => ({ records: [{ id: 'record-1', display: 'Synthetic visit' }] }),
+    list_attachments: () => ({ attachments: [] }),
+  });
+  await open('/dashboard/lenses/health');
+  await until(() => text().includes('Synthetic visit') && text().includes('Synthetic Child'), 'the records and switcher');
+  await click('Photos and videos for Synthetic visit');
+  await until(() => text().includes('Close photos and videos'), 'the gallery');
+  await click('SSynthetic Child');
+  await until(() => text().includes('Records for Synthetic Child'), 'the other person');
+  assert.doesNotMatch(text(), /Close photos and videos/);
+});

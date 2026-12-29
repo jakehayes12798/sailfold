@@ -12,6 +12,7 @@ Portals that support SMART on FHIR can refresh a person's records. Requiring the
 - `start_health_connection` returns only the portal's authorization link for a listed system. The person signs in on the portal's own page, and the gateway finishes the exchange at `/health-systems/callback`. No code, token or secret passes through the assistant.
 - Only the person or an active guardian may connect them. A share never allows it. This is checked when the link is made and again on return.
 - The sign-in uses PKCE and an unguessable one-time state that expires after ten minutes. Pending sign-ins are capped and held in memory, and the callback is rate limited.
+- The person or an active guardian may disconnect one connection, after a preview. Its saved sign-in is destroyed and imported records are kept. In app sessions the server owns the approval (prepare and confirm).
 - Refresh tokens are kept in the secrets manager. Saved connections keep their address and OAuth settings, so removing a definition blocks new sign-ins without breaking existing ones.
 - Syncs that rotate tokens are serialized.
 - Shared code uses vendor-neutral names.
