@@ -236,16 +236,16 @@ function CreditReport({ gateway }: { gateway: GatewayClient }) {
 function PortalConnections({ gateway }: { gateway: GatewayClient }) {
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState('');
-  // Each finished disconnection gives the rows a fresh button, so an unfinished one can be repeated.
-  const [round, setRound] = useState(0);
+  // A finished disconnection gives its own row a fresh button, so an unfinished one can be repeated. Other rows keep theirs.
+  const [rounds, setRounds] = useState<Record<string, number>>({});
   const reload = () => setRefresh((count) => count + 1);
   const { panel, open, start } = useFlow(gateway, reload);
   const canStart = gateway.has(handoffTools.portal) && gateway.has('list_connectable_health_systems');
 
-  function settled(outcome?: string) {
+  function settled(connectionId: string, outcome?: string) {
     if (outcome === undefined) return;
     setResult(healthDisconnectText(outcome));
-    setRound((count) => count + 1);
+    setRounds((before) => ({ ...before, [connectionId]: (before[connectionId] ?? 0) + 1 }));
     reload();
   }
 
@@ -267,13 +267,13 @@ function PortalConnections({ gateway }: { gateway: GatewayClient }) {
             detail,
             action: disconnect && canApprove(gateway) && (
               <Approval
-                key={`${disconnect}:${round}`}
+                key={`${disconnect}:${rounds[disconnect] ?? 0}`}
                 gateway={gateway}
                 action={disconnectHealthAction}
                 target={disconnect}
                 label="Disconnect"
                 name={title}
-                onSettled={settled}
+                onSettled={(outcome) => settled(disconnect, outcome)}
                 hints={{ prepare: healthPrepareHint, confirm: healthConfirmHint }}
               />
             ),

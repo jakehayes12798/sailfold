@@ -107,3 +107,23 @@ test('no Disconnect is offered to an account that cannot approve actions', async
   await until(() => text().includes('Example Health'), 'the connections');
   assert.equal(button(name), undefined);
 });
+
+test('settling one connection leaves another’s unanswered approval in place', async () => {
+  const other = '12345678-0000-4000-8000-000000000004';
+  const gateway = household('applied', failing('confirm_sailfold_action'));
+  gateway.handlers.list_health_providers = () => ({
+    connections: [
+      { person: 'Alex', provider: 'Example Health', status: 'active', connectionId: mine, canDisconnect: true },
+      { person: 'Alex', provider: 'Second Health', status: 'active', connectionId: other, canDisconnect: true },
+    ],
+  });
+  await open('/dashboard/lenses/health');
+  await click(name);
+  await click('Approve');
+  await until(() => button('Send the approval again'), 'the unanswered approval');
+
+  await click('Disconnect: Alex · Second Health');
+  await click('Deny');
+  await until(() => text().includes('Cancelled. Nothing was changed.'), 'the cancellation');
+  assert.ok(button('Send the approval again'));
+});
