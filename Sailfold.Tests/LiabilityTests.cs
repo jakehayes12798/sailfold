@@ -5,6 +5,7 @@ using Sailfold.Lens.Finance.Models;
 using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Finance.Tools;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol;
 
 namespace Sailfold.Tests;
@@ -209,6 +210,7 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
                 );
             await core.SaveChangesAsync();
         }
+        await IndexPendingAsync();
 
         using (DbFixture.As(standard.Login))
         {
@@ -256,6 +258,72 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
             row.Tool == "get_liability_history" && row.Outcome == "allowed"
         );
     }
+
+    [DbFact]
+    public async Task Liability_indexing_covers_shared_readers()
+    {
+        var owner = fx.NewPerson();
+        var reader = fx.NewPerson();
+        await SeedReportAsync(
+            owner.Id,
+            TimeProvider.System.Today().AddDays(-1),
+            "Fixture Creditor",
+            "0517",
+            "650"
+        );
+        await using (var core = fx.Core())
+        {
+            core.AccessGrants.Add(
+                new AccessGrant
+                {
+                    SubjectId = owner.Id,
+                    GranteeId = reader.Id,
+                    Domain = AccessService.Domain,
+                    IncludesSensitive = true,
+                }
+            );
+            await core.SaveChangesAsync();
+        }
+
+        using (DbFixture.As(reader.Login))
+        {
+            using var list = JsonDocument.Parse(await Tools.ListAsync(owner.Id.ToString()));
+            Assert.Equal(0, list.RootElement.GetProperty("liabilities").GetArrayLength());
+            Assert.Contains("not yet included", list.RootElement.GetProperty("note").GetString());
+            await Assert.ThrowsAsync<McpException>(() =>
+                Tools.HistoryAsync(Guid.NewGuid().ToString(), owner.Id.ToString())
+            );
+        }
+        await using (var db = fx.Finance())
+        {
+            Assert.False(await db.Liabilities.AnyAsync(row => row.SubjectId == owner.Id));
+            Assert.False(await db.LiabilityObservations.AnyAsync(row => row.SubjectId == owner.Id));
+            Assert.False(
+                await db.CreditReports.AnyAsync(row =>
+                    row.SubjectId == owner.Id && row.LiabilitiesIndexed
+                )
+            );
+        }
+
+        await IndexPendingAsync();
+
+        using (DbFixture.As(reader.Login))
+        {
+            using var list = JsonDocument.Parse(await Tools.ListAsync(owner.Id.ToString()));
+            Assert.Equal(1, list.RootElement.GetProperty("liabilities").GetArrayLength());
+            Assert.DoesNotContain(
+                "not yet included",
+                list.RootElement.GetProperty("note").GetString()
+            );
+        }
+    }
+
+    private Task IndexPendingAsync() =>
+        fx.Get<LiabilityLedger>()
+            .IndexPendingReportsAsync(
+                fx.Get<IDbContextFactory<Sailfold.Lens.Finance.FinanceDbContext>>(),
+                NullLogger.Instance
+            );
 
     private async Task<Guid> SeedReportAsync(
         Guid personId,

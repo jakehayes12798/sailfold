@@ -25,6 +25,9 @@ public static class ClinicPortalAddress
         ".internal",
         ".home",
         ".home.arpa",
+        ".corp",
+        ".intranet",
+        ".fritz.box",
     ];
 
     /// <summary>Validates an address and returns it in its standard form.</summary>

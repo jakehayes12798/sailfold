@@ -44,6 +44,9 @@ public class ClinicPortalAddressTests
     [InlineData("https://nas.home.arpa/clinic", "not a public website name")]
     [InlineData("https://nas.home/clinic", "not a public website name")]
     [InlineData("https://nas.localdomain/clinic", "not a public website name")]
+    [InlineData("https://nas.corp/clinic", "not a public website name")]
+    [InlineData("https://nas.intranet/clinic", "not a public website name")]
+    [InlineData("https://nas.fritz.box/clinic", "not a public website name")]
     [InlineData("https://portal.example.org./clinic", "not a public website name")]
     public void An_unsafe_or_incomplete_address_is_rejected_with_the_cause_and_next_step(
         string? input,

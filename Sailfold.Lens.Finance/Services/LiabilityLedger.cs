@@ -3,6 +3,7 @@ using Sailfold.Lens.Finance.Interfaces;
 using Sailfold.Lens.Finance.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 
 namespace Sailfold.Lens.Finance.Services;
 
@@ -71,6 +72,43 @@ public sealed class LiabilityLedger(ILiabilitySource<CreditReport> source)
         await using var transaction = await BeginSubjectWriteAsync(db, subjectId);
         await IndexOlderReportsAsync(db, subjectId);
         await transaction.CommitAsync();
+    }
+
+    /// <summary>Indexes every report still waiting, so that reads do not have to. One subject's failure does not stop the rest.</summary>
+    /// <param name="dbFactory">The Finance Lens context factory.</param>
+    /// <param name="logger">Where a subject that could not be indexed is reported.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task that completes when the pass is done.</returns>
+    public async Task IndexPendingReportsAsync(
+        IDbContextFactory<FinanceDbContext> dbFactory,
+        ILogger logger,
+        CancellationToken ct = default
+    )
+    {
+        List<Guid> subjects;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+            subjects = await db
+                .CreditReports.Where(report => !report.LiabilitiesIndexed)
+                .Select(report => report.SubjectId)
+                .Distinct()
+                .ToListAsync(ct);
+        foreach (var subjectId in subjects)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await using var db = await dbFactory.CreateDbContextAsync(ct);
+                await EnsureIndexedAsync(db, subjectId);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogError(
+                    ex,
+                    "Older credit reports of subject {SubjectId} could not be added to the liability history. Check the database connection and that the Finance migrations are applied; the next pass retries.",
+                    subjectId
+                );
+            }
+        }
     }
 
     internal async Task AddReportAsync(FinanceDbContext db, CreditReport report)
