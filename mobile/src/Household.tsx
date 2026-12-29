@@ -40,6 +40,8 @@ const sections = [
 
 export function Household(screen: Screen) {
   const { gateway, detail, open, scrollToTop, signOut } = screen;
+  // Releasing the phone forgets its app usage registration, so that card reads it again.
+  const [releases, setReleases] = useState(0);
   if (detail === "Services")
     return <Services gateway={gateway} scrollToTop={scrollToTop} />;
   if (detail === "Connections")
@@ -65,8 +67,10 @@ export function Household(screen: Screen) {
           </Label>
         )}
         <Capabilities />
-        {!!screen.member && <HealthSummaries gateway={gateway} member={screen.member} />}
-        {!!screen.member && <AppUsage gateway={gateway} member={screen.member} />}
+        {!!screen.member && (
+          <HealthSummaries gateway={gateway} member={screen.member} onReleased={() => setReleases((value) => value + 1)} />
+        )}
+        {!!screen.member && <AppUsage key={releases} gateway={gateway} member={screen.member} />}
       </>
     );
   if (detail === "Sharing") return <Sharing {...screen} />;
