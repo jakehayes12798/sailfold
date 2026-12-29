@@ -73,7 +73,7 @@ export function NotifiedReminder({ gateway, lens, id }: { gateway: GatewayClient
       </Note>
     );
   return (
-    <section className="feature" aria-label="Reminder from your notification">
+    <section className="band band-card" aria-label="Reminder from your notification">
       <h2>{event.title}</h2>
       <p className="muted">{parts(event.lens, event.subject, event.scheduledOn, event.status)}</p>
     </section>

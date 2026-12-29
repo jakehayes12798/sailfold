@@ -782,14 +782,9 @@ p.small > a:only-child {
 .split {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 32px;
-  margin-top: 24px;
+  gap: 16px;
+  margin-top: 16px;
   align-items: start;
-}
-
-.split section,
-.split details {
-  margin-bottom: 32px;
 }
 
 .split .actions {
@@ -956,4 +951,37 @@ form > .button {
 .chat-records {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* A sail-colored card inside a page: no curve, so it is rounded all round. */
+.band-card {
+  margin: 16px 0;
+  padding: 24px;
+  border-radius: var(--sf-radius-band);
+}
+
+/* Screens made of sections: each is a panel, once. */
+.split > *,
+.person,
+.service-form,
+.blank + section {
+  margin-bottom: 16px;
+  padding: 20px;
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
+}
+
+/* A list that sits straight on the page, such as Services: each entry is a card. */
+.page > .row {
+  margin-top: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
+}
+
+.service-form {
+  margin-top: 16px;
 }
