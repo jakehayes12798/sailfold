@@ -1,5 +1,4 @@
-import { isUuid } from "./validation.ts";
-import { GatewayError, object, rows, type GatewayClient } from "./client.ts";
+import { GatewayError, isUuid, object, rows, type GatewayClient } from "./client.ts";
 import { field, parts, timestamp } from "./lensViews.ts";
 import { confirmAction, prepareAction } from "./actions.ts";
 

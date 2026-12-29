@@ -443,7 +443,18 @@ public static class FactClaims
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>Resolves a conflict by recording a new household correction as the effective claim.</summary>
+    /// <summary>
+    /// Resolves a conflict by recording a new household correction as the effective claim. The claim, its access log entry and
+    /// the closed conflict are saved together or not at all; a transaction the caller already opened on <paramref name="db"/> is joined.
+    /// </summary>
+    /// <param name="db">The core database context holding the conflict.</param>
+    /// <param name="conflictId">The open conflict to resolve.</param>
+    /// <param name="jsonValue">The corrected value as JSON.</param>
+    /// <param name="actorId">The person recording the correction.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The new effective claim.</returns>
+    /// <exception cref="InvalidOperationException">No open conflict has that id.</exception>
+    /// <exception cref="ArgumentException">The corrected value is not valid for a claim.</exception>
     public static async Task<FactClaim> ResolveWithCorrectionAsync(
         CoreDbContext db,
         Guid conflictId,
@@ -460,6 +471,9 @@ public static class FactClaims
                 $"Open conflict '{conflictId}' was not found; list open conflicts and retry."
             );
         var source = $"user-correction:{actorId}:{conflict.Id}:{Guid.NewGuid():N}";
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var asserted = await AssertAsync(
             db,
             conflict.SubjectId,
@@ -481,6 +495,8 @@ public static class FactClaims
         conflict.ResolvedClaimId = effective.Id;
         conflict.Resolution = "new-value";
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
         return effective;
     }
 

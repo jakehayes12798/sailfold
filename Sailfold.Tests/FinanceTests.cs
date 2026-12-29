@@ -66,8 +66,7 @@ public sealed class FakeFinanceSource : IFinanceSource
         InvestmentLinks.Add(investments);
         return Task.FromResult(
             new LinkTokenResult(
-                "link-sandbox-" + Guid.NewGuid().ToString("N"),
-                DateTimeOffset.UtcNow.AddMinutes(30)
+                "link-sandbox-" + Guid.NewGuid().ToString("N")
             )
         );
     }
@@ -107,8 +106,7 @@ public sealed class FakeFinanceSource : IFinanceSource
         await Task.Delay(ExchangeDelay, ct);
         return new ExchangeResult(
             "access-sandbox-" + Guid.NewGuid().ToString("N"),
-            "item-" + Guid.NewGuid().ToString("N")[..10],
-            null
+            "item-" + Guid.NewGuid().ToString("N")[..10]
         );
     }
 
@@ -397,7 +395,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         string expectedMessage
     )
     {
-        var tools = new FinanceTools(null!, null!);
+        var tools = new FinanceTools(null!, null!, null!, null!, null!);
         var error = await Assert.ThrowsAsync<McpException>(() =>
             tools.GetSpendingSummary(start, end)
         );

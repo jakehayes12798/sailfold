@@ -1,6 +1,6 @@
-import { object, rows, GatewayError, type GatewayClient } from "./client.ts";
+import { emptyId, isUuid, object, rows, GatewayError, type GatewayClient } from "./client.ts";
 import { field, timestamp } from "./lensViews.ts";
-import { confirmAction, prepareAction, validVersion, type Proposal } from "./actions.ts";
+import { confirmAction, prepareAction, type Proposal } from "./actions.ts";
 
 const decisions = {
   daily: [
@@ -55,7 +55,6 @@ const titles: Record<string, string> = {
   emergency: "Emergency pause is active",
   revoked: "Schedule approval was removed",
 };
-const empty = "00000000-0000-0000-0000-000000000000";
 const pauseAction = "pause_personal_reminder_monitor";
 
 export function preparePause(gateway: Pick<GatewayClient, "call">): Promise<Proposal> {
@@ -94,7 +93,7 @@ export function authority(value: unknown) {
   const { state, scope, trigger, version, intervalDays, expiresAt, history } =
     object(value);
   if (
-    !validVersion(version) ||
+    !isUuid(version) ||
     !field(scope) ||
     !field(trigger) ||
     typeof state !== "string" ||
@@ -102,8 +101,8 @@ export function authority(value: unknown) {
       state,
     ) ||
     (state === "off"
-      ? version !== empty
-      : version === empty ||
+      ? version !== emptyId
+      : version === emptyId ||
         ![1, 7].includes(Number(intervalDays)) ||
         typeof intervalDays !== "number")
   )
@@ -166,14 +165,14 @@ export async function decide(
     await gateway.call("change_mobile_monitor", { operation, version }),
   );
   if (
-    !validVersion(result.version) ||
+    !isUuid(result.version) ||
     result.version === version ||
-    result.version === empty ||
+    result.version === emptyId ||
     result.state !== decisions[operation][1]
   )
     invalid();
 }
-export const emergencyVersion = empty;
+export const emergencyVersion = emptyId;
 function referenceHint(value: unknown) {
   return typeof value === "string" && /^[a-f0-9]{32}$/.test(value)
     ? " Give the gateway operator reference " + value + "."

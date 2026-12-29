@@ -201,13 +201,3 @@ export function PrivacyFooter() {
     </footer>
   );
 }
-
-/** Confirms something that just happened, with Undo where it can be undone. */
-export function Toast({ children, onUndo }: { children: ReactNode; onUndo?: () => void }) {
-  return (
-    <div className="toast" role="status">
-      <span>{children}</span>
-      {onUndo && <Button onClick={onUndo}>Undo</Button>}
-    </div>
-  );
-}
