@@ -3,8 +3,7 @@
 | Folder or file | What is in it |
 |---|---|
 | [sailfold/](sailfold/STYLE-GUIDE.md) | The current brand: colors, type, voice, logo rules and masters |
-| [STYLE-GUIDE.md](STYLE-GUIDE.md) | Archived GuardianEye guide. Do not follow it |
-| [core/](core/) | Archived GuardianEye mark and wordmark masters |
+| [Web design system](../design/web-design-system.md) | How web screens look and behave |
 
 ## Copies outside this folder
 

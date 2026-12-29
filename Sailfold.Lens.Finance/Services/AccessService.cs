@@ -7,13 +7,25 @@ namespace Sailfold.Lens.Finance.Services;
 /// <summary>How much of a person's accounts a caller may see (ADR-0006).</summary>
 public enum Reach
 {
+    /// <summary>No access.</summary>
     None = 0,
+    /// <summary>Accounts and transactions, without sensitive data.</summary>
     Standard = 1,
+    /// <summary>Everything, including sensitive data.</summary>
     All = 2,
 }
 
+/// <summary>The person behind the current request.</summary>
+/// <param name="Login">The sign-in name.</param>
+/// <param name="PersonId">The linked person, or null when the login is not linked.</param>
+/// <param name="Name">The person's name.</param>
 public sealed record Caller(string Login, Guid? PersonId, string? Name);
 
+/// <summary>A person whose Finance records the caller may see.</summary>
+/// <param name="Id">The person's identifier.</param>
+/// <param name="Name">The person's name.</param>
+/// <param name="Relationship">How the caller is allowed to see them.</param>
+/// <param name="Reach">How much the caller may see.</param>
 public sealed record AccessibleSubject(Guid Id, string Name, string Relationship, Reach Reach);
 
 /// <summary>
@@ -23,12 +35,17 @@ public sealed record AccessibleSubject(Guid Id, string Name, string Relationship
 /// denial are written to the append-only <c>core.access_log</c>. Mirrors Health's <c>AccessService</c>; kept as its own
 /// copy per ADR-0001 (no shared cross-domain interface) rather than a generalized base class.
 /// </summary>
-public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
+public class AccessService(
+    IDbContextFactory<CoreDbContext> coreFactory,
+    TimeProvider? clock = null
+)
 {
+    /// <summary>The access grant domain for Finance.</summary>
     public const string Domain = "finance";
     private const string NoAccess =
         "The supplied person is not available for this Finance request. Check list_finance_shares and use one of its personId values.";
 
+    /// <summary>Resolves the caller of the current request.</summary>
     public async Task<Caller> GetCallerAsync()
     {
         await using var core = await coreFactory.CreateDbContextAsync();
@@ -36,20 +53,27 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return new Caller(caller.Login, caller.PersonId, caller.Name);
     }
 
-    public static async Task<Reach> ReachAsync(CoreDbContext core, Guid caller, Guid subject)
+    /// <summary>How much of a subject's Finance records a caller may see.</summary>
+    /// <param name="core">The shared context.</param>
+    /// <param name="caller">The person asking.</param>
+    /// <param name="subject">The person whose records are asked for.</param>
+    /// <param name="clock">The clock for grant and guardianship expiry.</param>
+    /// <returns>The caller's reach.</returns>
+    public static async Task<Reach> ReachAsync(
+        CoreDbContext core,
+        Guid caller,
+        Guid subject,
+        TimeProvider? clock = null
+    )
     {
         if (caller == subject)
             return Reach.All;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var guardian = await core.Guardianships.AnyAsync(g =>
-            g.GuardianId == caller
-            && g.ChildId == subject
-            && g.StartsOn <= today
-            && (g.EndsOn == null || g.EndsOn >= today)
-        );
+        var guardian = await HouseholdAccess
+            .ActiveGuardianships(core, clock)
+            .AnyAsync(g => g.GuardianId == caller && g.ChildId == subject);
         if (guardian)
             return Reach.All;
-        var now = DateTimeOffset.UtcNow;
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
         var grants = await core
             .AccessGrants.AsNoTracking()
             .Where(g => g.SubjectId == subject && g.GranteeId == caller && g.Domain == Domain)
@@ -60,6 +84,9 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return active.Any(g => g.IncludesSensitive) ? Reach.All : Reach.Standard;
     }
 
+    /// <summary>Lists the people whose Finance records the caller may see.</summary>
+    /// <param name="caller">The caller.</param>
+    /// <returns>The accessible people, or none when the login is not linked.</returns>
     public async Task<List<AccessibleSubject>> SubjectsAsync(Caller caller)
     {
         if (caller.PersonId is not { } me)
@@ -71,20 +98,16 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
             .OrderBy(s => s.DisplayName)
             .ToListAsync();
         var result = new List<AccessibleSubject>();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         foreach (var p in people)
         {
-            var reach = await ReachAsync(core, me, p.Id);
+            var reach = await ReachAsync(core, me, p.Id, clock);
             if (reach == Reach.None)
                 continue;
             var relationship =
                 p.Id == me ? "you"
-                : await core.Guardianships.AnyAsync(g =>
-                    g.GuardianId == me
-                    && g.ChildId == p.Id
-                    && g.StartsOn <= today
-                    && (g.EndsOn == null || g.EndsOn >= today)
-                )
+                : await HouseholdAccess
+                    .ActiveGuardianships(core, clock)
+                    .AnyAsync(g => g.GuardianId == me && g.ChildId == p.Id)
                     ? "your child (guardian)"
                 : "shared with you";
             result.Add(new AccessibleSubject(p.Id, p.DisplayName, relationship, reach));
@@ -187,6 +210,12 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         await LogAsync(caller, subjectId, tool, "allowed", count);
     }
 
+    /// <summary>Writes an entry to the access log.</summary>
+    /// <param name="caller">The caller.</param>
+    /// <param name="subjectId">The person whose records were requested, when there is one.</param>
+    /// <param name="tool">The tool that was called.</param>
+    /// <param name="outcome">The result of the access check.</param>
+    /// <param name="count">How many records were involved.</param>
     public async Task LogAsync(
         Caller caller,
         Guid? subjectId,
@@ -237,6 +266,11 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         );
     }
 
+    /// <summary>Whether a caller may manage a subject's Finance connections and data.</summary>
+    /// <param name="core">The shared context.</param>
+    /// <param name="caller">The person asking.</param>
+    /// <param name="subject">The person being managed.</param>
+    /// <returns>Whether the caller may manage them.</returns>
     public static async Task<bool> CanManageAsync(CoreDbContext core, Guid caller, Guid subject)
     {
         return await HouseholdAccess.CanManageAsync(core, caller, subject);

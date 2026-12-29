@@ -16,6 +16,84 @@ Table bills.observations {
   }
 }
 
+Table calls.audit {
+  "id" "uuid" [pk]
+  "created_at" "timestamptz" [not null]
+  "recording_id" "uuid" [not null]
+  "subject_id" "uuid" [not null]
+  "action" "varchar(20)" [not null]
+  "sha256" "varchar(64)" [not null]
+  "size_bytes" "bigint" [not null]
+  "caller_person_id" "uuid"
+  "actor" "varchar(400)" [not null]
+  "origin" "varchar(20)" [not null]
+  "request_id" "varchar(100)" [not null]
+
+  Note: 'append-only: triggers refuse updates and deletes'
+}
+
+Table calls.recording {
+  "id" "uuid" [pk]
+  "subject_id" "uuid" [not null]
+  "file_name" "varchar(255)" [not null]
+  "content_type" "varchar(100)" [not null]
+  "sha256" "varchar(64)" [not null, unique]
+  "size_bytes" "bigint" [not null]
+  "duration_seconds" "integer"
+  "storage_path" "varchar(1000)" [not null]
+  "counterparty" "varchar(200)"
+  "called_at" "timestamptz"
+  "direction" "varchar(20)" [not null]
+  "captured_how" "varchar(30)" [not null]
+  "source" "varchar(200)"
+  "consent_note" "varchar(500)" [not null]
+  "notes" "varchar(2000)"
+  "expires_on" "date"
+  "created_at" "timestamptz" [not null]
+  "imported_by" "varchar(400)" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table calls.transcript {
+  "recording_id" "uuid" [pk]
+  "text" "varchar(24000)" [not null]
+  "engine_version" "varchar(80)" [not null]
+  "model" "varchar(120)" [not null]
+  "language" "varchar(16)"
+  "generated_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table commitments.commitment {
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "title" "varchar(200)" [not null]
+  "title_key" "varchar(200)" [not null]
+  "due_on" "date"
+  "status" "varchar(20)" [not null]
+  "visibility" "varchar(20)" [not null]
+  "shared_with" "uuid[]" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("owner_person_id", "title_key", "due_on") [unique, note: 'where ((status)::text = \'open\'::text)']
+  }
+}
+
+Table commitments.event {
+  "id" "uuid" [pk]
+  "commitment_id" "uuid" [not null]
+  "actor_person_id" "uuid" [not null]
+  "action" "varchar(30)" [not null]
+  "due_on" "date"
+  "visibility" "varchar(20)" [not null]
+  "created_at" "timestamptz" [not null]
+
+  Note: 'append-only: triggers refuse updates and deletes'
+}
+
 Table core.access_grant {
   "id" "uuid" [pk]
   "subject_id" "uuid" [not null]
@@ -46,44 +124,6 @@ Table core.access_log {
   "request_id" "varchar(100)" [not null]
 
   Note: 'append-only: triggers refuse updates and deletes'
-}
-
-Table core.activity_notification_preference {
-  "account_id" "uuid" [pk]
-  "person_id" "uuid" [not null]
-  "care_reminders" "boolean" [not null]
-  "quiet_start" "integer"
-  "quiet_end" "integer"
-  "time_zone" "varchar(100)" [not null]
-  "daily_limit" "integer"
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-}
-
-Table core.activity_read_receipt {
-  "account_id" "uuid" [not null]
-  "person_id" "uuid" [not null]
-  "event_id" "uuid" [not null]
-  "revision" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("account_id", "event_id") [pk]
-  }
-}
-
-Table core.activity_snooze {
-  "account_id" "uuid" [not null]
-  "person_id" "uuid" [not null]
-  "event_id" "uuid" [not null]
-  "until" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("account_id", "event_id") [pk]
-  }
 }
 
 Table core.attachment {
@@ -122,55 +162,6 @@ Table core.attachment_audit {
   Note: 'append-only: triggers refuse updates and deletes'
 }
 
-Table core.call_recording {
-  "id" "uuid" [pk]
-  "subject_id" "uuid" [not null]
-  "file_name" "varchar(255)" [not null]
-  "content_type" "varchar(100)" [not null]
-  "sha256" "varchar(64)" [not null, unique]
-  "size_bytes" "bigint" [not null]
-  "duration_seconds" "integer"
-  "storage_path" "varchar(1000)" [not null]
-  "counterparty" "varchar(200)"
-  "called_at" "timestamptz"
-  "direction" "varchar(20)" [not null]
-  "captured_how" "varchar(30)" [not null]
-  "source" "varchar(200)"
-  "consent_note" "varchar(500)" [not null]
-  "notes" "varchar(2000)"
-  "expires_on" "date"
-  "created_at" "timestamptz" [not null]
-  "imported_by" "varchar(400)" [not null]
-  "updated_at" "timestamptz" [not null]
-}
-
-Table core.call_recording_audit {
-  "id" "uuid" [pk]
-  "created_at" "timestamptz" [not null]
-  "recording_id" "uuid" [not null]
-  "subject_id" "uuid" [not null]
-  "action" "varchar(20)" [not null]
-  "sha256" "varchar(64)" [not null]
-  "size_bytes" "bigint" [not null]
-  "caller_person_id" "uuid"
-  "actor" "varchar(400)" [not null]
-  "origin" "varchar(20)" [not null]
-  "request_id" "varchar(100)" [not null]
-
-  Note: 'append-only: triggers refuse updates and deletes'
-}
-
-Table core.call_recording_transcript {
-  "recording_id" "uuid" [pk]
-  "text" "varchar(24000)" [not null]
-  "engine_version" "varchar(80)" [not null]
-  "model" "varchar(120)" [not null]
-  "language" "varchar(16)"
-  "generated_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-}
-
 Table core.care_reminder {
   "id" "uuid" [pk]
   "subject_id" "uuid" [not null]
@@ -188,81 +179,6 @@ Table core.care_reminder {
   indexes {
     ("domain", "event_key") [unique]
   }
-}
-
-Table core.commitment {
-  "id" "uuid" [pk]
-  "owner_person_id" "uuid" [not null]
-  "title" "varchar(200)" [not null]
-  "title_key" "varchar(200)" [not null]
-  "due_on" "date"
-  "status" "varchar(20)" [not null]
-  "visibility" "varchar(20)" [not null]
-  "shared_with" "uuid[]" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("owner_person_id", "title_key", "due_on") [unique, note: 'where ((status)::text = \'open\'::text)']
-  }
-}
-
-Table core.commitment_event {
-  "id" "uuid" [pk]
-  "commitment_id" "uuid" [not null]
-  "actor_person_id" "uuid" [not null]
-  "action" "varchar(30)" [not null]
-  "due_on" "date"
-  "visibility" "varchar(20)" [not null]
-  "created_at" "timestamptz" [not null]
-
-  Note: 'append-only: triggers refuse updates and deletes'
-}
-
-Table core.confirmed_action_proposal {
-  "id" "uuid" [pk]
-  "account_id" "uuid" [not null]
-  "person_id" "uuid" [not null]
-  "session_id" "uuid" [not null]
-  "action" "varchar(80)" [not null]
-  "resource_version" "uuid" [not null]
-  "hash" "varchar(64)" [not null]
-  "idempotency_key" "uuid" [not null]
-  "created_at" "timestamptz" [not null]
-  "expires_at" "timestamptz" [not null]
-  "receipt_id" "uuid"
-  "completed_at" "timestamptz"
-  "outcome" "varchar(32)"
-  "updated_at" "timestamptz" [not null]
-}
-
-Table core.connected_mailbox {
-  "id" "uuid" [pk]
-  "owner_person_id" "uuid" [not null]
-  "alias" "varchar(40)" [not null]
-  "is_shared" "boolean" [not null]
-  "token_secret_id" "varchar(100)" [not null]
-  "connected_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("alias") [unique, note: 'where is_shared']
-    ("owner_person_id", "alias") [unique]
-  }
-}
-
-Table core.connected_service {
-  "id" "uuid" [pk]
-  "name" "varchar(60)" [not null]
-  "name_key" "varchar(60)" [not null, unique]
-  "subtitle" "varchar(120)"
-  "url" "varchar(500)"
-  "icon_key" "varchar(30)" [not null]
-  "sort_order" "integer" [not null]
-  "is_enabled" "boolean" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
 }
 
 Table core.data_subject {
@@ -315,71 +231,6 @@ Table core.fact_conflict {
   "updated_at" "timestamptz" [not null]
 }
 
-Table core.goal {
-  "id" "uuid" [pk]
-  "owner_person_id" "uuid" [not null]
-  "title" "varchar(200)" [not null]
-  "title_key" "varchar(200)" [not null]
-  "target" "numeric(18,4)" [not null]
-  "unit" "varchar(40)" [not null]
-  "period" "varchar(10)" [not null]
-  "weekdays" "integer" [not null]
-  "time_zone" "varchar(100)" [not null]
-  "starts_on" "date" [not null]
-  "ends_on" "date"
-  "archived_on" "date"
-  "created_at" "timestamptz" [not null]
-  "created_by" "varchar(400)" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("owner_person_id", "title_key") [unique, note: 'where (archived_on IS NULL)']
-  }
-}
-
-Table core.goal_check_in {
-  "id" "uuid" [pk]
-  "goal_id" "uuid" [not null]
-  "date" "date" [not null]
-  "amount" "numeric(18,4)" [not null]
-  "note" "varchar(1000)"
-  "created_at" "timestamptz" [not null]
-  "recorded_by" "varchar(400)" [not null]
-  "supersedes_id" "uuid" [unique]
-  "is_superseded" "boolean" [not null]
-  "is_removal" "boolean" [not null]
-  "evidence" "varchar(300)"
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("goal_id", "date", "evidence") [unique, note: 'where ((evidence IS NOT NULL) AND (NOT is_superseded) AND (NOT is_removal))']
-  }
-}
-
-Table core.goal_pause {
-  "id" "uuid" [pk]
-  "goal_id" "uuid" [not null]
-  "starts_on" "date" [not null]
-  "ends_on" "date"
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-}
-
-Table core.goal_share {
-  "id" "uuid" [pk]
-  "goal_id" "uuid" [not null]
-  "grantee_person_id" "uuid" [not null]
-  "created_at" "timestamptz" [not null]
-  "created_by" "uuid" [not null]
-  "revoked_at" "timestamptz"
-  "revoked_by" "uuid"
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("goal_id", "grantee_person_id") [unique, note: 'where (revoked_at IS NULL)']
-  }
-}
-
 Table core.grant_event {
   "id" "uuid" [pk]
   "created_at" "timestamptz" [not null]
@@ -408,31 +259,6 @@ Table core.guardianship {
   "updated_at" "timestamptz" [not null]
 }
 
-Table core.host_alert {
-  "id" "uuid" [pk]
-  "key" "varchar(100)" [not null, unique]
-  "active" "boolean" [not null]
-  "body" "varchar(200)" [not null]
-  "changed_at" "timestamptz" [not null]
-  "raised_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-}
-
-Table core.host_alert_delivery {
-  "registration_id" "uuid" [not null]
-  "alert_id" "uuid" [not null]
-  "revision" "timestamptz" [not null]
-  "person_id" "uuid" [not null]
-  "sent_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("registration_id", "alert_id", "revision") [pk]
-  }
-}
-
 Table core.household {
   "id" "uuid" [pk]
   "name" "varchar(200)" [not null]
@@ -444,122 +270,12 @@ Table core.household {
   }
 }
 
-Table core.inbound_event {
-  "id" "uuid" [pk]
-  "delivery_id" "varchar(200)" [not null, unique]
-  "type" "varchar(40)" [not null]
-  "title" "varchar(200)" [not null]
-  "detail" "varchar(1000)"
-  "url" "varchar(500)"
-  "occurred_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-}
-
-Table core.inbound_webhook {
-  "id" "uuid" [pk]
-  "token_hash" "bytea" [not null, unique]
-  "secret_hash" "bytea" [not null]
-  "sealed_signing_key" "bytea"
-  "issued_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    (`(true)`) [unique]
-  }
-}
-
-Table core.mobile_session {
-  "id" "uuid" [pk]
-  "person_id" "uuid" [not null]
-  "account_id" "uuid"
-  "session_hash" "text" [not null]
-  "platform" "text" [not null]
-  "label" "varchar(48)" [not null]
-  "last_seen" "timestamptz" [not null]
-  "revoked_at" "timestamptz"
-  "login_hash" "bytea" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("account_id", "session_hash") [unique]
-    ("login_hash", "session_hash") [unique]
-  }
-}
-
-Table core.monitor_event {
-  "sequence" "bigint" [pk]
-  "version" "uuid" [not null, unique]
-  "person_id" "uuid" [not null]
-  "account_id" "uuid" [not null]
-  "session_id" "uuid" [not null]
-  "state" "text" [not null]
-  "operation" "text" [not null]
-  "interval_days" "integer" [not null]
-  "created_at" "timestamptz" [not null]
-  "last_check" "timestamptz"
-
-  Note: 'append-only: triggers refuse updates and deletes'
-}
-
-Table core.named_location {
-  "id" "uuid" [pk]
-  "owner_person_id" "uuid" [not null]
-  "name" "varchar(40)" [not null]
-  "latitude" "float8" [not null]
-  "longitude" "float8" [not null]
-  "is_shared" "boolean" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("name") [unique, note: 'where is_shared']
-    ("owner_person_id", "name") [unique]
-  }
-}
-
 Table core.person_account {
   "id" "uuid" [pk]
   "login" "varchar(400)" [not null, unique]
   "person_id" "uuid" [not null]
   "created_at" "timestamptz" [not null]
   "updated_at" "timestamptz" [not null]
-}
-
-Table core.push_delivery {
-  "registration_id" "uuid" [not null]
-  "event_id" "uuid" [not null]
-  "revision" "timestamptz" [not null]
-  "person_id" "uuid" [not null]
-  "sent_at" "timestamptz" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("registration_id", "event_id", "revision") [pk]
-  }
-}
-
-Table core.push_registration {
-  "id" "uuid" [pk]
-  "person_id" "uuid" [not null]
-  "account_id" "uuid" [not null]
-  "session_id" "uuid" [unique]
-  "provider" "varchar(10)" [not null]
-  "token" "varchar(4096)"
-  "permission_granted" "boolean" [not null]
-  "updated_at" "timestamptz" [not null]
-  "p256dh" "varchar(100)"
-  "auth" "varchar(50)"
-  "web_session_id" "uuid"
-  "signed_in_at" "timestamptz"
-  "created_at" "timestamptz" [not null]
-
-  indexes {
-    ("token") [unique, note: 'where ((provider)::text = \'webpush\'::text)']
-  }
 }
 
 Table core.source_document {
@@ -574,21 +290,6 @@ Table core.source_document {
   "created_at" "timestamptz" [not null]
   "notes" "text"
   "updated_at" "timestamptz" [not null]
-}
-
-Table core.watch_list_entry {
-  "id" "uuid" [pk]
-  "title" "varchar(200)" [not null]
-  "title_key" "varchar(200)" [not null]
-  "kind" "varchar(10)" [not null]
-  "year" "integer"
-  "added_by_person_id" "uuid" [not null]
-  "created_at" "timestamptz" [not null]
-  "updated_at" "timestamptz" [not null]
-
-  indexes {
-    ("title_key", "kind", "year") [unique]
-  }
 }
 
 Table finance.account {
@@ -769,6 +470,71 @@ Table finance.transaction {
   }
 }
 
+Table goals.check_in {
+  "id" "uuid" [pk]
+  "goal_id" "uuid" [not null]
+  "date" "date" [not null]
+  "amount" "numeric(18,4)" [not null]
+  "note" "varchar(1000)"
+  "created_at" "timestamptz" [not null]
+  "recorded_by" "varchar(400)" [not null]
+  "supersedes_id" "uuid" [unique]
+  "is_superseded" "boolean" [not null]
+  "is_removal" "boolean" [not null]
+  "evidence" "varchar(300)"
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("goal_id", "date", "evidence") [unique, note: 'where ((evidence IS NOT NULL) AND (NOT is_superseded) AND (NOT is_removal))']
+  }
+}
+
+Table goals.goal {
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "title" "varchar(200)" [not null]
+  "title_key" "varchar(200)" [not null]
+  "target" "numeric(18,4)" [not null]
+  "unit" "varchar(40)" [not null]
+  "period" "varchar(10)" [not null]
+  "weekdays" "integer" [not null]
+  "time_zone" "varchar(100)" [not null]
+  "starts_on" "date" [not null]
+  "ends_on" "date"
+  "archived_on" "date"
+  "created_at" "timestamptz" [not null]
+  "created_by" "varchar(400)" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("owner_person_id", "title_key") [unique, note: 'where (archived_on IS NULL)']
+  }
+}
+
+Table goals.pause {
+  "id" "uuid" [pk]
+  "goal_id" "uuid" [not null]
+  "starts_on" "date" [not null]
+  "ends_on" "date"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table goals.share {
+  "id" "uuid" [pk]
+  "goal_id" "uuid" [not null]
+  "grantee_person_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "created_by" "uuid" [not null]
+  "revoked_at" "timestamptz"
+  "revoked_by" "uuid"
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("goal_id", "grantee_person_id") [unique, note: 'where (revoked_at IS NULL)']
+  }
+}
+
 Table health.change_log {
   "id" "uuid" [pk]
   "created_at" "timestamptz" [not null]
@@ -880,6 +646,224 @@ Table health.resource {
   indexes {
     ("fact_claim_id") [unique, note: 'where (fact_claim_id IS NOT NULL)']
     ("subject_id", "content_hash") [unique]
+  }
+}
+
+Table integrations.connected_service {
+  "id" "uuid" [pk]
+  "name" "varchar(60)" [not null]
+  "name_key" "varchar(60)" [not null, unique]
+  "subtitle" "varchar(120)"
+  "url" "varchar(500)"
+  "icon_key" "varchar(30)" [not null]
+  "sort_order" "integer" [not null]
+  "is_enabled" "boolean" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table integrations.inbound_event {
+  "id" "uuid" [pk]
+  "delivery_id" "varchar(200)" [not null, unique]
+  "type" "varchar(40)" [not null]
+  "title" "varchar(200)" [not null]
+  "detail" "varchar(1000)"
+  "url" "varchar(500)"
+  "occurred_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table integrations.inbound_webhook {
+  "id" "uuid" [pk]
+  "token_hash" "bytea" [not null, unique]
+  "secret_hash" "bytea" [not null]
+  "sealed_signing_key" "bytea"
+  "issued_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    (`(true)`) [unique]
+  }
+}
+
+Table mail.mailbox {
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "alias" "varchar(40)" [not null]
+  "is_shared" "boolean" [not null]
+  "token_secret_id" "varchar(100)" [not null]
+  "connected_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("alias") [unique, note: 'where is_shared']
+    ("owner_person_id", "alias") [unique]
+  }
+}
+
+Table media.watch_list_entry {
+  "id" "uuid" [pk]
+  "title" "varchar(200)" [not null]
+  "title_key" "varchar(200)" [not null]
+  "kind" "varchar(10)" [not null]
+  "year" "integer"
+  "added_by_person_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("title_key", "kind", "year") [unique]
+  }
+}
+
+Table mobile.confirmed_action_proposal {
+  "id" "uuid" [pk]
+  "account_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "session_id" "uuid" [not null]
+  "action" "varchar(80)" [not null]
+  "resource_version" "uuid" [not null]
+  "hash" "varchar(64)" [not null]
+  "idempotency_key" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "expires_at" "timestamptz" [not null]
+  "receipt_id" "uuid"
+  "completed_at" "timestamptz"
+  "outcome" "varchar(32)"
+  "updated_at" "timestamptz" [not null]
+}
+
+Table mobile.monitor_event {
+  "sequence" "bigint" [pk]
+  "version" "uuid" [not null, unique]
+  "person_id" "uuid" [not null]
+  "account_id" "uuid" [not null]
+  "session_id" "uuid" [not null]
+  "state" "text" [not null]
+  "operation" "text" [not null]
+  "interval_days" "integer" [not null]
+  "created_at" "timestamptz" [not null]
+  "last_check" "timestamptz"
+
+  Note: 'append-only: triggers refuse updates and deletes'
+}
+
+Table mobile.session {
+  "id" "uuid" [pk]
+  "person_id" "uuid" [not null]
+  "account_id" "uuid"
+  "session_hash" "text" [not null]
+  "platform" "text" [not null]
+  "label" "varchar(48)" [not null]
+  "last_seen" "timestamptz" [not null]
+  "revoked_at" "timestamptz"
+  "login_hash" "bytea" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("account_id", "session_hash") [unique]
+    ("login_hash", "session_hash") [unique]
+  }
+}
+
+Table notifications.activity_preference {
+  "account_id" "uuid" [pk]
+  "person_id" "uuid" [not null]
+  "care_reminders" "boolean" [not null]
+  "quiet_start" "integer"
+  "quiet_end" "integer"
+  "time_zone" "varchar(100)" [not null]
+  "daily_limit" "integer"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table notifications.activity_read_receipt {
+  "account_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "event_id" "uuid" [not null]
+  "revision" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("account_id", "event_id") [pk]
+  }
+}
+
+Table notifications.activity_snooze {
+  "account_id" "uuid" [not null]
+  "person_id" "uuid" [not null]
+  "event_id" "uuid" [not null]
+  "until" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("account_id", "event_id") [pk]
+  }
+}
+
+Table notifications.host_alert {
+  "id" "uuid" [pk]
+  "key" "varchar(100)" [not null, unique]
+  "active" "boolean" [not null]
+  "body" "varchar(200)" [not null]
+  "changed_at" "timestamptz" [not null]
+  "raised_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table notifications.host_alert_delivery {
+  "registration_id" "uuid" [not null]
+  "alert_id" "uuid" [not null]
+  "revision" "timestamptz" [not null]
+  "person_id" "uuid" [not null]
+  "sent_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("registration_id", "alert_id", "revision") [pk]
+  }
+}
+
+Table notifications.push_delivery {
+  "registration_id" "uuid" [not null]
+  "event_id" "uuid" [not null]
+  "revision" "timestamptz" [not null]
+  "person_id" "uuid" [not null]
+  "sent_at" "timestamptz" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("registration_id", "event_id", "revision") [pk]
+  }
+}
+
+Table notifications.push_registration {
+  "id" "uuid" [pk]
+  "person_id" "uuid" [not null]
+  "account_id" "uuid" [not null]
+  "session_id" "uuid" [unique]
+  "provider" "varchar(10)" [not null]
+  "token" "varchar(4096)"
+  "permission_granted" "boolean" [not null]
+  "updated_at" "timestamptz" [not null]
+  "p256dh" "varchar(100)"
+  "auth" "varchar(50)"
+  "web_session_id" "uuid"
+  "signed_in_at" "timestamptz"
+  "created_at" "timestamptz" [not null]
+
+  indexes {
+    ("token") [unique, note: 'where ((provider)::text = \'webpush\'::text)']
   }
 }
 
@@ -1230,6 +1214,22 @@ Table vehicles.vehicle_driver {
   }
 }
 
+Table weather.location {
+  "id" "uuid" [pk]
+  "owner_person_id" "uuid" [not null]
+  "name" "varchar(40)" [not null]
+  "latitude" "float8" [not null]
+  "longitude" "float8" [not null]
+  "is_shared" "boolean" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("name") [unique, note: 'where is_shared']
+    ("owner_person_id", "name") [unique]
+  }
+}
+
 Table wellness.usage_app {
   "device_id" "uuid" [not null]
   "date" "date" [not null]
@@ -1277,24 +1277,15 @@ Table wellness.usage_device {
   "updated_at" "timestamptz" [not null]
 }
 
+Ref: calls.recording."subject_id" > core.data_subject."id"
+Ref: calls.transcript."recording_id" - calls.recording."id"
+Ref: commitments.commitment."owner_person_id" > core.data_subject."id"
+Ref: commitments.event."commitment_id" > commitments.commitment."id"
+Ref: commitments.event."actor_person_id" > core.data_subject."id"
 Ref: core.access_grant."grantee_id" > core.data_subject."id"
 Ref: core.access_grant."subject_id" > core.data_subject."id"
-Ref: core.activity_notification_preference."person_id" > core.data_subject."id"
-Ref: core.activity_notification_preference."account_id" - core.person_account."id"
-Ref: core.activity_read_receipt."event_id" > core.care_reminder."id"
-Ref: core.activity_read_receipt."person_id" > core.data_subject."id"
-Ref: core.activity_read_receipt."account_id" > core.person_account."id"
-Ref: core.activity_snooze."event_id" > core.care_reminder."id"
-Ref: core.activity_snooze."person_id" > core.data_subject."id"
-Ref: core.activity_snooze."account_id" > core.person_account."id"
 Ref: core.attachment."subject_id" > core.data_subject."id"
-Ref: core.call_recording_transcript."recording_id" - core.call_recording."id"
-Ref: core.call_recording."subject_id" > core.data_subject."id"
 Ref: core.care_reminder."subject_id" > core.data_subject."id"
-Ref: core.commitment_event."commitment_id" > core.commitment."id"
-Ref: core.commitment_event."actor_person_id" > core.data_subject."id"
-Ref: core.commitment."owner_person_id" > core.data_subject."id"
-Ref: core.connected_mailbox."owner_person_id" > core.data_subject."id"
 Ref: core.fact_claim."actor_subject_id" > core.data_subject."id"
 Ref: core.fact_claim."subject_id" > core.data_subject."id"
 Ref: core.fact_claim."supersedes_id" > core.fact_claim."id"
@@ -1304,30 +1295,10 @@ Ref: core.fact_conflict."subject_id" > core.data_subject."id"
 Ref: core.fact_conflict."existing_claim_id" > core.fact_claim."id"
 Ref: core.fact_conflict."incoming_claim_id" > core.fact_claim."id"
 Ref: core.fact_conflict."resolved_claim_id" > core.fact_claim."id"
-Ref: core.goal_check_in."supersedes_id" - core.goal_check_in."id"
-Ref: core.goal_check_in."goal_id" > core.goal."id"
-Ref: core.goal_pause."goal_id" > core.goal."id"
-Ref: core.goal_share."grantee_person_id" > core.data_subject."id"
-Ref: core.goal_share."goal_id" > core.goal."id"
-Ref: core.goal."owner_person_id" > core.data_subject."id"
 Ref: core.guardianship."child_id" > core.data_subject."id"
 Ref: core.guardianship."guardian_id" > core.data_subject."id"
-Ref: core.host_alert_delivery."person_id" > core.data_subject."id"
-Ref: core.host_alert_delivery."alert_id" > core.host_alert."id"
-Ref: core.host_alert_delivery."registration_id" > core.push_registration."id"
-Ref: core.mobile_session."person_id" > core.data_subject."id"
-Ref: core.mobile_session."account_id" > core.person_account."id"
-Ref: core.monitor_event."person_id" > core.data_subject."id"
-Ref: core.named_location."owner_person_id" > core.data_subject."id"
 Ref: core.person_account."person_id" > core.data_subject."id"
-Ref: core.push_delivery."event_id" > core.care_reminder."id"
-Ref: core.push_delivery."person_id" > core.data_subject."id"
-Ref: core.push_delivery."registration_id" > core.push_registration."id"
-Ref: core.push_registration."person_id" > core.data_subject."id"
-Ref: core.push_registration."session_id" - core.mobile_session."id"
-Ref: core.push_registration."account_id" > core.person_account."id"
 Ref: core.source_document."subject_id" > core.data_subject."id"
-Ref: core.watch_list_entry."added_by_person_id" > core.data_subject."id"
 Ref: finance.account."subject_id" > core.data_subject."id"
 Ref: finance.account."plaid_item_id" > finance.plaid_item."id"
 Ref: finance.credit_report."subject_id" > core.data_subject."id"
@@ -1343,6 +1314,12 @@ Ref: finance.recurring_decision."subject_id" > core.data_subject."id"
 Ref: finance.transaction."subject_id" > core.data_subject."id"
 Ref: finance.transaction."finance_account_id" > finance.account."id"
 Ref: finance.transaction."ingest_run_id" > finance.ingest_run."id"
+Ref: goals.check_in."supersedes_id" - goals.check_in."id"
+Ref: goals.check_in."goal_id" > goals.goal."id"
+Ref: goals.goal."owner_person_id" > core.data_subject."id"
+Ref: goals.pause."goal_id" > goals.goal."id"
+Ref: goals.share."grantee_person_id" > core.data_subject."id"
+Ref: goals.share."goal_id" > goals.goal."id"
 Ref: health.connection."subject_id" > core.data_subject."id"
 Ref: health.connection."provider_id" > health.provider."id"
 Ref: health.ingest_run."subject_id" > core.data_subject."id"
@@ -1352,6 +1329,28 @@ Ref: health.resource."fact_claim_id" > core.fact_claim."id"
 Ref: health.resource."source_document_id" > core.source_document."id"
 Ref: health.resource."ingest_run_id" > health.ingest_run."id"
 Ref: health.resource."provider_id" > health.provider."id"
+Ref: mail.mailbox."owner_person_id" > core.data_subject."id"
+Ref: media.watch_list_entry."added_by_person_id" > core.data_subject."id"
+Ref: mobile.monitor_event."person_id" > core.data_subject."id"
+Ref: mobile.session."person_id" > core.data_subject."id"
+Ref: mobile.session."account_id" > core.person_account."id"
+Ref: notifications.activity_preference."person_id" > core.data_subject."id"
+Ref: notifications.activity_preference."account_id" - core.person_account."id"
+Ref: notifications.activity_read_receipt."event_id" > core.care_reminder."id"
+Ref: notifications.activity_read_receipt."person_id" > core.data_subject."id"
+Ref: notifications.activity_read_receipt."account_id" > core.person_account."id"
+Ref: notifications.activity_snooze."event_id" > core.care_reminder."id"
+Ref: notifications.activity_snooze."person_id" > core.data_subject."id"
+Ref: notifications.activity_snooze."account_id" > core.person_account."id"
+Ref: notifications.host_alert_delivery."person_id" > core.data_subject."id"
+Ref: notifications.host_alert_delivery."alert_id" > notifications.host_alert."id"
+Ref: notifications.host_alert_delivery."registration_id" > notifications.push_registration."id"
+Ref: notifications.push_delivery."event_id" > core.care_reminder."id"
+Ref: notifications.push_delivery."person_id" > core.data_subject."id"
+Ref: notifications.push_delivery."registration_id" > notifications.push_registration."id"
+Ref: notifications.push_registration."person_id" > core.data_subject."id"
+Ref: notifications.push_registration."account_id" > core.person_account."id"
+Ref: notifications.push_registration."session_id" - mobile.session."id"
 Ref: pets.care_share."created_by" > core.data_subject."id"
 Ref: pets.condition."source_document_id" > core.source_document."id"
 Ref: pets.condition."pet_id" > pets.pet."subject_id"
@@ -1381,6 +1380,7 @@ Ref: vehicles.service_record."vehicle_id" > vehicles.vehicle."id"
 Ref: vehicles.vehicle_driver."person_id" > core.data_subject."id"
 Ref: vehicles.vehicle_driver."vehicle_id" > vehicles.vehicle."id"
 Ref: vehicles.vehicle."owner_person_id" > core.data_subject."id"
+Ref: weather.location."owner_person_id" > core.data_subject."id"
 Ref: wellness.usage_app."subject_id" > core.data_subject."id"
 Ref: wellness.usage_app.("device_id", "date") > wellness.usage_day.("device_id", "date")
 Ref: wellness.usage_day."subject_id" > core.data_subject."id"
@@ -1391,45 +1391,31 @@ TableGroup bills {
   bills.observations
 }
 
+TableGroup calls {
+  calls.audit
+  calls.recording
+  calls.transcript
+}
+
+TableGroup commitments {
+  commitments.commitment
+  commitments.event
+}
+
 TableGroup core {
   core.access_grant
   core.access_log
-  core.activity_notification_preference
-  core.activity_read_receipt
-  core.activity_snooze
   core.attachment
   core.attachment_audit
-  core.call_recording
-  core.call_recording_audit
-  core.call_recording_transcript
   core.care_reminder
-  core.commitment
-  core.commitment_event
-  core.confirmed_action_proposal
-  core.connected_mailbox
-  core.connected_service
   core.data_subject
   core.fact_claim
   core.fact_conflict
-  core.goal
-  core.goal_check_in
-  core.goal_pause
-  core.goal_share
   core.grant_event
   core.guardianship
-  core.host_alert
-  core.host_alert_delivery
   core.household
-  core.inbound_event
-  core.inbound_webhook
-  core.mobile_session
-  core.monitor_event
-  core.named_location
   core.person_account
-  core.push_delivery
-  core.push_registration
   core.source_document
-  core.watch_list_entry
 }
 
 TableGroup finance {
@@ -1445,6 +1431,13 @@ TableGroup finance {
   finance.transaction
 }
 
+TableGroup goals {
+  goals.check_in
+  goals.goal
+  goals.pause
+  goals.share
+}
+
 TableGroup health {
   health.change_log
   health.connection
@@ -1452,6 +1445,36 @@ TableGroup health {
   health.ingest_run
   health.provider
   health.resource
+}
+
+TableGroup integrations {
+  integrations.connected_service
+  integrations.inbound_event
+  integrations.inbound_webhook
+}
+
+TableGroup mail {
+  mail.mailbox
+}
+
+TableGroup media {
+  media.watch_list_entry
+}
+
+TableGroup mobile {
+  mobile.confirmed_action_proposal
+  mobile.monitor_event
+  mobile.session
+}
+
+TableGroup notifications {
+  notifications.activity_preference
+  notifications.activity_read_receipt
+  notifications.activity_snooze
+  notifications.host_alert
+  notifications.host_alert_delivery
+  notifications.push_delivery
+  notifications.push_registration
 }
 
 TableGroup pets {
@@ -1482,6 +1505,10 @@ TableGroup vehicles {
   vehicles.service_record
   vehicles.vehicle
   vehicles.vehicle_driver
+}
+
+TableGroup weather {
+  weather.location
 }
 
 TableGroup wellness {

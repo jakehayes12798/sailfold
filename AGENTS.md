@@ -38,6 +38,10 @@ Name tables and columns, and add timestamps, by the [database standard](docs/sta
 
 Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table is append-only) updates [the schema diagram](docs/database-schema.md) and its [DBML copy](docs/database-schema.dbml) in the same PR. Both files are generated, so do not edit them by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while either file is out of date.
 
+## Diagrams
+
+[ADR-0028](docs/adr/0028-diagrams-are-first-class-engineering-documentation.md) makes diagrams maintained documentation. When a change touches components, boundaries, data flows, sign-in or access rules, ingestion, deployment or state transitions, check [the diagram index](docs/diagrams/README.md) and update every affected diagram, and the index, in the same PR. Keep each page's Status, Purpose / scope and Source of truth accurate, and mark it Verified only with a named verification you ran and its date. Draw only what the code does, check that Mermaid parses and renders, and extend an existing diagram before adding one that repeats it. The database schema diagrams are generated; see [Database schema changes](#database-schema-changes).
+
 ## Formatting
 
 Do not run code formatters. CI does not check formatting.
@@ -65,6 +69,8 @@ Use synthetic data. Database-backed tests use `[DbFact]`; `scripts/create-test-d
 Make every error message detailed. It must say what failed, the specific cause (the exception message, setting, file, identifier or bad value involved), and what to do next. Never surface a generic message such as "an error occurred" or "something went wrong". Do not include secrets or personal data. When the text shown to a caller has to stay limited for safety, log the full detail where the operator can read it and point to it in the message.
 
 ## Sailfold roadmap
+
+**Android testing goes to the emulator first.** Any Android app check that an emulator can do goes under Automatable Testing, not Human-Assisted Testing: layouts, navigation, light and dark, large text, the accessibility tree and screenshots, using synthetic data. Keep a check under Human-Assisted Testing only when it needs what an emulator cannot give (a physical sensor or real Health Connect data, the owner's own sign-in, TalkBack as it sounds and feels, or the owner's judgment), and say which in the item. Apply this when writing a new Issue, and when you find an existing item that an emulator could cover, move it and comment on the Issue.
 
 Issues are tracked in the GitHub Project named Sailfold roadmap (Project 4). Keep its Status current as work moves through Todo, Ready, In Progress, Automatable Testing, Human-Assisted Testing, Multiple-Account Testing, and Done. See the [staged testing workflow](CONTRIBUTING.md#staged-testing) for checklist syntax.
 

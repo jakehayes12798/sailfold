@@ -80,7 +80,8 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
                     recording = result.Recording,
                     alreadyImported = result.AlreadyImported,
                     consentReminder = result.ConsentReminder,
-                }
+                },
+                ToolJson.Options
             );
         });
 
@@ -119,7 +120,7 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
                     limit
                 )
             );
-            return JsonSerializer.Serialize(new { count = found.Count, recordings = found });
+            return JsonSerializer.Serialize(new { count = found.Count, recordings = found }, ToolJson.Options);
         });
 
     /// <summary>Requests local speech-to-text inference for one recording.</summary>
@@ -150,7 +151,8 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
                     item.EngineVersion,
                     item.Language,
                     item.GeneratedAt,
-                }
+                },
+                ToolJson.Options
             );
         });
 
@@ -180,7 +182,8 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
                     status = item is null
                         ? "No transcript was generated. Ask whether the user wants local transcription."
                         : "Machine-generated and unverified.",
-                }
+                },
+                ToolJson.Options
             );
         });
 
@@ -200,7 +203,7 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
             var matched = await recordings.ListAsync(
                 new RecordingQuery(subject, text, null, null, SearchTranscripts: true)
             );
-            return JsonSerializer.Serialize(new { count = matched.Count, recordings = matched });
+            return JsonSerializer.Serialize(new { count = matched.Count, recordings = matched }, ToolJson.Options);
         });
 
     /// <summary>Deletes one recording and its audio file and transcript.</summary>
@@ -222,7 +225,8 @@ public sealed class CallRecordingTools(CallRecordingService recordings)
                 {
                     deleted = deleted,
                     note = "The audio file, metadata and any derived transcript are gone. Older copies may remain in backups until they rotate.",
-                }
+                },
+                ToolJson.Options
             );
         });
 

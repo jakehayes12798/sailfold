@@ -8,7 +8,7 @@ import {
   handoffArguments,
   handoffTools,
   type HandoffTarget,
-} from "./handoffs";
+} from "@sailfold/shared/handoffs";
 import { Action, DecisionModal, Label } from "./ui";
 import { useScreenSession } from "./workspaceState";
 

@@ -83,3 +83,8 @@ export async function drainBatches<Batch>(
   }
   return { sent, remaining: 0, failure: undefined };
 }
+
+/** Deletes every saved batch for the account. */
+export async function discardQueue(store: UploadQueueStore, account: string) {
+  await store.save(account, null);
+}

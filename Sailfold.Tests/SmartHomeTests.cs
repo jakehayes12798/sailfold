@@ -87,6 +87,9 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
         services.AddSingleton<TimeProvider>(_clock);
         services.AddSmartHomeLens(fx.ConnectionString, config);
         services.AddSingleton<ISecretStore>(_secrets);
+        services.AddSingleton(_ => FakeHomeAssistant.Client());
+        services.AddSingleton(_ => FakeHomeAssistant.ControlClient());
+        services.AddSingleton(_ => FakeHomeAssistant.LiveClient());
         services.AddSingleton<SmartHomeTools>();
         services.AddSingleton<SmartHomeControlTools>();
         _services = services.BuildServiceProvider();
@@ -171,6 +174,29 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
             .ToListAsync();
         Assert.NotEmpty(rows);
         Assert.DoesNotContain(rows, r => r.Contains(FakeHomeAssistant.Token));
+    }
+
+    /// <summary>Sync and browsing send the hub nothing for a saved http connection, and say to connect again.</summary>
+    [DbFact]
+    public async Task A_connection_saved_over_http_sends_nothing_and_says_to_connect_again()
+    {
+        await ConnectAsync();
+        await using (var db = Db())
+            await db
+                .Connections.Where(c => c.Status != SmartHomeConnection.Disconnected)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Origin, "http://homeassistant.local:8123"));
+        _hub.Requests.Clear();
+
+        var sync = await SyncAsync();
+        using var _ = DbFixture.As(_owner.Login);
+        var browse = await Assert.ThrowsAsync<ArgumentException>(() =>
+            Get<SmartHomeConnections>().CandidatesAsync(null)
+        );
+
+        Assert.Equal("failed", sync.Outcome);
+        foreach (var message in new[] { sync.Message, browse.Message })
+            Assert.Contains("connect again with start_home_assistant_connection", message);
+        Assert.Empty(_hub.Requests);
     }
 
     [DbFact]
@@ -284,6 +310,10 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
             (2, 19, 21, 20),
             (history.Trend!.Count, history.Trend.Min, history.Trend.Max, history.Trend.Mean)
         );
+        Assert.False(history.TrendTruncated);
+        Get<SmartHomeQueries>().MaxTrendRows = 1;
+        var capped = await HistoryAsync(_owner.Login, entity);
+        Assert.Equal((true, 1, 2), (capped.TrendTruncated, capped.Trend!.Count, capped.Total));
         var reading = Assert.Single(await CurrentAsync(_owner.Login));
         Assert.Equal(("21", "ok", false), (reading.State, reading.Condition, reading.Stale));
         Assert.Contains(_hub.Requests, r =>

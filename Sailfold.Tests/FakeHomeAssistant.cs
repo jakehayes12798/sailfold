@@ -1,7 +1,12 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
+using System.Net.Security;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using Sailfold.Lens.SmartHome.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -9,11 +14,41 @@ using Microsoft.Extensions.Logging;
 
 namespace Sailfold.Tests;
 
-/// <summary>A synthetic Home Assistant REST and WebSocket API on loopback. No test ever contacts a real hub.</summary>
+/// <summary>A synthetic Home Assistant REST and WebSocket API over https on loopback. No test ever contacts a real hub.</summary>
 internal sealed class FakeHomeAssistant : IAsyncDisposable
 {
     /// <summary>The only token the fake accepts.</summary>
     public const string Token = "synthetic-long-lived-token-0123456789abcdef";
+
+    private static readonly X509Certificate2 Certificate = CreateCertificate();
+
+    /// <summary>Accepts the fake's self-signed certificate and no other.</summary>
+    public static readonly RemoteCertificateValidationCallback Trust = (_, certificate, _, _) =>
+        certificate?.GetCertHashString() == Certificate.GetCertHashString();
+
+    private static X509Certificate2 CreateCertificate()
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(names.Build());
+        using var created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        // Windows cannot serve TLS from the in-memory key, so the certificate is loaded again from its export.
+        return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pfx), null);
+    }
+
+    /// <summary>A read client that trusts the fake's certificate.</summary>
+    /// <returns>The client.</returns>
+    public static HomeAssistantClient Client() => new(null, Trust);
+
+    /// <summary>A control client that trusts the fake's certificate.</summary>
+    /// <returns>The client.</returns>
+    public static HomeAssistantControlClient ControlClient() => new(null, Trust);
+
+    /// <summary>A live subscription client that trusts the fake's certificate.</summary>
+    /// <returns>The client.</returns>
+    public static HomeAssistantLiveClient LiveClient() => new(null, Trust);
 
     private WebApplication _app = null!;
 
@@ -66,8 +101,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
                 await SendTextAsync(socket, text);
             }
             // The client is expected to hang up on what it refuses, possibly before all of it is sent.
-            catch (Exception ex)
-                when (ex is WebSocketException or ObjectDisposedException or IOException) { }
+            catch (Exception ex) when (HungUp(ex)) { }
             finally
             {
                 sending.Release();
@@ -77,6 +111,18 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
 
     /// <summary>How many live subscriptions are open now.</summary>
     public int Subscribers => _subscribers.Count;
+
+    /// <summary>Adds a socket to those that messages are sent to.</summary>
+    public void Subscribe(WebSocket socket) => _subscribers[socket] = new SemaphoreSlim(1, 1);
+
+    // What a send throws once the client has gone. It is OperationCanceledException when the connection is aborted
+    // while the send is still writing.
+    private static bool HungUp(Exception ex) =>
+        ex
+            is WebSocketException
+                or ObjectDisposedException
+                or IOException
+                or OperationCanceledException;
 
     private sealed record Record(
         string State,
@@ -89,7 +135,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
         var hub = new FakeHomeAssistant();
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0, l => l.UseHttps(Certificate)));
         hub._app = builder.Build();
         hub._app.UseWebSockets();
         hub._app.Run(hub.HandleAsync);
@@ -163,7 +209,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             {
                 SendAsync(socket, message).GetAwaiter().GetResult();
             }
-            catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException)
+            catch (Exception ex) when (HungUp(ex))
             {
                 _subscribers.TryRemove(socket, out _);
             }
@@ -250,7 +296,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
                 success = true,
             };
             if (await ReplyAsync(socket, "subscribe", result))
-                _subscribers[socket] = new SemaphoreSlim(1, 1);
+                Subscribe(socket);
             await DrainAsync(socket, c.RequestAborted);
         }
         catch (Exception ex)

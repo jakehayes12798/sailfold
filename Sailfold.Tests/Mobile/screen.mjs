@@ -44,9 +44,10 @@ export function mobileModule(file, dependencies = {}) {
     "expo-file-system": { Paths: {}, File: class { exists = false; } },
     "./push": { pushDevice: null },
     "./recordingShares": { recordingShares: undefined },
-    "./pushState": { disablePush: async () => {} },
+    "./pushState": { disablePush: async () => {}, retryWithdrawal: async () => {} },
     "./AppEvents": { AppEvents: "AppEvents" },
     "./AppEventSetup": { AppEventSetup: "AppEventSetup" },
+    "./HealthDisconnect": { HealthDisconnect: "HealthDisconnect" },
     "./icons": Object.fromEntries(
       ["Activity", "CircleAlert", "CircleCheck", "Heart", "House", "LayoutGrid", "MessageCircle", "PawPrint", "Users", "Wallet"]
         .map((name) => [name, name]),
@@ -91,3 +92,57 @@ export function trackResults(mounted) {
     return React.createElement("Results", props);
   };
 }
+
+/**
+ * App.tsx with a synthetic phone around it, so a new App import needs one stub here.
+ * `onAppState` receives the AppState listener, and `modules` adds or replaces substitutes.
+ */
+export function appModule({
+  client,
+  server,
+  platform = "ios",
+  network = () => ({ isConnected: true }),
+  onAppState = () => {},
+  modules = {},
+}) {
+  return mobileModule("App.tsx", {
+    "react-native": {
+      Platform: { OS: platform },
+      AppState: {
+        currentState: "active",
+        addEventListener: (_, listen) => {
+          onAppState(listen);
+          return { remove: () => onAppState(undefined) };
+        },
+      },
+      useColorScheme: () => "light",
+      ActivityIndicator: "ActivityIndicator",
+      Image: "Image",
+      ScrollView: "ScrollView",
+      StatusBar: "StatusBar",
+      View: "View",
+      Text: "Text",
+    },
+    "expo-network": { useNetworkState: network },
+    "react-native-safe-area-context": { SafeAreaProvider: "Provider", SafeAreaView: "SafeAreaView" },
+    "./protection": { protect() {} },
+    "./privacy": {
+      enforcePrivacy: async () => "ready",
+      createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
+    },
+    "./native": { client, server },
+    "./Workspace": { Workspace: "Workspace" },
+    "./SigningOut": { SigningOut: "SigningOut" },
+    "./RecordingInbox": { RecordingInbox: () => null },
+    "./captureSettings": {
+      useCaptureSettings: () => ({
+        allowed: false, remembered: false, busy: false, error: "", change: async () => {},
+      }),
+    },
+    "./preferences": { loadAppearance: async () => "system", storeAppearance: async () => {} },
+    ...modules,
+  }).default;
+}
+
+/** Mounts a fresh `appModule`. */
+export const mountApp = (overrides) => mount(appModule(overrides), {});

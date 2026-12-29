@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { questions } from "../../mobile/src/questions.ts";
+import { questions } from "../../packages/shared/src/questions.ts";
 test("Ask never dispatches arbitrary or unavailable tools and stays within the selected Lens", () => {
   const gateway = {
     has: (tool) =>

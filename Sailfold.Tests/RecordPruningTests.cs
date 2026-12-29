@@ -223,7 +223,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         await PruneAsync();
 
         await using var core = fx.Core();
-        var left = await core.Database.SqlQuery<Guid>($"""SELECT version AS "Value" FROM core.monitor_event""").ToListAsync();
+        var left = await core.Database.SqlQuery<Guid>($"""SELECT version AS "Value" FROM mobile.monitor_event""").ToListAsync();
         Assert.Contains(newestButOld, left);
         Assert.Contains(recent, left);
         Assert.Contains(latest, left);
@@ -247,11 +247,11 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
             var sql in new[]
             {
                 $"""DELETE FROM core.access_log WHERE id = '{old.Id}'""",
-                $"""DELETE FROM core.monitor_event WHERE person_id = '{owner.Id}'""",
+                $"""DELETE FROM mobile.monitor_event WHERE person_id = '{owner.Id}'""",
                 $"""SET LOCAL sailfold.log_pruning = 'on'; DELETE FROM core.access_log WHERE id = '{recent.Id}'""",
                 $"""SET LOCAL sailfold.log_pruning = 'on'; UPDATE core.access_log SET count = 9 WHERE id = '{old.Id}'""",
                 "TRUNCATE core.access_log",
-                "TRUNCATE core.monitor_event",
+                "TRUNCATE mobile.monitor_event",
             }
         )
         {
@@ -324,7 +324,7 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
         var version = Guid.NewGuid();
         await core.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.monitor_event (version,person_id,account_id,session_id,state,operation,interval_days,created_at)
+            INSERT INTO mobile.monitor_event (version,person_id,account_id,session_id,state,operation,interval_days,created_at)
             VALUES ({version},{personId},{account},{Guid.NewGuid()},'active','approve',1,{at.ToUniversalTime()})
             """
         );

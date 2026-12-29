@@ -6,14 +6,17 @@
 .DESCRIPTION
   Run from an ELEVATED PowerShell prompt (Windows PowerShell 5.1 or PowerShell 7), as the same Windows user whose User Secrets hold the gateway settings.
   What it does:
-    1. Stops any hand-started gateway and the service, then publishes the gateway to -InstallDir (default C:\Dev\sailfold\gateway).
+    1. Checks that the database has every migration in this checkout (it stops here, naming the missing ones, if not), then builds
+       the gateway in a temporary folder while the old one keeps running. It then stops any hand-started gateway and the service,
+       refreshes the database role (step 3) and only then copies the build to -InstallDir (default C:\Dev\sailfold\gateway).
+       The role script runs in one transaction; if it fails, the previous service is started again.
     2. Reads the gateway's User Secrets and the shared database connection string from Bitwarden Secrets Manager (with the HOST's token, BWS_ACCESS_TOKEN, only to read that
        one secret), then writes the Gateway:* settings (never the dev signing key) to gateway.settings.json in -ConfigDir (default C:\ProgramData\Sailfold), readable only
-       by SYSTEM, Administrators and the service. When document encryption, Plaid or a health portal is configured, the file also carries the GATEWAY'S OWN Secrets Manager
+       by SYSTEM, Administrators and the service. When an integration that reads Secrets Manager is configured (document encryption, Plaid, a health portal, Google, smart home, web sign-in, web push or hosted pet Ask), the file also carries the GATEWAY'S OWN Secrets Manager
        token (a separate machine account limited to the gateway project): -GatewayBwsAccessToken or SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN. The host's broad token is never
        written there, and the installer refuses to run without a gateway token instead of falling back to it (see -UseHostBwsToken).
     3. Creates a least-privilege Postgres role (sailfold_gateway) with the grants in scripts/sql/gateway-role.sql: it cannot
-       change the schema, can only append to the audit and change logs, can only read bill history, the household,
+       change the schema, can only append to the audit and change logs, can only read the household,
        sign-in links and guardianships, and can delete from the tables the script names. A new random password goes
        into the settings file and nowhere else. The Pets Lens you run locally keeps its own connection.
     4. Creates the service 'SailfoldGateway' (delayed auto-start, depends on PostgreSQL, restarts on failure)
@@ -34,7 +37,7 @@
   Optional. Supplied by republish-all.ps1 so it can ask once at the start of a release; when omitted the script asks.
 .PARAMETER GatewayBwsAccessToken
   The access token of the gateway's own Secrets Manager machine account, as a SecureString (for example: Read-Host 'Gateway token' -AsSecureString).
-  Alternative: set SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN in the elevated session. Needed whenever document encryption, Plaid or a health portal is configured.
+  Alternative: set SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN in the elevated session. Needed whenever document encryption, Plaid, a health portal, Google, smart home, web sign-in, web push or hosted pet Ask is configured.
   It must not be the same as BWS_ACCESS_TOKEN. To rotate it, run again with -SkipPublish and the new token.
 .PARAMETER UseHostBwsToken
   Transitional escape hatch: copy the host's broad BWS_ACCESS_TOKEN into the gateway settings instead of a gateway token. Warns on every run. Not recommended: a
@@ -81,16 +84,13 @@ Assert-RetiredGatewayServiceRemoved -Uninstall:$Uninstall
 . (Join-Path $PSScriptRoot 'gateway-settings.ps1')
 . (Join-Path $PSScriptRoot 'gateway-document-acl.ps1')
 . (Join-Path $PSScriptRoot 'postgres-service.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
+. (Join-Path $PSScriptRoot 'gateway-install-steps.ps1')
 $GatewayLogDir = Get-GatewayLogFolder -LogDir $LogDir
 
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 
-function Test-Admin {
-    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
-    ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-}
-
-if (-not $DryRun -and -not (Test-Admin)) { throw 'Run this from an elevated (Run as administrator) PowerShell prompt, or use -DryRun.' }
+if (-not $DryRun -and -not (Test-SailfoldAdmin)) { throw 'Run this from an elevated (Run as administrator) PowerShell prompt, or use -DryRun.' }
 
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 if ($dotnetCmd) { $dotnet = $dotnetCmd.Source } else { $dotnet = $null }
@@ -116,7 +116,7 @@ if (-not $DryRun) {
 
 # --== Read the gateway's User Secrets and build the settings (shared with scripts/linux/install-gateway-service.ps1) ==-- #
 Write-Step 'Reading the gateway settings from User Secrets'
-$secrets = Read-GatewayUserSecrets -Dotnet $dotnet -Project $Project
+$secrets = Read-GatewayServiceSecrets -Dotnet $dotnet -Project $Project
 $connection = Get-GatewayAdminConnection -Secrets $secrets -Dotnet $dotnet -RepoRoot $RepoRoot
 $dbHost = $connection.Host; $dbPort = $connection.Port; $dbName = $connection.Database
 $built = New-GatewayServiceSettings -Secrets $secrets -Connection $connection -DbRole $DbRole -LogDir $GatewayLogDir -DocumentRoot $DocumentRoot `
@@ -129,12 +129,25 @@ if ($DryRun) {
     return
 }
 
+# --== The database must be up to date before anything is touched ==-- #
+Write-Step 'Checking the database migrations'
+$psql = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
+if (-not $psql) { throw 'psql.exe was not found on PATH or in PostgreSQL 18 or 17. Add PostgreSQL''s bin folder to PATH, then run this again.' }
+$psqlCommand = @($psql, '-h', $dbHost, '-p', $dbPort, '-U', $PostgresAdmin, '-d', $dbName, '-v', 'ON_ERROR_STOP=1', '-b', '-q', '-tA', '-f', '-')
+$env:PGPASSWORD = ConvertTo-SailfoldPlainText $adminSecure
+try {
+    Assert-SailfoldMigrationsApplied -RepoRoot $RepoRoot -Command $psqlCommand -Database $dbName `
+        -HowToMigrate 'Next: run .\scripts\republish-all.ps1 (it stops the gateway, migrates and reinstalls), or run ''dotnet run --project Sailfold.Gateway -- --migrate'' and then this installer again.'
+    # Which server the gateway connects to decides which Windows service it depends on.
+    $serverVersion = "$(Invoke-SailfoldInstallSql -Sql 'SHOW server_version_num;' -Command $psqlCommand -Failure "Could not read the version of the PostgreSQL server on ${dbHost}:$dbPort. Nothing was changed" -NextStep 'Check that PostgreSQL is running, then run the installer again.')"
+} finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
+
 # --== Build the web app first, so a failure leaves the running gateway alone ==-- #
 if (-not $SkipPublish) {
     Write-Step 'Building the web app'
     . (Join-Path $PSScriptRoot 'build-web-app.ps1')
     Build-SailfoldWebApp -RepoRoot $RepoRoot
-}
+} elseif (-not (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe'))) { throw "Nothing published at $InstallDir. Run again without -SkipPublish. Nothing was changed." }
 
 # --== Folders other accounts must not be able to replace (before stopping, so a refusal leaves the gateway running) ==-- #
 Write-Step 'Protecting the program and log folders'
@@ -145,47 +158,60 @@ foreach ($folder in $InstallDir, $GatewayLogDir) {
 # Files left from earlier installs: whoever owns one can give itself write access to it again.
 Assert-SailfoldTrustedTreeOwner -Path $InstallDir -InteractiveAccount $InteractiveAcct
 
-# --== Stop anything holding the files or the port ==-- #
-Write-Step 'Stopping the gateway (service and any hand-started copy)'
-if (Get-Service $ServiceName -ErrorAction SilentlyContinue) { Stop-Service $ServiceName -ErrorAction SilentlyContinue }
-Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '(GuardianEye|Sailfold)\.Gateway' -and $_.ProcessId -ne $PID } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Start-Sleep -Seconds 2
-
-# --== Publish ==-- #
-if (-not $SkipPublish) {
-    Write-Step "Publishing the gateway to $InstallDir"
-    # dotnet publish only overwrites a file when the new one is newer, so clear the old publish first or a stale dependency (such as an older database provider) survives.
-    if (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe')) { Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force }
-    & $dotnet publish $Project -c Release -o $InstallDir --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
-}
-if (-not (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe'))) { throw "Nothing published at $InstallDir (run without -SkipPublish)." }
-
-# --== Least-privilege Postgres role ==-- #
-Write-Step "Creating or refreshing the '$DbRole' Postgres role"
-$psqlCmd = Get-Command psql -ErrorAction SilentlyContinue
-if ($psqlCmd) { $psql = $psqlCmd.Source } else { $psql = $null }
-if (-not $psql) { $psql = Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName }
-if (-not $psql) { throw 'psql.exe was not found; add PostgreSQL''s bin folder to PATH.' }
-
-$sql = Get-GatewayRoleSql -Role $DbRole -Password $newPassword -Database $dbName
-$adminPlain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($adminSecure))
-$env:PGPASSWORD = $adminPlain
-try {
-    $sql | & $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -v ON_ERROR_STOP=1 -q -f - | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'psql failed to create or update the gateway role.' }
-    # Which server the gateway connects to decides which Windows service it depends on.
-    $serverVersion = "$(& $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -tAc 'SHOW server_version_num')"
-} finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue; $adminPlain = $null }
-
-# --== Settings file (written before the ACLs are tightened; contains the new DB password) ==-- #
-Write-Step "Writing $ConfigFile"
 New-Item -ItemType Directory -Force $ConfigDir | Out-Null
 Assert-SailfoldTrustedOwner -Path $ConfigDir -InteractiveAccount $InteractiveAcct
-# The service does not exist yet on a first install, so its account cannot be named here; it is granted after the service is created. The unelevated account gets no access: the file holds the gateway's secrets.
-Set-SailfoldPrivateFolderAcl -Path $ConfigDir
-$settings | ConvertTo-Json -Depth 10 | Set-Content -Path $ConfigFile -Encoding utf8
+
+$staging = $null
+try {
+    # --== Publish beside the install folder while the old gateway keeps running ==-- #
+    if (-not $SkipPublish) {
+        Write-Step 'Publishing the gateway'
+        $staging = $InstallDir.TrimEnd('\') + '.staging-' + [guid]::NewGuid().ToString('N')
+        New-Item -ItemType Directory $staging | Out-Null
+        # Only administrators can change what will run as the service.
+        Set-SailfoldPrivateFolderAcl -Path $staging
+        & $dotnet publish $Project -c Release -o $staging --nologo -v q
+        if ($LASTEXITCODE -ne 0) { throw "Publishing $Project failed (exit $LASTEXITCODE). The installed gateway was not touched. Read the dotnet output above, fix it and run the installer again." }
+    }
+
+    # --== Stop anything holding the files or the port, then refresh the least-privilege Postgres role ==-- #
+    $sql = Get-GatewayRoleSql -Role $DbRole -Password $newPassword -Database $dbName
+    $previousService = Get-Service $ServiceName -ErrorAction SilentlyContinue
+    $wasRunning = [bool]($previousService -and $previousService.Status -ne 'Stopped')
+    Invoke-SailfoldGuardedRoleStep -WasRunning $wasRunning -StartCommand "Start-Service $ServiceName" -Step {
+        Write-Step 'Stopping the gateway (service and any hand-started copy)'
+        if ($previousService) { Stop-Service $ServiceName -ErrorAction SilentlyContinue }
+        Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '(GuardianEye|Sailfold)\.Gateway' -and $_.ProcessId -ne $PID } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 2
+
+        Write-Step "Creating or refreshing the '$DbRole' Postgres role"
+        $env:PGPASSWORD = ConvertTo-SailfoldPlainText $adminSecure
+        try { Invoke-SailfoldRoleSql -Sql $sql -Command $psqlCommand -Role $DbRole -Password $newPassword -Database $dbName }
+        finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
+    } -Restart {
+        Start-Service $ServiceName
+        Start-Sleep -Seconds 5
+        $now = (Get-Service $ServiceName).Status
+        if ($now -ne 'Running') { throw "The service '$ServiceName' is $now five seconds after it was started." }
+    }
+
+    # --== Settings file (written before the ACLs are tightened; contains the new DB password) ==-- #
+    Write-Step "Writing $ConfigFile"
+    # The service does not exist yet on a first install, so its account cannot be named here; it is granted after the service is created. The unelevated account gets no access: the file holds the gateway's secrets.
+    Set-SailfoldPrivateFolderAcl -Path $ConfigDir
+    $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $ConfigFile -Encoding utf8
+
+    if ($staging) {
+        Write-Step "Copying the new build to $InstallDir"
+        # The old files are removed first, or a stale dependency (such as an older database provider) survives.
+        if (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe')) { Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force }
+        Copy-Item -Path (Join-Path $staging '*') -Destination $InstallDir -Recurse -Force
+    }
+} finally {
+    if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+}
+if (-not (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe'))) { throw "Nothing published at $InstallDir. Run again without -SkipPublish." }
 
 # --== The service ==-- #
 Write-Step "Creating or updating the '$ServiceName' service"
@@ -197,7 +223,7 @@ if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {
 } else {
     sc.exe create $ServiceName binPath= $binPath start= delayed-auto obj= $ServiceAcct DisplayName= 'Sailfold Gateway' | Out-Null
 }
-if ($LASTEXITCODE -ne 0) { throw 'Could not create or configure the service.' }
+if ($LASTEXITCODE -ne 0) { throw "Could not create or configure the service '$ServiceName' (sc.exe exit $LASTEXITCODE). Run from an elevated prompt, close the Services console if it is open, then run the installer again." }
 if ($pgService) { sc.exe config $ServiceName depend= $pgService | Out-Null }
 elseif ($pgServices) {
     Write-SailfoldWarning "No PostgreSQL service matches the server on ${dbHost}:$dbPort (version number '$serverVersion'; installed: $($pgServices -join ', ')), so the gateway's service dependency was left as it was. Set it from an elevated prompt: sc.exe config $ServiceName depend= <service name>"
@@ -219,8 +245,8 @@ Set-GatewayAttachmentFolderAcl -AttachmentRoot $AttachmentRoot -InteractiveAccou
 Write-Step 'Registering the storage and service watch'
 # The status file goes beside the Gateway log, where the service can read it; the backup log stays in the log folder.
 $backupLog = Join-Path $LogDir 'sailfold-backup.log'
-try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog } catch {
-    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' from an elevated prompt." -ErrorRecord $_
+try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog -PostgresPort $dbPort } catch {
+    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' -PostgresPort $dbPort from an elevated prompt." -ErrorRecord $_
 }
 
 # --== Start and check ==-- #

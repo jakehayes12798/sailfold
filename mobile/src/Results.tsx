@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { loadQuery, matchesResult, type Snapshot } from "./query";
+import { loadQuery, matchesResult, type Snapshot } from "@sailfold/shared/query";
 import { PictureCard } from "./PictureCard";
 import { type Arguments, type Gateway, message } from "./gateway";
 import { Action, Card, Field, Label, usePalette } from "./ui";

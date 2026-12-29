@@ -78,7 +78,7 @@ test('one run reads every pet and everything behind Load more, in the shape the 
 
 test('the preview lists every record that would be saved', () => {
   const lines: string[] = page('').sync.preview(expected);
-  assert.ok(lines.includes('Synthetic Biscuit: 2 visits, 2 weights, 1 vaccinations'));
+  assert.ok(lines.includes('Synthetic Biscuit: 2 visits, 2 weights, 1 vaccination'));
   assert.ok(lines.includes('  weight 2025-01-15, 52.5 lbs'));
   assert.ok(lines.includes('  vaccination 2026-02-03, Rabies, next due 2027-02-03'));
 });

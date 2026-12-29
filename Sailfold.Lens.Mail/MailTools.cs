@@ -21,7 +21,7 @@ public sealed class MailTools(MailboxService mailboxes)
     )]
     public Task<string> ListMailboxes() =>
         ToolErrors.RunAsync("list_mailboxes", async () =>
-            JsonSerializer.Serialize(await mailboxes.ListAsync())
+            JsonSerializer.Serialize(await mailboxes.ListAsync(), ToolJson.Options)
         );
 
     /// <summary>Returns a link that connects a mailbox.</summary>
@@ -36,7 +36,7 @@ public sealed class MailTools(MailboxService mailboxes)
         ToolErrors.RunAsync("start_mailbox_connection", async () =>
         {
             var (url, expires) = await mailboxes.StartAsync(account, shared);
-            return JsonSerializer.Serialize(new { url, expiresAt = expires });
+            return JsonSerializer.Serialize(new { url, expiresAt = expires }, ToolJson.Options);
         });
 
     /// <summary>Searches one mailbox.</summary>
@@ -87,7 +87,8 @@ public sealed class MailTools(MailboxService mailboxes)
                     nextStep = revoked
                         ? null
                         : "Google did not confirm the revocation. Remove Sailfold under the Google account's third-party connections.",
-                }
+                },
+                ToolJson.Options
             );
         });
 }

@@ -5,7 +5,7 @@ import { ButtonLink, Empty, NoAccess, PageHeader } from '../components.tsx';
 export function ExplorerSite({ children }: { children: ReactNode }) {
   return children ? (
     <>
-      <PageHeader title="Data explorer" />
+      <PageHeader title="Data explorer" context="Read only. Every view is written to the access log." />
       {children}
     </>
   ) : (
@@ -19,7 +19,7 @@ export function ExplorerElsewhere({ url }: { url: string }) {
     <>
       <PageHeader title="Data explorer" />
       <Empty title="Not served on this address" action={<ButtonLink href={url}>Open the data explorer</ButtonLink>}>
-        It answers only from the home PC or a tailnet device.
+        It answers only from the home server or a tailnet device.
       </Empty>
     </>
   );

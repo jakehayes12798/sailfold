@@ -1,3 +1,4 @@
+using Sailfold.Core.Tools;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sailfold.Lens.Pets.Models;
@@ -28,7 +29,7 @@ internal static class PetRecordReply
 
     /// <summary>
     /// Returns the reply without lab values, internal link ids or empty fields, with long visit summaries cut off.
-    /// Each record keeps its own <c>Id</c> so it can still be corrected.
+    /// Each record keeps its own <c>id</c> so it can still be corrected.
     /// </summary>
     /// <param name="profile">The profile fields of the full reply.</param>
     /// <param name="conditions">The pet's conditions.</param>
@@ -53,12 +54,12 @@ internal static class PetRecordReply
             .ToList();
         var visitRows = Rows(visits);
         foreach (var visit in visitRows.OfType<JsonObject>())
-            if (visit["Summary"]?.GetValue<string>() is { Length: > MaxSummaryChars } summary)
-                visit["Summary"] = Shorten(summary);
+            if (visit["summary"]?.GetValue<string>() is { Length: > MaxSummaryChars } summary)
+                visit["summary"] = Shorten(summary);
 
         var reply = new JsonObject
         {
-            ["profile"] = WithoutEmpty(JsonSerializer.SerializeToNode(profile)!.AsObject()),
+            ["profile"] = WithoutEmpty(JsonSerializer.SerializeToNode(profile, ToolJson.Options)!.AsObject()),
             // The sections stay even when empty, so "none recorded" is not mistaken for "left out".
             ["conditions"] = Rows(conditions),
             ["medications"] = Rows(medications),
@@ -69,7 +70,7 @@ internal static class PetRecordReply
             ),
         };
         if (labNames.Count > 0)
-            reply["labTestsOnRecord"] = JsonSerializer.SerializeToNode(labNames);
+            reply["labTestsOnRecord"] = JsonSerializer.SerializeToNode(labNames, ToolJson.Options);
         reply["moreAvailable"] = HowToGetMore;
         return reply;
     }
@@ -79,10 +80,10 @@ internal static class PetRecordReply
             records
                 .Select(record =>
                 {
-                    var row = JsonSerializer.SerializeToNode(record)!.AsObject();
-                    row.Remove("PetId");
-                    row.Remove("SourceDocumentId");
-                    row.Remove("VisitId");
+                    var row = JsonSerializer.SerializeToNode(record, ToolJson.Options)!.AsObject();
+                    row.Remove("petId");
+                    row.Remove("sourceDocumentId");
+                    row.Remove("visitId");
                     return (JsonNode)WithoutEmpty(row);
                 })
                 .ToArray()

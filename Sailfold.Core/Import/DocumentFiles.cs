@@ -9,6 +9,17 @@ namespace Sailfold.Core.Import;
 /// <summary>Reads and writes content-addressed document payloads, with optional authenticated encryption.</summary>
 public sealed partial class DocumentFiles
 {
+    /// <summary>The setting that names the folder imported documents are stored under.</summary>
+    public const string RootKey = "Sailfold:Documents:Root";
+
+    /// <summary>The documents folder when <see cref="RootKey">RootKey</see> is not set.</summary>
+    public const string DefaultRoot = "C:/Dev/sailfold-documents";
+
+    /// <summary>The documents folder the configuration names.</summary>
+    /// <param name="configuration">The app's configuration.</param>
+    /// <returns>The configured folder, or <see cref="DefaultRoot">the default</see> when the setting is absent.</returns>
+    public static string RootFrom(IConfiguration configuration) => configuration[RootKey] ?? DefaultRoot;
+
     private const string SecretId = "Sailfold:Documents:EncryptionKeySecretId";
     // Compatibility: the settings key before the rename. Read only to refuse to start, never to load a key.
     private const string RetiredSecretId = "GuardianEye:Documents:EncryptionKeySecretId";
@@ -116,11 +127,7 @@ public sealed partial class DocumentFiles
                 );
             return new();
         }
-        BwsAccessToken.Apply(configuration);
-
-        var encoded = new ConfigurationBuilder()
-            .AddSecretsManager([new SecretMapping(secretId, "Key")])
-            .Build()["Key"];
+        var encoded = SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
         Span<byte> key = stackalloc byte[32];
         try
         {
@@ -398,4 +405,11 @@ public sealed partial class DocumentFiles
 /// <summary>A document-store failure with an operator-safe cause and remediation message.</summary>
 public sealed class DocumentFileException(string message, Exception? innerException = null)
     : IOException(message, innerException),
-        ICallerFacingException;
+        ICallerFacingException
+{
+    /// <summary>The part of a failure that a caller may see.</summary>
+    /// <param name="ex">The failure from reading, writing or removing a document.</param>
+    /// <returns>The message of a <see cref="DocumentFileException">DocumentFileException</see>, or else only the exception type.</returns>
+    public static string SafeCause(Exception ex) =>
+        ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+}

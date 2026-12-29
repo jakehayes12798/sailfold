@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Sailfold.Lens.Health;
 
+/// <summary>Registers the Health Lens's services.</summary>
 public static class HealthServiceCollectionExtensions
 {
     /// <summary>Registers the database contexts, access service and importer the Health tools need.</summary>
@@ -55,6 +56,14 @@ public static class HealthServiceCollectionExtensions
             sp.GetRequiredService<IRefreshTokenStore>(),
             sp.GetRequiredService<HealthSyncGate>()
         ));
+        services.AddSingleton(sp => new HealthConnectionDisconnectService(
+            sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
+            sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
+            sp.GetRequiredService<AccessService>(),
+            sp.GetRequiredService<IRefreshTokenStore>(),
+            sp.GetRequiredService<HealthSyncGate>(),
+            sp.GetService<HealthSignInStore>()
+        ));
         services.AddSingleton(sp => new HealthImporter(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
@@ -66,7 +75,8 @@ public static class HealthServiceCollectionExtensions
             documentRoot,
             documentFiles ?? new DocumentFiles(),
             sp.GetService<ILocalRecordingTranscriber>(),
-            attachments
+            attachments,
+            sp.GetService<TimeProvider>()
         ));
         return services;
     }
@@ -90,7 +100,6 @@ public static class HealthServiceCollectionExtensions
         services.AddSingleton(sp => new HealthSystemConnector(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<HealthImporter>(),
-            documentRoot,
             new BwsRefreshTokenStore(options.TokenProjectId ?? "")
         ));
         services.AddSingleton(sp => new HealthSystemSignIn(

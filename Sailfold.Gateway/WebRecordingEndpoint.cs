@@ -38,18 +38,18 @@ internal static class WebRecordingEndpoint
         http.Response.Headers.CacheControl = "no-store";
         // A token reaching this route would skip the checks a phone session gets on /mobile/recordings.
         if (http.User.Identity?.AuthenticationType != WebSignIn.SessionScheme)
-            return PhoneUpload.Error(
+            return ApiProblem.Result(
                 401,
                 "This recording address accepts only the web app's sign-in. Sign in on the Sailfold website and play it there."
             );
         if (!http.Request.IsHttps)
-            return PhoneUpload.Error(
+            return ApiProblem.Result(
                 400,
                 "Call recordings require HTTPS. Open the web app at its https address and try again.",
                 ProblemCodes.HttpsRequired
             );
         if (GatewayPolicy.AccessOf(http.User) is not ("read" or "write"))
-            return PhoneUpload.Error(
+            return ApiProblem.Result(
                 403,
                 "This account cannot read call recordings. Ask the household administrator to check its access, then sign in again."
             );

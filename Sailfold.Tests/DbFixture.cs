@@ -1,6 +1,8 @@
+using Sailfold.Core.Configuration;
 using System.Runtime.CompilerServices;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
+using Sailfold.Lens.Bills;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Finance.Interfaces;
 using Sailfold.Lens.Finance.Services;
@@ -113,7 +115,10 @@ public sealed class DbFixture : IDisposable
         services.AddSingleton<FakeFinanceSource>();
         services.AddSingleton<IFinanceSource>(sp => sp.GetRequiredService<FakeFinanceSource>());
         services.AddSingleton<FakeTokenStore>();
-        services.AddSingleton<IPlaidTokenStore>(sp => sp.GetRequiredService<FakeTokenStore>());
+        services.AddKeyedSingleton<ISecretStore>(
+            FinanceServiceCollectionExtensions.PlaidTokenStoreKey,
+            (sp, _) => sp.GetRequiredService<FakeTokenStore>()
+        );
         services.AddSingleton<FinanceTools>();
         services.AddSingleton<RecurringTools>();
         services.AddPetsLens(connectionString, documentRoot);
@@ -121,6 +126,7 @@ public sealed class DbFixture : IDisposable
         // Migrations and setup checks only; the Smart Home tests build their own services against a fake hub.
         services.AddSmartHomeLens(connectionString, new ConfigurationBuilder().Build());
         services.AddVehiclesLens(connectionString);
+        services.AddRemoteBillHistory(connectionString);
         services.AddWellnessLens(connectionString);
         services.AddSingleton<WellnessTools>();
         return services.BuildServiceProvider();
@@ -158,6 +164,10 @@ public sealed class DbFixture : IDisposable
             .GetRequiredService<IDbContextFactory<WellnessDbContext>>()
             .CreateDbContext();
         wellness.Database.Migrate();
+        using var bills = services
+            .GetRequiredService<IDbContextFactory<BillsDbContext>>()
+            .CreateDbContext();
+        bills.Database.Migrate();
     }
 
     public T Get<T>()

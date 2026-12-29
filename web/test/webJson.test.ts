@@ -30,11 +30,11 @@ test('every failure names the request, the cause and the next step, and survives
   }) as typeof fetch;
   for (const [send, expected] of [
     [answering(401, {}), /^The example failed because your sign-in has ended\. Sign in again/],
-    [answering(429, {}), /^The example reached the Gateway's rate limit\. Wait one minute/],
+    [answering(429, {}), /^The example reached your home server's rate limit\. Wait one minute/],
     [answering(409, { detail: 'This browser belongs to another member.' }), /^The example failed with status 409\. This browser belongs to another member\.$/],
     [answering(500, 'broken'), /^The example failed with status 500\. Reload the page/],
     [answering(200, 'broken'), /^The example got an answer that could not be read as JSON \(.+\)\. Reload the page/],
-    [offline, /^The example could not reach the Gateway \(fetch failed\)\. Check your network/],
+    [offline, /^The example could not reach your home server \(fetch failed\)\. Check your network/],
   ] as const) {
     const cause = await ask(send).then(
       () => assert.fail('expected a failure'),

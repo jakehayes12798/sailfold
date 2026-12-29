@@ -21,10 +21,10 @@ internal static class GatewayMutationPolicy
     internal static FrozenDictionary<string, GatewayMutationKind> Catalog { get; } =
         new Dictionary<string, GatewayMutationKind>(StringComparer.Ordinal)
         {
-            ["rename_mobile_device"] = GatewayMutationKind.Reversible,
-            ["prepare_sailfold_action"] = GatewayMutationKind.Reversible,
-            ["confirm_sailfold_action"] = GatewayMutationKind.Reversible,
-            ["deny_sailfold_action"] = GatewayMutationKind.Reversible,
+            [MobileDevices.RenameTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.PrepareTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.ConfirmTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.DenyTool] = GatewayMutationKind.Reversible,
             [ActivityTools.MarkReadTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SetPreferencesTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SnoozeTool] = GatewayMutationKind.Reversible,
@@ -98,7 +98,7 @@ internal static class GatewayMutationPolicy
             ["remove_weather_location"] = GatewayMutationKind.DestructiveOrRevocation,
             [PetCareShareTools.CreateTool] = GatewayMutationKind.Disclosure,
             [PetCareShareTools.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
-            ["revoke_mobile_device"] = GatewayMutationKind.DestructiveOrRevocation,
+            [MobileDevices.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
             ["revoke_health_share"] = GatewayMutationKind.DestructiveOrRevocation,
             [ConfirmedActionTools.DisconnectBankAction] =
                 GatewayMutationKind.DestructiveOrRevocation,
@@ -106,8 +106,10 @@ internal static class GatewayMutationPolicy
             ["delete_call_recording"] = GatewayMutationKind.DestructiveOrRevocation,
             ["delete_usage_device"] = GatewayMutationKind.DestructiveOrRevocation,
             [HealthDataDeletionService.ToolName] = GatewayMutationKind.DestructiveOrRevocation,
-            ["change_mobile_monitor"] = GatewayMutationKind.VersionedConsent,
-            ["run_mobile_monitor"] = GatewayMutationKind.VersionedConsent,
+            [HealthConnectionDisconnectService.ToolName] =
+                GatewayMutationKind.DestructiveOrRevocation,
+            [MonitorTools.ChangeTool] = GatewayMutationKind.VersionedConsent,
+            [MonitorTools.RunTool] = GatewayMutationKind.VersionedConsent,
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     internal static GatewayMutationKind? Classify(string tool) =>
@@ -138,7 +140,7 @@ internal static class GatewayMutationPolicy
             A current confirmation is an explicit instruction from the signed-in person in this request for the exact operation, target and effect.
             Ask again if any part is unclear or changes, if the person previously approved a different operation, or if the preparation expires.
             The confirmation policy below guides clients. Legacy writes still enforce their existing server authorization and validation.
-            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_sailfold_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report or delete_health_data and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name) as target, followed by confirm_sailfold_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection or delete_health_data without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
+            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_sailfold_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report, delete_health_data or disconnect_health_connection and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name; for disconnect_health_connection: the connectionId from list_health_providers) as target, followed by confirm_sailfold_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection, delete_health_data or disconnect_health_connection without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
             """
         + "\n"
         + string.Join(

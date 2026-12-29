@@ -5,6 +5,15 @@ import { RecordingPlayback } from "./RecordingPlayback";
 import { RecordingReview } from "./RecordingReview";
 import type { Gateway } from "./gateway";
 import { useScreenSession } from "./workspaceState";
+import { message } from "./gateway";
+import { safeErrorCode } from "./session";
+
+/** Records which inbox step failed, with a safe code only, and returns the code to show. */
+function diagnose(operation: "snapshot" | "save-discard" | "discard", error: unknown) {
+  const code = safeErrorCode(error);
+  console.warn("Sailfold audio inbox diagnostic", { operation, code });
+  return code;
+}
 
 const status = {
   ready: "This audio share is available for review.",
@@ -31,19 +40,23 @@ export function RecordingInbox({
   const playbackEnabled = features?.revision === revision && features.playback;
   const [savedRevision, setSavedRevision] = useState(0);
   const [checkingUpload, setCheckingUpload] = useState(false);
+  const [checkFailure, setCheckFailure] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
     if (compact || !ready || !gateway || !recordingShares?.uploadSource) return;
     let current = true;
     setCheckingUpload(true);
+    setCheckFailure("");
     void gateway
       .recordingFeatures()
       .then(
         (availability) => {
           if (current) setFeatures({ ...availability, revision });
         },
-        () => {
-          if (current) setFeatures(undefined);
+        (error) => {
+          if (!current) return;
+          setFeatures(undefined);
+          setCheckFailure(message(error));
         },
       )
       .finally(() => {
@@ -54,7 +67,8 @@ export function RecordingInbox({
     };
   }, [compact, gateway, ready, revision]);
   const [snapshot, setSnapshot] = useState<RecordingSnapshot>();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState("");
+  const failed = !!failure;
   const [discarding, setDiscarding] = useState(false);
   const pendingDiscard = useRef(false);
   const refresh = useRef<() => void>(() => {});
@@ -70,12 +84,12 @@ export function RecordingInbox({
       void recordingShares.snapshot().then(
         (result) => {
           if (!active || sequence !== request) return;
-          setFailed(false);
+          setFailure("");
           setSnapshot(result);
         },
-        () => {
+        (error) => {
           if (!active || sequence !== request) return;
-          setFailed(true);
+          setFailure(diagnose("snapshot", error));
           setSnapshot(undefined);
         },
       );
@@ -97,8 +111,8 @@ export function RecordingInbox({
     try {
       await recordingShares?.discard(id);
       refresh.current();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(diagnose("save-discard", error));
     }
   }
 
@@ -109,8 +123,8 @@ export function RecordingInbox({
     try {
       await recordingShares.discard(id);
       refresh.current();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(diagnose("discard", error));
     } finally {
       pendingDiscard.current = false;
       setDiscarding(false);
@@ -135,7 +149,7 @@ export function RecordingInbox({
           <>
             <Label kind="alert">
               Sailfold couldn’t check or update the audio inbox. Try again,
-              or reopen Sailfold before sharing from Phone again.
+              or reopen Sailfold before sharing from Phone again. (code {failure})
             </Label>
             <Action
               title="Refresh audio drafts"
@@ -188,7 +202,9 @@ export function RecordingInbox({
           <Label>
             {checkingUpload
               ? "Checking recording upload access…"
-              : "Recording upload is unavailable. Ask your home server operator to check the current Gateway and your native write access."}
+              : checkFailure
+                ? "Recording upload access could not be checked. " + checkFailure
+                : "Recording upload is not available for this sign-in. Ask your home server operator to check the Gateway version and your native write access."}
           </Label>
         )}
         {!!snapshot?.drafts.length && (

@@ -1,7 +1,7 @@
 .pet-photos {
   margin-top: 32px;
   padding-top: 20px;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
 }
 
 .photo-upload {
@@ -12,17 +12,6 @@
 .photo-upload input {
   width: 100%;
   min-width: 0;
-}
-
-.photo-upload select {
-  min-height: 2.75rem;
-  padding: 8px 14px;
-  border: 1px solid var(--ge-control);
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-surface);
-  color: var(--ge-ink);
-  font: inherit;
-  font-size: 1rem;
 }
 
 .photo-grid {
@@ -45,8 +34,8 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: contain;
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-sunk);
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-sunk);
 }
 
 .photo-caption {
@@ -72,7 +61,7 @@
   height: 8rem;
   flex: none;
   border-radius: 50%;
-  background: var(--ge-sunk);
+  background: var(--sf-sunk);
 }
 
 .profile-photo > img {
@@ -86,7 +75,7 @@
   justify-content: center;
   padding: 8px;
   text-align: center;
-  color: var(--ge-ink);
+  color: var(--sf-ink);
 }
 
 .profile-photo-controls {

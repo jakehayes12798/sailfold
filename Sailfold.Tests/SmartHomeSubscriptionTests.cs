@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.WebSockets;
 using Sailfold.Lens.SmartHome.Services;
 
 namespace Sailfold.Tests;
@@ -14,7 +15,7 @@ public sealed class SmartHomeSubscriptionTests
 
     private static async Task<HomeAssistantSubscription> OpenAsync(FakeHomeAssistant hub)
     {
-        var subscription = await new HomeAssistantLiveClient().OpenAsync(
+        var subscription = await FakeHomeAssistant.LiveClient().OpenAsync(
             hub.Origin,
             FakeHomeAssistant.Token,
             Set,
@@ -78,7 +79,7 @@ public sealed class SmartHomeSubscriptionTests
     {
         await using var hub = await FakeHomeAssistant.StartAsync();
         const string wrong = "synthetic-wrong-token-0123456789";
-        var client = new HomeAssistantLiveClient();
+        var client = FakeHomeAssistant.LiveClient();
 
         var rejected = await Assert.ThrowsAsync<HomeAssistantException>(() =>
             client.OpenAsync(hub.Origin, wrong, Set, Soon())
@@ -130,7 +131,7 @@ public sealed class SmartHomeSubscriptionTests
         hub.Handshake = at => at == step ? reply : null;
 
         var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            new HomeAssistantLiveClient().OpenAsync(
+            FakeHomeAssistant.LiveClient().OpenAsync(
                 hub.Origin,
                 FakeHomeAssistant.Token,
                 Set,
@@ -156,7 +157,7 @@ public sealed class SmartHomeSubscriptionTests
         hub.Handshake = at => at == step ? oversized : null;
 
         var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            new HomeAssistantLiveClient().OpenAsync(
+            FakeHomeAssistant.LiveClient().OpenAsync(
                 hub.Origin,
                 FakeHomeAssistant.Token,
                 Set,
@@ -195,6 +196,45 @@ public sealed class SmartHomeSubscriptionTests
         await ClosedAsync(hub);
     }
 
+    /// <summary>A connection that ends while a message is being written to it, as a server's does when the client hangs up.</summary>
+    private sealed class EndingStream : MemoryStream
+    {
+        public WebSocket? Socket { get; set; }
+
+        public override ValueTask WriteAsync(
+            ReadOnlyMemory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Socket!.Abort();
+            return ValueTask.CompletedTask;
+        }
+
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            Task.FromException(new ObjectDisposedException("HttpResponseStream"));
+    }
+
+    /// <summary>
+    /// A send that is aborted because the client has gone leaves the fake hub working, so a test that expects a
+    /// refused message does not fail on the fake's side.
+    /// </summary>
+    [Fact]
+    public async Task A_client_that_hangs_up_during_a_send_does_not_fail_the_fake_hub()
+    {
+        await using var hub = await FakeHomeAssistant.StartAsync();
+        var stream = new EndingStream();
+        using var socket = WebSocket.CreateFromStream(
+            stream,
+            new WebSocketCreationOptions { IsServer = true }
+        );
+        stream.Socket = socket;
+        hub.Subscribe(socket);
+
+        await hub.SendRawAsync("{}");
+
+        Assert.Equal(WebSocketState.Aborted, socket.State);
+    }
+
     [Fact]
     public async Task Events_with_unusable_content_are_skipped_and_the_next_good_one_is_reported()
     {
@@ -224,11 +264,11 @@ public sealed class SmartHomeSubscriptionTests
     public async Task The_address_rules_apply_to_the_subscription_too()
     {
         var client = new HomeAssistantLiveClient(
-            (_, _) => Task.FromResult(new[] { IPAddress.Parse("203.0.113.9") })
+            (_, _) => Task.FromResult(new[] { IPAddress.Parse("169.254.169.254") })
         );
 
         var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            client.OpenAsync("http://hub.test:8123", FakeHomeAssistant.Token, Set, Soon())
+            client.OpenAsync("https://hub.test:8123", FakeHomeAssistant.Token, Set, Soon())
         );
 
         Assert.Equal(HomeAssistantFailure.Refused, refused.Failure);

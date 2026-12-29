@@ -1,5 +1,4 @@
 <Solution>
-  <Folder Name="/Solution Items/" />
   <Project Path="Sailfold.Core/Sailfold.Core.csproj" />
   <Project Path="Sailfold.Data/Sailfold.Data.csproj" />
   <Project Path="Sailfold.Gateway/Sailfold.Gateway.csproj" />

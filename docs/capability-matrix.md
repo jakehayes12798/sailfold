@@ -21,14 +21,14 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Whose health records you can see | Yes | Yes | Yes |  |
 | Whose finances you can see | Yes | Yes | Yes |  |
 | Review and revoke Health shares | Yes | Yes | Yes |  |
-| Health access history | Yes | Yes | Yes |  |
+| Access history | Yes | Yes | Yes |  |
 | Ask curated questions | Yes | Yes | Yes |  |
-| Ask a hosted model about one pet | No | Yes | Yes | web: The web Ask offers only the curated questions, so it adds no model cost; the Gateway offers this tool to phones only. |
+| Ask a hosted model about one pet | No | Yes | Yes | web: The web Ask offers only the curated questions, so it adds no model cost; the home server offers this tool to phones only. |
 | Care activity feed and notification choices | Yes | Yes | Yes |  |
 | Events from your apps | Yes | Yes | Yes |  |
 | Approve or deny consequential actions | Yes | Yes | Yes |  |
 | Approve and pause reminder checks | Yes | Yes | Yes |  |
-| Manage signed-in phones | No | Yes | Yes | web: The Gateway offers these tools only to a registered phone session. A browser session is not a registered phone. |
+| Manage signed-in phones | No | Yes | Yes | web: The home server offers these tools only to a registered phone session. A browser session is not a registered phone. |
 | Bank connections | Yes | Yes | Yes |  |
 | Patient portal connections | Yes | Yes | Yes |  |
 | Import a credit report | Yes | Yes | Yes |  |
@@ -38,7 +38,7 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Save a call recording shared from the phone | No | Yes | No | web: Recordings arrive through the Android share sheet. ios: No iOS share extension is built. |
 | Play saved call recordings | Yes | Yes | No | ios: No iOS player is built. |
 | Appearance and pinned Home card | Planned (#121) | Yes | Yes | web: The web app pins Home cards but has no appearance setting yet. |
-| Restore the session with the device unlock | No | Yes | No | web: The web app signs in with a Gateway session cookie, not a stored phone credential. ios: The unlock restore is built for Android only. |
+| Restore the session with the device unlock | No | Yes | No | web: The web app signs in with a home server session cookie, not a stored phone credential. ios: The unlock restore is built for Android only. |
 | Block screenshots of private screens | No | Yes | Yes | web: A browser cannot block screenshots or screen recording. |
 
 ## How a capability is exposed or refused

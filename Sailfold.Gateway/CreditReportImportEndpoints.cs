@@ -10,6 +10,9 @@ namespace Sailfold.Gateway;
 /// </summary>
 internal static class CreditReportImportEndpoints
 {
+    /// <summary>The largest confirmation form, which carries the reviewed text of every page.</summary>
+    private const int MaximumConfirmFormBytes = 16 * 1024 * 1024;
+
     /// <summary>Maps the <c>/finance/credit-report</c> routes.</summary>
     /// <param name="app">The web application.</param>
     internal static void MapCreditReportImport(this WebApplication app)
@@ -24,7 +27,7 @@ internal static class CreditReportImportEndpoints
                 );
             })
             .AllowAnonymous()
-            .RequireRateLimiting("credit-report-import");
+            .RequireRateLimiting(GatewayRateLimit.CreditReportImportLimit);
         app.MapPost("/finance/credit-report/recipient", async (HttpContext c, CreditReportImportFlow flow) =>
             {
                 c.Response.Headers.CacheControl = "no-store";
@@ -46,7 +49,7 @@ internal static class CreditReportImportEndpoints
             })
             .AllowAnonymous()
             .WithMetadata(new RequestSizeLimitAttribute(4 * 1024))
-            .RequireRateLimiting("credit-report-import");
+            .RequireRateLimiting(GatewayRateLimit.CreditReportImportLimit);
         var creditReportUploads = new CreditReportUploadSlots(2);
         app.MapPost("/finance/credit-report/preview", async (HttpContext c, CreditReportImportFlow flow) =>
             {
@@ -87,9 +90,9 @@ internal static class CreditReportImportEndpoints
             })
             .AllowAnonymous()
             .WithMetadata(
-                new RequestSizeLimitAttribute(CreditReportImportFlow.MaximumPdfBytes + 256 * 1024)
+                new RequestSizeLimitAttribute(CreditReportImportFlow.MaximumPdfBytes + CreditReportUploadReader.MultipartOverheadLimit)
             )
-            .RequireRateLimiting("credit-report-import");
+            .RequireRateLimiting(GatewayRateLimit.CreditReportImportLimit);
         app.MapPost("/finance/credit-report/confirm", async (HttpContext c, CreditReportImportFlow flow) =>
             {
                 c.Response.Headers.CacheControl = "no-store";
@@ -170,13 +173,13 @@ internal static class CreditReportImportEndpoints
             })
             .AllowAnonymous()
             .WithMetadata(
-                new RequestSizeLimitAttribute(16 * 1024 * 1024),
+                new RequestSizeLimitAttribute(MaximumConfirmFormBytes),
                 new RequestFormLimitsAttribute
                 {
                     ValueLengthLimit = CreditReportPdfParser.MaximumTextCharacters,
                     ValueCountLimit = CreditReportPdfParser.MaximumPages + 8,
                 }
             )
-            .RequireRateLimiting("credit-report-import");
+            .RequireRateLimiting(GatewayRateLimit.CreditReportImportLimit);
     }
 }

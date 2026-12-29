@@ -97,4 +97,122 @@ public class HouseholdPeopleTests(DbFixture fx) : IClassFixture<DbFixture>
             )
         );
     }
+
+    /// <summary>Onboarding the same login and name twice adds one person and one login link.</summary>
+    [DbFact]
+    public async Task Onboarding_adds_the_person_and_login_once()
+    {
+        var name = Unique("New");
+        var login = "https://test.example/|" + Unique("login");
+        await using var core = fx.Core();
+        var people = new HouseholdPeople(core);
+
+        var first = await people.OnboardMemberAsync(login, name);
+        var again = await people.OnboardMemberAsync(login, name);
+
+        Assert.Equal(first.Id, again.Id);
+        Assert.Equal(1, await core.DataSubjects.CountAsync(s => s.DisplayName == name));
+        Assert.Equal(1, await core.PersonAccounts.CountAsync(a => a.Login == login));
+    }
+
+    /// <summary>A new login under a name already in the household is refused until it is confirmed with the exact stored name.</summary>
+    [DbFact]
+    public async Task Onboarding_under_an_existing_name_needs_confirmation()
+    {
+        var existing = fx.NewPerson();
+        var login = "https://test.example/|" + Unique("login");
+        await using var core = fx.Core();
+        var people = new HouseholdPeople(core);
+
+        foreach (var name in new[] { existing.Name, existing.Name.ToUpperInvariant() })
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                people.OnboardMemberAsync(login, name)
+            );
+            Assert.Contains("--link-existing-person", refused.Message);
+        }
+        // Lower case always differs: the name starts with "P-", while the random part may be all digits.
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            people.OnboardMemberAsync(login, existing.Name.ToLowerInvariant(), linkExisting: true)
+        );
+        Assert.False(await core.PersonAccounts.AnyAsync(a => a.Login == login));
+
+        var linked = await people.OnboardMemberAsync(login, existing.Name, linkExisting: true);
+
+        Assert.Equal(existing.Id, linked.Id);
+        Assert.Equal(2, await core.PersonAccounts.CountAsync(a => a.PersonId == existing.Id));
+    }
+
+    /// <summary>A login linked to another person is refused and no new person is stored.</summary>
+    [DbFact]
+    public async Task Onboarding_a_login_that_belongs_to_someone_else_is_refused_and_adds_nobody()
+    {
+        var existing = fx.NewPerson();
+        var name = Unique("Other");
+        await using var core = fx.Core();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new HouseholdPeople(core).OnboardMemberAsync(existing.Login, name, linkExisting: true)
+        );
+
+        Assert.False(await core.DataSubjects.AnyAsync(s => s.DisplayName == name));
+    }
+
+    /// <summary>Removing a member ends their logins, grants and goal shares, keeps the person, and does nothing when repeated.</summary>
+    [DbFact]
+    public async Task Removing_a_member_drops_their_logins_and_shares_and_keeps_the_person()
+    {
+        var leaving = fx.NewPerson();
+        var other = fx.NewPerson();
+        var third = fx.NewPerson();
+        var goal = new Goal
+        {
+            OwnerPersonId = leaving.Id,
+            Title = "Synthetic goal",
+            TitleKey = "synthetic goal",
+            Target = 1,
+            Unit = "pages",
+            TimeZone = "UTC",
+            StartsOn = new DateOnly(2026, 1, 1),
+            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedBy = leaving.Login,
+        };
+        await using var core = fx.Core();
+        core.Goals.Add(goal);
+        core.GoalShares.Add(
+            new GoalShare
+            {
+                GoalId = goal.Id,
+                GranteePersonId = other.Id,
+                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedBy = leaving.Id,
+            }
+        );
+        AccessGrant Grant(Guid subject, Guid grantee) =>
+            new() { SubjectId = subject, GranteeId = grantee, Domain = "health" };
+        var given = Grant(other.Id, leaving.Id);
+        var received = Grant(leaving.Id, other.Id);
+        var unrelated = Grant(other.Id, third.Id);
+        core.AccessGrants.AddRange(given, received, unrelated);
+        await core.SaveChangesAsync();
+        using var admin = DbFixture.As("local");
+
+        var people = new HouseholdPeople(core);
+        var removed = await people.RemoveMemberAsync(leaving.Name);
+        var again = await people.RemoveMemberAsync(leaving.Name);
+
+        Assert.Equal((1, 2, 1), removed);
+        Assert.Equal((0, 0, 0), again);
+        await using var check = fx.Core();
+        Assert.True(await check.DataSubjects.AnyAsync(s => s.Id == leaving.Id));
+        Assert.False(await check.PersonAccounts.AnyAsync(a => a.PersonId == leaving.Id));
+        Assert.Null((await check.AccessGrants.SingleAsync(g => g.Id == unrelated.Id)).RevokedAt);
+        Assert.NotNull((await check.GoalShares.SingleAsync(s => s.GoalId == goal.Id)).RevokedAt);
+        Assert.Equal(
+            2,
+            await check.GrantEvents.CountAsync(e =>
+                e.Action == "revoked" && (e.GrantId == given.Id || e.GrantId == received.Id)
+            )
+        );
+    }
 }

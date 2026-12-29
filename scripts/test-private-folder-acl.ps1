@@ -12,6 +12,8 @@ $adm = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
 $broad = 'S-1-1-0','S-1-5-11','S-1-5-32-545'
 $root = Join-Path $Base ("t" + [guid]::NewGuid().ToString('N').Substring(0,6))
 New-Item -ItemType Directory -Force (Join-Path $root 'sub') | Out-Null
+# The helper works on long paths, so an 8.3 base (as TEMP is on some accounts) must be expanded before the guards below compare with it.
+$root = [IO.Path]::GetFullPath($root)
 Set-Content (Join-Path $root 'a.txt') 'x'; Set-Content (Join-Path $root 'sub\b.txt') 'y'
 icacls $root /grant '*S-1-5-11:(OI)(CI)M' | Out-Null                       # broad, inherited by children
 icacls (Join-Path $root 'sub\b.txt') /grant '*S-1-5-32-545:R' | Out-Null    # stale explicit broad grant on a child

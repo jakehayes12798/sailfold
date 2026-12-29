@@ -1,3 +1,5 @@
+import { GatewayError } from '@sailfold/shared/client';
+
 /**
  * The pinned Home card, one per member and perspective, kept in this browser as the phone keeps it on the phone.
  * Only a tool name is stored under the member's opaque id: never a name or anything read from the Gateway.
@@ -9,7 +11,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 const key = (member: string, perspective: Perspective) => `sailfold.pin.${member}.${perspective}`;
 
 const failed = (what: string, cause: unknown) =>
-  new Error(
+  new GatewayError(
     `This browser could not ${what} your pinned card (${cause instanceof Error ? cause.name : 'unknown cause'}). ` +
       'Allow site storage for Sailfold, then reload.',
   );

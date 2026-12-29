@@ -4,7 +4,7 @@ import { Action, Card, Label } from "./ui";
 import { GatewayError, type Gateway } from "./gateway";
 import { safeErrorCode } from "./session";
 import { useScreenSession } from "./workspaceState";
-import { discardQueue } from "./uploadQueue";
+import { discardQueue } from "./durableQueue";
 import { deliverUsage, queuedUsage, syncUsage, usageQueue, type UsageBridge } from "./usageSync";
 
 const bridge = requireOptionalNativeModule<UsageBridge>("SailfoldCapabilities");

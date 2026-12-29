@@ -65,7 +65,6 @@ internal static class OpenApiExport
                     (s.ImplementationType ?? s.ImplementationFactory?.Method.DeclaringType ?? s.ImplementationInstance?.GetType())
                         ?.Assembly.GetName()
                         .Name
-                        // The executables keep the old assembly name; the libraries have the new one.
                         is { } name
                     && name.StartsWith("Sailfold.", StringComparison.Ordinal)
                 )

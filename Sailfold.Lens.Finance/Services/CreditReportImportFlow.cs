@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +9,7 @@ using Sailfold.Lens.Finance.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Primitives;
 using Npgsql;
 
 namespace Sailfold.Lens.Finance.Services;
@@ -49,6 +52,34 @@ public sealed class CreditReportImportFlow
     private readonly CreditReportPdfParser _parser;
     private readonly LiabilityLedger _liabilities;
     private readonly string _publicUrl;
+    private readonly TimeProvider _clock;
+
+    private sealed record Pending<T>(T Value, DateTimeOffset ExpiresAt);
+
+    private DateTimeOffset Keep<T>(string key, T value)
+    {
+        var expiresAt = _clock.GetUtcNow().Add(DraftLifetime);
+        var expiry = new CancellationTokenSource(DraftLifetime, _clock);
+        _cache.Set(
+            key,
+            new Pending<T>(value, expiresAt),
+            new MemoryCacheEntryOptions()
+                .AddExpirationToken(new CancellationChangeToken(expiry.Token))
+                .RegisterPostEvictionCallback(static (_, _, _, state) =>
+                    ((CancellationTokenSource)state!).Dispose(), expiry)
+        );
+        return expiresAt;
+    }
+
+    private T? ReadLive<T>(string key) where T : class
+    {
+        if (!_cache.TryGetValue(key, out Pending<T>? pending) || pending is null)
+            return null;
+        if (pending.ExpiresAt > _clock.GetUtcNow())
+            return pending.Value;
+        _cache.Remove(key);
+        return null;
+    }
 
     /// <summary>Creates a credit-report import flow.</summary>
     /// <param name="financeFactory">Factory for finance data.</param>
@@ -57,13 +88,15 @@ public sealed class CreditReportImportFlow
     /// <param name="parser">PDF text parser.</param>
     /// <param name="liabilities">The ledger for confirmed report observations.</param>
     /// <param name="publicUrl">The externally reachable HTTPS Gateway address.</param>
+    /// <param name="clock">The clock for draft expiry and the household's day; the system clock when null.</param>
     public CreditReportImportFlow(
         IDbContextFactory<FinanceDbContext> financeFactory,
         AccessService access,
         IMemoryCache cache,
         CreditReportPdfParser parser,
         LiabilityLedger liabilities,
-        string publicUrl
+        string publicUrl,
+        TimeProvider? clock = null
     )
     {
         _financeFactory = financeFactory;
@@ -72,6 +105,7 @@ public sealed class CreditReportImportFlow
         _parser = parser;
         _liabilities = liabilities;
         _publicUrl = publicUrl.TrimEnd('/');
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>Creates an authorized, single-use upload URL for a person.</summary>
@@ -95,16 +129,14 @@ public sealed class CreditReportImportFlow
         }
 
         var token = NewToken();
-        var expiresAt = DateTimeOffset.UtcNow.Add(DraftLifetime);
-        _cache.Set(
+        var expiresAt = Keep(
             LinkKey(token),
             new UploadLink(
                 subject.Id,
                 subject.Name,
                 caller,
                 AuditContext.Current
-            ),
-            expiresAt
+            )
         );
         var url = $"{_publicUrl}/finance/credit-report/import#state={Uri.EscapeDataString(token)}";
         return (url, subject.Name, expiresAt);
@@ -126,8 +158,7 @@ public sealed class CreditReportImportFlow
     /// <exception cref="CreditReportImportException">When the link is not live or the browser is not the requester's.</exception>
     public string Recipient(string? stateToken, Guid? browserPersonId)
     {
-        if (!_cache.TryGetValue(LinkKey(NormalizeToken(stateToken)), out UploadLink? link) || link is null)
-            throw ExpiredLink();
+        var link = ReadLive<UploadLink>(LinkKey(NormalizeToken(stateToken))) ?? throw ExpiredLink();
         RequireRequester(link.Caller, browserPersonId);
         return link.SubjectName;
     }
@@ -145,8 +176,7 @@ public sealed class CreditReportImportFlow
     /// <exception cref="CreditReportImportException">When the token is malformed, unknown, expired or already confirmed, or the browser is not the requester's.</exception>
     public void RequireActiveReviewDraft(string? draftToken, Guid? browserPersonId)
     {
-        if (!_cache.TryGetValue(DraftKey(NormalizeToken(draftToken)), out ReviewDraft? draft) || draft is null)
-            throw ExpiredDraft();
+        var draft = ReadLive<ReviewDraft>(DraftKey(NormalizeToken(draftToken))) ?? throw ExpiredDraft();
         RequireRequester(draft.Caller, browserPersonId);
     }
 
@@ -173,9 +203,13 @@ public sealed class CreditReportImportFlow
         ArgumentNullException.ThrowIfNull(pdfBytes);
         try
         {
-            if (pdfBytes.Length == 0 || pdfBytes.Length > MaximumPdfBytes)
+            if (pdfBytes.Length == 0)
                 throw new CreditReportImportException(
-                    $"The PDF must be between 1 byte and {MaximumPdfBytes / 1024 / 1024} MB. Choose a smaller AnnualCreditReport.com PDF and try again."
+                    "The selected file is empty. Download the AnnualCreditReport.com PDF again and upload that copy."
+                );
+            if (pdfBytes.Length > MaximumPdfBytes)
+                throw new CreditReportImportException(
+                    $"The PDF is larger than {MaximumPdfBytes / 1024 / 1024} MB. Choose a smaller AnnualCreditReport.com PDF and try again."
                 );
             if (pdfBytes.AsSpan(0, Math.Min(pdfBytes.Length, 1024)).IndexOf("%PDF-"u8) < 0)
                 throw new CreditReportImportException(
@@ -183,20 +217,17 @@ public sealed class CreditReportImportFlow
                 );
 
             var token = NormalizeToken(stateToken);
-            if (!_cache.TryGetValue(LinkKey(token), out UploadLink? link) || link is null)
-                throw ExpiredLink();
-            RequireRequester(link.Caller, browserPersonId);
-            var activeLink = link;
+            var activeLink = ReadLive<UploadLink>(LinkKey(token)) ?? throw ExpiredLink();
+            RequireRequester(activeLink.Caller, browserPersonId);
             await activeLink.Gate.WaitAsync();
             try
             {
-                if (!_cache.TryGetValue(LinkKey(token), out _))
+                if (ReadLive<UploadLink>(LinkKey(token)) is null)
                     throw ExpiredLink();
 
                 using var source = new MemoryStream(pdfBytes, writable: false);
                 var parsed = _parser.Parse(source);
                 var draftToken = NewToken();
-                var expiresAt = DateTimeOffset.UtcNow.Add(DraftLifetime);
                 var draft = new ReviewDraft(
                     activeLink.SubjectId,
                     activeLink.SubjectName,
@@ -207,7 +238,7 @@ public sealed class CreditReportImportFlow
                     parsed.Pages,
                     Convert.ToHexString(SHA256.HashData(pdfBytes))
                 );
-                _cache.Set(DraftKey(draftToken), draft, expiresAt);
+                var expiresAt = Keep(DraftKey(draftToken), draft);
                 _cache.Remove(LinkKey(token));
                 return new CreditReportPreview(
                     draftToken,
@@ -247,14 +278,12 @@ public sealed class CreditReportImportFlow
     )
     {
         var token = NormalizeToken(draftToken);
-        if (!_cache.TryGetValue(DraftKey(token), out ReviewDraft? draft) || draft is null)
-            throw ExpiredDraft();
-        RequireRequester(draft.Caller, browserPersonId);
-        var activeDraft = draft;
+        var activeDraft = ReadLive<ReviewDraft>(DraftKey(token)) ?? throw ExpiredDraft();
+        RequireRequester(activeDraft.Caller, browserPersonId);
         await activeDraft.Gate.WaitAsync();
         try
         {
-            if (!_cache.TryGetValue(DraftKey(token), out _))
+            if (ReadLive<ReviewDraft>(DraftKey(token)) is null)
                 throw ExpiredDraft();
 
             string canonicalBureau;
@@ -268,7 +297,7 @@ public sealed class CreditReportImportFlow
                     "Choose Equifax, Experian, or TransUnion before confirming the report."
                 );
             }
-            if (reportDate is not { } asOf || asOf > DateOnly.FromDateTime(DateTime.UtcNow))
+            if (reportDate is not { } asOf || asOf > _clock.Today())
                 throw new CreditReportImportException(
                     "Enter the report's as-of date, which must not be in the future. Check the report itself; the upload date is not a substitute."
                 );
@@ -590,11 +619,7 @@ public sealed class CreditReportImportFlow
     }
 
     private static string NewToken() =>
-        Convert
-            .ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 
     private static string LinkKey(string token) => "credit-report:link:" + token;
 

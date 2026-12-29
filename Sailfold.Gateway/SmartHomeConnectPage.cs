@@ -25,11 +25,11 @@ public static class SmartHomeConnectPage
     {
         app.MapGet(Route, (HttpContext c, SmartHomeConnections connections) =>
             {
-                NoStore(c);
+                SmallPage.NoStore(c);
                 var state = c.Request.Query["state"].FirstOrDefault();
                 return connections.PendingOrigin(state) is { } origin
-                    ? Page(Form(state!, origin), 200)
-                    : Page(
+                    ? SmallPage.Html(Form(state!, origin), 200)
+                    : SmallPage.Html(
                         "<p>This link has expired or was already used. Ask your assistant for a new one.</p>",
                         400
                     );
@@ -38,9 +38,9 @@ public static class SmartHomeConnectPage
             .RequireRateLimiting(Limit);
         app.MapPost(Route, async (HttpContext c, SmartHomeConnections connections) =>
             {
-                NoStore(c);
+                SmallPage.NoStore(c);
                 if (!c.Request.HasFormContentType)
-                    return Page(
+                    return SmallPage.Html(
                         "<p>Open the link from your assistant and use the form on that page.</p>",
                         400
                     );
@@ -53,7 +53,7 @@ public static class SmartHomeConnectPage
                 var back = result.Connected
                     ? ""
                     : "<p>Use your browser's back button to try again.</p>";
-                return Page(
+                return SmallPage.Html(
                     $"<p>{WebUtility.HtmlEncode(result.Message)}</p>{back}",
                     result.Connected ? 200 : 400
                 );
@@ -79,17 +79,4 @@ public static class SmartHomeConnectPage
         <p><button type="submit">Connect</button></p>
         </form>
         """;
-
-    private static void NoStore(HttpContext c)
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-    }
-
-    private static IResult Page(string body, int status) =>
-        Results.Content(
-            $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><body style=\"font-family:sans-serif;margin:2rem;max-width:36rem\">{body}",
-            "text/html; charset=utf-8",
-            statusCode: status
-        );
 }

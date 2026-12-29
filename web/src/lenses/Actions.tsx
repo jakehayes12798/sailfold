@@ -1,6 +1,12 @@
 import { approvalStatus } from '@sailfold/shared/activity';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import {
+  disconnectHealthAction,
+  healthConfirmHint,
+  healthDisconnectText,
+  healthPrepareHint,
+} from '@sailfold/shared/healthConnections';
+import {
   connectionAfterBrowser,
   connectionRows,
   connections,
@@ -229,18 +235,50 @@ function CreditReport({ gateway }: { gateway: GatewayClient }) {
 
 function PortalConnections({ gateway }: { gateway: GatewayClient }) {
   const [refresh, setRefresh] = useState(0);
-  const { panel, open, start } = useFlow(gateway, () => setRefresh((count) => count + 1));
+  const [result, setResult] = useState('');
+  // A finished disconnection gives its own row a fresh button, so an unfinished one can be repeated. Other rows keep theirs.
+  const [rounds, setRounds] = useState<Record<string, number>>({});
+  const reload = () => setRefresh((count) => count + 1);
+  const { panel, open, start } = useFlow(gateway, reload);
   const canStart = gateway.has(handoffTools.portal) && gateway.has('list_connectable_health_systems');
+
+  function settled(connectionId: string, outcome?: string) {
+    if (outcome === undefined) return;
+    setResult(healthDisconnectText(outcome));
+    setRounds((before) => ({ ...before, [connectionId]: (before[connectionId] ?? 0) + 1 }));
+    reload();
+  }
+
   return (
     <Section title="Patient portal connections">
       {panel}
+      {result && <Note>{result}</Note>}
       <Results
         gateway={gateway}
         tool="list_health_providers"
         what="Health connections"
         empty="No Health connections are visible with your current access."
         refresh={refresh}
-        project={(data) => connections(data, false)}
+        project={(data) =>
+          connections(data, false).map(({ title, value, detail, disconnect }) => ({
+            id: disconnect || undefined,
+            title,
+            value,
+            detail,
+            action: disconnect && canApprove(gateway) && (
+              <Approval
+                key={`${disconnect}:${rounds[disconnect] ?? 0}`}
+                gateway={gateway}
+                action={disconnectHealthAction}
+                target={disconnect}
+                label="Disconnect"
+                name={title}
+                onSettled={(outcome) => settled(disconnect, outcome)}
+                hints={{ prepare: healthPrepareHint, confirm: healthConfirmHint }}
+              />
+            ),
+          }))
+        }
       />
       {canStart && (
         <>

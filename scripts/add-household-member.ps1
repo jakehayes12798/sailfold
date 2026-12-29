@@ -11,6 +11,9 @@
   rebuilds the Auth0 Action's ALLOWED_USERS secret from the Gateway subject list, deploys that Action, and
   runs install-gateway-service.ps1 -SkipPublish. Re-running with the same subject and name is safe.
 
+  A name that already belongs to someone in the household is refused, because a login reaches the records
+  of the person it is linked to. Pass -LinkExistingPerson only when the login really belongs to that person.
+
   AUTH0_MANAGEMENT_TOKEN must contain a short-lived Auth0 Management API token with read:actions,
   update:actions and deploy:actions. The token is read from the environment and is never printed.
   If the Gateway service uses custom folders, pass the same -InstallDir, -ConfigDir, -LogDir and
@@ -27,10 +30,12 @@ param(
     [string]$ConfigDir,
     [string]$LogDir,
     [string]$DocumentRoot,
+    [switch]$LinkExistingPerson,
     [switch]$DryRun
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
 
 $ErrorActionPreference = 'Stop'
 $gatewaySecretHelperPath = Join-Path $PSScriptRoot 'gateway-secret-prompts.ps1'
@@ -48,7 +53,7 @@ function Get-GatewaySettings([string]$ProjectPath) {
     return $settings
 }
 
-function Get-GatewayUserPlan([hashtable]$Settings, [string]$Authority, [string]$NewSubject, [string]$NewName, [string]$NewAccess) {
+function Get-GatewayUserPlan([hashtable]$Settings, [string]$Authority, [string]$NewSubject, [string]$NewName, [string]$NewAccess, [bool]$AllowExistingName = $false) {
     $prefix = $Authority.TrimEnd('/') + '/|'
     if (-not $NewSubject.StartsWith($prefix, [StringComparison]::Ordinal)) {
         throw "The supplied Subject does not begin with the configured Gateway:Authority '$Authority'. Copy the issuer-qualified login exactly from the Auth0 user ID and retry."
@@ -93,6 +98,15 @@ function Get-GatewayUserPlan([hashtable]$Settings, [string]$Authority, [string]$
         -not [string]::Equals([string]$Settings["Gateway:Users:${existingIndex}:Name"], $NewName, [StringComparison]::Ordinal)) {
         throw "Gateway user slot $existingIndex already maps this Subject to a different Name. Use the existing name for onboarding; rename the Health Lens person separately before changing the Gateway name."
     }
+    # A slot that already has this Name is a mapping confirmed earlier, so rerunning it needs no new confirmation.
+    if (-not $AllowExistingName -and -not $Settings.ContainsKey("Gateway:Users:${existingIndex}:Name")) {
+        foreach ($key in $Settings.Keys) {
+            if ($key -match '^Gateway:Users:(?<index>\d+):Name$' -and [int]$Matches.index -ne $existingIndex -and
+                [string]::Equals(([string]$Settings[$key]).Trim(), $NewName, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Gateway user slot $($Matches.index) already uses this Name, and a login reaches the records of the person it is linked to. Choose a different -Name, or pass -LinkExistingPerson if both logins belong to the same person. Nothing was changed."
+            }
+        }
+    }
     if (-not $auth0Ids.Contains($newUserId)) { $auth0Ids.Add($newUserId) }
     return [pscustomobject]@{
         Index = $existingIndex
@@ -112,7 +126,7 @@ function Invoke-CheckedDotnet([string]$ProjectPath, [string[]]$Arguments, [strin
         if (-not $cause) { $cause = 'dotnet returned no diagnostic output.' }
         if ($Subject) { $cause = $cause.Replace($Subject, '<redacted subject>') }
         if ($Name) { $cause = $cause.Replace($Name, '<redacted name>') }
-        throw "$Step failed (exit code $exitCode): $cause Next: correct the reported Health Lens issue and rerun scripts/add-household-member.ps1; person creation and account linking are idempotent."
+        throw "$Step failed (exit code $exitCode): $cause Next: correct the reported Health Lens issue and rerun scripts/add-household-member.ps1; it is safe to run again."
     }
 }
 
@@ -183,11 +197,6 @@ function Update-Auth0AllowList([string]$Domain, $Action, [string[]]$UserIds, [st
     Invoke-Auth0ManagementApi POST "$base/actions/actions/$($Action.id)/deploy" $Token @{} | Out-Null
 }
 
-function Test-Admin {
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-}
-
 function Invoke-GatewayInstaller([hashtable]$Arguments) {
     $installer = Join-Path $PSScriptRoot 'install-gateway-service.ps1'
     & $installer @Arguments
@@ -208,12 +217,12 @@ function Invoke-HouseholdMemberOnboarding {
     $authority = ([string]$settings['Gateway:Authority']).TrimEnd('/')
     try { $authorityUri = [Uri]$authority } catch { throw "Gateway:Authority '$authority' is not a valid URI. Correct that User Secret before onboarding a member." }
     if ($authorityUri.Scheme -ne 'https' -or -not $authorityUri.Host) { throw "Gateway:Authority '$authority' must be an HTTPS issuer URL. Correct that User Secret before onboarding a member." }
-    $plan = Get-GatewayUserPlan $settings $authority $Subject $Name $Access
+    $plan = Get-GatewayUserPlan $settings $authority $Subject $Name $Access ([bool]$LinkExistingPerson)
     $token = $env:AUTH0_MANAGEMENT_TOKEN
     if (-not $DryRun -and [string]::IsNullOrWhiteSpace($token)) {
         throw 'AUTH0_MANAGEMENT_TOKEN is not set. Set a short-lived token with read:actions, update:actions and deploy:actions, then rerun this command.'
     }
-    if (-not $DryRun -and -not (Test-Admin)) {
+    if (-not $DryRun -and -not (Test-SailfoldAdmin)) {
         throw 'This command updates and restarts the Windows Gateway service. Run it from an elevated PowerShell session as the same Windows user whose Gateway User Secrets are configured.'
     }
     if (-not $DryRun -and -not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set. Set it in this elevated session so the Gateway installer can retrieve its database secret, then rerun this command.' }
@@ -237,14 +246,15 @@ function Invoke-HouseholdMemberOnboarding {
     }
 
     if ($DryRun) {
-        Write-SailfoldHost "Would create/reuse the Health Lens person and link, update Gateway user slot $($plan.Index), update and deploy the Auth0 allow-list Action, then reinstall the Gateway service. Values are hidden."
+        Write-SailfoldHost "Would create the Health Lens person and login link (refusing a name already in use unless -LinkExistingPerson), update Gateway user slot $($plan.Index), update and deploy the Auth0 allow-list Action, then reinstall the Gateway service. Values are hidden."
         return
     }
 
     # Create/link first. If later configuration fails, the person can reach neither the Gateway nor its tools.
     try {
-        Invoke-CheckedDotnet $healthProject @('run', '--project', $healthProject, '--', '--add-person', $Name) 'Health Lens person creation'
-        Invoke-CheckedDotnet $healthProject @('run', '--project', $healthProject, '--', '--link-account', $Subject, '--person', $Name) 'Health Lens account linking'
+        $onboard = @('run', '--project', $healthProject, '--', '--onboard-member', $Name, '--login', $Subject)
+        if ($LinkExistingPerson) { $onboard += '--link-existing-person' }
+        Invoke-CheckedDotnet $healthProject $onboard 'Health Lens person and login link'
 
     try {
         Set-GatewayUserSecret $gatewayProject $plan.SubjectKey $Subject

@@ -1,8 +1,9 @@
-import { withoutUrgent } from '@sailfold/shared/attention';
+import { comingUp } from '@sailfold/shared/attention';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import { dashboard, pinnedFirst } from '@sailfold/shared/dashboard';
 import { useState } from 'react';
-import { Button, ButtonLink, Empty, Failed, Loading, Note, PageHeader, followLink } from '../components.tsx';
+import { createPortal } from 'react-dom';
+import { Band, Button, ButtonLink, Empty, Failed, Loading, Note, followLink } from '../components.tsx';
 import { greeting, type Connection } from '../pages.tsx';
 import { ReminderSignal } from '../reminders.tsx';
 import { useToolQueries } from '../useToolQuery.ts';
@@ -23,6 +24,8 @@ type Props = {
 /** The signed-in landing page: the member's own dashboard first, the household overview one choice away. */
 export function Home({ name, member, connection, onReconnect, navigate, now }: Props) {
   const [perspective, setPerspective] = useState<Perspective>('personal');
+  // Where the header shows what needs the member. The reminders are read with the cards below.
+  const [needs, setNeeds] = useState<HTMLElement | null>(null);
   const choice = (value: Perspective, label: string) => (
     <Button
       kind={perspective === value ? 'primary' : 'secondary'}
@@ -34,16 +37,18 @@ export function Home({ name, member, connection, onReconnect, navigate, now }: P
   );
   return (
     <>
-      <div className="home-head">
-        <PageHeader
-          title={`${greeting(now.getHours())}, ${name}`}
-          context={now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-        />
-        <div className="actions" role="group" aria-label="Whose dashboard">
-          {choice('personal', 'Mine')}
-          {choice('household', 'Household')}
-        </div>
-      </div>
+      <Band
+        title={`${greeting(now.getHours())}, ${name}`}
+        context={now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+        actions={
+          <div className="actions" role="group" aria-label="Whose dashboard">
+            {choice('personal', 'Mine')}
+            {choice('household', 'Household')}
+          </div>
+        }
+      >
+        <div ref={setNeeds} />
+      </Band>
       <p className="muted">
         {perspective === 'personal'
           ? 'Your upcoming reminders and latest account snapshots.'
@@ -60,6 +65,7 @@ export function Home({ name, member, connection, onReconnect, navigate, now }: P
           perspective={perspective}
           navigate={navigate}
           now={now}
+          needs={needs}
         />
       ) : (
         <Loading what="your household data" />
@@ -74,12 +80,14 @@ function Overview({
   perspective,
   navigate,
   now,
+  needs,
 }: {
   gateway: GatewayClient;
   member?: string;
   perspective: Perspective;
   navigate: (path: string) => void;
   now: Date;
+  needs: HTMLElement | null;
 }) {
   const [pin, setPin] = useState(() => {
     try {
@@ -123,12 +131,12 @@ function Overview({
   return (
     <>
       {pin.problem && <Note tone="danger">{pin.problem}</Note>}
-      <Attention view={urgent} answer={urgent && answerFor(urgent.tool)} navigate={navigate} now={now} />
+      {needs && createPortal(<Attention view={urgent} answer={urgent && answerFor(urgent.tool)} navigate={navigate} now={now} />, needs)}
       <div className="cards">
         {cards.map((view) => (
           <DashboardCard
             key={view.tool}
-            view={view === urgent ? withoutUrgent(view) : view}
+            view={view === urgent ? comingUp(view, now) : view}
             answer={answerFor(view.tool)}
             pinned={pin.tool === view.tool}
             onPin={member && (cards.length > 1 || pin.tool === view.tool) ? () => toggle(view.tool) : undefined}

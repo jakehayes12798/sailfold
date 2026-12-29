@@ -31,6 +31,144 @@ Unique: `(source, amount, due_date)`
 
 </details>
 
+## calls
+
+```mermaid
+erDiagram
+    calls_audit["calls.audit"] {
+        uuid id PK
+    }
+    calls_recording["calls.recording"] {
+        uuid id PK
+        uuid subject_id FK
+        varchar sha256 UK
+    }
+    calls_transcript["calls.transcript"] {
+        uuid recording_id PK, FK
+    }
+    core_data_subject["core.data_subject"]
+    core_data_subject ||--o{ calls_recording : "subject_id"
+    calls_recording ||--o| calls_transcript : "recording_id"
+```
+
+<details>
+<summary><code>calls.audit</code> · append-only</summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `created_at` | timestamptz |  |  |  |
+| `recording_id` | uuid |  |  |  |
+| `subject_id` | uuid |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `sha256` | varchar(64) |  |  |  |
+| `size_bytes` | bigint |  |  |  |
+| `caller_person_id` | uuid | yes |  |  |
+| `actor` | varchar(400) |  |  |  |
+| `origin` | varchar(20) |  |  |  |
+| `request_id` | varchar(100) |  |  |  |
+
+</details>
+
+<details>
+<summary><code>calls.recording</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `file_name` | varchar(255) |  |  |  |
+| `content_type` | varchar(100) |  |  |  |
+| `sha256` | varchar(64) |  | UK |  |
+| `size_bytes` | bigint |  |  |  |
+| `duration_seconds` | integer | yes |  |  |
+| `storage_path` | varchar(1000) |  |  |  |
+| `counterparty` | varchar(200) | yes |  |  |
+| `called_at` | timestamptz | yes |  |  |
+| `direction` | varchar(20) |  |  |  |
+| `captured_how` | varchar(30) |  |  |  |
+| `source` | varchar(200) | yes |  |  |
+| `consent_note` | varchar(500) |  |  |  |
+| `notes` | varchar(2000) | yes |  |  |
+| `expires_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `imported_by` | varchar(400) |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(sha256)`
+
+</details>
+
+<details>
+<summary><code>calls.transcript</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `recording_id` | uuid |  | PK, FK | `calls.recording` |
+| `text` | varchar(24000) |  |  |  |
+| `engine_version` | varchar(80) |  |  |  |
+| `model` | varchar(120) |  |  |  |
+| `language` | varchar(16) | yes |  |  |
+| `generated_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+## commitments
+
+```mermaid
+erDiagram
+    commitments_commitment["commitments.commitment"] {
+        uuid id PK
+        uuid owner_person_id FK
+    }
+    commitments_event["commitments.event"] {
+        uuid id PK
+        uuid commitment_id FK
+        uuid actor_person_id FK
+    }
+    core_data_subject["core.data_subject"]
+    core_data_subject ||--o{ commitments_commitment : "owner_person_id"
+    commitments_commitment ||--o{ commitments_event : "commitment_id"
+    core_data_subject ||--o{ commitments_event : "actor_person_id"
+```
+
+<details>
+<summary><code>commitments.commitment</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `title` | varchar(200) |  |  |  |
+| `title_key` | varchar(200) |  |  |  |
+| `due_on` | date | yes |  |  |
+| `status` | varchar(20) |  |  |  |
+| `visibility` | varchar(20) |  |  |  |
+| `shared_with` | uuid[] |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(owner_person_id, title_key, due_on)` where `((status)::text = 'open'::text)`
+
+</details>
+
+<details>
+<summary><code>commitments.event</code> · append-only</summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `commitment_id` | uuid |  | FK | `commitments.commitment` |
+| `actor_person_id` | uuid |  | FK | `core.data_subject` |
+| `action` | varchar(30) |  |  |  |
+| `due_on` | date | yes |  |  |
+| `visibility` | varchar(20) |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+
+</details>
+
 ## core
 
 ```mermaid
@@ -43,20 +181,6 @@ erDiagram
     core_access_log["core.access_log"] {
         uuid id PK
     }
-    core_activity_notification_preference["core.activity_notification_preference"] {
-        uuid account_id PK, FK
-        uuid person_id FK
-    }
-    core_activity_read_receipt["core.activity_read_receipt"] {
-        uuid account_id PK, FK
-        uuid person_id FK
-        uuid event_id PK, FK
-    }
-    core_activity_snooze["core.activity_snooze"] {
-        uuid account_id PK, FK
-        uuid person_id FK
-        uuid event_id PK, FK
-    }
     core_attachment["core.attachment"] {
         uuid id PK
         uuid subject_id FK
@@ -64,40 +188,9 @@ erDiagram
     core_attachment_audit["core.attachment_audit"] {
         uuid id PK
     }
-    core_call_recording["core.call_recording"] {
-        uuid id PK
-        uuid subject_id FK
-        varchar sha256 UK
-    }
-    core_call_recording_audit["core.call_recording_audit"] {
-        uuid id PK
-    }
-    core_call_recording_transcript["core.call_recording_transcript"] {
-        uuid recording_id PK, FK
-    }
     core_care_reminder["core.care_reminder"] {
         uuid id PK
         uuid subject_id FK
-    }
-    core_commitment["core.commitment"] {
-        uuid id PK
-        uuid owner_person_id FK
-    }
-    core_commitment_event["core.commitment_event"] {
-        uuid id PK
-        uuid commitment_id FK
-        uuid actor_person_id FK
-    }
-    core_confirmed_action_proposal["core.confirmed_action_proposal"] {
-        uuid id PK
-    }
-    core_connected_mailbox["core.connected_mailbox"] {
-        uuid id PK
-        uuid owner_person_id FK
-    }
-    core_connected_service["core.connected_service"] {
-        uuid id PK
-        varchar name_key UK
     }
     core_data_subject["core.data_subject"] {
         uuid id PK
@@ -117,24 +210,6 @@ erDiagram
         uuid resolved_claim_id FK
         uuid resolved_by FK
     }
-    core_goal["core.goal"] {
-        uuid id PK
-        uuid owner_person_id FK
-    }
-    core_goal_check_in["core.goal_check_in"] {
-        uuid id PK
-        uuid goal_id FK
-        uuid supersedes_id FK, UK
-    }
-    core_goal_pause["core.goal_pause"] {
-        uuid id PK
-        uuid goal_id FK
-    }
-    core_goal_share["core.goal_share"] {
-        uuid id PK
-        uuid goal_id FK
-        uuid grantee_person_id FK
-    }
     core_grant_event["core.grant_event"] {
         uuid id PK
     }
@@ -143,85 +218,23 @@ erDiagram
         uuid guardian_id FK
         uuid child_id FK
     }
-    core_host_alert["core.host_alert"] {
-        uuid id PK
-        varchar key UK
-    }
-    core_host_alert_delivery["core.host_alert_delivery"] {
-        uuid registration_id PK, FK
-        uuid alert_id PK, FK
-        timestamptz revision PK
-        uuid person_id FK
-    }
     core_household["core.household"] {
         uuid id PK
-    }
-    core_inbound_event["core.inbound_event"] {
-        uuid id PK
-        varchar delivery_id UK
-    }
-    core_inbound_webhook["core.inbound_webhook"] {
-        uuid id PK
-        bytea token_hash UK
-    }
-    core_mobile_session["core.mobile_session"] {
-        uuid id PK
-        uuid person_id FK
-        uuid account_id FK
-    }
-    core_monitor_event["core.monitor_event"] {
-        bigint sequence PK
-        uuid version UK
-        uuid person_id FK
-    }
-    core_named_location["core.named_location"] {
-        uuid id PK
-        uuid owner_person_id FK
     }
     core_person_account["core.person_account"] {
         uuid id PK
         varchar login UK
         uuid person_id FK
     }
-    core_push_delivery["core.push_delivery"] {
-        uuid registration_id PK, FK
-        uuid event_id PK, FK
-        timestamptz revision PK
-        uuid person_id FK
-    }
-    core_push_registration["core.push_registration"] {
-        uuid id PK
-        uuid person_id FK
-        uuid account_id FK
-        uuid session_id FK, UK
-    }
     core_source_document["core.source_document"] {
         uuid id PK
         uuid subject_id FK
         varchar sha256 UK
     }
-    core_watch_list_entry["core.watch_list_entry"] {
-        uuid id PK
-        uuid added_by_person_id FK
-    }
     core_data_subject ||--o{ core_access_grant : "grantee_id"
     core_data_subject ||--o{ core_access_grant : "subject_id"
-    core_data_subject ||--o{ core_activity_notification_preference : "person_id"
-    core_person_account ||--o| core_activity_notification_preference : "account_id"
-    core_care_reminder ||--o{ core_activity_read_receipt : "event_id"
-    core_data_subject ||--o{ core_activity_read_receipt : "person_id"
-    core_person_account ||--o{ core_activity_read_receipt : "account_id"
-    core_care_reminder ||--o{ core_activity_snooze : "event_id"
-    core_data_subject ||--o{ core_activity_snooze : "person_id"
-    core_person_account ||--o{ core_activity_snooze : "account_id"
     core_data_subject ||--o{ core_attachment : "subject_id"
-    core_call_recording ||--o| core_call_recording_transcript : "recording_id"
-    core_data_subject ||--o{ core_call_recording : "subject_id"
     core_data_subject ||--o{ core_care_reminder : "subject_id"
-    core_commitment ||--o{ core_commitment_event : "commitment_id"
-    core_data_subject ||--o{ core_commitment_event : "actor_person_id"
-    core_data_subject ||--o{ core_commitment : "owner_person_id"
-    core_data_subject ||--o{ core_connected_mailbox : "owner_person_id"
     core_data_subject |o--o{ core_fact_claim : "actor_subject_id"
     core_data_subject ||--o{ core_fact_claim : "subject_id"
     core_fact_claim |o--o{ core_fact_claim : "supersedes_id"
@@ -231,30 +244,10 @@ erDiagram
     core_fact_claim ||--o{ core_fact_conflict : "existing_claim_id"
     core_fact_claim ||--o{ core_fact_conflict : "incoming_claim_id"
     core_fact_claim |o--o{ core_fact_conflict : "resolved_claim_id"
-    core_goal_check_in |o--o| core_goal_check_in : "supersedes_id"
-    core_goal ||--o{ core_goal_check_in : "goal_id"
-    core_goal ||--o{ core_goal_pause : "goal_id"
-    core_data_subject ||--o{ core_goal_share : "grantee_person_id"
-    core_goal ||--o{ core_goal_share : "goal_id"
-    core_data_subject ||--o{ core_goal : "owner_person_id"
     core_data_subject ||--o{ core_guardianship : "child_id"
     core_data_subject ||--o{ core_guardianship : "guardian_id"
-    core_data_subject ||--o{ core_host_alert_delivery : "person_id"
-    core_host_alert ||--o{ core_host_alert_delivery : "alert_id"
-    core_push_registration ||--o{ core_host_alert_delivery : "registration_id"
-    core_data_subject ||--o{ core_mobile_session : "person_id"
-    core_person_account |o--o{ core_mobile_session : "account_id"
-    core_data_subject ||--o{ core_monitor_event : "person_id"
-    core_data_subject ||--o{ core_named_location : "owner_person_id"
     core_data_subject ||--o{ core_person_account : "person_id"
-    core_care_reminder ||--o{ core_push_delivery : "event_id"
-    core_data_subject ||--o{ core_push_delivery : "person_id"
-    core_push_registration ||--o{ core_push_delivery : "registration_id"
-    core_data_subject ||--o{ core_push_registration : "person_id"
-    core_mobile_session |o--o| core_push_registration : "session_id"
-    core_person_account ||--o{ core_push_registration : "account_id"
     core_data_subject |o--o{ core_source_document : "subject_id"
-    core_data_subject ||--o{ core_watch_list_entry : "added_by_person_id"
 ```
 
 <details>
@@ -294,51 +287,6 @@ erDiagram
 | `count` | integer |  |  |  |
 | `origin` | varchar(20) |  |  |  |
 | `request_id` | varchar(100) |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.activity_notification_preference</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `account_id` | uuid |  | PK, FK | `core.person_account` |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `care_reminders` | boolean |  |  |  |
-| `quiet_start` | integer | yes |  |  |
-| `quiet_end` | integer | yes |  |  |
-| `time_zone` | varchar(100) |  |  |  |
-| `daily_limit` | integer | yes |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.activity_read_receipt</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `account_id` | uuid |  | PK, FK | `core.person_account` |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
-| `revision` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.activity_snooze</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `account_id` | uuid |  | PK, FK | `core.person_account` |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
-| `until` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
 
 </details>
 
@@ -385,70 +333,6 @@ Unique: `(record_kind, record_id, sha256)`
 </details>
 
 <details>
-<summary><code>core.call_recording</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
-| `file_name` | varchar(255) |  |  |  |
-| `content_type` | varchar(100) |  |  |  |
-| `sha256` | varchar(64) |  | UK |  |
-| `size_bytes` | bigint |  |  |  |
-| `duration_seconds` | integer | yes |  |  |
-| `storage_path` | varchar(1000) |  |  |  |
-| `counterparty` | varchar(200) | yes |  |  |
-| `called_at` | timestamptz | yes |  |  |
-| `direction` | varchar(20) |  |  |  |
-| `captured_how` | varchar(30) |  |  |  |
-| `source` | varchar(200) | yes |  |  |
-| `consent_note` | varchar(500) |  |  |  |
-| `notes` | varchar(2000) | yes |  |  |
-| `expires_on` | date | yes |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `imported_by` | varchar(400) |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(sha256)`
-
-</details>
-
-<details>
-<summary><code>core.call_recording_audit</code> · append-only</summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `created_at` | timestamptz |  |  |  |
-| `recording_id` | uuid |  |  |  |
-| `subject_id` | uuid |  |  |  |
-| `action` | varchar(20) |  |  |  |
-| `sha256` | varchar(64) |  |  |  |
-| `size_bytes` | bigint |  |  |  |
-| `caller_person_id` | uuid | yes |  |  |
-| `actor` | varchar(400) |  |  |  |
-| `origin` | varchar(20) |  |  |  |
-| `request_id` | varchar(100) |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.call_recording_transcript</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `recording_id` | uuid |  | PK, FK | `core.call_recording` |
-| `text` | varchar(24000) |  |  |  |
-| `engine_version` | varchar(80) |  |  |  |
-| `model` | varchar(120) |  |  |  |
-| `language` | varchar(16) | yes |  |  |
-| `generated_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
 <summary><code>core.care_reminder</code></summary>
 
 | Column | Type | Nullable | Key | References |
@@ -467,101 +351,6 @@ Unique: `(sha256)`
 | `created_at` | timestamptz |  |  |  |
 
 Unique: `(domain, event_key)`
-
-</details>
-
-<details>
-<summary><code>core.commitment</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `owner_person_id` | uuid |  | FK | `core.data_subject` |
-| `title` | varchar(200) |  |  |  |
-| `title_key` | varchar(200) |  |  |  |
-| `due_on` | date | yes |  |  |
-| `status` | varchar(20) |  |  |  |
-| `visibility` | varchar(20) |  |  |  |
-| `shared_with` | uuid[] |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(owner_person_id, title_key, due_on)` where `((status)::text = 'open'::text)`
-
-</details>
-
-<details>
-<summary><code>core.commitment_event</code> · append-only</summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `commitment_id` | uuid |  | FK | `core.commitment` |
-| `actor_person_id` | uuid |  | FK | `core.data_subject` |
-| `action` | varchar(30) |  |  |  |
-| `due_on` | date | yes |  |  |
-| `visibility` | varchar(20) |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.confirmed_action_proposal</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `account_id` | uuid |  |  |  |
-| `person_id` | uuid |  |  |  |
-| `session_id` | uuid |  |  |  |
-| `action` | varchar(80) |  |  |  |
-| `resource_version` | uuid |  |  |  |
-| `hash` | varchar(64) |  |  |  |
-| `idempotency_key` | uuid |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `expires_at` | timestamptz |  |  |  |
-| `receipt_id` | uuid | yes |  |  |
-| `completed_at` | timestamptz | yes |  |  |
-| `outcome` | varchar(32) | yes |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.connected_mailbox</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `owner_person_id` | uuid |  | FK | `core.data_subject` |
-| `alias` | varchar(40) |  |  |  |
-| `is_shared` | boolean |  |  |  |
-| `token_secret_id` | varchar(100) |  |  |  |
-| `connected_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(alias)` where `is_shared`; `(owner_person_id, alias)`
-
-</details>
-
-<details>
-<summary><code>core.connected_service</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `name` | varchar(60) |  |  |  |
-| `name_key` | varchar(60) |  | UK |  |
-| `subtitle` | varchar(120) | yes |  |  |
-| `url` | varchar(500) | yes |  |  |
-| `icon_key` | varchar(30) |  |  |  |
-| `sort_order` | integer |  |  |  |
-| `is_enabled` | boolean |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(name_key)`
 
 </details>
 
@@ -627,85 +416,6 @@ Unique: `(subject_id, lens, fact_key)` where `is_effective`
 </details>
 
 <details>
-<summary><code>core.goal</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `owner_person_id` | uuid |  | FK | `core.data_subject` |
-| `title` | varchar(200) |  |  |  |
-| `title_key` | varchar(200) |  |  |  |
-| `target` | numeric(18,4) |  |  |  |
-| `unit` | varchar(40) |  |  |  |
-| `period` | varchar(10) |  |  |  |
-| `weekdays` | integer |  |  |  |
-| `time_zone` | varchar(100) |  |  |  |
-| `starts_on` | date |  |  |  |
-| `ends_on` | date | yes |  |  |
-| `archived_on` | date | yes |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `created_by` | varchar(400) |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(owner_person_id, title_key)` where `(archived_on IS NULL)`
-
-</details>
-
-<details>
-<summary><code>core.goal_check_in</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `goal_id` | uuid |  | FK | `core.goal` |
-| `date` | date |  |  |  |
-| `amount` | numeric(18,4) |  |  |  |
-| `note` | varchar(1000) | yes |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `recorded_by` | varchar(400) |  |  |  |
-| `supersedes_id` | uuid | yes | FK, UK | `core.goal_check_in` |
-| `is_superseded` | boolean |  |  |  |
-| `is_removal` | boolean |  |  |  |
-| `evidence` | varchar(300) | yes |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(goal_id, date, evidence)` where `((evidence IS NOT NULL) AND (NOT is_superseded) AND (NOT is_removal))`; `(supersedes_id)`
-
-</details>
-
-<details>
-<summary><code>core.goal_pause</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `goal_id` | uuid |  | FK | `core.goal` |
-| `starts_on` | date |  |  |  |
-| `ends_on` | date | yes |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.goal_share</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `goal_id` | uuid |  | FK | `core.goal` |
-| `grantee_person_id` | uuid |  | FK | `core.data_subject` |
-| `created_at` | timestamptz |  |  |  |
-| `created_by` | uuid |  |  |  |
-| `revoked_at` | timestamptz | yes |  |  |
-| `revoked_by` | uuid | yes |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(goal_id, grantee_person_id)` where `(revoked_at IS NULL)`
-
-</details>
-
-<details>
 <summary><code>core.grant_event</code> · append-only</summary>
 
 | Column | Type | Nullable | Key | References |
@@ -742,39 +452,6 @@ Unique: `(goal_id, grantee_person_id)` where `(revoked_at IS NULL)`
 </details>
 
 <details>
-<summary><code>core.host_alert</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `key` | varchar(100) |  | UK |  |
-| `active` | boolean |  |  |  |
-| `body` | varchar(200) |  |  |  |
-| `changed_at` | timestamptz |  |  |  |
-| `raised_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(key)`
-
-</details>
-
-<details>
-<summary><code>core.host_alert_delivery</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `registration_id` | uuid |  | PK, FK | `core.push_registration` |
-| `alert_id` | uuid |  | PK, FK | `core.host_alert` |
-| `revision` | timestamptz |  | PK |  |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `sent_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
 <summary><code>core.household</code></summary>
 
 | Column | Type | Nullable | Key | References |
@@ -785,101 +462,6 @@ Unique: `(key)`
 | `updated_at` | timestamptz |  |  |  |
 
 Unique: `((true))`
-
-</details>
-
-<details>
-<summary><code>core.inbound_event</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `delivery_id` | varchar(200) |  | UK |  |
-| `type` | varchar(40) |  |  |  |
-| `title` | varchar(200) |  |  |  |
-| `detail` | varchar(1000) | yes |  |  |
-| `url` | varchar(500) | yes |  |  |
-| `occurred_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(delivery_id)`
-
-</details>
-
-<details>
-<summary><code>core.inbound_webhook</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `token_hash` | bytea |  | UK |  |
-| `secret_hash` | bytea |  |  |  |
-| `sealed_signing_key` | bytea | yes |  |  |
-| `issued_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `((true))`; `(token_hash)`
-
-</details>
-
-<details>
-<summary><code>core.mobile_session</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `account_id` | uuid | yes | FK | `core.person_account` |
-| `session_hash` | text |  |  |  |
-| `platform` | text |  |  |  |
-| `label` | varchar(48) |  |  |  |
-| `last_seen` | timestamptz |  |  |  |
-| `revoked_at` | timestamptz | yes |  |  |
-| `login_hash` | bytea |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(account_id, session_hash)`; `(login_hash, session_hash)`
-
-</details>
-
-<details>
-<summary><code>core.monitor_event</code> · append-only</summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `sequence` | bigint |  | PK |  |
-| `version` | uuid |  | UK |  |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `account_id` | uuid |  |  |  |
-| `session_id` | uuid |  |  |  |
-| `state` | text |  |  |  |
-| `operation` | text |  |  |  |
-| `interval_days` | integer |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `last_check` | timestamptz | yes |  |  |
-
-Unique: `(version)`
-
-</details>
-
-<details>
-<summary><code>core.named_location</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `owner_person_id` | uuid |  | FK | `core.data_subject` |
-| `name` | varchar(40) |  |  |  |
-| `latitude` | float8 |  |  |  |
-| `longitude` | float8 |  |  |  |
-| `is_shared` | boolean |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(name)` where `is_shared`; `(owner_person_id, name)`
 
 </details>
 
@@ -895,44 +477,6 @@ Unique: `(name)` where `is_shared`; `(owner_person_id, name)`
 | `updated_at` | timestamptz |  |  |  |
 
 Unique: `(login)`
-
-</details>
-
-<details>
-<summary><code>core.push_delivery</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `registration_id` | uuid |  | PK, FK | `core.push_registration` |
-| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
-| `revision` | timestamptz |  | PK |  |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `sent_at` | timestamptz |  |  |  |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-</details>
-
-<details>
-<summary><code>core.push_registration</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `person_id` | uuid |  | FK | `core.data_subject` |
-| `account_id` | uuid |  | FK | `core.person_account` |
-| `session_id` | uuid | yes | FK, UK | `core.mobile_session` |
-| `provider` | varchar(10) |  |  |  |
-| `token` | varchar(4096) | yes |  |  |
-| `permission_granted` | boolean |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-| `p256dh` | varchar(100) | yes |  |  |
-| `auth` | varchar(50) | yes |  |  |
-| `web_session_id` | uuid | yes |  |  |
-| `signed_in_at` | timestamptz | yes |  |  |
-| `created_at` | timestamptz |  |  |  |
-
-Unique: `(session_id)`; `(token)` where `((provider)::text = 'webpush'::text)`
 
 </details>
 
@@ -954,24 +498,6 @@ Unique: `(session_id)`; `(token)` where `((provider)::text = 'webpush'::text)`
 | `updated_at` | timestamptz |  |  |  |
 
 Unique: `(sha256)`
-
-</details>
-
-<details>
-<summary><code>core.watch_list_entry</code></summary>
-
-| Column | Type | Nullable | Key | References |
-|---|---|---|---|---|
-| `id` | uuid |  | PK |  |
-| `title` | varchar(200) |  |  |  |
-| `title_key` | varchar(200) |  |  |  |
-| `kind` | varchar(10) |  |  |  |
-| `year` | integer | yes |  |  |
-| `added_by_person_id` | uuid |  | FK | `core.data_subject` |
-| `created_at` | timestamptz |  |  |  |
-| `updated_at` | timestamptz |  |  |  |
-
-Unique: `(title_key, kind, year)`
 
 </details>
 
@@ -1261,6 +787,116 @@ Unique: `(plaid_transaction_id, version)`
 
 </details>
 
+## goals
+
+```mermaid
+erDiagram
+    goals_check_in["goals.check_in"] {
+        uuid id PK
+        uuid goal_id FK
+        uuid supersedes_id FK, UK
+    }
+    goals_goal["goals.goal"] {
+        uuid id PK
+        uuid owner_person_id FK
+    }
+    goals_pause["goals.pause"] {
+        uuid id PK
+        uuid goal_id FK
+    }
+    goals_share["goals.share"] {
+        uuid id PK
+        uuid goal_id FK
+        uuid grantee_person_id FK
+    }
+    core_data_subject["core.data_subject"]
+    goals_check_in |o--o| goals_check_in : "supersedes_id"
+    goals_goal ||--o{ goals_check_in : "goal_id"
+    core_data_subject ||--o{ goals_goal : "owner_person_id"
+    goals_goal ||--o{ goals_pause : "goal_id"
+    core_data_subject ||--o{ goals_share : "grantee_person_id"
+    goals_goal ||--o{ goals_share : "goal_id"
+```
+
+<details>
+<summary><code>goals.check_in</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `goal_id` | uuid |  | FK | `goals.goal` |
+| `date` | date |  |  |  |
+| `amount` | numeric(18,4) |  |  |  |
+| `note` | varchar(1000) | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `recorded_by` | varchar(400) |  |  |  |
+| `supersedes_id` | uuid | yes | FK, UK | `goals.check_in` |
+| `is_superseded` | boolean |  |  |  |
+| `is_removal` | boolean |  |  |  |
+| `evidence` | varchar(300) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(goal_id, date, evidence)` where `((evidence IS NOT NULL) AND (NOT is_superseded) AND (NOT is_removal))`; `(supersedes_id)`
+
+</details>
+
+<details>
+<summary><code>goals.goal</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `title` | varchar(200) |  |  |  |
+| `title_key` | varchar(200) |  |  |  |
+| `target` | numeric(18,4) |  |  |  |
+| `unit` | varchar(40) |  |  |  |
+| `period` | varchar(10) |  |  |  |
+| `weekdays` | integer |  |  |  |
+| `time_zone` | varchar(100) |  |  |  |
+| `starts_on` | date |  |  |  |
+| `ends_on` | date | yes |  |  |
+| `archived_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `created_by` | varchar(400) |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(owner_person_id, title_key)` where `(archived_on IS NULL)`
+
+</details>
+
+<details>
+<summary><code>goals.pause</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `goal_id` | uuid |  | FK | `goals.goal` |
+| `starts_on` | date |  |  |  |
+| `ends_on` | date | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>goals.share</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `goal_id` | uuid |  | FK | `goals.goal` |
+| `grantee_person_id` | uuid |  | FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `created_by` | uuid |  |  |  |
+| `revoked_at` | timestamptz | yes |  |  |
+| `revoked_by` | uuid | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(goal_id, grantee_person_id)` where `(revoked_at IS NULL)`
+
+</details>
+
 ## health
 
 ```mermaid
@@ -1443,6 +1079,406 @@ Unique: `(name)`
 | `updated_at` | timestamptz |  |  |  |
 
 Unique: `(fact_claim_id)` where `(fact_claim_id IS NOT NULL)`; `(subject_id, content_hash)`
+
+</details>
+
+## integrations
+
+```mermaid
+erDiagram
+    integrations_connected_service["integrations.connected_service"] {
+        uuid id PK
+        varchar name_key UK
+    }
+    integrations_inbound_event["integrations.inbound_event"] {
+        uuid id PK
+        varchar delivery_id UK
+    }
+    integrations_inbound_webhook["integrations.inbound_webhook"] {
+        uuid id PK
+        bytea token_hash UK
+    }
+```
+
+<details>
+<summary><code>integrations.connected_service</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `name` | varchar(60) |  |  |  |
+| `name_key` | varchar(60) |  | UK |  |
+| `subtitle` | varchar(120) | yes |  |  |
+| `url` | varchar(500) | yes |  |  |
+| `icon_key` | varchar(30) |  |  |  |
+| `sort_order` | integer |  |  |  |
+| `is_enabled` | boolean |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(name_key)`
+
+</details>
+
+<details>
+<summary><code>integrations.inbound_event</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `delivery_id` | varchar(200) |  | UK |  |
+| `type` | varchar(40) |  |  |  |
+| `title` | varchar(200) |  |  |  |
+| `detail` | varchar(1000) | yes |  |  |
+| `url` | varchar(500) | yes |  |  |
+| `occurred_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(delivery_id)`
+
+</details>
+
+<details>
+<summary><code>integrations.inbound_webhook</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `token_hash` | bytea |  | UK |  |
+| `secret_hash` | bytea |  |  |  |
+| `sealed_signing_key` | bytea | yes |  |  |
+| `issued_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `((true))`; `(token_hash)`
+
+</details>
+
+## mail
+
+```mermaid
+erDiagram
+    mail_mailbox["mail.mailbox"] {
+        uuid id PK
+        uuid owner_person_id FK
+    }
+    core_data_subject["core.data_subject"]
+    core_data_subject ||--o{ mail_mailbox : "owner_person_id"
+```
+
+<details>
+<summary><code>mail.mailbox</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `alias` | varchar(40) |  |  |  |
+| `is_shared` | boolean |  |  |  |
+| `token_secret_id` | varchar(100) |  |  |  |
+| `connected_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(alias)` where `is_shared`; `(owner_person_id, alias)`
+
+</details>
+
+## media
+
+```mermaid
+erDiagram
+    media_watch_list_entry["media.watch_list_entry"] {
+        uuid id PK
+        uuid added_by_person_id FK
+    }
+    core_data_subject["core.data_subject"]
+    core_data_subject ||--o{ media_watch_list_entry : "added_by_person_id"
+```
+
+<details>
+<summary><code>media.watch_list_entry</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `title` | varchar(200) |  |  |  |
+| `title_key` | varchar(200) |  |  |  |
+| `kind` | varchar(10) |  |  |  |
+| `year` | integer | yes |  |  |
+| `added_by_person_id` | uuid |  | FK | `core.data_subject` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(title_key, kind, year)`
+
+</details>
+
+## mobile
+
+```mermaid
+erDiagram
+    mobile_confirmed_action_proposal["mobile.confirmed_action_proposal"] {
+        uuid id PK
+    }
+    mobile_monitor_event["mobile.monitor_event"] {
+        bigint sequence PK
+        uuid version UK
+        uuid person_id FK
+    }
+    mobile_session["mobile.session"] {
+        uuid id PK
+        uuid person_id FK
+        uuid account_id FK
+    }
+    core_data_subject["core.data_subject"]
+    core_person_account["core.person_account"]
+    core_data_subject ||--o{ mobile_monitor_event : "person_id"
+    core_data_subject ||--o{ mobile_session : "person_id"
+    core_person_account |o--o{ mobile_session : "account_id"
+```
+
+<details>
+<summary><code>mobile.confirmed_action_proposal</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `account_id` | uuid |  |  |  |
+| `person_id` | uuid |  |  |  |
+| `session_id` | uuid |  |  |  |
+| `action` | varchar(80) |  |  |  |
+| `resource_version` | uuid |  |  |  |
+| `hash` | varchar(64) |  |  |  |
+| `idempotency_key` | uuid |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `expires_at` | timestamptz |  |  |  |
+| `receipt_id` | uuid | yes |  |  |
+| `completed_at` | timestamptz | yes |  |  |
+| `outcome` | varchar(32) | yes |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>mobile.monitor_event</code> · append-only</summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `sequence` | bigint |  | PK |  |
+| `version` | uuid |  | UK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `account_id` | uuid |  |  |  |
+| `session_id` | uuid |  |  |  |
+| `state` | text |  |  |  |
+| `operation` | text |  |  |  |
+| `interval_days` | integer |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `last_check` | timestamptz | yes |  |  |
+
+Unique: `(version)`
+
+</details>
+
+<details>
+<summary><code>mobile.session</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `account_id` | uuid | yes | FK | `core.person_account` |
+| `session_hash` | text |  |  |  |
+| `platform` | text |  |  |  |
+| `label` | varchar(48) |  |  |  |
+| `last_seen` | timestamptz |  |  |  |
+| `revoked_at` | timestamptz | yes |  |  |
+| `login_hash` | bytea |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(account_id, session_hash)`; `(login_hash, session_hash)`
+
+</details>
+
+## notifications
+
+```mermaid
+erDiagram
+    notifications_activity_preference["notifications.activity_preference"] {
+        uuid account_id PK, FK
+        uuid person_id FK
+    }
+    notifications_activity_read_receipt["notifications.activity_read_receipt"] {
+        uuid account_id PK, FK
+        uuid person_id FK
+        uuid event_id PK, FK
+    }
+    notifications_activity_snooze["notifications.activity_snooze"] {
+        uuid account_id PK, FK
+        uuid person_id FK
+        uuid event_id PK, FK
+    }
+    notifications_host_alert["notifications.host_alert"] {
+        uuid id PK
+        varchar key UK
+    }
+    notifications_host_alert_delivery["notifications.host_alert_delivery"] {
+        uuid registration_id PK, FK
+        uuid alert_id PK, FK
+        timestamptz revision PK
+        uuid person_id FK
+    }
+    notifications_push_delivery["notifications.push_delivery"] {
+        uuid registration_id PK, FK
+        uuid event_id PK, FK
+        timestamptz revision PK
+        uuid person_id FK
+    }
+    notifications_push_registration["notifications.push_registration"] {
+        uuid id PK
+        uuid person_id FK
+        uuid account_id FK
+        uuid session_id FK, UK
+    }
+    core_care_reminder["core.care_reminder"]
+    core_data_subject["core.data_subject"]
+    core_person_account["core.person_account"]
+    mobile_session["mobile.session"]
+    core_data_subject ||--o{ notifications_activity_preference : "person_id"
+    core_person_account ||--o| notifications_activity_preference : "account_id"
+    core_care_reminder ||--o{ notifications_activity_read_receipt : "event_id"
+    core_data_subject ||--o{ notifications_activity_read_receipt : "person_id"
+    core_person_account ||--o{ notifications_activity_read_receipt : "account_id"
+    core_care_reminder ||--o{ notifications_activity_snooze : "event_id"
+    core_data_subject ||--o{ notifications_activity_snooze : "person_id"
+    core_person_account ||--o{ notifications_activity_snooze : "account_id"
+    core_data_subject ||--o{ notifications_host_alert_delivery : "person_id"
+    notifications_host_alert ||--o{ notifications_host_alert_delivery : "alert_id"
+    notifications_push_registration ||--o{ notifications_host_alert_delivery : "registration_id"
+    core_care_reminder ||--o{ notifications_push_delivery : "event_id"
+    core_data_subject ||--o{ notifications_push_delivery : "person_id"
+    notifications_push_registration ||--o{ notifications_push_delivery : "registration_id"
+    core_data_subject ||--o{ notifications_push_registration : "person_id"
+    core_person_account ||--o{ notifications_push_registration : "account_id"
+    mobile_session |o--o| notifications_push_registration : "session_id"
+```
+
+<details>
+<summary><code>notifications.activity_preference</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `account_id` | uuid |  | PK, FK | `core.person_account` |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `care_reminders` | boolean |  |  |  |
+| `quiet_start` | integer | yes |  |  |
+| `quiet_end` | integer | yes |  |  |
+| `time_zone` | varchar(100) |  |  |  |
+| `daily_limit` | integer | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>notifications.activity_read_receipt</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `account_id` | uuid |  | PK, FK | `core.person_account` |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
+| `revision` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>notifications.activity_snooze</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `account_id` | uuid |  | PK, FK | `core.person_account` |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
+| `until` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>notifications.host_alert</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `key` | varchar(100) |  | UK |  |
+| `active` | boolean |  |  |  |
+| `body` | varchar(200) |  |  |  |
+| `changed_at` | timestamptz |  |  |  |
+| `raised_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(key)`
+
+</details>
+
+<details>
+<summary><code>notifications.host_alert_delivery</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `registration_id` | uuid |  | PK, FK | `notifications.push_registration` |
+| `alert_id` | uuid |  | PK, FK | `notifications.host_alert` |
+| `revision` | timestamptz |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `sent_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>notifications.push_delivery</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `registration_id` | uuid |  | PK, FK | `notifications.push_registration` |
+| `event_id` | uuid |  | PK, FK | `core.care_reminder` |
+| `revision` | timestamptz |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `sent_at` | timestamptz |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>notifications.push_registration</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `person_id` | uuid |  | FK | `core.data_subject` |
+| `account_id` | uuid |  | FK | `core.person_account` |
+| `session_id` | uuid | yes | FK, UK | `mobile.session` |
+| `provider` | varchar(10) |  |  |  |
+| `token` | varchar(4096) | yes |  |  |
+| `permission_granted` | boolean |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+| `p256dh` | varchar(100) | yes |  |  |
+| `auth` | varchar(50) | yes |  |  |
+| `web_session_id` | uuid | yes |  |  |
+| `signed_in_at` | timestamptz | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+
+Unique: `(session_id)`; `(token)` where `((provider)::text = 'webpush'::text)`
 
 </details>
 
@@ -2024,6 +2060,36 @@ Unique: `(owner_person_id, name_key)`
 | `person_id` | uuid |  | PK, FK | `core.data_subject` |
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+## weather
+
+```mermaid
+erDiagram
+    weather_location["weather.location"] {
+        uuid id PK
+        uuid owner_person_id FK
+    }
+    core_data_subject["core.data_subject"]
+    core_data_subject ||--o{ weather_location : "owner_person_id"
+```
+
+<details>
+<summary><code>weather.location</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `id` | uuid |  | PK |  |
+| `owner_person_id` | uuid |  | FK | `core.data_subject` |
+| `name` | varchar(40) |  |  |  |
+| `latitude` | float8 |  |  |  |
+| `longitude` | float8 |  |  |  |
+| `is_shared` | boolean |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+Unique: `(name)` where `is_shared`; `(owner_person_id, name)`
 
 </details>
 

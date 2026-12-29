@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
@@ -32,8 +33,17 @@ public sealed partial class HomeAssistantControlClient : IDisposable
     /// <summary>Creates the client.</summary>
     /// <param name="resolve">Overrides name resolution, for tests.</param>
     public HomeAssistantControlClient(Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
+        : this(resolve, null) { }
+
+    /// <summary>Creates a client that validates certificates its own way, for tests.</summary>
+    /// <param name="resolve">Overrides name resolution.</param>
+    /// <param name="certificateCheck">Overrides certificate validation; null keeps the system's.</param>
+    internal HomeAssistantControlClient(
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolve,
+        RemoteCertificateValidationCallback? certificateCheck
+    )
     {
-        _http = new HttpClient(new SwitchOnlyHandler { InnerHandler = HomeAssistantAddress.CreateHandler(resolve) })
+        _http = new HttpClient(new SwitchOnlyHandler { InnerHandler = HomeAssistantAddress.CreateHandler(resolve, certificateCheck) })
         {
             Timeout = TimeSpan.FromSeconds(10),
             MaxResponseContentBufferSize = HomeAssistantClient.MaxResponseBytes,

@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using Sailfold.Data;
+
 namespace Sailfold.Tests;
 
 /// <summary>Verifies least-privilege database grants in the Gateway service installer.</summary>
@@ -42,7 +45,7 @@ public sealed class GatewayRolePermissionTests
     {
         var repositoryRoot = TestRepository.Root();
         var installer = RoleSql(repositoryRoot);
-        const string grant = "GRANT DELETE ON core.call_recording TO __ROLE__;";
+        const string grant = "GRANT DELETE ON calls.recording TO __ROLE__;";
 
         var revokeIndex = installer.IndexOf(
             "REVOKE ALL ON %I.%I FROM __ROLE__",
@@ -51,7 +54,7 @@ public sealed class GatewayRolePermissionTests
         var grantIndex = installer.IndexOf(grant, StringComparison.Ordinal);
 
         Assert.True(grantIndex > revokeIndex && revokeIndex >= 0);
-        Assert.Contains("'core.call_recording_audit',", installer, StringComparison.Ordinal);
+        Assert.Contains("'calls.audit',", installer, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "GRANT DELETE ON core TO __ROLE__",
             installer,
@@ -86,14 +89,14 @@ public sealed class GatewayRolePermissionTests
 
         Assert.Contains("GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("GRANT DELETE ON core.access_log", installer, StringComparison.Ordinal);
-        Assert.DoesNotContain("GRANT DELETE ON core.monitor_event", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("GRANT DELETE ON mobile.monitor_event", installer, StringComparison.Ordinal);
     }
 
     /// <summary>Confirms the service role can release a push delivery claim and drop a shared phone's earlier enrollment.</summary>
     [Theory]
-    [InlineData("core.push_registration")]
-    [InlineData("core.push_delivery")]
-    [InlineData("core.host_alert_delivery")]
+    [InlineData("notifications.push_registration")]
+    [InlineData("notifications.push_delivery")]
+    [InlineData("notifications.host_alert_delivery")]
     [InlineData("wellness.usage_day, wellness.usage_app")]
     public void Installer_grants_the_push_deletes_dispatch_and_enrollment_need(string table)
     {
@@ -112,46 +115,45 @@ public sealed class GatewayRolePermissionTests
         Assert.True(revokeIndex >= 0 && grantIndex > revokeIndex);
     }
 
-    /// <summary>Confirms the service role may only read stored bill history, and that a host without the bills schema still installs.</summary>
+    /// <summary>Confirms <c>bills</c> gets its grants from the same two lists as the other schemas, with no statement of its own.</summary>
     [Fact]
-    public void Installer_gives_the_service_read_only_access_to_bills()
+    public void Installer_grants_bills_like_the_other_schemas()
     {
         var repositoryRoot = TestRepository.Root();
         var statements = RoleSql(repositoryRoot)
             .Split('\n')
             .Select(line => line.Trim())
-            .Where(line => !line.StartsWith("--", StringComparison.Ordinal))
-            .ToList();
-        var start = statements.FindIndex(line =>
-            line.Contains("nspname = 'bills'", StringComparison.Ordinal)
-        );
-        Assert.True(start >= 0, "The bills grants must be skipped when the schema does not exist.");
-        var block = statements
-            .Skip(start)
-            .TakeWhile(line => line != "END $$;")
+            .Where(line => !line.StartsWith("--", StringComparison.Ordinal) && line.Contains("bills", StringComparison.Ordinal))
             .ToList();
 
-        Assert.Contains("GRANT USAGE ON SCHEMA bills TO __ROLE__;", block);
-        Assert.Contains(
-            "EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);",
-            block
-        );
-        // No other statement may hand the role anything on the bills schema.
-        Assert.DoesNotContain(
-            statements,
-            line =>
-                line.StartsWith("GRANT", StringComparison.Ordinal)
-                && line.Contains("bills", StringComparison.Ordinal)
-                && line != "GRANT USAGE ON SCHEMA bills TO __ROLE__;"
-        );
-        Assert.DoesNotContain(
-            block,
-            line =>
-                line.Contains("INSERT", StringComparison.Ordinal)
-                || line.Contains("UPDATE", StringComparison.Ordinal)
-                || line.Contains("DELETE", StringComparison.Ordinal)
-        );
+        Assert.Equal(2, statements.Count);
+        Assert.StartsWith("GRANT USAGE ON SCHEMA core,", statements[0]);
+        Assert.StartsWith("FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core',", statements[1]);
     }
+
+    /// <summary>Confirms the role script grants use of, and table privileges in, every schema granted to the Gateway.</summary>
+    [Fact]
+    public void Installer_covers_every_household_schema()
+    {
+        var installer = RoleSql(TestRepository.Root());
+        var usage = Regex.Match(installer, @"GRANT USAGE ON SCHEMA ([^;]*?) TO __ROLE__;").Groups[1].Value;
+        var loop = Regex.Match(installer, @"FROM pg_tables WHERE schemaname IN \(([^)]*)\) LOOP").Groups[1].Value;
+
+        Assert.Equal(DatabaseSchemas.GatewayGranted.Order(StringComparer.Ordinal), Names(usage));
+        Assert.Equal(DatabaseSchemas.GatewayGranted.Order(StringComparer.Ordinal), Names(loop));
+    }
+
+    /// <summary>Confirms the role script's append-only list is the one the database model uses.</summary>
+    [Fact]
+    public void Installer_only_appends_to_every_append_only_table()
+    {
+        var list = Regex.Match(RoleSql(TestRepository.Root()), @"t\.tablename IN \(([^)]*)\) THEN").Groups[1].Value;
+
+        Assert.Equal(DatabaseNaming.AppendOnlyTables.Order(StringComparer.Ordinal), Names(list));
+    }
+
+    private static IEnumerable<string> Names(string list) =>
+        list.Split(',').Select(name => name.Trim().Trim('\'')).Order(StringComparer.Ordinal);
 
     private static string RoleSql(string repositoryRoot) =>
         File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "sql", "gateway-role.sql"));

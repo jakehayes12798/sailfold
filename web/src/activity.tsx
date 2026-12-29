@@ -151,18 +151,18 @@ function AccessHistory({ gateway, navigate }: { gateway: GatewayClient; navigate
   const [show, setShow] = useState<'All events' | 'Denied attempts'>('All events');
   return (
     <section>
-      <h2>Health access history</h2>
+      <h2>Access history</h2>
       <p className="muted small">
-        Health record access for you and children under your guardianship. The latest 50 events appear first.
+        Who accessed your data and that of children under your guardianship, in every area. The latest 50 events appear first.
       </p>
       <Choice label="Access events" options={['All events', 'Denied attempts'] as const} value={show} onChange={setShow} />
       <Results
         gateway={gateway}
         tool="get_health_access_log"
         args={{ limit: 50 }}
-        what="Health access history"
+        what="Access history"
         filterable
-        empty="No Health access events to show."
+        empty="No access events to show."
         project={(data) => history(data, show === 'Denied attempts')}
       />
       <p className="small">
@@ -333,9 +333,9 @@ function NotificationChoices({ gateway }: { gateway: GatewayClient }) {
           {field('Quiet hours end (HH:MM)', 'quietEnd')}
           {field('Most notifications a day (empty for no limit)', 'dailyLimit')}
           {canSave && (
-            <button type="submit" className="button button-primary" disabled={busy}>
+            <Button type="submit" kind="primary" busy={busy}>
               {busy ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           )}
           {saved && <Note tone="success">Notification preferences saved.</Note>}
           {problem && <Note tone="danger">{problem}</Note>}

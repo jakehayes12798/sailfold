@@ -4,7 +4,7 @@ Sailfold is a private record keeper a household runs for itself. It keeps health
 
 Sailfold was called GuardianEye. A few identifiers that stored files and the identity provider depend on keep the old name; see [Moving a host to the Sailfold names](docs/rename-to-sailfold.md).
 
-It is a personal project, built in the open and source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). No real household data is stored in this repository.
+It is a personal project, published for portfolio review. The source is visible, but all rights are reserved: see [LICENSE](LICENSE). No real household data is stored in this repository.
 
 ## What is in it
 
@@ -65,7 +65,7 @@ The database, documents and provider credentials stay on the household's host. O
 
 To try it on a developer machine with no accounts, follow [Run it locally](docs/quickstart-local.md).
 
-Households self-host Sailfold. Start with the [Windows quickstart](docs/quickstart.md) or the [Linux quickstart](docs/quickstart-linux.md), then:
+Sailfold is designed to be self-hosted. These guides document how that works and do not grant permission to run it. Start with the [Windows quickstart](docs/quickstart.md) or the [Linux quickstart](docs/quickstart-linux.md), then:
 
 - [Operations](docs/operations.md) and [configuration](docs/configuration.md)
 - [Restore and migrate](docs/restore-and-migrate.md)
@@ -78,4 +78,4 @@ Households self-host Sailfold. Start with the [Windows quickstart](docs/quicksta
 - [CONTEXT.md](CONTEXT.md): the project's terms
 - [Architecture](docs/architecture.md) and [decision records](docs/adr/README.md)
 - [ROADMAP.md](ROADMAP.md): ideas that are not built
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and propose changes
+- [CONTRIBUTING.md](CONTRIBUTING.md): how the project is built and tested

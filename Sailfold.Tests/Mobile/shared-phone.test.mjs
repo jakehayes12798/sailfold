@@ -1,74 +1,50 @@
 // What is kept, and for whom, on a phone that more than one member signs in to.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, mobileModule, mount, screen } from "./screen.mjs";
+import { appModule, act, mobileModule, mount, screen } from "./screen.mjs";
 import * as gatewayModule from "../../mobile/src/gateway.ts";
 
 const { GatewayError, SessionError, UnlockError } = gatewayModule;
 
 function app(world) {
-  return mobileModule("App.tsx", {
-    "react-native": {
-      Platform: { OS: "ios" },
-      AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) },
-      useColorScheme: () => "light",
-      ActivityIndicator: "ActivityIndicator",
-      Image: "Image",
-      ScrollView: "ScrollView",
-      StatusBar: "StatusBar",
-      View: "View",
-      Text: "Text",
-    },
-    "expo-network": { useNetworkState: () => ({ isConnected: true }) },
-    "react-native-safe-area-context": { SafeAreaProvider: "Provider", SafeAreaView: "SafeAreaView" },
-    "./protection": { protect() {} },
-    "./privacy": {
-      enforcePrivacy: async () => "ready",
-      createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
-    },
-    "./native": {
-      client: {
-        login: async () => {},
-        member: async () => world.member,
-        logout: async () => {},
-        clear: async () => {},
-        restore: async () => {},
-        gateway: (expired, _member, lock) => {
-          world.expire = expired;
-          world.lock = lock;
-          return {
-            connect: async () => {
-              if (world.rejected) throw new SessionError();
-            },
-            close() {},
-          };
-        },
-      },
-      server: {
-        address: () => "https://gateway.example.invalid",
-        change: async () => {},
+  return appModule({
+    client: {
+      login: async () => {},
+      member: async () => world.member,
+      logout: async () => {},
+      clear: async () => {},
+      restore: async () => {},
+      ended: async () => world.ended === true,
+      gateway: (expired, _member, lock) => {
+        world.expire = expired;
+        world.lock = lock;
+        return {
+          connect: async () => {
+            if (world.rejected) throw new SessionError();
+          },
+          close() {},
+        };
       },
     },
-    "./pushState": {
-      disablePush: async () => (world.pushHangs ? new Promise(() => {}) : world.log.push("push-off")),
+    server: {
+      address: () => "https://gateway.example.invalid",
+      change: async () => {},
     },
-    "./recordingShares": {
-      recordingShares: {
-        clear: async () => {
-          if (world.clearFails) throw new Error("Synthetic failure.");
-          world.log.push("drafts-cleared");
+    modules: {
+      "./pushState": {
+        disablePush: async () => (world.pushHangs ? new Promise(() => {}) : world.log.push("push-off")),
+        retryWithdrawal: async () => {},
+      },
+      "./recordingShares": {
+        recordingShares: {
+          clear: async () => {
+            if (world.clearFails) throw new Error("Synthetic failure.");
+            world.log.push("drafts-cleared");
+          },
         },
       },
     },
-    "./Workspace": { Workspace: "Workspace" },
-    "./SigningOut": { SigningOut: "SigningOut" },
-    "./RecordingInbox": { RecordingInbox: () => null },
-    "./captureSettings": {
-      useCaptureSettings: () => ({ allowed: false, remembered: false, busy: false, error: "", change: async () => {} }),
-    },
-    "./preferences": { loadAppearance: async () => "system", storeAppearance: async () => {} },
-    "../assets/icon.png": "icon",
-  }).default;
+  });
 }
 
 async function signedIn() {
@@ -85,6 +61,19 @@ test("signing out discards shared audio drafts", async () => {
     assert.ok(world.log.includes("drafts-cleared"));
   } finally {
     await view.close();
+  }
+});
+
+test("a session that ended while the app was closed stops push and keeps shared audio", async () => {
+  for (const [ended, log] of [[true, ["push-off"]], [false, []]]) {
+    const world = { log: [], member: "member-a", ended };
+    const view = await mount(app(world), {});
+    try {
+      await act(async () => {});
+      assert.deepEqual(world.log, log);
+    } finally {
+      await view.close();
+    }
   }
 });
 
@@ -157,6 +146,24 @@ test("a push token that cannot be withdrawn does not hold up the next sign-in", 
     await signingIn;
     context.mock.timers.reset();
     assert.equal(view.find("Workspace").length, 1);
+  } finally {
+    await view.close();
+  }
+});
+
+test("pet list photos are dropped when the app leaves the screen", async () => {
+  const view = await inSession("PictureCard", imageModules, {
+    title: "Fixture cat",
+    detail: "",
+    placeholder: "No profile photo",
+    load: async () => "data:image/jpeg;base64,/9j/",
+  });
+  try {
+    assert.equal(view.find("Image").length, 1);
+    await view.become({ ready: false });
+    assert.equal(view.find("Image").length, 0);
+    await view.become({ ready: true, revision: 1 });
+    assert.equal(view.find("Image").length, 1);
   } finally {
     await view.close();
   }

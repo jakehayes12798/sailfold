@@ -1,4 +1,4 @@
-import { emptyId, isId, object, rows, GatewayError, type GatewayClient } from "./client.ts";
+import { emptyId, isUuid, object, rows, GatewayError, type GatewayClient } from "./client.ts";
 import { field, timestamp } from "./lensViews.ts";
 import { confirmAction, prepareAction, type Proposal } from "./actions.ts";
 
@@ -61,7 +61,7 @@ export function preparePause(gateway: Pick<GatewayClient, "call">): Promise<Prop
   return prepareAction(
     gateway,
     { action: pauseAction },
-    "The gateway returned an invalid or expired pause proposal. Prepare a new pause to review.",
+    "Your home server returned an invalid or expired pause proposal. Prepare a new pause to review.",
   );
 }
 
@@ -70,7 +70,7 @@ export async function confirmPause(gateway: Pick<GatewayClient, "call">, proposa
     gateway,
     pauseAction,
     proposal,
-    "The gateway returned a receipt that did not match this pause. Retry this confirmation or refresh the reminder monitor.",
+    "Your home server returned a receipt that did not match this pause. Retry this confirmation or refresh the reminder monitor.",
   );
   switch (outcome) {
     case "applied":
@@ -80,20 +80,20 @@ export async function confirmPause(gateway: Pick<GatewayClient, "call">, proposa
     case "resource-changed":
       return { applied: false, message: "The reminder monitor changed. Refresh it before preparing another pause." };
     default:
-      throw new GatewayError("The gateway did not report a recognized pause outcome. Retry this confirmation or refresh the reminder monitor.");
+      throw new GatewayError("Your home server did not report a recognized pause outcome. Retry this confirmation or refresh the reminder monitor.");
   }
 }
 
 function invalid(): never {
   throw new GatewayError(
-    "The gateway did not confirm the monitor state. Refresh authority before making a decision.",
+    "Your home server did not confirm the monitor state. Refresh authority before making a decision.",
   );
 }
 export function authority(value: unknown) {
   const { state, scope, trigger, version, intervalDays, expiresAt, history } =
     object(value);
   if (
-    !isId(version) ||
+    !isUuid(version) ||
     !field(scope) ||
     !field(trigger) ||
     typeof state !== "string" ||
@@ -165,7 +165,7 @@ export async function decide(
     await gateway.call("change_mobile_monitor", { operation, version }),
   );
   if (
-    !isId(result.version) ||
+    !isUuid(result.version) ||
     result.version === version ||
     result.version === emptyId ||
     result.state !== decisions[operation][1]
@@ -175,7 +175,7 @@ export async function decide(
 export const emergencyVersion = emptyId;
 function referenceHint(value: unknown) {
   return typeof value === "string" && /^[a-f0-9]{32}$/.test(value)
-    ? " Give the gateway operator reference " + value + "."
+    ? " Give your home server operator reference " + value + "."
     : "";
 }
 export function signal(data: unknown) {
@@ -194,6 +194,6 @@ export function signal(data: unknown) {
       due < 0
     )
       invalid();
-    return due + " opted-in Health reminders due today or overdue.";
+    return due + " opted-in Health " + (due === 1 ? "reminder" : "reminders") + " due today or overdue.";
   });
 }

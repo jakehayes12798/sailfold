@@ -78,7 +78,7 @@ public sealed class HostStatusTests : IDisposable
     [Fact]
     public async Task An_administrator_gets_the_current_status()
     {
-        Write(Snapshot(low: true));
+        Write(Snapshot(low: true) with { MediaServerRunning = false });
 
         var reply = JsonDocument.Parse(await Tools(Admin).GetStorageStatus()).RootElement;
 
@@ -87,6 +87,7 @@ public sealed class HostStatusTests : IDisposable
         Assert.Equal(2, status.GetProperty("drives").GetArrayLength());
         Assert.Equal(1, status.GetProperty("drives")[1].GetProperty("freeBytes").GetInt64());
         Assert.Equal("Healthy", status.GetProperty("driveHealth")[0].GetProperty("status").GetString());
+        Assert.False(status.GetProperty("mediaServerRunning").GetBoolean());
         Assert.Equal("SyntheticFolder", status.GetProperty("folders")[0].GetProperty("name").GetString());
     }
 
@@ -139,6 +140,17 @@ public sealed class HostStatusTests : IDisposable
         );
         Assert.All(conditions, c => Assert.DoesNotContain("SyntheticFolder", c.Problem + c.Recovery));
         Assert.DoesNotContain(HostStatus.Conditions(Snapshot(), Now), c => c.Active);
+    }
+
+    /// <summary>A media server that stops answering is its own condition, and it clears when it answers again.</summary>
+    [Fact]
+    public void A_stopped_media_server_raises_and_clears_its_condition()
+    {
+        var down = HostStatus.Conditions(Snapshot() with { MediaServerRunning = false }, Now);
+        var up = HostStatus.Conditions(Snapshot() with { MediaServerRunning = true }, Now);
+
+        Assert.Equal("media-server", Assert.Single(down, c => c.Active).Key);
+        Assert.False(Assert.Single(up, c => c.Key == "media-server").Active);
     }
 
     /// <summary>A value the check could not tell neither raises nor clears an alert.</summary>
@@ -201,7 +213,7 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.push_registration (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,signed_in_at)
+            INSERT INTO notifications.push_registration (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,signed_in_at)
             SELECT {Guid.NewGuid()},a.person_id,a.id,'webpush',{token},true,now(),'synthetic-key','synthetic-auth',{Noon}
             FROM core.person_account a WHERE a.login={person.Login}
             """
@@ -281,7 +293,7 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using (var db = fx.Core())
             await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_notification_preference (account_id,person_id,care_reminders,quiet_start,quiet_end,time_zone)
+                INSERT INTO notifications.activity_preference (account_id,person_id,care_reminders,quiet_start,quiet_end,time_zone)
                 SELECT id,person_id,false,660,780,'UTC' FROM core.person_account WHERE login={admin.Login}
                 """
             );

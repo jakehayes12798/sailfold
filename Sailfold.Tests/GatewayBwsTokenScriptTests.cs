@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Sailfold.Tests;
 
 /// <summary>Runs the gateway Secrets Manager token script checks as part of the solution test suite.</summary>
@@ -12,33 +10,13 @@ public sealed class GatewayBwsTokenScriptTests
     [Fact]
     public async Task Gateway_bws_token_script_checks_pass()
     {
-        var repositoryRoot = TestRepository.Root();
-        var scriptPath = Path.Combine(repositoryRoot, "scripts", "test-gateway-bws-token.ps1");
-        Assert.True(File.Exists(scriptPath), $"Expected the token checks at '{scriptPath}'.");
-
-        var startInfo = new ProcessStartInfo("pwsh")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        startInfo.ArgumentList.Add("-NoProfile");
-        startInfo.ArgumentList.Add("-NonInteractive");
-        startInfo.ArgumentList.Add("-File");
-        startInfo.ArgumentList.Add(scriptPath);
-
-        using var process = Process.Start(startInfo);
-        Assert.NotNull(process);
-
-        var standardOutput = process.StandardOutput.ReadToEndAsync();
-        var standardError = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var output = await standardOutput;
-        var error = await standardError;
+        var (exitCode, output, error) = await PwshScript.RunAsync(
+            Path.Combine(TestRepository.Root(), "scripts", "test-gateway-bws-token.ps1")
+        );
 
         Assert.True(
-            process.ExitCode == 0,
-            $"Gateway BWS token checks failed with exit code {process.ExitCode}.{Environment.NewLine}{output}{Environment.NewLine}{error}"
+            exitCode == 0,
+            $"Gateway BWS token checks failed with exit code {exitCode}.{Environment.NewLine}{output}{Environment.NewLine}{error}"
         );
         Assert.Contains("Gateway BWS token checks passed.", output);
     }

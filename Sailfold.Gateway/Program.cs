@@ -73,8 +73,7 @@ if (args.Contains("--encrypt-document-store") || args.Contains("--verify-documen
     var documentBuilder = Host.CreateApplicationBuilder();
     documentBuilder.Configuration.AddUserSecrets<GatewayOptions>(optional: true);
     LoadServiceConfiguration(documentBuilder.Configuration);
-    var root = documentBuilder.Configuration["Sailfold:Documents:Root"]
-        ?? "C:/Dev/sailfold-documents";
+    var root = DocumentFiles.RootFrom(documentBuilder.Configuration);
     var files = DocumentFiles.FromConfiguration(documentBuilder.Configuration);
     var encrypt = args.Contains("--encrypt-document-store");
     if (encrypt && !files.EncryptionEnabled)
@@ -102,9 +101,7 @@ if (args.Contains("--encrypt-document-store") || args.Contains("--verify-documen
     await ProcessDocumentsAsync(pets.SourceDocuments.AsNoTracking());
     await ProcessDocumentsAsync(health.SourceDocuments.AsNoTracking());
     // Attached photos and videos are stored encrypted from the start, in their own folder, so this confirms the key still opens each one.
-    var attachments = documentBuilder.Configuration[AttachmentStore.RootKey] is { Length: > 0 } photoRoot
-        ? photoRoot
-        : AttachmentStore.DefaultRoot;
+    var attachments = AttachmentStore.RootFrom(documentBuilder.Configuration);
     await foreach (var photo in core.Attachments.AsNoTracking().AsAsyncEnumerable())
     {
         try
@@ -189,7 +186,7 @@ if (args.Contains("--migrate"))
     SerilogSetup.Configure(
         includeConsoleSink: true,
         path: migrateBuilder.Configuration["Sailfold:Logging:FilePath"]
-            ?? "C:/Dev/logs/sailfold-gateway.log"
+            ?? SerilogSetup.DefaultGatewayLogPath
     );
     // The progress lines below are the output; EF Core's per-statement logging would bury them.
     migrateBuilder.Logging.ClearProviders();
@@ -197,8 +194,7 @@ if (args.Contains("--migrate"))
         migrateBuilder.Configuration,
         "Sailfold.Gateway"
     );
-    var migrateDocuments = migrateBuilder.Configuration["Sailfold:Documents:Root"]
-        ?? "C:/Dev/sailfold-documents";
+    var migrateDocuments = DocumentFiles.RootFrom(migrateBuilder.Configuration);
     migrateBuilder.Services.AddPetsLens(migrateConnection, migrateDocuments);
     migrateBuilder.Services.AddHealthLens(migrateConnection, migrateDocuments);
     migrateBuilder.Services.AddFinanceLens(migrateConnection, migrateBuilder.Configuration);
@@ -213,6 +209,7 @@ if (args.Contains("--migrate"))
     await MigrateAsync<PetsDbContext>("pets");
     await MigrateAsync<HealthDbContext>("health");
     await MigrateAsync<FinanceDbContext>("finance");
+    // Not MigrateAsync<BillsDbContext>: BillHistory also removes the demonstration bills an earlier release stored.
     await migrateHost.Services.GetRequiredService<BillHistory>().MigrateAsync();
     Console.WriteLine("  bills: migrated");
     await MigrateAsync<SmartHomeDbContext>("smarthome");
@@ -304,8 +301,7 @@ if (args.Contains("--verify-setup"))
         return;
     }
 
-    var verifyRoot = builder.Configuration["Sailfold:Documents:Root"]
-        ?? "C:/Dev/sailfold-documents";
+    var verifyRoot = DocumentFiles.RootFrom(builder.Configuration);
     builder.Services.AddPetsLens(verifyConnection, verifyRoot);
     builder.Services.AddHealthLens(verifyConnection, verifyRoot);
     builder.Services.AddFinanceLens(verifyConnection, builder.Configuration);
@@ -351,7 +347,7 @@ if (
 SerilogSetup.Configure(
     includeConsoleSink: true,
     path: builder.Configuration["Sailfold:Logging:FilePath"]
-        ?? "C:/Dev/logs/sailfold-gateway.log",
+        ?? SerilogSetup.DefaultGatewayLogPath,
     minimumLevel: minimumLevel,
     quietFrameworkCategories: builder.Environment.IsProduction()
         && minimumLevel == LogEventLevel.Information
@@ -364,13 +360,10 @@ builder.WebHost.UseUrls(options.ListenUrls);
 // The installed service carries its own least-privilege role as an explicit connection string in its protected settings file; a local run
 // reads the shared connection string from Secrets Manager using the id in the Sailfold__Database__ConnectionStringSecretId environment variable (or the gateway's User Secrets).
 var connectionString = DatabaseConnection.Resolve(builder.Configuration, "Sailfold.Gateway");
-var documentRoot = builder.Configuration["Sailfold:Documents:Root"]
-    ?? "C:/Dev/sailfold-documents";
+var documentRoot = DocumentFiles.RootFrom(builder.Configuration);
 var documentFiles = DocumentFiles.FromConfiguration(builder.Configuration);
 builder.Services.AddPetsLens(connectionString, documentRoot, documentFiles);
-var attachmentRoot = builder.Configuration[AttachmentStore.RootKey] is { Length: > 0 } configuredRoot
-    ? configuredRoot
-    : AttachmentStore.DefaultRoot;
+var attachmentRoot = AttachmentStore.RootFrom(builder.Configuration);
 builder.Services.AddSingleton<ConnectedServiceStore>();
 builder.Services.AddSingleton(sp => new InboundWebhookStore(
     sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
@@ -416,6 +409,7 @@ builder.Services.AddSingleton<IReadOnlyList<ComponentVersion>>(componentVersions
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AlertRules>();
+builder.Services.AddSingleton<CareReminderRefresh>();
 builder.Services.AddHostedService<AlertRuleWorker>();
 builder.Services.AddSingleton<RecordPruning>();
 builder.Services.AddHostedService<RecordPruningWorker>();
@@ -434,7 +428,7 @@ string CallerPartition(HttpContext context)
     if (
         GatewayRateLimit.RouteName(context)
             is var route
-        && (route is "mcp" or MobileRecordingEndpoint.Limit or WebRecordingEndpoint.Limit
+        && (route is GatewayRateLimit.McpLimit or MobileRecordingEndpoint.Limit or WebRecordingEndpoint.Limit
                 or AttachmentEndpoint.Limit
                 or LocalChatEndpoint.Limit
             || PhoneUpload.Noun(route) is not null)
@@ -733,31 +727,6 @@ foreach (
 // A health connection link opens this page first; going on to the portal needs the requester's web session.
 app.MapHealthConnectPage();
 
-// The health system app registers an HTTPS redirect. A sign-in started from chat (start_health_connection) is finished here, and only when the
-// state is one the server issued, once, before it expires. Anything else is the local --health-connect sign-in: the browser (on the same PC) is
-// handed on to its listener. The target is fixed, so it cannot be used to redirect anywhere else; the code in the query is useless without the
-// sign-in's PKCE verifier. Pages carry no token, code or secret, and an unknown state gets the same answer as before.
-app.MapGet("/health-systems/callback", async (HttpContext c, HealthSystemSignIn healthSignIn) =>
-    {
-        var result = await healthSignIn.CompleteAsync(
-            c.Request.Query["state"],
-            c.Request.Query["code"],
-            c.Request.Query["error"].FirstOrDefault(),
-            RequesterSession.Bound(c, HealthConnectPage.Flow, c.Request.Query["state"])
-        );
-        if (result.Kind == HealthCallbackKind.NotOurs)
-            return Results.Redirect("http://localhost:8765/callback" + c.Request.QueryString.Value);
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-        return Results.Content(
-            $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">{System.Net.WebUtility.HtmlEncode(result.Message)}</p>",
-            "text/html; charset=utf-8",
-            statusCode: result.Kind == HealthCallbackKind.Connected ? 200 : 400
-        );
-    })
-    .AllowAnonymous()
-    .RequireRateLimiting("health-systems-callback");
-
 // Connected Google mailboxes and the public privacy page.
 app.MapMailboxPages();
 
@@ -766,76 +735,6 @@ app.MapMailboxPages();
 // Plaid's own call, accepted only with a valid signed Plaid-Verification header. All are rate limited; pages and replies carry no
 // secret.
 app.MapPlaidLinkPage();
-app.MapPost("/plaid/callback", async (HttpContext c, PlaidWebLink plaid) =>
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        PlaidCallbackBody? body = null;
-        if (c.Request.HasJsonContentType())
-        {
-            if (
-                await BoundedRequestBody.ReadAsync(
-                    c.Request,
-                    BoundedRequestBody.PlaidCallbackBytes,
-                    c.RequestAborted
-                )
-                is not { } json
-            )
-                return Results.Json(
-                    new
-                    {
-                        message = "Linking did not finish because the sign-in page sent too much data. Ask your assistant for a new link and select fewer accounts.",
-                    },
-                    statusCode: StatusCodes.Status413PayloadTooLarge
-                );
-            try
-            {
-                body = System.Text.Json.JsonSerializer.Deserialize<PlaidCallbackBody>(
-                    json,
-                    System.Text.Json.JsonSerializerOptions.Web
-                );
-            }
-            catch (System.Text.Json.JsonException)
-            {
-                body = null;
-            }
-        }
-        var result = await plaid.CompleteAsync(
-            body?.State,
-            body?.PublicToken,
-            body?.InstitutionName,
-            body?.Accounts,
-            await RequesterSession.PersonAsync(c)
-        );
-        return Results.Json(
-            new { message = result.Message },
-            statusCode: result.Kind == PlaidCallbackKind.Connected ? 200 : 400
-        );
-    })
-    .AllowAnonymous()
-    .WithMetadata(new RequestSizeLimitAttribute(BoundedRequestBody.PlaidCallbackBytes))
-    .RequireRateLimiting("plaid-callback");
-app.MapPost("/plaid/webhook", async (HttpContext c, PlaidWebLink plaid) =>
-    {
-        // An unsigned request is refused before its body is read.
-        var signature = c.Request.Headers["Plaid-Verification"].FirstOrDefault();
-        if (string.IsNullOrEmpty(signature))
-            return Results.Unauthorized();
-        if (
-            await BoundedRequestBody.ReadAsync(
-                c.Request,
-                BoundedRequestBody.PlaidWebhookBytes,
-                c.RequestAborted
-            )
-            is not { } body
-        )
-            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
-        return await plaid.HandleWebhookAsync(body, signature)
-            ? Results.Ok()
-            : Results.Unauthorized();
-    })
-    .AllowAnonymous()
-    .WithMetadata(new RequestSizeLimitAttribute(BoundedRequestBody.PlaidWebhookBytes))
-    .RequireRateLimiting("plaid-webhook");
 
 app.MapInboundWebhooks(options);
 
@@ -947,7 +846,7 @@ foreach (var prefix in ApiRoutes.Prefixes)
 }
 app.MapWebRecordings();
 app.MapAttachments();
-app.MapMcp("/mcp").RequireAuthorization(GatewayPolicy.KnownUser).RequireRateLimiting("mcp");
+app.MapMcp("/mcp").RequireAuthorization(GatewayPolicy.KnownUser).RequireRateLimiting(GatewayRateLimit.McpLimit);
 
 try
 {
@@ -978,12 +877,5 @@ finally
     await Log.CloseAndFlushAsync();
 }
 
-/// <summary>The JSON the hosted Plaid Link page posts to /plaid/callback.</summary>
-public sealed record PlaidCallbackBody(
-    string? State,
-    string? PublicToken,
-    string? InstitutionName,
-    List<LinkedAccountInfo?>? Accounts
-);
-
+/// <summary>The gateway's entry point, public so tests can host it.</summary>
 public partial class Program;

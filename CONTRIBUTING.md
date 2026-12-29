@@ -1,10 +1,10 @@
 # Contributing
 
-Sailfold is a personal project made public. Issues and pull requests are welcome, but it is built for households that run it themselves and the maintainer decides what fits.
+Sailfold is a personal project, public for portfolio review. It does not accept outside contributions. The rest of this page records how the maintainer builds and tests it.
 
-## License of contributions
+## License
 
-Sailfold is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). By submitting a contribution you confirm that you have the right to submit it, you license it under the same terms, and you grant the maintainer a perpetual, worldwide, royalty-free right to use, modify, sublicense and relicense it, including commercially. If you cannot agree, do not submit it.
+All rights are reserved. See [LICENSE](LICENSE).
 
 ## Before you start
 
@@ -68,8 +68,8 @@ Use this when someone requests a change. The outcome is an existing Issue or an 
 
 Status order: `Todo`, `Ready`, `In Progress`, `Automatable Testing`, `Human-Assisted Testing`, `Multiple-Account Testing`, `Done`.
 
-- Automatable Testing: checks an agent can run and evaluate itself, including with synthetic identities it controls.
-- Human-Assisted Testing: checks that need the owner, a real device, a manually run script or human judgment.
+- Automatable Testing: checks an agent can run and evaluate itself, including with synthetic identities it controls. This includes every Android app check an emulator can do, such as layouts, navigation, light and dark, large text and screenshots.
+- Human-Assisted Testing: checks that need the owner, a physical device, a manually run script or human judgment. An Android check goes here only when an emulator cannot do it, and the checklist item says why.
 - Multiple-Account Testing: checks that need another person, account, device or participant outside the agent's control.
 
 ### Issue checklist contract

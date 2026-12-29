@@ -1,4 +1,4 @@
--- Removes leftover test pets, test people and test providers from the household database (issue #323).
+-- Removes leftover test pets, test people and test providers from the household database.
 --
 -- Run inside a transaction that the caller finishes: scripts/cleanup-test-data.ps1 wraps this file in
 -- BEGIN ... ROLLBACK for a dry run and BEGIN ... COMMIT to apply it. Nothing here commits.
@@ -8,7 +8,7 @@
 -- still referenced (by an append-only audit record, by a record of someone who is kept) is kept and reported with
 -- the reason. No audit protection is turned off, with one exception the caller has to ask for (ADR-0011): with
 -- sailfold.cleanup_monitor_events set to 'on' in this transaction, a test person's reminder monitor events are
--- removed with them. The delete trigger on core.monitor_event is disabled for the person removals only, then
+-- removed with them. The delete trigger on mobile.monitor_event is disabled for the person removals only, then
 -- restored and checked; anything that goes wrong on the way aborts the whole run.
 
 CREATE TEMP TABLE cleanup_result (kind text, name text, outcome text, reason text) ON COMMIT DROP;
@@ -44,7 +44,7 @@ AS $function$
     SELECT person_name ~ ('^('
             || 'Acc|Adult|C|Cat|CcdaUnits|Child|ClaimAtomicCorrection|ClaimBackfillResolution|ClaimConflictReplay|ClaimJsonEquality|'
             || 'ClaimLatestSourceAssertion|ClaimReactivation|ClaimSubject|ClaimValidation|Cleanup|Del|Drv|Due|Est|Former|Friend|'
-            || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|'
+            || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|ReadOnlyOrder|ReadOnlyReminder|ReadOnlyViewer|RefreshedReminder|'
             || 'ReminderAuditGuardian|ReminderAuditOwner|ReminderOwner|ReminderUnknownId|ReminderValidation|'
             || 'ReminderViewer|Renamed|Rls|RlsFacts|Shared|Stranger|SyntheticChild|SyntheticConflictUser|'
             || 'SyntheticDefaultedHealth|SyntheticFinanceClaimSubject|SyntheticFirstGuardian|SyntheticGuardian|'
@@ -59,13 +59,13 @@ AS $function$
         OR person_name ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 $function$;
 
--- The names the tests give the pets this cleanup removes, and the exact name left by the live care share check (issue #62).
+-- The names the tests give the pets this cleanup removes, and the exact name left by the live care share check.
 CREATE FUNCTION pg_temp.is_test_pet(pet_name text)
 RETURNS boolean
 LANGUAGE sql
 IMMUTABLE
 AS $function$
-    SELECT pet_name ~ '^((Active|Inactive|Cat|Dog|Ferret|ClaimKinds|ClaimPet|Explicit-Breed|LifecyclePet|Mapped-Cat|Pet|Portal|ReminderPet|ReminderValidationPet|Rls)-[0-9a-f]{8,32}|Synthetic Pet [0-9a-f]{32}|Synthetic Pet Share)$'
+    SELECT pet_name ~ '^((Active|Inactive|Cat|Dog|Ferret|ClaimKinds|ClaimPet|Explicit-Breed|LifecyclePet|Mapped-Cat|Pet|Portal|ReadOnlyPet|RefreshedPet|ReminderPet|ReminderValidationPet|Rls)-[0-9a-f]{8,32}|Synthetic Pet [0-9a-f]{32}|Synthetic Pet Share)$'
 $function$;
 
 -- Whether the caller asked for test people's reminder monitor events to be removed too. Off unless set to 'on'.
@@ -87,11 +87,11 @@ STABLE
 AS $function$
     SELECT EXISTS (
         SELECT 1
-        FROM core.monitor_event AS e
+        FROM mobile.monitor_event AS e
         JOIN core.data_subject AS d ON d.id = person
         WHERE (e.person_id = person AND (
                   NOT EXISTS (
-                      SELECT 1 FROM core.mobile_session AS s
+                      SELECT 1 FROM mobile.session AS s
                       WHERE s.id = e.session_id AND s.person_id = person
                         AND (s.account_id IS NULL OR EXISTS (
                             SELECT 1 FROM core.person_account AS a
@@ -99,7 +99,7 @@ AS $function$
                   OR EXISTS (SELECT 1 FROM core.person_account AS a
                              WHERE a.id = e.account_id AND a.person_id <> person)))
            OR (e.person_id <> person AND (
-                  e.session_id IN (SELECT s.id FROM core.mobile_session AS s WHERE s.person_id = person)
+                  e.session_id IN (SELECT s.id FROM mobile.session AS s WHERE s.person_id = person)
                   OR e.account_id IN (SELECT a.id FROM core.person_account AS a WHERE a.person_id = person))))
 $function$;
 
@@ -123,11 +123,11 @@ AS $function$
                        AND coalesce(substring(lower(btrim(c.fhir_base)) FROM '^https?://([^/:?#]+)'), '')
                            !~ '(^|\.)(example\.(com|net|org)|test|example|invalid)$')
             THEN 'has a health system connection to a real address'
-        WHEN EXISTS (SELECT 1 FROM core.connected_mailbox AS m
+        WHEN EXISTS (SELECT 1 FROM mail.mailbox AS m
                      WHERE m.owner_person_id = person AND m.alias !~ '^m-[0-9a-f]{12}$')
             THEN 'has a connected mailbox that no test created'
         WHEN NOT pg_temp.include_monitor_history()
-             AND EXISTS (SELECT 1 FROM core.monitor_event AS e WHERE e.person_id = person)
+             AND EXISTS (SELECT 1 FROM mobile.monitor_event AS e WHERE e.person_id = person)
             THEN 'has append-only reminder monitor events, which are kept unless -IncludeMonitorHistory is given'
         WHEN pg_temp.include_monitor_history() AND pg_temp.has_foreign_monitor_link(person)
             THEN 'has reminder monitor events linked to data that is not this test person''s'
@@ -229,11 +229,11 @@ LANGUAGE plpgsql
 STABLE
 AS $function$
 BEGIN
-    IF to_regclass('core.goal_share') IS NULL THEN
+    IF to_regclass('goals.share') IS NULL THEN
         RETURN NULL;
     END IF;
-    IF EXISTS (SELECT 1 FROM core.goal_share AS s
-               JOIN core.goal AS g ON g.id = s.goal_id
+    IF EXISTS (SELECT 1 FROM goals.share AS s
+               JOIN goals.goal AS g ON g.id = s.goal_id
                WHERE (g.owner_person_id = person AND s.grantee_person_id IN (SELECT id FROM cleanup_real))
                   OR (g.owner_person_id IN (SELECT id FROM cleanup_real)
                       AND person IN (s.grantee_person_id, s.created_by, s.revoked_by))) THEN
@@ -267,23 +267,23 @@ END
 $function$;
 
 -- Every table that holds a person's records, children before parents. $1 is the person. Audit and change-log tables
--- are append-only and are deliberately absent: their rows stay. The one exception is core.monitor_event, added
+-- are append-only and are deliberately absent: their rows stay. The one exception is mobile.monitor_event, added
 -- first and only when the caller asked for it.
 CREATE TEMP TABLE cleanup_step (seq int GENERATED ALWAYS AS IDENTITY, record text, target text, condition text) ON COMMIT DROP;
 INSERT INTO cleanup_step (record, target, condition)
-SELECT 'reminder monitor events', 'core.monitor_event', 'person_id = $1'
+SELECT 'reminder monitor events', 'mobile.monitor_event', 'person_id = $1'
 WHERE pg_temp.include_monitor_history();
 INSERT INTO cleanup_step (record, target, condition) VALUES
-    ('push deliveries', 'core.push_delivery', 'person_id = $1'),
-    ('host alert deliveries', 'core.host_alert_delivery', 'person_id = $1'),
-    ('activity read receipts', 'core.activity_read_receipt', 'person_id = $1'),
-    ('notification preferences', 'core.activity_notification_preference', 'person_id = $1'),
-    ('activity snoozes', 'core.activity_snooze', 'person_id = $1'),
-    ('push registrations', 'core.push_registration', 'person_id = $1'),
-    ('action proposals', 'core.confirmed_action_proposal', 'person_id = $1'),
-    ('mobile sessions', 'core.mobile_session', 'person_id = $1'),
-    ('call transcripts', 'core.call_recording_transcript', 'recording_id IN (SELECT id FROM core.call_recording WHERE subject_id = $1)'),
-    ('call recordings', 'core.call_recording', 'subject_id = $1'),
+    ('push deliveries', 'notifications.push_delivery', 'person_id = $1'),
+    ('host alert deliveries', 'notifications.host_alert_delivery', 'person_id = $1'),
+    ('activity read receipts', 'notifications.activity_read_receipt', 'person_id = $1'),
+    ('notification preferences', 'notifications.activity_preference', 'person_id = $1'),
+    ('activity snoozes', 'notifications.activity_snooze', 'person_id = $1'),
+    ('push registrations', 'notifications.push_registration', 'person_id = $1'),
+    ('action proposals', 'mobile.confirmed_action_proposal', 'person_id = $1'),
+    ('mobile sessions', 'mobile.session', 'person_id = $1'),
+    ('call transcripts', 'calls.transcript', 'recording_id IN (SELECT id FROM calls.recording WHERE subject_id = $1)'),
+    ('call recordings', 'calls.recording', 'subject_id = $1'),
     ('attached photos', 'core.attachment', 'subject_id = $1'),
     ('health records', 'health.resource', 'subject_id = $1'),
     ('health connections', 'health.connection', 'subject_id = $1'),
@@ -309,16 +309,16 @@ INSERT INTO cleanup_step (record, target, condition) VALUES
     ('vehicle renewals', 'vehicles.renewal', 'recorded_by_person_id = $1 OR vehicle_id IN (SELECT id FROM vehicles.vehicle WHERE owner_person_id = $1)'),
     ('vehicle drivers', 'vehicles.vehicle_driver', 'person_id = $1 OR vehicle_id IN (SELECT id FROM vehicles.vehicle WHERE owner_person_id = $1)'),
     ('vehicles', 'vehicles.vehicle', 'owner_person_id = $1'),
-    ('mailboxes', 'core.connected_mailbox', 'owner_person_id = $1'),
-    ('watch list entries', 'core.watch_list_entry', 'added_by_person_id = $1'),
+    ('mailboxes', 'mail.mailbox', 'owner_person_id = $1'),
+    ('watch list entries', 'media.watch_list_entry', 'added_by_person_id = $1'),
     -- Its history is append-only, so a person whose commitment has history is kept and reported.
-    ('commitments', 'core.commitment', 'owner_person_id = $1'),
-    ('weather locations', 'core.named_location', 'owner_person_id = $1'),
+    ('commitments', 'commitments.commitment', 'owner_person_id = $1'),
+    ('weather locations', 'weather.location', 'owner_person_id = $1'),
     ('care shares', 'pets.care_share', 'created_by = $1'),
-    ('goal shares', 'core.goal_share', 'grantee_person_id = $1 OR goal_id IN (SELECT id FROM core.goal WHERE owner_person_id = $1)'),
-    ('goal check-ins', 'core.goal_check_in', 'goal_id IN (SELECT id FROM core.goal WHERE owner_person_id = $1)'),
-    ('goal pauses', 'core.goal_pause', 'goal_id IN (SELECT id FROM core.goal WHERE owner_person_id = $1)'),
-    ('goals', 'core.goal', 'owner_person_id = $1'),
+    ('goal shares', 'goals.share', 'grantee_person_id = $1 OR goal_id IN (SELECT id FROM goals.goal WHERE owner_person_id = $1)'),
+    ('goal check-ins', 'goals.check_in', 'goal_id IN (SELECT id FROM goals.goal WHERE owner_person_id = $1)'),
+    ('goal pauses', 'goals.pause', 'goal_id IN (SELECT id FROM goals.goal WHERE owner_person_id = $1)'),
+    ('goals', 'goals.goal', 'owner_person_id = $1'),
     ('smart home history', 'smarthome.state_change', 'subject_id = $1'),
     ('smart home entities', 'smarthome.entity', 'subject_id = $1'),
     ('sharing grants', 'core.access_grant', 'subject_id = $1 OR grantee_id = $1'),
@@ -377,16 +377,16 @@ BEGIN
     IF pg_temp.include_monitor_history() THEN
         SELECT string_agg(t.tgname || '=' || t.tgenabled::text, ',' ORDER BY t.tgname) INTO trigger_modes
         FROM pg_trigger AS t
-        WHERE t.tgrelid = 'core.monitor_event'::regclass
+        WHERE t.tgrelid = 'mobile.monitor_event'::regclass
           AND t.tgname IN ('monitor_event_no_update_or_delete', 'monitor_event_no_truncate');
         IF coalesce(trigger_modes, '') !~ '^monitor_event_no_truncate=[OA],monitor_event_no_update_or_delete=[OA]$' THEN
-            RAISE EXCEPTION 'The append-only triggers on core.monitor_event are not both present and enabled (found: %), so the cleanup will not touch them. Nothing was changed. Next step: restore the triggers from the ReminderMonitor migration, then run this again.',
+            RAISE EXCEPTION 'The append-only triggers on mobile.monitor_event are not both present and enabled (found: %), so the cleanup will not touch them. Nothing was changed. Next step: restore the triggers from the ReminderMonitor migration, then run this again.',
                 coalesce(trigger_modes, 'none');
         END IF;
         IF EXISTS (SELECT 1 FROM cleanup_person AS p
                    WHERE pg_temp.own_blocker(p.id) IS NULL
-                     AND EXISTS (SELECT 1 FROM core.monitor_event AS e WHERE e.person_id = p.id)) THEN
-            ALTER TABLE core.monitor_event DISABLE TRIGGER monitor_event_no_update_or_delete;
+                     AND EXISTS (SELECT 1 FROM mobile.monitor_event AS e WHERE e.person_id = p.id)) THEN
+            ALTER TABLE mobile.monitor_event DISABLE TRIGGER monitor_event_no_update_or_delete;
             lifted := true;
         END IF;
     END IF;
@@ -427,23 +427,23 @@ BEGIN
         SELECT string_agg(p.name || ': ' || p.reason, '; ' ORDER BY p.name) INTO failed_history
         FROM cleanup_person AS p
         WHERE NOT p.removed AND p.failed
-          AND EXISTS (SELECT 1 FROM core.monitor_event AS e WHERE e.person_id = p.id);
+          AND EXISTS (SELECT 1 FROM mobile.monitor_event AS e WHERE e.person_id = p.id);
         IF failed_history IS NOT NULL THEN
             RAISE EXCEPTION 'Removing a test person with reminder monitor events failed, so the whole cleanup was aborted and nothing was changed. %. Next step: fix the cause above, or run without -IncludeMonitorHistory.',
                 failed_history;
         END IF;
 
         IF trigger_modes LIKE '%monitor_event_no_update_or_delete=A' THEN
-            ALTER TABLE core.monitor_event ENABLE ALWAYS TRIGGER monitor_event_no_update_or_delete;
+            ALTER TABLE mobile.monitor_event ENABLE ALWAYS TRIGGER monitor_event_no_update_or_delete;
         ELSE
-            ALTER TABLE core.monitor_event ENABLE TRIGGER monitor_event_no_update_or_delete;
+            ALTER TABLE mobile.monitor_event ENABLE TRIGGER monitor_event_no_update_or_delete;
         END IF;
         IF trigger_modes IS DISTINCT FROM (
             SELECT string_agg(t.tgname || '=' || t.tgenabled::text, ',' ORDER BY t.tgname)
             FROM pg_trigger AS t
-            WHERE t.tgrelid = 'core.monitor_event'::regclass
+            WHERE t.tgrelid = 'mobile.monitor_event'::regclass
               AND t.tgname IN ('monitor_event_no_update_or_delete', 'monitor_event_no_truncate')) THEN
-            RAISE EXCEPTION 'The append-only triggers on core.monitor_event did not return to their original state (%), so the whole cleanup was aborted and nothing was changed. Next step: report this as a defect in scripts/sql/cleanup-test-data.sql.',
+            RAISE EXCEPTION 'The append-only triggers on mobile.monitor_event did not return to their original state (%), so the whole cleanup was aborted and nothing was changed. Next step: report this as a defect in scripts/sql/cleanup-test-data.sql.',
                 trigger_modes;
         END IF;
     END IF;
@@ -514,5 +514,5 @@ ORDER BY kind, name;
 -- The protection on the reminder monitor history, as this run leaves it.
 SELECT tgname AS monitor_event_trigger, CASE WHEN tgenabled IN ('O', 'A') THEN 'enabled' ELSE 'NOT ENABLED' END AS state
 FROM pg_trigger
-WHERE tgrelid = 'core.monitor_event'::regclass AND NOT tgisinternal
+WHERE tgrelid = 'mobile.monitor_event'::regclass AND NOT tgisinternal
 ORDER BY tgname;

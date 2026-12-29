@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { message, object, rows, type Gateway, GatewayError } from "./gateway";
-import { field, parts, timestamp } from "./lensViews";
+import { field, parts, timestamp } from "@sailfold/shared/lensViews";
 import { Action, DecisionModal, Field, Label } from "./ui";
 import { Results } from "./Results";
 import { useScreenSession } from "./workspaceState";
@@ -102,7 +102,7 @@ export function Devices({
           ) : (
             <Label>
               {selected.current
-                ? "This device loses access and returns to sign-in after the Gateway confirms."
+                ? "This device loses access and returns to sign-in after your home server confirms."
                 : "This device session loses access on its next request. Someone can register it again by signing in."}
             </Label>
           )}

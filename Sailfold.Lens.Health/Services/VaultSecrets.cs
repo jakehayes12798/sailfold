@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using Sailfold.Core.Configuration;
-using Microsoft.Extensions.Configuration;
 
 [assembly: InternalsVisibleTo("Sailfold.Tests")]
 
@@ -18,13 +17,7 @@ public static class VaultSecrets
         if (secretId is not { Length: > 0 })
             return null;
 
-        return ReadValue(secretId, what, id =>
-        {
-            var fromVault = new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(id, "Secret")])
-                .Build();
-            return fromVault["Secret"];
-        });
+        return ReadValue(secretId, what, id => SecretsManagerConfigurationExtensions.ReadSecret(id));
     }
 
     internal static string? ReadValue(

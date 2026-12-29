@@ -287,9 +287,10 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         await using var connection = new NpgsqlConnection(fx.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('core', 'health')",
+            "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname = ANY(@schemas)",
             connection
         );
+        command.Parameters.AddWithValue("schemas", (string[])[.. DatabaseSchemas.CoreContext, "health"]);
         var tables = new List<string>();
         await using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync())

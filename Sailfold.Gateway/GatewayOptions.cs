@@ -12,7 +12,9 @@ namespace Sailfold.Gateway;
 /// <summary>A household member allowed through the gateway. The subject is issuer-qualified: "{iss}|{sub}".</summary>
 public class GatewayUser
 {
+    /// <summary>The subject claim that identifies the user in a sign-in token.</summary>
     public string Subject { get; set; } = "";
+    /// <summary>The user's display name.</summary>
     public string Name { get; set; } = "";
 
     /// <summary>"read" or "write".</summary>
@@ -69,6 +71,7 @@ public class GatewayHostWatchOptions
 /// <summary>Gateway settings, read from the "Gateway" configuration section (User Secrets in development).</summary>
 public class GatewayOptions
 {
+    /// <summary>The local address the gateway listens on.</summary>
     public string ListenUrl { get; set; } = "http://127.0.0.1:5180";
 
     /// <summary>The public HTTPS address clients will use (the Funnel URL), used in OAuth discovery metadata.</summary>
@@ -83,6 +86,7 @@ public class GatewayOptions
 
     /// <summary>Development only: signs locally minted test tokens. Never set outside Development.</summary>
     public string? DevSigningKey { get; set; }
+    /// <summary>The people allowed to sign in.</summary>
     public List<GatewayUser> Users { get; set; } = [];
 
     /// <summary>
@@ -132,6 +136,8 @@ public class GatewayOptions
     private static IEnumerable<string> ClientsOf(ClaimsPrincipal principal) =>
         principal.FindAll("azp").Concat(principal.FindAll("client_id")).Select(c => c.Value);
 
+    /// <summary>Reads the gateway settings from configuration.</summary>
+    /// <param name="config">The application configuration.</param>
     public static GatewayOptions From(IConfiguration config)
     {
         var o = new GatewayOptions();
@@ -148,25 +154,12 @@ public class GatewayOptions
         );
         if (
             configuredAddresses.Length == 0
-            || configuredAddresses.Any(address =>
-                !Uri.TryCreate(address, UriKind.Absolute, out var uri)
-                || !uri.IsLoopback
-                || uri.Scheme != Uri.UriSchemeHttp
-            )
+            || configuredAddresses.Any(address => !IsLoopbackHttp(address))
         )
             throw new InvalidOperationException(
                 "Every Gateway:ListenUrl address must be loopback; expose it with Tailscale Funnel instead of binding publicly."
             );
-        if (
-            !isDevelopment
-            && (
-                !Uri.TryCreate(PublicUrl, UriKind.Absolute, out var publicUri)
-                || publicUri.Scheme != Uri.UriSchemeHttps
-            )
-        )
-            throw new InvalidOperationException(
-                "Gateway:PublicUrl must be an HTTPS URL outside Development."
-            );
+        RequireHttpsPublicUrl(PublicUrl, isDevelopment);
         if (!string.IsNullOrEmpty(DevSigningKey))
         {
             if (!isDevelopment)
@@ -211,6 +204,18 @@ public class GatewayOptions
                 throw new InvalidOperationException(
                     $"Gateway:HostWatch:Administrators has '{administrator}', which is not the Subject of any Gateway:Users entry. Add the member first, or correct the value."
                 );
+    }
+
+    private static bool IsLoopbackHttp(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp;
+
+    private static void RequireHttpsPublicUrl(string publicUrl, bool isDevelopment)
+    {
+        if (
+            !isDevelopment
+            && (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        )
+            throw new InvalidOperationException("Gateway:PublicUrl must be an HTTPS URL outside Development.");
     }
 
     private void ValidateAdmin(string[] mainAddresses, bool isDevelopment)
@@ -261,35 +266,26 @@ public class GatewayOptions
         var bound = addresses.ToArray();
         if (
             bound.Length == 0
-            || bound.Any(address =>
-                !Uri.TryCreate(address, UriKind.Absolute, out var uri)
-                || !uri.IsLoopback
-                || uri.Scheme != Uri.UriSchemeHttp
-            )
+            || bound.Any(address => !IsLoopbackHttp(address))
         )
             throw new InvalidOperationException(
                 "The gateway bound a non-loopback or non-HTTP address. Only plain HTTP loopback listeners are allowed."
             );
-        if (
-            !isDevelopment
-            && (
-                !Uri.TryCreate(publicUrl, UriKind.Absolute, out var publicUri)
-                || publicUri.Scheme != Uri.UriSchemeHttps
-            )
-        )
-            throw new InvalidOperationException(
-                "Gateway:PublicUrl must be an HTTPS URL outside Development."
-            );
+        RequireHttpsPublicUrl(publicUrl, isDevelopment);
     }
 }
 
 /// <summary>Per-tool rules for the remote surface.</summary>
 public static class GatewayPolicy
 {
+    /// <summary>The authorization policy for a signed-in user on the allow-list.</summary>
     public const string KnownUser = "known-user";
+    /// <summary>The claim that carries the caller's access level.</summary>
     public const string AccessClaim = "ge:access";
     // Compatibility: the scopes are permissions of the identity provider's API, granted to apps and connectors, so they keep the old name.
+    /// <summary>The token scope that allows reading.</summary>
     public const string ReadScope = "guardianeye:read";
+    /// <summary>The token scope that allows changes.</summary>
     public const string WriteScope = "guardianeye:write";
 
     /// <summary>Claim added when a write-level member's token lacks <see cref="WriteScope">guardianeye:write</see>, so a denial can say why.</summary>
@@ -390,8 +386,14 @@ public static class GatewayPolicy
     // the call transcript tools transcribe_call_recording, search_call_recording_transcripts and get_call_recording_transcript (a transcript is the call's content),
     // and every medical-record edit and delete tool. Reminder lifecycle tools only change the separate reminder state. Health tools only ever return what the caller's linked person may see (ADR-0006).
 
+    /// <summary>The access level recorded on the signed-in user.</summary>
+    /// <param name="user">The signed-in user.</param>
+    /// <returns>The access level, or null when the user has none.</returns>
     public static string? AccessOf(ClaimsPrincipal? user) => user?.FindFirst(AccessClaim)?.Value;
 
+    /// <summary>Whether the access level permits calling a tool.</summary>
+    /// <param name="access">The caller's access level.</param>
+    /// <param name="tool">The tool's name.</param>
     public static bool Allows(string? access, string tool) =>
         access switch
         {
@@ -416,7 +418,7 @@ public static class GatewayPolicy
         Allows(AccessOf(http?.User), tool)
         && PetCareShareTools.Available(config, http?.User, tool)
         && HostStatusTools.Available(config, http?.User, tool)
-        && MobileDevices.Available(http, tool)
+        && SessionToolFilter.Available(http, tool)
         && ConfirmedActionTools.DirectCallAllowed(http, tool);
 
     /// <summary>The message returned to a caller refused a tool.</summary>
@@ -544,8 +546,12 @@ public class HouseholdAccessClaims(GatewayOptions options) : IClaimsTransformati
 /// <summary>Locally minted tokens for testing the gateway without an identity provider.</summary>
 public static class DevTokens
 {
+    /// <summary>The issuer of development tokens.</summary>
     public const string Issuer = "https://dev.sailfold.local/";
 
+    /// <summary>Creates a signed development token.</summary>
+    /// <param name="options">The gateway settings that hold the signing values.</param>
+    /// <param name="subject">The subject claim to put in the token.</param>
     public static string Mint(GatewayOptions options, string subject)
     {
         if (string.IsNullOrEmpty(options.DevSigningKey) || options.DevSigningKey.Length < 32)

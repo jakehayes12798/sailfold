@@ -1,11 +1,10 @@
+import { isUuid } from "@sailfold/shared/validation";
 import { addBatch, drainBatches, maxQueuedBatches, readBatches, type QueueFormat, type UploadQueueStore } from "./durableQueue.ts";
 import { GatewayError } from "./gateway.ts";
 import type { HealthSource } from "./healthSources.ts";
 import type { HealthBatch } from "./healthSync.ts";
 
 export { maxQueuedBatches, type UploadQueueStore };
-
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 /** One health kind's queue: batches are identified by their id. Seven days per batch makes the limit several months of offline use. */
 function format(source: HealthSource): QueueFormat<HealthBatch> {
@@ -23,7 +22,7 @@ function format(source: HealthSource): QueueFormat<HealthBatch> {
     parse: (entry) => {
       if (
         entry.sourceSystem !== "health_connect" || entry.collectorVersion !== source.collectorVersion ||
-        typeof entry.batchId !== "string" || !uuid.test(entry.batchId)
+        typeof entry.batchId !== "string" || !isUuid(entry.batchId)
       ) throw unreadable();
       return {
         sourceSystem: "health_connect",
@@ -46,11 +45,6 @@ export const enqueueBatch = (store: UploadQueueStore, source: HealthSource, acco
 /** Counts the batches waiting for delivery. */
 export async function queuedCount(store: UploadQueueStore, source: HealthSource, account: string) {
   return (await readQueue(store, source, account)).length;
-}
-
-/** Deletes every saved batch for the account. */
-export async function discardQueue(store: UploadQueueStore, account: string) {
-  await store.save(account, null);
 }
 
 /** Sends one kind's queued batches oldest first. */
