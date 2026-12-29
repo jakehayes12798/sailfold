@@ -1,3 +1,4 @@
+using Sailfold.Core.Configuration;
 using System.Runtime.CompilerServices;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
@@ -114,7 +115,10 @@ public sealed class DbFixture : IDisposable
         services.AddSingleton<FakeFinanceSource>();
         services.AddSingleton<IFinanceSource>(sp => sp.GetRequiredService<FakeFinanceSource>());
         services.AddSingleton<FakeTokenStore>();
-        services.AddSingleton<IPlaidTokenStore>(sp => sp.GetRequiredService<FakeTokenStore>());
+        services.AddKeyedSingleton<ISecretStore>(
+            FinanceServiceCollectionExtensions.PlaidTokenStoreKey,
+            (sp, _) => sp.GetRequiredService<FakeTokenStore>()
+        );
         services.AddSingleton<FinanceTools>();
         services.AddSingleton<RecurringTools>();
         services.AddPetsLens(connectionString, documentRoot);

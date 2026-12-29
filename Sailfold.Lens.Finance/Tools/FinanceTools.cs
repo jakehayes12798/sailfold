@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -443,7 +444,7 @@ public class FinanceTools(
             if (!string.IsNullOrWhiteSpace(text))
             {
                 var pattern =
-                    $"%{text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                    SqlLike.Contains(text.Trim());
                 q = q.Where(t =>
                     EF.Functions.ILike(t.Name, pattern)
                     || (t.MerchantName != null && EF.Functions.ILike(t.MerchantName, pattern))

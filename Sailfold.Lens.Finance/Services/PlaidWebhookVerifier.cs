@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -38,7 +39,7 @@ public sealed class PlaidWebhookVerifier(IFinanceSource source, TimeProvider? cl
             var parts = jwt?.Split('.');
             if (parts is not { Length: 3 })
                 return false;
-            using var header = JsonDocument.Parse(Base64Url(parts[0]));
+            using var header = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[0]));
             if (header.RootElement.GetProperty("alg").GetString() != "ES256")
                 return false;
             var keyId = header.RootElement.GetProperty("kid").GetString();
@@ -51,21 +52,21 @@ public sealed class PlaidWebhookVerifier(IFinanceSource source, TimeProvider? cl
                 new ECParameters
                 {
                     Curve = ECCurve.NamedCurves.nistP256,
-                    Q = new ECPoint { X = Base64Url(key.X), Y = Base64Url(key.Y) },
+                    Q = new ECPoint { X = Base64Url.DecodeFromChars(key.X), Y = Base64Url.DecodeFromChars(key.Y) },
                 }
             );
             var signed = Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]);
             if (
                 !ecdsa.VerifyData(
                     signed,
-                    Base64Url(parts[2]),
+                    Base64Url.DecodeFromChars(parts[2]),
                     HashAlgorithmName.SHA256,
                     DSASignatureFormat.IeeeP1363FixedFieldConcatenation
                 )
             )
                 return false;
 
-            using var claims = JsonDocument.Parse(Base64Url(parts[1]));
+            using var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
             var issuedAt = DateTimeOffset.FromUnixTimeSeconds(
                 claims.RootElement.GetProperty("iat").GetInt64()
             );
@@ -73,8 +74,7 @@ public sealed class PlaidWebhookVerifier(IFinanceSource source, TimeProvider? cl
                 return false;
             var expected = claims.RootElement.GetProperty("request_body_sha256").GetString();
             var actual = Convert
-                .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)))
-                .ToLowerInvariant();
+                .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
             return CryptographicOperations.FixedTimeEquals(
                 Encoding.ASCII.GetBytes(expected ?? ""),
                 Encoding.ASCII.GetBytes(actual)
@@ -151,11 +151,5 @@ public sealed class PlaidWebhookVerifier(IFinanceSource source, TimeProvider? cl
         foreach (var expired in _keys.Where(e => e.Value.Until <= now).Select(e => e.Key).ToList())
             _keys.Remove(expired);
         _keys[keyId] = (key, now + lifetime);
-    }
-
-    private static byte[] Base64Url(string s)
-    {
-        s = s.Replace('-', '+').Replace('_', '/');
-        return Convert.FromBase64String(s.PadRight(s.Length + (4 - s.Length % 4) % 4, '='));
     }
 }

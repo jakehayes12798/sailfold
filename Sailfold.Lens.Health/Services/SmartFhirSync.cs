@@ -24,7 +24,7 @@ public static class Pkce
     /// <param name="bytes">The bytes to encode.</param>
     /// <returns>The encoded text.</returns>
     public static string Base64Url(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        System.Buffers.Text.Base64Url.EncodeToString(bytes);
 }
 
 /// <summary>A clinical document (C-CDA XML) downloaded from a DocumentReference's Binary link.</summary>

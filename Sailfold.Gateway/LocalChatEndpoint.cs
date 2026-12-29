@@ -100,10 +100,10 @@ internal static class LocalChatEndpoint
     {
         http.Response.Headers.CacheControl = "no-store";
         if (http.User.Identity?.AuthenticationType != WebSignIn.SessionScheme)
-            return PhoneUpload.Error(401, "Chat accepts only the web app's sign-in. Sign in on the Sailfold website.");
+            return ApiProblem.Result(401, "Chat accepts only the web app's sign-in. Sign in on the Sailfold website.");
         return GatewayPolicy.AccessOf(http.User) is "read" or "write"
             ? null
-            : PhoneUpload.Error(403, "This account cannot use chat. Ask the household administrator to check its access.");
+            : ApiProblem.Result(403, "This account cannot use chat. Ask the household administrator to check its access.");
     }
 
     private static async Task<IResult> AskAsync(HttpContext http, State state)
@@ -111,20 +111,20 @@ internal static class LocalChatEndpoint
         if (Refusal(http) is { } refused)
             return refused;
         if (state.Options is null)
-            return PhoneUpload.Error(
+            return ApiProblem.Result(
                 503,
                 state.Problem
                     ?? $"Chat is not set up. The household administrator sets {LocalChatOptions.Section}:Endpoint and :Model. The guided questions still work."
             );
         if (MemberSession.From(http) is not { } session)
-            return PhoneUpload.Error(
+            return ApiProblem.Result(
                 409,
                 "Your sign-in is not linked to a household person. Ask the household administrator to link it with scripts/add-household-member.ps1, then sign in again."
             );
 
         var question = await QuestionAsync(http);
         if (question is null || question.Length == 0 || question.Length > LocalChat.MaxQuestionChars)
-            return PhoneUpload.Error(400, $"Type a question of 1 to {LocalChat.MaxQuestionChars} characters.");
+            return ApiProblem.Result(400, $"Type a question of 1 to {LocalChat.MaxQuestionChars} characters.");
 
         var ct = http.RequestAborted;
         var chat = http.RequestServices.GetRequiredService<LocalChat>();
@@ -139,7 +139,7 @@ internal static class LocalChatEndpoint
         catch (LocalChatException ex)
         {
             Log.Warning(ex, "Local chat could not answer {Caller}", GatewayToolFilters.Caller(http));
-            return PhoneUpload.Error(502, ex.Message);
+            return ApiProblem.Result(502, ex.Message);
         }
     }
 

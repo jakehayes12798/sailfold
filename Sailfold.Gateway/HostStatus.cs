@@ -73,7 +73,7 @@ internal static class HostStatus
         Path.Combine(
             Path.GetDirectoryName(
                 SerilogSetup.ResolveLogPath(
-                    configuration["Sailfold:Logging:FilePath"] ?? "C:/Dev/logs/sailfold-gateway.log"
+                    configuration["Sailfold:Logging:FilePath"] ?? SerilogSetup.DefaultGatewayLogPath
                 )
             ) ?? "",
             fileName

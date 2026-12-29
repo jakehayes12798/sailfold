@@ -103,7 +103,7 @@ public sealed partial class DocumentFiles
             await output.WriteAsync(header, token);
             output.Flush(flushToDisk: true);
             finished = true;
-            return new SegmentedFile(Convert.ToHexString(hash).ToLowerInvariant(), length);
+            return new SegmentedFile(Convert.ToHexStringLower(hash), length);
         }
         finally
         {

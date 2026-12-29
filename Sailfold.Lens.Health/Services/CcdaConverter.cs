@@ -874,10 +874,7 @@ public static class CcdaConverter
             {
                 ["resourceType"] = "List",
                 ["id"] =
-                    "c-"
-                    + System
-                        .Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(basis)))
-                        .ToLowerInvariant()[..24],
+                    HashId(basis),
                 ["status"] = "current",
                 ["mode"] = "snapshot",
                 ["title"] = title + " listed in a document",
@@ -897,6 +894,9 @@ public static class CcdaConverter
             Out.Add(new CcdaResource("List", JsonSerializer.Serialize(o), false));
         }
 
+        private static string HashId(string basis) =>
+            "c-" + System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(basis)))[..24];
+
         /// <summary>Stable id from the entry's own identifier; falls back to a hash of the given content.</summary>
         public string Id(XElement entry, string fallback)
         {
@@ -904,10 +904,7 @@ public static class CcdaConverter
             var basis = id is not null
                 ? $"{(string?)id.Attribute("root")}|{(string?)id.Attribute("extension")}"
                 : "content|" + entry.Name.LocalName + "|" + fallback;
-            return "c-"
-                + System
-                    .Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(basis)))
-                    .ToLowerInvariant()[..24];
+            return HashId(basis);
         }
 
         /// <summary>Text of a narrative reference (#id) or inline text/value, whitespace-normalized.</summary>

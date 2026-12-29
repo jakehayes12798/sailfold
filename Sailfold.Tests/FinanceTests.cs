@@ -1,3 +1,4 @@
+using Sailfold.Core.Configuration;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
@@ -174,7 +175,7 @@ public sealed class FakeFinanceSource : IFinanceSource
     }
 }
 
-public sealed class FakeTokenStore : IPlaidTokenStore
+public sealed class FakeTokenStore : ISecretStore
 {
     private readonly ConcurrentDictionary<string, string> _secrets = new();
 
@@ -187,6 +188,12 @@ public sealed class FakeTokenStore : IPlaidTokenStore
 
     public Task<string> ReadAsync(string secretId, CancellationToken ct) =>
         Task.FromResult(_secrets[secretId]);
+
+    public Task WriteAsync(string secretId, string value, CancellationToken ct)
+    {
+        _secrets[secretId] = value;
+        return Task.CompletedTask;
+    }
 
     /// <summary>When set, <c>DeleteAsync</c> throws it (a vault outage).</summary>
     public Exception? DeleteFailure { get; set; }

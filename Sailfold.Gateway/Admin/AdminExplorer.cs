@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Data;
 using System.Data.Common;
 using System.Text;
@@ -498,7 +499,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
     }
 
     private static string Pattern(string text) =>
-        "%" + new StringBuilder(text).Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        SqlLike.Contains(text);
 
     /// <summary>
     /// SQL expressions giving the people or pets a row of the table (aliased <c>t</c>) is about: its own subject columns, or

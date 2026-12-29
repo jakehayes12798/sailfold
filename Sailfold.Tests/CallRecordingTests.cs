@@ -493,7 +493,7 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("unknown", none.Recording.ConsentNote);
     }
 
-    /// <summary>A stored file that cannot be removed leaves the recording in place, and the message names the error type, not the host path.</summary>
+    /// <summary>A stored file that cannot be removed leaves the recording in place, and the message gives the cause, not the host path.</summary>
     [DbFact]
     public async Task Delete_that_cannot_remove_the_audio_file_changes_nothing()
     {
@@ -510,10 +510,51 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         var error = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(id));
 
         Assert.Contains("was not deleted", error.Message);
-        Assert.Contains(error.InnerException!.GetType().Name, error.Message);
+        var cause = Assert.IsType<DocumentFileException>(error.InnerException);
+        Assert.Contains("points at a folder", cause.Message);
+        Assert.Contains(cause.Message, error.Message);
         Assert.Contains("server log", error.Message);
         Assert.DoesNotContain(root, error.Message);
         Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
+    }
+
+    /// <summary>With the document store folder missing, the audio cannot be shown to be gone, so the record is kept.</summary>
+    [DbFact]
+    public async Task Delete_with_a_missing_document_store_changes_nothing()
+    {
+        var (svc, root) = NewService();
+        var me = fx.NewPerson();
+        using var _ = DbFixture.As(me.Login);
+        var id = (await svc.ImportAsync(Req("me", Stage(root, "a.wav", SyntheticAudio.Wav(1))))).Recording.Id;
+        await using var core = fx.Core();
+        Directory.Move(root, root + "-moved");
+
+        var error = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(id));
+
+        Assert.Contains("was not deleted", error.Message);
+        Assert.Contains(DocumentFiles.RootKey, error.Message);
+        Assert.DoesNotContain(root, error.Message);
+        Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
+        Directory.Move(root + "-moved", root);
+    }
+
+    /// <summary>Deleting a recording also removes a temporary copy an interrupted write left beside its file.</summary>
+    [DbFact]
+    public async Task Delete_removes_temporary_copies_beside_the_audio_file()
+    {
+        var (svc, root) = NewService();
+        var me = fx.NewPerson();
+        using var _ = DbFixture.As(me.Login);
+        var id = (await svc.ImportAsync(Req("me", Stage(root, "a.wav", SyntheticAudio.Wav(1))))).Recording.Id;
+        await using var core = fx.Core();
+        var path = Path.Combine(root, (await core.CallRecordings.SingleAsync(r => r.Id == id)).StoragePath);
+        var copy = path + ".synthetic.tmp";
+        File.WriteAllText(copy, "synthetic");
+
+        await svc.DeleteAsync(id);
+
+        Assert.False(File.Exists(path));
+        Assert.False(File.Exists(copy));
     }
 
     /// <summary>A staged original that cannot be removed is reported after the import, without its host path.</summary>

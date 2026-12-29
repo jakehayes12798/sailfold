@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 
 const string LogPath = "C:/Dev/logs/sailfold-health.log";
-const string DocumentRootKey = "Sailfold:Documents:Root";
 
 // Administrative commands (run on the PC; they are not MCP tools):
 //   --migrate                                   apply core and health migrations, create the import folders
@@ -83,7 +82,7 @@ try
         builder.Configuration,
         "Sailfold.Lens.Health"
     );
-    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/sailfold-documents";
+    var documentRoot = DocumentFiles.RootFrom(builder.Configuration);
     builder.Services.AddHealthLens(
         connectionString,
         documentRoot,

@@ -40,7 +40,7 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
     ) => ToolErrors.RunAsync(RegisterTool, async () =>
         {
             var session = MobileSession.Require(http.HttpContext);
-            if (provider != "fcm")
+            if (provider != PushDispatcher.Fcm)
                 throw new ToolException(
                     "Only the fcm provider is supported for push enrollment now. Send provider fcm from the Android app; iOS enrollment is not available yet."
                 );

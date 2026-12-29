@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.ComponentModel;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -136,12 +137,11 @@ public partial class HealthTools(
     private static string ClinicalDedupHash(string resourceJson)
     {
         return Convert
-            .ToHexString(
+            .ToHexStringLower(
                 SHA256.HashData(
                     Encoding.UTF8.GetBytes(FactClaims.NormalizeHealthValue(resourceJson))
                 )
-            )
-            .ToLowerInvariant();
+            );
     }
 
     /// <summary>Parses a self-reported FHIR resource; every tool that accepts one allows the same resource types.</summary>
@@ -238,12 +238,11 @@ public partial class HealthTools(
             AssertedAt = assertedAt,
             ClaimStatus = "current",
             ContentHash = Convert
-                .ToHexString(
+                .ToHexStringLower(
                     SHA256.HashData(
                         Encoding.UTF8.GetBytes(FactClaims.CanonicalizeHealthResourceJson(raw))
                     )
-                )
-                .ToLowerInvariant(),
+                ),
             MappingVersion = "self-reported-fhir-r4-1",
         };
     }
@@ -963,9 +962,7 @@ public partial class HealthTools(
             if (!string.IsNullOrWhiteSpace(text))
             {
                 var pattern =
-                    "%"
-                    + text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")
-                    + "%";
+                    SqlLike.Contains(text.Trim());
                 q = q.Where(r =>
                     EF.Functions.ILike(r.Display ?? "", pattern) || r.Code == text.Trim()
                 );

@@ -198,7 +198,7 @@ public class DocumentStore(
         string? notes
     )
     {
-        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         await using var db = await dbFactory.CreateDbContextAsync();
         var existing = await db.SourceDocuments.FirstOrDefaultAsync(d =>
             d.Sha256 == hash

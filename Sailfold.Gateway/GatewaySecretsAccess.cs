@@ -605,7 +605,7 @@ public sealed class GatewaySecretsAccessVerification(
 
     private static string VerifyName() =>
         "sailfold-verify-"
-        + Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+        + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
 
     private static bool SameId(string? left, string? right) =>
         !string.IsNullOrWhiteSpace(left)

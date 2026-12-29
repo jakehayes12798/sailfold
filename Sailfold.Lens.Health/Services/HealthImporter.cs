@@ -431,8 +431,7 @@ public class HealthImporter(
         // Set by any entry in the sensitive tier; the file's own document entry then takes the same tier.
         var holdsSensitive = false;
         var docRefHash = Convert
-            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")))
-            .ToLowerInvariant();
+            .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")));
         // A file once imported as sensitive as a whole stays so, including entries a newer mapper adds.
         if (
             alreadyImported
@@ -473,8 +472,7 @@ public class HealthImporter(
                     $"FHIR R4 validation reported {validation.Errors} errors and {validation.Warnings} warnings for a {type} resource. The imported record was retained."
                 );
             var hash = Convert
-                .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
-                .ToLowerInvariant();
+                .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
             var classified = FhirFields.ClassifySensitivity(
                 type,
                 resource,

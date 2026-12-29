@@ -42,6 +42,9 @@ public static class SerilogSetup
 
     private const string WindowsLogFolder = "C:/Dev/logs/";
 
+    /// <summary>The Gateway's log file when <c>Sailfold:Logging:FilePath</c> is not set.</summary>
+    public const string DefaultGatewayLogPath = WindowsLogFolder + "sailfold-gateway.log";
+
     /// <summary>
     /// Replaces the built-in Windows default log folder on other operating systems, where <c>C:/Dev/logs</c> would be a
     /// relative folder named <c>C:</c> under the working directory. Windows paths and configured paths are returned unchanged.
