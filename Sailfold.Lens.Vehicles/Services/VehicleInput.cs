@@ -46,8 +46,15 @@ internal static partial class VehicleInput
         return wanted is not null && allowed.Contains(wanted)
             ? wanted
             : throw new ArgumentException(
-                $"{argument} must be one of: {string.Join(", ", allowed)}."
+                $"{argument} '{Shown(value)}' is not allowed. Use one of: {string.Join(", ", allowed)}."
             );
+    }
+
+    // A refused value is echoed only when it is short and holds no VIN.
+    private static string Shown(string? value)
+    {
+        var text = value?.Trim() ?? "";
+        return text.Length > 40 || VinInText().IsMatch(text) ? "(not shown)" : text;
     }
 
     /// <summary>Parses a yyyy-MM-dd date from 1900 on, optionally refusing future dates (one day of time-zone slack).</summary>
@@ -74,7 +81,7 @@ internal static partial class VehicleInput
     public static int Distance(int value, string argument) =>
         value is >= 0 and <= MaxDistance
             ? value
-            : throw new ArgumentException($"{argument} must be between 0 and {MaxDistance}.");
+            : throw new ArgumentException($"{argument} {value} must be between 0 and {MaxDistance}. Check the odometer reading and retry.");
 
     /// <summary>Upper-cases and checks a VIN. The value is never put in the error message.</summary>
     public static string Vin(string? value)

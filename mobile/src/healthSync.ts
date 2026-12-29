@@ -1,3 +1,4 @@
+import { isUuid } from "@sailfold/shared/validation";
 import { GatewayError, object, type Gateway } from "./gateway.ts";
 import { reportInvalid, type HealthItem, type HealthKind, type HealthSource } from "./healthSources.ts";
 import { drainQueue, enqueueBatch, type UploadQueueStore } from "./uploadQueue.ts";
@@ -50,13 +51,11 @@ export function healthCollector(bridge: HealthBridge, source: HealthSource): Hea
   };
 }
 
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-
 function collect(source: HealthSource, value: unknown) {
   const pending = object(value);
   if (
     typeof pending.checkpoint !== "string" || !pending.checkpoint || pending.checkpoint.length > 200 ||
-    typeof pending.batchId !== "string" || !uuid.test(pending.batchId)
+    typeof pending.batchId !== "string" || !isUuid(pending.batchId)
   ) throw reportInvalid(source.noun);
   return { checkpoint: pending.checkpoint, batchId: pending.batchId, items: source.items(pending.items) };
 }
@@ -74,7 +73,7 @@ export function verifyReceipt(value: unknown, sent: number, noun: string) {
   const receipt = object(value);
   const counts = [receipt.added, receipt.updated, receipt.skipped];
   if (
-    typeof receipt.ingestRunId !== "string" || !uuid.test(receipt.ingestRunId) ||
+    typeof receipt.ingestRunId !== "string" || !isUuid(receipt.ingestRunId) ||
     receipt.rejected !== 0 ||
     !counts.every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) ||
     (counts as number[]).reduce((sum, count) => sum + count, 0) !== sent

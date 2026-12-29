@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Sailfold.Data;
 
 /// <summary>
-/// The shared <c>core</c> schema mapping. <see cref="CoreDbContext"/> owns its migrations; Lens contexts
-/// include it with <paramref name="excludeFromMigrations"/> so they can declare foreign keys to it
+/// The shared <c>core</c> schema mapping. <see cref="CoreDbContext">CoreDbContext</see> owns its migrations; Lens contexts
+/// include it with <c>excludeFromMigrations</c> so they can declare foreign keys to it
 /// without generating its tables.
 /// </summary>
 public static class CoreModel

@@ -251,7 +251,7 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
             Note = note,
         };
         core.AccessGrants.Add(grant);
-        RecordGrantEvent(core, grant, "created", me);
+        HouseholdAccess.RecordGrantEvent(core, grant, "created", me);
         await core.SaveChangesAsync();
         return grant;
     }
@@ -312,7 +312,7 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         var me = caller.PersonId!.Value;
         grant.RevokedAt = DateTimeOffset.UtcNow;
         grant.RevokedBy = me;
-        RecordGrantEvent(core, grant, "revoked", me);
+        HouseholdAccess.RecordGrantEvent(core, grant, "revoked", me);
         await core.SaveChangesAsync();
         return grant;
     }
@@ -329,30 +329,4 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
 
     internal static IQueryable<Guardianship> ActiveGuardianships(CoreDbContext core) =>
         HouseholdAccess.ActiveGuardianships(core);
-
-    internal static void RecordGrantEvent(
-        CoreDbContext core,
-        AccessGrant g,
-        string action,
-        Guid actor
-    )
-    {
-        var id = AuditContext.Current;
-        core.GrantEvents.Add(
-            new GrantEvent
-            {
-                GrantId = g.Id,
-                Action = action,
-                SubjectId = g.SubjectId,
-                GranteeId = g.GranteeId,
-                Domain = g.Domain,
-                IncludesSensitive = g.IncludesSensitive,
-                ActorPersonId = actor,
-                Actor = id.Actor,
-                Origin = id.Origin,
-                RequestId = id.RequestId,
-                Note = g.Note,
-            }
-        );
-    }
 }

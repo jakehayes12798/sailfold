@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { available, views } from "../../mobile/src/lensViews.ts";
+import { available, views } from "../../packages/shared/src/lensViews.ts";
 test("capabilities drive each view, personal reads use me and never guess a subject", () => {
   const options = available({
     has: (name) => name === "list_finance_accounts",

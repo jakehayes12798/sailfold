@@ -11,7 +11,7 @@
   BWS secret/project IDs used by the configured Gateway integrations and saves them to Gateway
   User Secrets. It searches Bitwarden for missing secrets by name first, then prompts for the
   rest. Use -RepromptAllSecrets to enter every applicable ID again by hand.
-  It then stops the gateway and local Lenses, applies core, pets, health, finance, smart home, vehicles and wellness migrations,
+  It then stops the gateway and local Lenses, applies core, pets, health, finance, bills, smart home, vehicles and wellness migrations,
   publishes and restarts the gateway with refreshed database grants, then replaces the local Lens builds.
   A Lens publish failure after migrations leaves the gateway available.
   A migration failure stops the release before publishing. Inspect and repair the database before
@@ -48,11 +48,11 @@ param(
 . (Join-Path $PSScriptRoot 'gateway-document-acl.ps1')
 
 $ErrorActionPreference = 'Stop'
-if ($SkipGateway -and $SkipLenses) { throw 'Choose at least one component to republish.' }
+if ($SkipGateway -and $SkipLenses) { throw 'Both -SkipGateway and -SkipLenses were given, so there is nothing to republish. Remove one of them.' }
 if ($SkipGateway -and $RepromptAllSecrets) { throw '-RepromptAllSecrets requires a Gateway republish; remove -SkipGateway to update Gateway User Secrets.' }
 
-$principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this from an elevated (Run as administrator) PowerShell prompt.' }
+. (Join-Path $PSScriptRoot 'elevation.ps1')
+if (-not (Test-SailfoldAdmin)) { throw 'Run this from an elevated (Run as administrator) PowerShell prompt.' }
 
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 # The migrator and the installer read the database secret with the host token. Load a token saved with Save-HostBwsToken when the variable is not set.
@@ -95,9 +95,8 @@ if (-not $SkipGateway) {
     # Preserve the existing migration fallback in case a future requirement does not add a Gateway setting.
     if (-not $databaseSecretId) { $databaseSecretId = $env:Sailfold__Database__ConnectionStringSecretId }
     if (-not $databaseSecretId) {
-        foreach ($line in (& dotnet user-secrets list --project (Join-Path $repo 'Sailfold.Lens.Pets') 2>$null)) {
-            if ($line -match '^Sailfold:Database:ConnectionStringSecretId = (?<id>.*)$') { $databaseSecretId = $Matches.id; break }
-        }
+        . (Join-Path $PSScriptRoot 'user-secrets.ps1')
+        $databaseSecretId = (Read-SailfoldUserSecrets -Project (Join-Path $repo 'Sailfold.Lens.Pets'))['Sailfold:Database:ConnectionStringSecretId']
     }
 }
 
@@ -109,9 +108,8 @@ if ($fullRelease) {
     Write-Step 'Checking gateway prerequisites'
     & $gatewayInstaller -DryRun @gatewayPathArgs
     if ($LASTEXITCODE -ne 0) { throw 'Gateway prerequisite check failed. Nothing was stopped.' }
-    $psql = Get-Command psql -ErrorAction SilentlyContinue
-    if (-not $psql) { $psql = Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
-    if (-not $psql) { throw 'psql.exe was not found. Nothing was stopped.' }
+    $psql = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
+    if (-not $psql) { throw 'psql.exe was not found on PATH or in PostgreSQL 18 or 17. Add PostgreSQL''s bin folder to PATH, then run this again. Nothing was stopped.' }
 
     if (-not $databaseSecretId) { throw 'No database secret ID was found for migrations. Set Sailfold:Database:ConnectionStringSecretId in Gateway User Secrets, or configure the supported environment/Pets fallback. Nothing was stopped.' }
 
@@ -173,7 +171,7 @@ if ($fullRelease) {
 if (-not $SkipGateway) {
     Write-Step 'Publishing and restarting the gateway'
     & $gatewayInstaller -PostgresAdminPassword $adminPassword @gatewayPathArgs
-    if ($LASTEXITCODE -ne 0) { throw 'Gateway install or health check failed.' }
+    if ($LASTEXITCODE -ne 0) { throw "The gateway installer failed or its health check did not pass (exit $LASTEXITCODE). Read its output above, fix it and run republish-all.ps1 again." }
 }
 
 if (-not $SkipLenses) {

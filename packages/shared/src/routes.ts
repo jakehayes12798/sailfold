@@ -1,9 +1,9 @@
-import { isId } from "./validation.ts";
+import { isUuid } from "./validation.ts";
 
 const petPrefix = "pet/";
 
 export function petRoute(id?: string) {
-  return id && isId(id) ? petPrefix + id.toLowerCase() : undefined;
+  return id && isUuid(id) ? petPrefix + id.toLowerCase() : undefined;
 }
 
 export function petIdFromRoute(detail?: string) {

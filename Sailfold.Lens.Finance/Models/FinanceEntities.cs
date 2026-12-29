@@ -135,9 +135,9 @@ public class InvestmentHolding
 }
 
 /// <summary>
-/// One transaction as Plaid reported it. <see cref="Version"/>/<see cref="IsCurrent"/>/<see cref="SupersededAt"/> mirror
+/// One transaction as Plaid reported it. <see cref="Version">Version</see>/<see cref="IsCurrent">IsCurrent</see>/<see cref="SupersededAt">SupersededAt</see> mirror
 /// <c>HealthResource</c>'s pattern (ADR-0010): a Plaid "modified" event adds a new current row rather than overwriting the
-/// old one, and a "removed" event marks the current row superseded with no replacement. <see cref="PlaidTransactionId"/> is
+/// old one, and a "removed" event marks the current row superseded with no replacement. <see cref="PlaidTransactionId">PlaidTransactionId</see> is
 /// the dedup key across sync runs.
 /// </summary>
 public class FinanceTransaction

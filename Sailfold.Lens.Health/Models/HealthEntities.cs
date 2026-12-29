@@ -102,7 +102,7 @@ public class HealthResource
     /// <summary>Portal, document or user, for shared provenance across Lenses.</summary>
     public string SourceType { get; set; } = "document";
 
-    /// <summary>Person who made the assertion; distinct from <see cref="SubjectId"/> for guardian reports.</summary>
+    /// <summary>Person who made the assertion; distinct from <see cref="SubjectId">SubjectId</see> for guardian reports.</summary>
     public Guid? ReporterId { get; set; }
 
     /// <summary>When this source asserted the resource, independent of clinical effective time.</summary>

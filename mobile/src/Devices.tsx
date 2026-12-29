@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { message, object, rows, type Gateway, GatewayError } from "./gateway";
-import { field, parts, timestamp } from "./lensViews";
+import { field, parts, timestamp } from "@sailfold/shared/lensViews";
 import { Action, DecisionModal, Field, Label } from "./ui";
 import { Results } from "./Results";
 import { useScreenSession } from "./workspaceState";
