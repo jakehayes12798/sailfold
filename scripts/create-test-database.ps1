@@ -43,10 +43,7 @@ $secure = Read-Host (Add-SailfoldSourceTag "Password for PostgreSQL user '$Postg
 $env:PGPASSWORD = ConvertTo-SailfoldPlainText $secure
 $psql = {
     param($Sql)
-    # Windows PowerShell turns psql's error output into a terminating error under 'Stop'; keep it as text for the message.
-    $ErrorActionPreference = 'Continue'
-    $output = (& "$PgBin\psql.exe" -h localhost -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -tAc $Sql 2>&1 | ForEach-Object { "$_" }) -join ' '
-    [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output.Trim() }
+    Invoke-SailfoldTestSql -PsqlPath "$PgBin\psql.exe" -Username $PostgresAdmin -Sql $Sql
 }
 $password = $null
 try {
