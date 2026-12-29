@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   capabilities,
   capability,
+  capabilityMatrix,
   offered,
   platforms,
   requireSupported,
@@ -56,13 +57,19 @@ test("filtering offers only what the platform supports and the Gateway listed", 
     "pet-care-due",
     "pets",
     "pet-record",
+    "profile-photos",
+    "profile-photo-editing",
+    "record-media",
+    "record-media-upload",
     "health-visibility",
     "finance-visibility",
     "health-sharing",
     "health-access-log",
     "guided-questions",
+    "local-chat",
     "activity-feed",
     "app-events",
+    "services-launcher",
     "approvals",
     "reminder-monitor",
     "bank-connections",
@@ -71,7 +78,14 @@ test("filtering offers only what the platform supports and the Gateway listed", 
     "browser-notifications",
     "call-recording-playback",
   ]);
-  assert.deepEqual(ids("web", nothing), ["guided-questions"]);
+  // The chat is not a Gateway tool; the web app asks the Gateway whether the household turned it on.
+  assert.deepEqual(ids("web", nothing), ["guided-questions", "local-chat"]);
+});
+
+test("the matrix marks a difference the owner has not reviewed", () => {
+  const row = (title) => capabilityMatrix().split("\n").find((line) => line.startsWith("| " + title + " |"));
+  assert.match(row("Sync Android app usage"), /Needs owner review\. \|$/);
+  assert.doesNotMatch(row("Sync Health Connect summaries"), /Needs owner review/);
 });
 
 test("a capability needs all of its tools", () => {

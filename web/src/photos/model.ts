@@ -1,10 +1,8 @@
-import { GatewayError, isUuid, object, rows } from '@sailfold/shared/client';
+import { object, rows } from '@sailfold/shared/client';
+import { maxPhotoBytes as maxBytes, maxVideoBytes, type Photo } from '@sailfold/shared/photos';
 
-/** The largest photo the Gateway accepts. */
-export const maxBytes = 50 * 1024 * 1024;
-/** The largest video the Gateway accepts. */
-export const maxVideoBytes = 500 * 1024 * 1024;
-export const maxCaption = 500;
+export { maxCaption, photoList as photos } from '@sailfold/shared/photos';
+export { maxBytes, maxVideoBytes, type Photo };
 
 /** What the file chooser offers. The Gateway reads the content itself and has the last word. */
 export const photoAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
@@ -42,16 +40,6 @@ export function rejection(file: { name: string; size: number; type: string }): s
 /** Something a photo can be attached to: a pet, one of its records, a health record or a call recording. */
 export type Target = { kind: string; recordId: string; label: string };
 
-export type Photo = {
-  id: string;
-  kind: string;
-  recordId: string;
-  fileName: string;
-  contentType: string;
-  caption: string;
-  addedAt: string;
-};
-
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const label = (kind: string, ...values: unknown[]) => [kind, ...values.map(text).filter(Boolean)].join(' · ');
 
@@ -68,24 +56,6 @@ export function targets(data: unknown, petId: string): Target[] {
     ...of(record.conditions, 'condition', (row) => label('Condition', row.name, row.onsetOn)),
     ...of(record.latestMeasurements, 'measurement', (row) => label('Measurement', row.kind, row.observedOn)),
   ];
-}
-
-/** The rows of list_attachments. */
-export function photos(data: unknown): Photo[] {
-  return rows(data).map((row) => {
-    const id = text(row.id);
-    if (!isUuid(id))
-      throw new GatewayError('Your home server listed a photo without an id. Reload the page; if it repeats, ask your home server operator to update Sailfold.');
-    return {
-      id,
-      kind: text(row.kind),
-      recordId: text(row.recordId),
-      fileName: text(row.fileName) || (text(row.contentType).startsWith('video/') ? 'Video' : 'Photo'),
-      contentType: text(row.contentType),
-      caption: text(row.caption),
-      addedAt: text(row.addedAt),
-    };
-  });
 }
 
 /** What a photo is attached to, in words. An older measurement is not in the record's latest values. */

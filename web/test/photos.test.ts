@@ -246,7 +246,7 @@ test('a video goes to the streaming route, with a long time allowed', async () =
   const sent: Parameters<Send>[] = [];
   const gateway = webGateway('synthetic-token', () => {}, async (url, options) => {
     sent.push([url, options]);
-    return new Response(JSON.stringify({ alreadyAttached: false }), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ attachment: { id: id(9) }, alreadyAttached: false }), { headers: { 'content-type': 'application/json' } });
   });
   await gateway.upload(new File(['abc'], 'sample.mp4', { type: 'video/mp4' }), { kind: 'pet', recordId: pet });
   assert.equal(sent[0][0], '/api/v1/attachments/videos');
@@ -254,7 +254,7 @@ test('a video goes to the streaming route, with a long time allowed', async () =
 
 test('an upload posts the file and its metadata with the CSRF header and reports the Gateway refusal', async () => {
   const sent: Parameters<Send>[] = [];
-  let reply = new Response(JSON.stringify({ alreadyAttached: true }), { headers: { 'content-type': 'application/json' } });
+  let reply = new Response(JSON.stringify({ attachment: { id: id(9) }, alreadyAttached: true }), { headers: { 'content-type': 'application/json' } });
   const gateway = webGateway('synthetic-token', () => {}, async (url, options) => {
     sent.push([url, options]);
     return reply;
@@ -308,6 +308,38 @@ test('a refused replacement keeps the previous profile photo, and removal asks f
   assert.ok(!gateway.calls.some(([tool]) => tool === 'remove_attachment'));
   await click('Remove photo');
   await until(() => text().includes('No profile photo'), 'the fallback again');
+});
+
+test('an oversized replacement is explained, never sent, and keeps the previous profile photo', async () => {
+  const gateway = fake({ list: [photo(4, { kind: 'profile' })] });
+  await showProfile(gateway);
+  await until(() => images().length === 1, 'the photo');
+  await choose('huge.jpg', 'image/jpeg', maxBytes + 1);
+  await click('Save profile photo');
+  assert.match(text(), /"huge\.jpg" is larger than the 50 MB limit\. Choose a smaller copy\./);
+  assert.equal(gateway.uploads.length, 0);
+  assert.equal(images()[0].getAttribute('src'), `/api/v1/attachments/${id(4)}/content`);
+});
+
+test('a profile photo list that cannot load shows the fallback and why', async () => {
+  const gateway = fake();
+  gateway.call = async () => {
+    throw new refusal('Synthetic outage.');
+  };
+  await showProfile(gateway);
+  await until(() => text().includes('The profile photo could not load. Synthetic outage.'), 'the failure');
+  assert.match(text(), /Photo unavailable/);
+  assert.doesNotMatch(text(), /No profile photo/);
+  assert.equal(images().length, 0);
+  assert.equal(fileInput(), null);
+});
+
+test('a profile photo whose content cannot load shows the fallback', async () => {
+  await showProfile(fake({ list: [photo(4, { kind: 'profile' })] }));
+  await until(() => images().length === 1, 'the photo');
+  await react.act(async () => void images()[0].dispatchEvent(new window.Event('error')));
+  assert.equal(images().length, 0);
+  assert.match(text(), /This photo cannot be shown here/);
 });
 
 test('a read-only account sees the profile photo and nothing to change it with', async () => {
