@@ -9,8 +9,12 @@ public sealed class SetupScriptTests
     private const string SecretValue = "synthetic-secret-value";
 
     /// <summary>Runs the whole Secrets Manager wizard against stand-in tools, in a temporary copy of the repository layout.</summary>
-    [Fact]
-    public async Task Secrets_wizard_keeps_the_token_and_values_off_disk_and_screen()
+    /// <param name="token">What is pasted at the token prompt; empty means Enter with no token saved anywhere.</param>
+    /// <returns>A task that completes when the wizard has exited and been checked.</returns>
+    [Theory]
+    [InlineData(Token)]
+    [InlineData("")]
+    public async Task Secrets_wizard_keeps_the_token_and_values_off_disk_and_screen(string token)
     {
         // The wizard is a bash script; on Windows "bash" may be WSL, which cannot use these paths. CI runs it on Linux.
         if (OperatingSystem.IsWindows())
@@ -26,6 +30,7 @@ public sealed class SetupScriptTests
                 Path.Combine(TestRepository.Root(), "scripts", "setup-bitwarden-secrets-manager.sh"),
                 wizard
             );
+            var persisted = Path.Combine(root.FullName, "persisted");
             foreach (var tool in new[] { "dotnet", "powershell.exe", "wslview", "bws" })
             {
                 var path = Path.Combine(bin, tool);
@@ -34,6 +39,8 @@ public sealed class SetupScriptTests
                     tool == "bws"
                         // The wizard prints the version, so only "secret get" may answer with the value.
                         ? $"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'bws 0.0.0'; else echo '{{\"value\":\"{SecretValue}\"}}'; fi\n"
+                    // Records that it ran: setting the user variable to an empty value would delete it.
+                    : tool == "powershell.exe" ? $"#!/bin/sh\n: > '{persisted}'\n"
                         : "#!/bin/sh\nexit 0\n"
                 );
                 File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
@@ -55,7 +62,7 @@ public sealed class SetupScriptTests
             var output = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEndAsync();
             // Banner, organization, project, four secret ids, the token, then saving the ids.
-            string[] answers = ["", "y", "", "id-1", "id-2", "id-3", "id-4", Token, "y"];
+            string[] answers = ["", "y", "", "id-1", "id-2", "id-3", "id-4", token, "y"];
             await process.StandardInput.WriteAsync(string.Join('\n', answers) + "\n");
             process.StandardInput.Close();
             await process.WaitForExitAsync();
@@ -68,6 +75,7 @@ public sealed class SetupScriptTests
             var saved = File.ReadAllText(Path.Combine(root.FullName, ".env"));
             Assert.Contains("id-1", saved);
             Assert.DoesNotContain(Token, saved);
+            Assert.Equal(token.Length > 0, File.Exists(persisted));
         }
         finally
         {

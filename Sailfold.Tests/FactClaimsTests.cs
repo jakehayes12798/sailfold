@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 using Sailfold.Data;
 using Sailfold.Lens.Pets.Tools;
@@ -354,5 +355,69 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         Assert.Equal("user", claim.SourceKind);
         Assert.NotEqual(default, claim.AssertedAt);
         Assert.True(claim.IsEffective);
+    }
+
+    /// <summary>A failure while closing the conflict leaves no half-recorded correction behind.</summary>
+    [DbFact]
+    public async Task A_correction_that_cannot_close_its_conflict_records_nothing()
+    {
+        var person = fixture.NewPerson("ClaimAtomicCorrection");
+        Guid conflictId;
+        int claimsBefore;
+        await using (var db = fixture.Core())
+        {
+            await FactClaims.AssertAsync(
+                db,
+                person.Id,
+                "health",
+                "Condition|synthetic-atomic",
+                "{\"value\":\"present\"}",
+                "portal",
+                "portal:synthetic-atomic-a"
+            );
+            var competing = await FactClaims.AssertAsync(
+                db,
+                person.Id,
+                "health",
+                "Condition|synthetic-atomic",
+                "{\"value\":\"absent\"}",
+                "document",
+                "document:synthetic-atomic-b"
+            );
+            conflictId = competing.Conflict!.Id;
+            claimsBefore = await db.FactClaims.CountAsync(c => c.SubjectId == person.Id);
+        }
+
+        var options = new DbContextOptionsBuilder<CoreDbContext>(
+            fixture.Get<DbContextOptions<CoreDbContext>>()
+        )
+            .AddInterceptors(new FailWhenConflictCloses())
+            .Options;
+        await using (var db = new CoreDbContext(options))
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                FactClaims.ResolveWithCorrectionAsync(
+                    db,
+                    conflictId,
+                    "{\"value\":\"resolved\"}",
+                    person.Id
+                )
+            );
+
+        await using var verify = fixture.Core();
+        Assert.Equal(claimsBefore, await verify.FactClaims.CountAsync(c => c.SubjectId == person.Id));
+        Assert.Null((await verify.FactConflicts.SingleAsync(c => c.Id == conflictId)).ResolvedAt);
+    }
+
+    private sealed class FailWhenConflictCloses : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        ) =>
+            eventData.Context!.ChangeTracker.Entries<FactConflict>()
+                .Any(e => e.State == EntityState.Modified)
+                ? throw new InvalidOperationException("Synthetic save failure.")
+                : ValueTask.FromResult(result);
     }
 }

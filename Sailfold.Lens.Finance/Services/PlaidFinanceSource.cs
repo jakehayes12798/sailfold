@@ -47,7 +47,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
             request.Products = [investments ? Products.Investments : Products.Transactions];
 
         var response = Ensure(await client.LinkTokenCreateAsync(request));
-        return new LinkTokenResult(response.LinkToken, response.Expiration);
+        return new LinkTokenResult(response.LinkToken);
     }
 
     public async Task<ExchangeResult> ExchangePublicTokenAsync(
@@ -60,7 +60,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
                 new ItemPublicTokenExchangeRequest { PublicToken = publicToken }
             )
         );
-        return new ExchangeResult(response.AccessToken, response.ItemId, null);
+        return new ExchangeResult(response.AccessToken, response.ItemId);
     }
 
     public async Task<IReadOnlyList<SourceAccount>> GetAccountsAsync(

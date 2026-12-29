@@ -1,14 +1,7 @@
-import { object, GatewayError, type GatewayClient } from "./client.ts";
+import { emptyId, isId, object, GatewayError, type GatewayClient } from "./client.ts";
 import { field } from "./lensViews.ts";
 
-const empty = "00000000-0000-0000-0000-000000000000";
-export function validVersion(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)
-  );
-}
-const identifier = (value: unknown): value is string => validVersion(value) && value !== empty;
+const identifier = (value: unknown): value is string => isId(value) && value !== emptyId;
 
 export type Proposal = {
   proposalId: string;

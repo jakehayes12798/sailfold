@@ -227,7 +227,6 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return grant;
     }
 
-    /// <summary>Revokes a grant. Allowed to the subject, an active guardian of the subject, or the grantee.</summary>
     /// <summary>Describes a health share the caller may revoke, without changing it.</summary>
     /// <param name="caller">The signed-in caller.</param>
     /// <param name="grantId">The share id from <c>list_health_shares</c>.</param>
@@ -269,6 +268,12 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         return grant;
     }
 
+    /// <summary>Revokes a grant. Allowed to the subject, an active guardian of the subject, or the grantee.</summary>
+    /// <param name="caller">The signed-in caller.</param>
+    /// <param name="grantId">The share id from <c>list_health_shares</c>.</param>
+    /// <returns>The grant, unchanged when it was already revoked.</returns>
+    /// <exception cref="UnauthorizedAccessException">The caller has no linked person or may not change the share.</exception>
+    /// <exception cref="ToolException">No health share has that id.</exception>
     public async Task<AccessGrant> RevokeGrantAsync(Caller caller, Guid grantId)
     {
         await using var core = await coreFactory.CreateDbContextAsync();

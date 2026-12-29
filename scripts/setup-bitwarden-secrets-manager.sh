@@ -277,7 +277,11 @@ say "to it. This sets it as a persistent Windows user environment variable inste
 # Passed via the already-exported env var (read as $env:BWS_ACCESS_TOKEN on the
 # PowerShell side), not interpolated into the command string — a token containing
 # quotes or other special characters would otherwise corrupt or inject into it.
-if powershell.exe -NoProfile -Command \
+if [[ -z "$BWS_ACCESS_TOKEN" ]]; then
+  # Setting the variable to an empty value would delete one saved by an earlier run.
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — no token was entered; re-run this wizard with it")
+  warn "no access token was entered, so the Windows User environment variable is left as it is"
+elif powershell.exe -NoProfile -Command \
     '[Environment]::SetEnvironmentVariable("BWS_ACCESS_TOKEN", $env:BWS_ACCESS_TOKEN, "User")' \
     >/dev/null 2>&1; then
   note "✓ set BWS_ACCESS_TOKEN as a persistent Windows User environment variable"
@@ -289,30 +293,8 @@ warn "Windows apps only pick up new user env vars at their NEXT launch —"
 warn "fully quit and reopen Claude Desktop / Codex (not just close the window)"
 warn "before Sailfold.Lens.Bills will see this token."
 
-# ── Stage 7: verify + save the secret IDs ─────────────────────
-stage "Verify bws output shape, then save the secret IDs"
-say "Sailfold.Core/Configuration/SecretsManagerConfigurationProvider.cs assumes"
-say "'bws secret get <id>' prints a JSON object with a \"value\" field. Let's check"
-say "that against a real call before trusting it."
-say ""
-# Only the shape is reported: the response holds the secret value, so it is never printed.
-BWS_ERRORS=$(mktemp)
-if RESPONSE=$(bws secret get "$FIRSTENERGY_USERNAME_SECRET_ID" 2>"$BWS_ERRORS"); then
-  if printf '%s' "$RESPONSE" | grep -q '"value"'; then
-    note "looks like the JSON-with-\"value\"-field assumption holds — no code change needed."
-  else
-    warn "bws answered without a \"value\" field — SecretsManagerConfigurationProvider.cs's"
-    warn "TryGetSecret parsing needs checking against this bws version."
-    SKIPPED+=("check SecretsManagerConfigurationProvider.cs's TryGetSecret parsing against $(bws --version 2>&1 | head -n1)")
-  fi
-else
-  warn "bws secret get failed: $(cat "$BWS_ERRORS")"
-  warn "Check the secret ID and that the machine account can read the project, then re-run."
-  SKIPPED+=("verify that bws can read secret $FIRSTENERGY_USERNAME_SECRET_ID")
-fi
-unset RESPONSE
-rm -f "$BWS_ERRORS"
-say ""
+# ── Stage 7: save the secret IDs ──────────────────────────────
+stage "Save the secret IDs"
 if confirm "Save the secret IDs to .NET User Secrets for Sailfold.Lens.Bills (keeps them out of source control)?"; then
   BILLS_PROJECT="$REPO_DIR/Sailfold.Lens.Bills"
   if dotnet user-secrets set "Sailfold:Lens:Bills:SecretIds:FirstEnergy.Username" "$FIRSTENERGY_USERNAME_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \

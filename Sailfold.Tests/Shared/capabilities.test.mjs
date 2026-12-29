@@ -34,7 +34,7 @@ test("an unsupported capability fails naming the platform and the reason", () =>
       return true;
     },
   );
-  assert.throws(() => requireSupported("home-preferences", "web"), /web app\..*tracked in issue 487/);
+  assert.throws(() => requireSupported("home-preferences", "web"), /web app\..*tracked in issue 121/);
   assert.throws(() => capability("no-such-thing"), /no capability named no-such-thing/);
   assert.equal(requireSupported("push-notifications", "android").id, "push-notifications");
 });

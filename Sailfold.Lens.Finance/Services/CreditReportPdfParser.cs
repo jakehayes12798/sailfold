@@ -10,12 +10,10 @@ namespace Sailfold.Lens.Finance.Services;
 
 /// <summary>Text extracted and privacy-filtered from a report PDF.</summary>
 /// <param name="Pages">The sanitized text, preserving page boundaries.</param>
-/// <param name="Sections">Best-effort section and label/value extraction from the source text.</param>
 /// <param name="DetectedBureau">The bureau inferred from the extracted text, if unambiguous.</param>
 /// <param name="DetectedReportDate">The report date inferred from a labeled date, if found.</param>
 public sealed record ParsedCreditReport(
     IReadOnlyList<string> Pages,
-    IReadOnlyList<CreditReportSection> Sections,
     string? DetectedBureau,
     DateOnly? DetectedReportDate
 );
@@ -92,7 +90,6 @@ public sealed partial class CreditReportPdfParser
 
             return new ParsedCreditReport(
                 pages,
-                ExtractSections(pages),
                 bureau,
                 DetectReportDate(combined)
             );
