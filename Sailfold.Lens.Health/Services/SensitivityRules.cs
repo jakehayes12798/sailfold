@@ -30,6 +30,9 @@ public static partial class SensitivityRules
         "R780", "R781", "R782", "R783", "R784", "R785", // alcohol and drugs found in blood
         "Z714", "Z715", // alcohol and drug counselling
         "Z8659", "Z81", // history of mental disorders
+        "Z8481", // family history of carrying a genetic disease
+        "Z975", "Z985", // contraceptive device in place and sterilization status
+        "B9735", // HIV 2 as the cause of another disease
     ];
 
     // SNOMED CT concepts. Only the listed codes match (no descendants); the wording rules below cover the rest.
@@ -60,8 +63,10 @@ public static partial class SensitivityRules
     private static readonly string[] ConceptProperties =
     [
         "code", "medicationCodeableConcept", "type", "category", "serviceType", "serviceCategory", "specialty",
-        "reasonCode", "valueCodeableConcept", "orderDetail",
+        "reasonCode", "valueCodeableConcept", "orderDetail", "conclusionCode",
     ];
+
+    private const string OidPrefix = "urn:oid:";
 
     private static readonly string[] LabTypes = ["Observation", "DiagnosticReport", "ServiceRequest"];
 
@@ -77,6 +82,11 @@ public static partial class SensitivityRules
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex SelfHarmPoisoning();
+
+    // ICD-9-CM chapter 290-319, mental disorders including substance use. Procedure codes in the same system have two
+    // digits before the dot, so a dotted procedure code does not match.
+    [GeneratedRegex(@"^(?:29\d|30\d|31\d)(?:\.\d+|\d{0,2})$", RegexOptions.CultureInvariant)]
+    private static partial Regex Icd9MentalDisorder();
 
     // Drug test wording counts only on laboratory records: the same words name ordinary allergies and medicines.
     [GeneratedRegex(
@@ -96,6 +106,14 @@ public static partial class SensitivityRules
             return true;
         if (system is null || code is not { Length: > 0 })
             return false;
+        // Some sources name a coding system by its OID; read those as the C-CDA converter does.
+        if (
+            system.StartsWith(OidPrefix, StringComparison.OrdinalIgnoreCase)
+            && CcdaConverter.Systems.TryGetValue(system[OidPrefix.Length..], out var named)
+        )
+            system = named;
+        if (system.Contains("icd-9", StringComparison.OrdinalIgnoreCase))
+            return Icd9MentalDisorder().IsMatch(code);
         if (system.Contains("icd-10", StringComparison.OrdinalIgnoreCase))
         {
             // ICD-10-PCS is a procedure system whose letters mean something else.
@@ -112,7 +130,7 @@ public static partial class SensitivityRules
 
     /// <summary>
     /// Says whether a FHIR resource is sensitive, reading every coding and text of its concepts and categories, its
-    /// components and its security labels.
+    /// components, its contained resources, the entries of a list and its security labels.
     /// </summary>
     /// <param name="type">FHIR resource type.</param>
     /// <param name="resource">The root of the FHIR resource.</param>
@@ -129,6 +147,7 @@ public static partial class SensitivityRules
 
         var concepts = new[] { resource }
             .Concat(Items(resource, "component"))
+            .Concat(Items(resource, "contained"))
             .SelectMany(part => ConceptProperties.SelectMany(name => Items(part, name)))
             .Concat(Items(resource, "diagnosis").SelectMany(d => Items(d, "diagnosisCodeableConcept")))
             .Concat(Items(resource, "item").SelectMany(i => Items(i, "productOrService")));
@@ -149,11 +168,34 @@ public static partial class SensitivityRules
                     values.Add((null, null, Text(attachment, "title")));
         }
 
+        if (type == "List" && ListsSensitiveEntry(resource))
+            return true;
+
         return values.Any(v =>
             IsSensitiveCoding(v.System, v.Code, v.Display)
             || FhirFields.LooksSensitiveMedication(type, v.Display)
             || LabTypes.Contains(type) && v.Display is { } d && DrugTestWording().IsMatch(d)
         );
+    }
+
+    // A list names its entries only by their display text. Medicine names count except on allergies, as on the records
+    // themselves.
+    private static bool ListsSensitiveEntry(JsonElement list)
+    {
+        var allergies = Items(list, "code")
+            .SelectMany(c => Items(c, "coding"))
+            .Any(c => Text(c, "code") == "48765-2");
+        return Items(list, "entry")
+            .SelectMany(e => Items(e, "item"))
+            .Any(item =>
+                Text(item, "display") is { } display
+                && (
+                    IsSensitiveCoding(null, null, display)
+                    || !allergies
+                        && Text(item, "reference")?.StartsWith("AllergyIntolerance/", StringComparison.Ordinal) != true
+                        && FhirFields.LooksSensitiveMedication("MedicationStatement", display)
+                )
+            );
     }
 
     private static bool IsSecurityLabel(JsonElement coding) =>
