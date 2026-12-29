@@ -81,11 +81,7 @@ public class ChatToolSelectorTests
 
     private static IReadOnlyList<Question> HeldOut()
     {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "Sailfold.slnx")))
-            folder = folder.Parent;
-        Assert.NotNull(folder);
-        return Read(Path.Combine(folder.FullName, "scripts", "chat-eval", "heldout.json"));
+        return Read(Path.Combine(TestRepository.Root(), "scripts", "chat-eval", "heldout.json"));
     }
 
     /// <summary>Neither a read-only member nor one who may write is ever offered a tool that changes data.</summary>
@@ -212,19 +208,20 @@ public class ChatToolSelectorTests
 
     /// <summary>
     /// Writes the chosen tools for the questions in <c>SAILFOLD_SELECT_QUESTIONS</c> to <c>SAILFOLD_SELECT_OUT</c>, for
-    /// <c>scripts/chat-eval</c>. Does nothing unless both are set.
+    /// <c>scripts/chat-eval</c>. Skipped unless both are set.
     /// </summary>
     [Fact]
     public void Exports_choices_for_the_evaluation_script()
     {
         var input = Environment.GetEnvironmentVariable(QuestionsVariable);
         var output = Environment.GetEnvironmentVariable(OutputVariable);
-        if (string.IsNullOrWhiteSpace(input) || string.IsNullOrWhiteSpace(output))
-            return;
+        Assert.SkipWhen(
+            string.IsNullOrWhiteSpace(input) || string.IsNullOrWhiteSpace(output),
+            $"Set {QuestionsVariable} and {OutputVariable} to export tool choices for scripts/chat-eval.");
         var limit = int.TryParse(Environment.GetEnvironmentVariable(LimitVariable), out var set)
             ? set
             : ChatToolSelector.MaxTools;
-        var choices = Read(input).ToDictionary(q => q.Id, q => Choose(q.Text, limit: limit));
-        File.WriteAllText(output, JsonSerializer.Serialize(choices));
+        var choices = Read(input!).ToDictionary(q => q.Id, q => Choose(q.Text, limit: limit));
+        File.WriteAllText(output!, JsonSerializer.Serialize(choices));
     }
 }
