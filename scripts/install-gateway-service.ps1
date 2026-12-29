@@ -216,8 +216,8 @@ Set-GatewayAttachmentFolderAcl -AttachmentRoot $AttachmentRoot -InteractiveAccou
 Write-Step 'Registering the storage and service watch'
 # The status file goes beside the Gateway log, where the service can read it; the backup log stays in the log folder.
 $backupLog = Join-Path $LogDir 'sailfold-backup.log'
-try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog } catch {
-    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' from an elevated prompt." -ErrorRecord $_
+try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog -PostgresPort $dbPort } catch {
+    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' -PostgresPort $dbPort from an elevated prompt." -ErrorRecord $_
 }
 
 # --== Start and check ==-- #
