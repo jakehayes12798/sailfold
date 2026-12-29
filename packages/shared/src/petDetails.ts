@@ -12,46 +12,46 @@ export function petDetails(id: string): View {
       const profile = object(record.profile);
       if (field(profile.id).toLowerCase() !== id)
         throw new GatewayError(
-          "The gateway returned a record for a different pet or an older record format. Go back to Household pets and reopen the selected pet.",
+          "Your home server returned a record for a different pet or an older record format. Go back to Household pets and reopen the selected pet.",
         );
       const visits = rows(record.visits);
       const vaccinations = rows(record.vaccinations);
       const measurements = rows(record.latestMeasurements);
-      const birthDate = field(profile.BirthDate);
+      const birthDate = field(profile.birthDate);
       const photos = (kind: string, record: Record<string, unknown>) =>
-        field(record.Id) ? { photos: { kind, recordId: field(record.Id) } } : {};
+        field(record.id) ? { photos: { kind, recordId: field(record.id) } } : {};
       return [
         {
           title: field(profile.name, "Pet profile"),
           detail: parts(
-            profile.Species,
-            profile.Breed,
-            profile.Sex,
-            profile.Color,
-            profile.Status,
+            profile.species,
+            profile.breed,
+            profile.sex,
+            profile.color,
+            profile.status,
             birthDate ? "Born " + birthDate : "",
           ),
           photos: { kind: "pet", recordId: id },
         },
         ...visits.slice(0, 5).map((visit) => ({
-          title: "Visit · " + field(visit.Date, "Date unavailable"),
-          detail: parts(visit.Clinic, visit.Reason, visit.Summary),
+          title: "Visit · " + field(visit.date, "Date unavailable"),
+          detail: parts(visit.clinic, visit.reason, visit.summary),
           ...photos("visit", visit),
         })),
         ...vaccinations.slice(0, 5).map((vaccine) => {
-          const due = field(vaccine.NextDueOn);
+          const due = field(vaccine.nextDueOn);
           return {
-            title: "Vaccination · " + field(vaccine.Vaccine, "Vaccination"),
-            detail: parts(vaccine.AdministeredOn, due ? "Next due " + due : ""),
+            title: "Vaccination · " + field(vaccine.vaccine, "Vaccination"),
+            detail: parts(vaccine.administeredOn, due ? "Next due " + due : ""),
             ...photos("vaccination", vaccine),
           };
         }),
         ...measurements.map((measurement) => ({
-          title: "Measurement · " + field(measurement.Kind, "Recorded value"),
-          detail: field(measurement.ObservedOn),
+          title: "Measurement · " + field(measurement.kind, "Recorded value"),
+          detail: field(measurement.observedOn),
           value:
-            typeof measurement.Value === "number"
-              ? parts(measurement.Value.toLocaleString(), measurement.Unit)
+            typeof measurement.value === "number"
+              ? parts(measurement.value.toLocaleString(), measurement.unit)
               : "",
           ...photos("measurement", measurement),
         })),

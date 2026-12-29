@@ -15,6 +15,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
 {
     private PlaidClient client => lazyClient.Value;
 
+    /// <inheritdoc/>
     public async Task<WebhookKey> GetWebhookKeyAsync(string keyId, CancellationToken ct)
     {
         var response = Ensure(
@@ -25,6 +26,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
         return new WebhookKey(response.Key.X, response.Key.Y);
     }
 
+    /// <inheritdoc/>
     public async Task<LinkTokenResult> CreateLinkTokenAsync(
         string clientUserId,
         string webhookUrl,
@@ -50,6 +52,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
         return new LinkTokenResult(response.LinkToken);
     }
 
+    /// <inheritdoc/>
     public async Task<ExchangeResult> ExchangePublicTokenAsync(
         string publicToken,
         CancellationToken ct
@@ -63,6 +66,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
         return new ExchangeResult(response.AccessToken, response.ItemId);
     }
 
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<SourceAccount>> GetAccountsAsync(
         string accessToken,
         CancellationToken ct
@@ -134,6 +138,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
     public async Task RemoveItemAsync(string accessToken, CancellationToken ct) =>
         Ensure(await client.ItemRemoveAsync(new ItemRemoveRequest { AccessToken = accessToken }));
 
+    /// <inheritdoc/>
     public async Task<SyncPage> SyncTransactionsAsync(
         string accessToken,
         string? cursor,

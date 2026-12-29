@@ -17,7 +17,6 @@ namespace Sailfold.Gateway;
 internal sealed class VapidKey
 {
     internal const string SettingPath = "Sailfold:WebPush:VapidKeySecretId";
-    private const string ResolvedSecret = "WebPush:ResolvedVapidKey";
     private readonly ECParameters key;
 
     private VapidKey(ECParameters key)
@@ -68,10 +67,7 @@ internal sealed class VapidKey
 
         string? ReadFromVault(string secretId)
         {
-            BwsAccessToken.Apply(configuration);
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(secretId, ResolvedSecret)])
-                .Build()[ResolvedSecret];
+            return SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
         }
     }
 

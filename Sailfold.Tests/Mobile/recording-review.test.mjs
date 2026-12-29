@@ -175,7 +175,7 @@ test("recording requests surface the Gateway's own cause and next step, and a mi
   );
   await assert.rejects(
     generic.confirmRecording(draftId),
-    /Gateway HTTP 502\. Check gateway availability/,
+    /Home server HTTP 502\. Check that the home server is running/,
   );
 });
 

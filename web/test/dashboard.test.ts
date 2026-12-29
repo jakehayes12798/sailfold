@@ -1,29 +1,12 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import { createElement, type FunctionComponent } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer, type ViteDevServer } from 'vite';
+import { test } from 'node:test';
+import { message } from '@sailfold/shared/client';
 import { dashboard } from '@sailfold/shared/dashboard';
 import { views } from '@sailfold/shared/lensViews';
 import { dayName, mostUrgent, recordPath, scope } from '../src/dashboard/model.ts';
 import { loadPin, storePin } from '../src/dashboard/pins.ts';
 import type { Answer } from '../src/dashboard/Cards.tsx';
-
-let vite: ViteDevServer;
-before(async () => {
-  vite = await createServer({
-    root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
-});
-after(() => vite.close());
-
-async function render(file: string, name: string, props: object): Promise<string> {
-  const module = (await vite.ssrLoadModule(`/src/${file}`)) as Record<string, FunctionComponent<any>>;
-  return renderToStaticMarkup(createElement(module[name], props));
-}
+import { load, render } from './ssr.ts';
 
 const view = (tool: string) => [...dashboard({ has: () => true }, true), ...views].find((item) => item.tool === tool)!;
 const reminders = view('get_health_reminders');
@@ -99,7 +82,7 @@ test('each card says whose information it holds, and a pet row links to that pet
   const page = await render('dashboard/Cards.tsx', 'DashboardCard', {
     ...card,
     view: view('list_pets'),
-    answer: { items: [[{ id, name: 'Synthetic Biscuit', Species: 'Dog' }]], error: '' },
+    answer: { items: [[{ id, name: 'Synthetic Biscuit', species: 'Dog' }]], error: '' },
   });
   assert.ok(page.includes(`href="/dashboard/lenses/pets/${id}"`));
   assert.match(page, /aria-label="Open Synthetic Biscuit"/);
@@ -124,10 +107,16 @@ test('nothing is called urgent or clear until the reminders are known', async ()
     render('dashboard/Cards.tsx', 'Attention', { view: reminders, answer, navigate: () => {}, now });
   assert.equal(await show(), '');
   assert.equal(await show({ error: 'Synthetic failure.' }), '');
-  assert.match(await show({ items: [[]], error: '' }), /You have nothing due/);
-  const overdue = await show({ items: [[{ item: 'Synthetic vaccine', dueOn: '2026-12-22' }]], error: '' });
-  assert.match(overdue, /Overdue by 1 day</);
-  assert.match(overdue, /Synthetic vaccine was due Tuesday, December 22/);
+  assert.match(await show({ items: [[]], error: '' }), /Nothing needs you today/);
+  const later = await show({ items: [[{ item: 'Synthetic refill', dueOn: '2026-12-28' }]], error: '' });
+  assert.match(later, /Nothing needs you today/);
+  assert.match(later, /Next: Synthetic refill, Monday, December 28\./);
+  const many = [1, 2, 3, 4].map((n) => ({ item: `Synthetic vaccine ${n}`, dueOn: `2026-12-${18 + n}` }));
+  const overdue = await show({ items: [[...many, { item: 'Synthetic check', dueOn: '2026-12-23' }]], error: '' });
+  assert.match(overdue, /5 need you/);
+  assert.match(overdue, /Overdue by 4 days/);
+  assert.match(overdue, /and (<!-- -->)?2(<!-- -->)? more/);
+  assert.doesNotMatch(overdue, /Synthetic vaccine 4/);
 });
 
 test('a pin is kept per member and perspective, and only the tool name is stored', () => {
@@ -148,6 +137,10 @@ test('a pin is kept per member and perspective, and only the tool name is stored
     throw new DOMException('synthetic', 'SecurityError');
   };
   assert.throws(() => loadPin('one', 'personal', blocked), /could not read your pinned card \(SecurityError\)/);
+  assert.throws(
+    () => loadPin('one', 'personal', blocked),
+    (cause) => /Allow site storage for Sailfold/.test(message(cause)),
+  );
   assert.throws(() => storePin('one', 'personal', 'x', blocked), /could not save/);
 });
 
@@ -163,7 +156,7 @@ test('a refused card says there is no access and shows nothing from before', asy
 });
 
 test('an in-app link navigates without reloading, but a modified click is left to the browser', async () => {
-  const { followLink } = (await vite.ssrLoadModule('/src/components.tsx')) as typeof import('../src/components.tsx');
+  const { followLink } = await load<typeof import('../src/components.tsx')>('components.tsx');
   const visited: string[] = [];
   let prevented = 0;
   const click = (extra: object) =>
@@ -173,4 +166,16 @@ test('an in-app link navigates without reloading, but a modified click is left t
   click({ button: 1 });
   assert.deepEqual(visited, ['/dashboard/lenses']);
   assert.equal(prevented, 1);
+});
+
+test('a card shows its checked time the way this device writes times', async (context) => {
+  const calls: unknown[][] = [];
+  context.mock.method(Date.prototype, 'toLocaleTimeString', (...args: unknown[]) => (calls.push(args), 'device time'));
+  const page = await render('dashboard/Cards.tsx', 'DashboardCard', {
+    ...card,
+    view: reminders,
+    answer: { items: [[]], error: '', checkedAt: now.getTime() },
+  });
+  assert.match(page, /Checked device time/);
+  assert.deepEqual(calls, [[]]);
 });

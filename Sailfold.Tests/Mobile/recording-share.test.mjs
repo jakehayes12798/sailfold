@@ -86,3 +86,75 @@ test("temporary drafts handle warm shares, expiry and exact draft discard", asyn
   }
   assert.equal(listener, undefined);
 });
+
+test("an inbox failure shows and logs a safe code, not the raw error", async () => {
+  const RecordingInbox = screen("RecordingInbox", {
+    "./RecordingReview": { RecordingReview: "RecordingReview" },
+    "./RecordingPlayback": { RecordingPlayback: "RecordingPlayback" },
+    "./recordingShares": {
+      recordingShares: {
+        snapshot: async () => {
+          throw Object.assign(new Error("synthetic private text"), { code: "E_SYNTHETIC" });
+        },
+        discard: async () => {},
+        subscribe: () => ({ remove: () => {} }),
+      },
+    },
+  });
+  const warn = console.warn;
+  const logged = [];
+  console.warn = (...args) => logged.push(args);
+  let view;
+  try {
+    view = await mount(RecordingInbox, {});
+    const shown = JSON.stringify(view.find("Label").map(({ children }) => children));
+    assert.match(shown, /E_SYNTHETIC/);
+    assert.doesNotMatch(shown, /synthetic private text/);
+    assert.deepEqual(logged, [["Sailfold audio inbox diagnostic", { operation: "snapshot", code: "E_SYNTHETIC" }]]);
+  } finally {
+    console.warn = warn;
+    await view?.close();
+  }
+});
+
+// The text below the drafts when upload is off: a failed check and a refusal must not read the same.
+async function uploadAccessText(recordingFeatures) {
+  const RecordingInbox = screen("RecordingInbox", {
+    "./RecordingReview": { RecordingReview: "RecordingReview" },
+    "./RecordingPlayback": { RecordingPlayback: "RecordingPlayback" },
+    "./recordingShares": {
+      recordingShares: {
+        snapshot: async () => ({ drafts: [{ id: "synthetic-ready", state: "ready" }], full: false }),
+        discard: async () => {},
+        subscribe: () => ({ remove: () => {} }),
+        uploadSource: async () => undefined,
+      },
+    },
+  });
+  const view = await mount(RecordingInbox, { gateway: { recordingFeatures, has: () => false } });
+  try {
+    return view.find("Label").map(({ children }) => [children].flat().join("")).join(" ");
+  } finally {
+    await view.close();
+  }
+}
+
+test("a failed upload access check says it could not be checked, without the raw error", async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const shown = await uploadAccessText(async () => {
+      throw new Error("synthetic private text");
+    });
+    assert.match(shown, /Recording upload access could not be checked\. Sailfold could not finish the request\./);
+    assert.doesNotMatch(shown, /not available for this sign-in|synthetic private text/);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a sign-in without upload access says upload is not available", async () => {
+  const shown = await uploadAccessText(async () => ({ upload: false, playback: false }));
+  assert.match(shown, /Recording upload is not available for this sign-in\./);
+  assert.doesNotMatch(shown, /could not be checked/);
+});

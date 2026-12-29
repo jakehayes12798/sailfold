@@ -1,8 +1,9 @@
-# Checks the Linux host scripts against stand-ins for sudo, dotnet, bws and the web request, so nothing on this machine changes.
+# Checks the Linux host scripts against stand-ins for sudo, dotnet, npm, bws and the web request, so nothing on this machine changes.
 # Where systemd-analyze exists (the CI runner), the filled unit files are also checked by systemd itself.
 $ErrorActionPreference = 'Stop'
 $scripts = Join-Path $PSScriptRoot '../scripts'
 . (Join-Path $scripts 'linux/linux-host.ps1')
+. (Join-Path $scripts 'gateway-install-steps.ps1')
 
 function Assert-True($Condition, [string]$Message) { if (-not $Condition) { throw "Assertion failed: $Message" } }
 function Assert-Throws([scriptblock]$Body, [string]$Pattern, [string]$Message) {
@@ -16,12 +17,25 @@ $global:geSql = [Collections.Generic.List[string]]::new()
 function global:sudo {
     $global:geCalls.Add($args -join ' ')
     if ($args[0] -eq 'install' -and $args[1] -eq '-o') { $global:geFiles[$args[-1]] = Get-Content -LiteralPath $args[-2] -Raw }
-    if ($args -contains 'psql') { $global:geSql.Add(($input | Out-String)) }
     $global:LASTEXITCODE = 0
+    if ($args -contains 'psql') {
+        $text = $input | Out-String
+        $global:geSql.Add($text)
+        if ($text -like '*query_to_xml*') { $global:geApplied }
+        elseif ($global:geRoleFails -and $text -like '*ALTER ROLE sailfold_gateway*') {
+            # What psql -b prints, quoting the statement that holds the new password.
+            $password = [regex]::Match($text, "PASSWORD '([0-9a-f]{64})'").Groups[1].Value
+            Write-Error "psql:<stdin>:9: ERROR:  synthetic failure`nSTATEMENT:  ALTER ROLE sailfold_gateway PASSWORD '$password';"
+            $global:LASTEXITCODE = 3
+        }
+    }
+    if ($args -contains 'is-active' -and -not $global:geActive) { $global:LASTEXITCODE = 3 }
+    if ($global:geStartFails -and $args -contains 'start') { $global:LASTEXITCODE = 1 }
 }
 function global:setfacl { }
 function global:synthetic-dotnet {
     if ($args[0] -eq 'user-secrets') { $global:geSecrets }
+    if ($args[0] -eq 'publish') { $global:geCalls.Add('dotnet publish') }
     $global:LASTEXITCODE = 0
 }
 function global:bws {
@@ -33,9 +47,23 @@ function global:Start-Sleep { }
 
 $saved = $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGPASSWORD
 $savedRuntime = $env:XDG_RUNTIME_DIR
+$savedSecretId = $env:Sailfold__Database__ConnectionStringSecretId
+$savedPath = $env:PATH
 $temp = [IO.Directory]::CreateTempSubdirectory('ge-linux-test-').FullName
 try {
     $global:SailfoldLinuxTestHost = $true
+    $expected = @(Get-SailfoldExpectedMigration -RepoRoot (Join-Path $scripts '..'))
+    $global:geApplied = $expected
+    $global:geActive = $true
+    $global:geRoleFails = $false
+    $global:geStartFails = $false
+    $env:Sailfold__Database__ConnectionStringSecretId = $null
+    # The installer builds the web app with whatever npm is on PATH, so a stand-in goes first: no real install or build runs.
+    $npm = Join-Path $temp ($IsWindows ? 'bin/npm.cmd' : 'bin/npm')
+    New-Item -ItemType Directory -Force (Split-Path $npm) | Out-Null
+    [IO.File]::WriteAllText($npm, ($IsWindows ? "@exit /b 0`r`n" : "#!/bin/sh`nexit 0`n"))
+    if (-not $IsWindows) { [IO.File]::SetUnixFileMode($npm, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
+    $env:PATH = (Split-Path $npm) + [IO.Path]::PathSeparator + $env:PATH
     $env:BWS_ACCESS_TOKEN = 'synthetic-host-token'
     $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN = 'synthetic-gateway-token'
     $global:geSecrets = @(
@@ -96,6 +124,32 @@ try {
     }
     Assert-True ($settings.Sailfold.Attachments.Root -ceq '/srv/sailfold/attachments') 'the service is told the attachment folder'
 
+    # A pending migration stops the install before anything is touched, and is named.
+    $global:geCalls.Clear(); $global:geFiles.Clear()
+    $global:geApplied = @($expected | Select-Object -SkipLast 2)
+    Assert-Throws { & $installer @options *>&1 | Out-Null } "*missing 2 migration(s): $($expected[-2]), $($expected[-1])*not touched*setup-database.ps1*" 'pending migrations are named with the next step'
+    Assert-True (($global:geCalls -join "`n") -notmatch 'systemctl|useradd|install |publish|rm ') "pending migrations change nothing: $($global:geCalls -join '; ')"
+    Assert-True ($global:geFiles.Count -eq 0) 'pending migrations write no file'
+    $global:geApplied = $expected
+
+    # A failed role step starts the previous service again, with the previous files and settings.
+    $global:geRoleFails = $true
+    foreach ($case in @{ Active = $true; StartFails = $false; Says = '*was started again*' }, @{ Active = $false; StartFails = $false; Says = '*was not running before*' },
+        @{ Active = $true; StartFails = $true; Says = '*also failed*sudo systemctl start sailfold-gateway*' }) {
+        $global:geCalls.Clear(); $global:geFiles.Clear()
+        $global:geActive = $case.Active; $global:geStartFails = $case.StartFails
+        $failure = $null
+        try { & $installer @options *>&1 | Out-Null } catch { $failure = $_.Exception.Message }
+        Assert-True ($failure -like '*rolled back*password and grants are unchanged*synthetic failure*STATEMENT:*') "the failed statement is named: $failure"
+        Assert-True ($failure -like $case.Says) "the message says what happened to the service: $failure"
+        Assert-True ($failure -notmatch '[0-9a-f]{32}') 'the new password is not shown'
+        $calls = $global:geCalls -join "`n"
+        Assert-True ($calls -like '*systemctl stop*') 'the service was stopped for the role step'
+        Assert-True (($calls -match '(?m)^systemctl start sailfold-gateway$') -eq $case.Active) "the service is started only when it was running: $calls"
+        Assert-True ($global:geFiles.Count -eq 0 -and $calls -notmatch 'cp -R') 'neither the settings nor the installed files are replaced'
+    }
+    $global:geRoleFails = $false; $global:geStartFails = $false; $global:geActive = $true
+
     # A folder set in User Secrets is used, and a passed one wins over it.
     $secretsBefore = $global:geSecrets
     $global:geSecrets = $secretsBefore + 'Sailfold:Attachments:Root = /srv/synthetic/media'
@@ -127,7 +181,7 @@ try {
     function global:dotnet {
         if ($args[0] -eq 'user-secrets' -and $args[1] -eq 'list') { $global:geSecrets }
         $global:geCalls.Add("dotnet $($args -join ' ')")
-        $global:LASTEXITCODE = 0
+        $global:LASTEXITCODE = if ($global:geListFails -and $args[1] -eq 'list') { 1 } else { 0 }
     }
     function global:Read-Host { '00000000-0000-0000-0000-000000000009' }
     function global:bws {
@@ -135,6 +189,12 @@ try {
         $global:LASTEXITCODE = 0
     }
     $database = Join-Path $scripts 'linux/setup-database.ps1'
+    # A failed read is not "no secrets": nothing may create a new password or database after it.
+    $global:geListFails = $true
+    Assert-Throws { & $database *>&1 | Out-Null } '*Could not read User Secrets*dotnet exit code 1*Next:*' 'a failed user-secrets list stops the database setup'
+    Assert-True (($global:geSql -join "`n") -notmatch 'PASSWORD|CREATE DATABASE') 'no password or database SQL runs after a failed read'
+    Assert-True ($global:geSql.Count -eq 0) 'no SQL at all runs after a failed read'
+    $global:geListFails = $false
     $output = & $database -HouseholdName 'Example Household' *>&1 | Out-String
     Assert-True (-not (Test-Path (Join-Path $temp 'sailfold-connection-string'))) 'the handed-off connection string is removed'
     Assert-True ($output -notmatch 'Password=') 'the database script prints no password'
@@ -181,7 +241,9 @@ try {
 } finally {
     $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGPASSWORD = $saved
     $env:XDG_RUNTIME_DIR = $savedRuntime
-    Remove-Variable -Name SailfoldLinuxTestHost, geCalls, geFiles, geSql, geSecrets -Scope Global -ErrorAction SilentlyContinue
+    $env:Sailfold__Database__ConnectionStringSecretId = $savedSecretId
+    $env:PATH = $savedPath
+    Remove-Variable -Name SailfoldLinuxTestHost, geApplied, geActive, geRoleFails, geStartFails, geCalls, geFiles, geSql, geSecrets, geListFails -Scope Global -ErrorAction SilentlyContinue
     Remove-Item -Path Function:\sudo, Function:\setfacl, Function:\synthetic-dotnet, Function:\bws, Function:\Invoke-WebRequest, Function:\Start-Sleep, Function:\dotnet, Function:\Read-Host, 'Function:\/opt/synthetic-sdk/dotnet' -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

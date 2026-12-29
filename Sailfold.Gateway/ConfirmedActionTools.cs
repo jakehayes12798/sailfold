@@ -20,6 +20,7 @@ namespace Sailfold.Gateway;
 /// <param name="access">Health authorization used to describe and revoke shares; null where Health is not configured.</param>
 /// <param name="creditReports">Finance service for credit-report deletion; null where Finance is not configured.</param>
 /// <param name="healthData">Deletes a person's Health Lens data; null where Health is not configured.</param>
+/// <param name="healthConnections">Disconnects a health system connection; null where Health is not configured.</param>
 [McpServerToolType]
 public sealed class ConfirmedActionTools(
     IDbContextFactory<CoreDbContext> factory,
@@ -29,14 +30,15 @@ public sealed class ConfirmedActionTools(
     BankDisconnectService? disconnect = null,
     HealthAccess? access = null,
     CreditReportImportFlow? creditReports = null,
-    HealthDataDeletionService? healthData = null
+    HealthDataDeletionService? healthData = null,
+    HealthConnectionDisconnectService? healthConnections = null
 )
 {
-    private const string ListTool = "list_sailfold_actions";
-    private const string PrepareTool = "prepare_sailfold_action";
-    private const string ConfirmTool = "confirm_sailfold_action";
-    private const string DenyTool = "deny_sailfold_action";
-    private const string HistoryTool = "list_sailfold_action_history";
+    internal const string ListTool = "list_sailfold_actions";
+    internal const string PrepareTool = "prepare_sailfold_action";
+    internal const string ConfirmTool = "confirm_sailfold_action";
+    internal const string DenyTool = "deny_sailfold_action";
+    internal const string HistoryTool = "list_sailfold_action_history";
     private const int MaxPending = 3;
     private const int HistoryLimit = 20;
     private const string Pause = "pause_personal_reminder_monitor";
@@ -46,6 +48,7 @@ public sealed class ConfirmedActionTools(
     private const string RevokeShare = "revoke_health_share";
     internal const string DeleteReport = "delete_credit_report";
     private const string DeleteHealth = HealthDataDeletionService.ToolName;
+    private const string DisconnectHealth = HealthConnectionDisconnectService.ToolName;
     private const string DeleteHealthEffect =
         "Permanently delete all health data stored about one person. This cannot be undone.";
     private const string RevokeEffect =
@@ -53,7 +56,7 @@ public sealed class ConfirmedActionTools(
     private const string Effect =
         "Pause new foreground reminder checks on all devices signed into this account. Existing history and preferences stay saved.";
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists the actions this signed-in client can prepare.</summary>
     /// <returns>The server-owned action scope and approval rules.</returns>
@@ -114,6 +117,17 @@ public sealed class ConfirmedActionTools(
                         },
                         new
                         {
+                            action = DisconnectHealth,
+                            domain = "health",
+                            resource = "one health system connection (pass its connectionId from list_health_providers as target)",
+                            scope = "the person's own connection, or a child's for an active guardian; a Health share cannot disconnect",
+                            permission = "write",
+                            risk = "destructive-revocation",
+                            requiresExplicitApproval = true,
+                            effect = HealthConnectionDisconnectService.Effect,
+                        },
+                        new
+                        {
                             action = DeleteReport,
                             domain = "finance",
                             resource = "one imported credit report (pass its reportId from list_credit_reports as target)",
@@ -141,7 +155,7 @@ public sealed class ConfirmedActionTools(
     public Task<string> Prepare(string action, CancellationToken ct, string? target = null) =>
         ToolErrors.RunAsync(PrepareTool, async () =>
         {
-            if (action is not (Pause or DisconnectBankAction or RevokeShare or DeleteReport or DeleteHealth))
+            if (action is not (Pause or DisconnectBankAction or RevokeShare or DeleteReport or DeleteHealth or DisconnectHealth))
                 throw Rejected(
                     "unknown-action",
                     "The requested action is unavailable. Use list_sailfold_actions to choose an action."
@@ -212,6 +226,23 @@ public sealed class ConfirmedActionTools(
                 version = subject.Id;
                 expectedState = "stored";
                 effect = HealthDeletionEffect(preview);
+            }
+            else if (action == DisconnectHealth)
+            {
+                if (healthConnections is null)
+                    throw Rejected(
+                        "health-unavailable",
+                        "Disconnecting a health system is not available on this server. Ask the household owner to check that the Health lens is configured."
+                    );
+                if (!Guid.TryParse(target, out var connectionId) || connectionId == Guid.Empty)
+                    throw Rejected(
+                        "invalid-target",
+                        "disconnect_health_connection needs target set to a connectionId from list_health_providers."
+                    );
+                var preview = await healthConnections.PreviewByIdAsync(connectionId);
+                version = connectionId;
+                expectedState = "connected";
+                effect = HealthDisconnectionEffect(preview);
             }
             else if (action == DeleteReport)
             {
@@ -376,6 +407,8 @@ public sealed class ConfirmedActionTools(
                     proposal.Outcome = await RevokeAsync(proposal.ResourceVersion);
                 else if (proposal.Action == DeleteHealth)
                     proposal.Outcome = await DeleteHealthAsync(proposal);
+                else if (proposal.Action == DisconnectHealth)
+                    proposal.Outcome = await DisconnectHealthAsync(proposal);
                 else if (proposal.Action == DeleteReport)
                     proposal.Outcome =
                         creditReports is not null
@@ -438,6 +471,12 @@ public sealed class ConfirmedActionTools(
                         _ when proposal.Action == DeleteHealth
                                 && proposal.Outcome == "resource-changed" =>
                             "Nothing was changed by this approval: the stored data differs from what you reviewed. Prepare delete_health_data again to see the current counts.",
+                        "applied" when proposal.Action == DisconnectHealth =>
+                            "The health system connection is disconnected and its saved sign-in destroyed. Imported records are kept. Also revoke Sailfold's access in the patient portal.",
+                        "cleanup-pending" when proposal.Action == DisconnectHealth =>
+                            "The connection has stopped syncing, but its saved sign-in could not be destroyed, so the disconnection is NOT complete. Prepare disconnect_health_connection again to finish.",
+                        "resource-changed" when proposal.Action == DisconnectHealth =>
+                            "Nothing was changed by this approval: the connection differs from what you reviewed or is already gone. Call list_health_providers before preparing a new proposal.",
                         "applied" => "Foreground reminder checks are paused.",
                         "expired" => "The approval expired. Prepare and review a new proposal.",
                         "denied" =>
@@ -467,7 +506,7 @@ public sealed class ConfirmedActionTools(
     /// <param name="tool">The MCP tool name.</param>
     /// <returns><see langword="false"/> for a phone or web app session calling a tool whose approval the server owns.</returns>
     internal static bool DirectCallAllowed(HttpContext? context, string tool) =>
-        tool is not (RevokeShare or DisconnectBankAction or DeleteReport or DeleteHealth)
+        tool is not (RevokeShare or DisconnectBankAction or DeleteReport or DeleteHealth or DisconnectHealth)
         || MemberSession.From(context) is null;
 
     private async Task<string> RevokeAsync(Guid shareId)
@@ -608,6 +647,33 @@ public sealed class ConfirmedActionTools(
         if (HashOf(proposal, HealthDeletionEffect(preview)) != proposal.Hash)
             return "resource-changed";
         var result = await healthData.DeleteAsync(preview.SubjectId, preview.Code);
+        return result.Complete ? "applied" : "cleanup-pending";
+    }
+
+    private static string HealthDisconnectionEffect(HealthDisconnectPreview preview) =>
+        $"{HealthConnectionDisconnectService.Effect} Person: {preview.Person}. Health system: {preview.Provider}. Preview code {preview.Code}.";
+
+    /// <summary>Disconnects only if a fresh preview still matches what the member reviewed.</summary>
+    private async Task<string> DisconnectHealthAsync(ConfirmedActionProposal proposal)
+    {
+        if (healthConnections is null)
+            return "resource-changed";
+        HealthDisconnectPreview preview;
+        try
+        {
+            preview = await healthConnections.PreviewByIdAsync(proposal.ResourceVersion);
+        }
+        catch (ToolException)
+        {
+            return "resource-changed";
+        }
+        if (HashOf(proposal, HealthDisconnectionEffect(preview)) != proposal.Hash)
+            return "resource-changed";
+        var result = await healthConnections.DisconnectAsync(
+            preview.SubjectId,
+            preview.ProviderId.ToString(),
+            preview.Code
+        );
         return result.Complete ? "applied" : "cleanup-pending";
     }
 

@@ -23,7 +23,8 @@
 .PARAMETER IncludeMonitorHistory
   Off by default. Also removes test people who are kept only because of their reminder monitor events, and deletes
   those events. This permanently deletes history that is otherwise append-only
-  (docs/adr/0024-operational-records-are-pruned.md); only a backup restore brings it back. The delete protection on core.monitor_event is lifted inside the cleanup transaction only, then
+  (docs/adr/0024-operational-records-are-pruned.md); only a backup restore brings it back. The delete protection on
+  mobile.monitor_event is lifted inside the cleanup transaction only, then
   restored and checked. Other writes to that table wait while the run holds it, in a dry run too. Everything else that
   keeps a person still keeps them, and if removing one of these people fails, the whole run is aborted.
 .PARAMETER Database           The database to clean. Default sailfold.
@@ -32,7 +33,7 @@
 .PARAMETER AdminUser          A superuser login. Default postgres.
 .PARAMETER BackupDir          Where scripts/backup-sailfold.ps1 writes dumps. Default C:\Dev\backups.
 .PARAMETER MaxBackupAgeHours  How recent the newest dump must be to allow -Apply. Default 24.
-.PARAMETER PgBin              PostgreSQL's bin folder. Found automatically when it is on PATH or under Program Files.
+.PARAMETER PgBin              PostgreSQL's bin folder. Found automatically when psql is on PATH or PostgreSQL 18 or 17 is under Program Files.
 #>
 [CmdletBinding()]
 param(
@@ -59,12 +60,9 @@ function Find-Psql {
         if (Test-Path $candidate) { return $candidate }
         throw "psql.exe was not found in '$Bin'. Next step: pass -PgBin with PostgreSQL's bin folder."
     }
-    $onPath = Get-Command psql -ErrorAction SilentlyContinue
-    if ($onPath) { return $onPath.Source }
-    $found = Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue |
-        Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+    $found = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
     if ($found) { return $found }
-    throw "psql.exe was not found on PATH or under C:\Program Files\PostgreSQL. Next step: pass -PgBin with PostgreSQL's bin folder."
+    throw "psql.exe was not found on PATH or in PostgreSQL 18 or 17 under C:\Program Files\PostgreSQL. Next step: pass -PgBin with PostgreSQL's bin folder."
 }
 
 function Invoke-Cleanup {

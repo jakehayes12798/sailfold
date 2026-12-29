@@ -35,6 +35,25 @@ catch { $nameFailure = $_.Exception.Message }
 Assert-True ($nameFailure -like '*different Name*') 'a retry cannot accidentally create a second person by changing the existing member name'
 $settings.Remove('Gateway:Users:2:Name')
 
+# A new login under a name another slot already uses is refused unless the operator confirms it is the same person.
+$failure = $null
+try { Get-GatewayUserPlan $settings $authority "$authority/|google-oauth2|synthetic-second" 'synthetic OWNER' 'read' }
+catch { $failure = $_.Exception.Message }
+Assert-True ($failure -like '*already uses this Name*-LinkExistingPerson*') 'a second login under an existing name needs confirmation'
+$confirmed = Get-GatewayUserPlan $settings $authority "$authority/|google-oauth2|synthetic-second" 'Synthetic owner' 'read' $true
+Assert-True ($confirmed.Index -eq 1) 'a confirmed second login takes a free slot'
+
+# Once both slots are saved, rerunning either login needs no new confirmation.
+$secondSubject = "$authority/|google-oauth2|synthetic-second"
+$settings['Gateway:Users:1:Subject'] = $secondSubject
+$settings['Gateway:Users:1:Name'] = 'Synthetic owner'
+foreach ($login in $ownerSubject, $secondSubject) {
+    $again = Get-GatewayUserPlan $settings $authority $login 'Synthetic owner' 'read'
+    Assert-True ($again.Index -in 0, 1) 'an unchanged login under a shared name stays idempotent'
+}
+$settings.Remove('Gateway:Users:1:Subject')
+$settings.Remove('Gateway:Users:1:Name')
+
 # Cross-issuer Subjects fail before configuration or Auth0 changes.
 $failure = $null
 try { Get-GatewayUserPlan $settings 'https://synthetic.auth0.example' 'https://other.auth0.example/|google-oauth2|synthetic-member' 'Synthetic member' 'read' }
@@ -79,7 +98,7 @@ $global:OnboardingFailure = ''
 function Get-GatewaySettings([string]$ProjectPath) {
     return @{ 'Gateway:Authority' = $authority; 'Gateway:Users:0:Subject' = $ownerSubject }
 }
-function Test-Admin { return $true }
+function Test-SailfoldAdmin { return $true }
 function Get-Command {
     param([string]$Name, [switch]$ErrorAction)
     if ($Name -eq 'bws') { return [pscustomobject]@{ Name = 'bws'; Source = 'bws.exe' } }
@@ -90,6 +109,7 @@ function Get-Auth0AllowListAction { $global:OnboardingCalls.Add('auth0-read'); r
 function Invoke-CheckedDotnet {
     param([string]$ProjectPath, [string[]]$Arguments, [string]$Step)
     $global:OnboardingCalls.Add($Step)
+    $global:OnboardingArguments = $Arguments
     if ($global:OnboardingFailure -eq $Step) { throw "synthetic failure at $Step" }
 }
 function Set-GatewayUserSecret {
@@ -123,10 +143,19 @@ try {
     $global:OnboardingFailure = ''
     $global:OnboardingCalls.Clear()
     Invoke-HouseholdMemberOnboarding
-    Assert-True ((@($global:OnboardingCalls) -join '|') -eq 'auth0-read|Health Lens person creation|Health Lens account linking|secret:Gateway:Users:1:Subject|secret:Gateway:Users:1:Name|secret:Gateway:Users:1:Access|auth0-update|installer') 'successful onboarding follows the safe operation order'
+    Assert-True ((@($global:OnboardingCalls) -join '|') -eq 'auth0-read|Health Lens person and login link|secret:Gateway:Users:1:Subject|secret:Gateway:Users:1:Name|secret:Gateway:Users:1:Access|auth0-update|installer') 'successful onboarding follows the safe operation order'
     foreach ($pathName in 'InstallDir', 'ConfigDir', 'LogDir', 'DocumentRoot') {
         Assert-True ($global:InstallerArguments[$pathName] -eq (Get-Variable $pathName -ValueOnly)) "custom $pathName is forwarded to the Gateway installer"
     }
+
+    $LinkExistingPerson = $false
+    $global:OnboardingCalls.Clear()
+    Invoke-HouseholdMemberOnboarding
+    Assert-True ($global:OnboardingArguments -contains '--onboard-member' -and $global:OnboardingArguments -notcontains '--link-existing-person') 'an existing person is not reused without confirmation'
+    $LinkExistingPerson = $true
+    Invoke-HouseholdMemberOnboarding
+    Assert-True ($global:OnboardingArguments -contains '--link-existing-person') 'the confirmation reaches the Health Lens'
+    $LinkExistingPerson = $false
 
     $DryRun = $true
     $global:OnboardingCalls.Clear()
@@ -134,12 +163,12 @@ try {
     Assert-True ($global:OnboardingCalls.Count -eq 0) 'dry run does not call any external write operation'
     $DryRun = $false
 
-    $global:OnboardingFailure = 'Health Lens person creation'
+    $global:OnboardingFailure = 'Health Lens person and login link'
     $global:OnboardingCalls.Clear()
     $failure = $null
     try { Invoke-HouseholdMemberOnboarding } catch { $failure = $_.Exception.Message }
-    Assert-True ($failure -like '*Health Lens person creation*') 'person creation failure is reported with its cause'
-    Assert-True (-not ($global:OnboardingCalls -contains 'auth0-update' -or $global:OnboardingCalls -contains 'installer')) 'a person creation failure prevents Auth0 and service updates'
+    Assert-True ($failure -like '*Health Lens person and login link*') 'a person or link failure is reported with its cause'
+    Assert-True (-not ($global:OnboardingCalls -contains 'auth0-update' -or $global:OnboardingCalls -contains 'installer')) 'a person or link failure prevents Auth0 and service updates'
 
     $global:OnboardingFailure = 'secret:Gateway:Users:1:Name'
     $global:OnboardingCalls.Clear()

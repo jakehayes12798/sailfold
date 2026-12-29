@@ -34,3 +34,4 @@ This baseline was consolidated once, when the public repository started.
 | 0026 | [A sign-in or upload link is finished in the requester's web session](0026-finish-sign-in-links-in-the-requesters-web-session.md) |
 | 0027 | [Sailfold prefers simplicity and removes obsolete complexity](0027-prefer-simplicity-and-remove-obsolete-complexity.md) |
 | 0028 | [Diagrams are first-class, maintained engineering documentation](0028-diagrams-are-first-class-engineering-documentation.md) |
+| 0029 | [Sailfold does not store wallet recovery material](0029-no-recovery-vault.md) |

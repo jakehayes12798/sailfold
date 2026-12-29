@@ -47,7 +47,7 @@ public sealed class RestoreHardeningTests(DbFixture fx) : IClassFixture<DbFixtur
     [DbFact]
     public async Task Restore_guide_access_command_runs_against_the_schema()
     {
-        var command = Regex.Match(Read("docs", "restore-and-migrate.md"), "-c \"(UPDATE core\\.mobile_session[^\"]+)\"").Groups[1].Value;
+        var command = Regex.Match(Read("docs", "restore-and-migrate.md"), "-c \"(UPDATE mobile\\.session[^\"]+)\"").Groups[1].Value;
         Assert.NotEmpty(command);
 
         await using var connection = new NpgsqlConnection(fx.ConnectionString);
@@ -63,19 +63,19 @@ public sealed class RestoreHardeningTests(DbFixture fx) : IClassFixture<DbFixtur
         await Execute(connection, $"""
             INSERT INTO core.access_grant (id, subject_id, grantee_id, domain, includes_sensitive, level, created_at, updated_at)
             VALUES (gen_random_uuid(), '{owner}', '{grantee}', 'finance', false, 'read', now(), now());
-            INSERT INTO core.goal (id, owner_person_id, title, title_key, target, unit, period, weekdays, time_zone, starts_on, created_at, created_by, updated_at)
+            INSERT INTO goals.goal (id, owner_person_id, title, title_key, target, unit, period, weekdays, time_zone, starts_on, created_at, created_by, updated_at)
             VALUES ('{goal}', '{owner}', 'Synthetic goal', 'synthetic goal', 1, 'times', 'day', 127, 'UTC', current_date, now(), 'test', now());
-            INSERT INTO core.goal_share (id, goal_id, grantee_person_id, created_at, created_by, updated_at)
+            INSERT INTO goals.share (id, goal_id, grantee_person_id, created_at, created_by, updated_at)
             VALUES (gen_random_uuid(), '{goal}', '{grantee}', now(), '{owner}', now());
-            INSERT INTO core.commitment (id, owner_person_id, title, title_key, status, visibility, shared_with, created_at, updated_at)
+            INSERT INTO commitments.commitment (id, owner_person_id, title, title_key, status, visibility, shared_with, created_at, updated_at)
             VALUES (gen_random_uuid(), '{owner}', 'Synthetic task', 'synthetic task', 'open', 'selected', ARRAY['{grantee}']::uuid[], now(), now());
-            INSERT INTO core.connected_mailbox (id, owner_person_id, alias, is_shared, token_secret_id, connected_at, created_at, updated_at)
+            INSERT INTO mail.mailbox (id, owner_person_id, alias, is_shared, token_secret_id, connected_at, created_at, updated_at)
             VALUES (gen_random_uuid(), '{owner}', 'synthetic', true, 'synthetic-secret-id', now(), now(), now());
             INSERT INTO vehicles.vehicle (id, owner_person_id, name, name_key, distance_unit, created_at, updated_at)
             VALUES ('{vehicle}', '{owner}', 'Synthetic car', 'synthetic car', 'mi', now(), now());
             INSERT INTO vehicles.vehicle_driver (vehicle_id, person_id, created_at, updated_at)
             VALUES ('{vehicle}', '{grantee}', now(), now());
-            INSERT INTO core.named_location (id, owner_person_id, name, latitude, longitude, is_shared, created_at, updated_at)
+            INSERT INTO weather.location (id, owner_person_id, name, latitude, longitude, is_shared, created_at, updated_at)
             VALUES (gen_random_uuid(), '{owner}', 'place {vehicle.ToString()[..8]}', 0, 0, true, now(), now());
             """);
 
@@ -83,11 +83,11 @@ public sealed class RestoreHardeningTests(DbFixture fx) : IClassFixture<DbFixtur
 
         await using var check = new NpgsqlCommand($"""
             SELECT (SELECT count(*) FROM core.access_grant WHERE revoked_at IS NULL)
-                 + (SELECT count(*) FROM core.goal_share WHERE revoked_at IS NULL)
-                 + (SELECT count(*) FROM core.commitment WHERE visibility <> 'private' OR shared_with <> ARRAY[]::uuid[])
-                 + (SELECT count(*) FROM core.connected_mailbox WHERE is_shared)
+                 + (SELECT count(*) FROM goals.share WHERE revoked_at IS NULL)
+                 + (SELECT count(*) FROM commitments.commitment WHERE visibility <> 'private' OR shared_with <> ARRAY[]::uuid[])
+                 + (SELECT count(*) FROM mail.mailbox WHERE is_shared)
                  + (SELECT count(*) FROM vehicles.vehicle_driver)
-                 + (SELECT count(*) FROM core.named_location WHERE is_shared)
+                 + (SELECT count(*) FROM weather.location WHERE is_shared)
             """, connection);
         Assert.Equal(0L, (long)(await check.ExecuteScalarAsync())!);
     }

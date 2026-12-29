@@ -18,6 +18,9 @@ export function connections(
           )));
     const reconnect =
       bank && needsAuth && canReconnectBank ? field(row.itemId) : "";
+    // Only the server knows who may disconnect: the person or their active guardian, never someone with a share.
+    const disconnect =
+      !bank && row.canDisconnect === true ? field(row.connectionId) : "";
     const lastSync = timestamp(row.lastSyncedAt);
     const lastAttempt = timestamp(row.lastAttemptedAt);
     const syncAge = Date.now() - Date.parse(field(row.lastSyncedAt));
@@ -26,7 +29,10 @@ export function connections(
         ? field(row.institution, "Bank")
         : parts(row.person, row.provider),
       value: parts(
-        needsAuth
+        row.status === "disconnecting"
+          ? "Disconnecting did not finish, so this connection no longer syncs. " +
+              (disconnect ? "Choose Disconnect to finish." : "Ask the person or their guardian to disconnect it again.")
+          : needsAuth
           ? reconnect
             ? "Sign-in needed. Use Reconnect to sign in again."
             : "Sign-in needed. Ask your home server operator to check this connection."
@@ -52,6 +58,7 @@ export function connections(
         lastAttempt === "Unknown" ? "" : "Last sync attempt " + lastAttempt,
       ),
       reconnect,
+      disconnect,
     };
   });
 }
@@ -201,6 +208,6 @@ export function handoff(
       return url.href;
   } catch {}
   throw new GatewayError(
-    "The gateway link is invalid or expired. Check the public gateway address and request a new link.",
+    "The home server link is invalid or expired. Check the public server address and request a new link.",
   );
 }

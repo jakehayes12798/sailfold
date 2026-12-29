@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Globalization;
 using Sailfold.Data;
 using Sailfold.Lens.Health;
@@ -91,7 +92,7 @@ internal sealed class AlertRules(
                         reconnect
                             ? "A connected health record needs you to sign in again"
                             : $"A connected health record has not synced since {Day(last)}",
-                        DateOnly.FromDateTime((last + StaleAfter).UtcDateTime)
+                        time.DateOf(last + StaleAfter)
                     )
                 );
             }
@@ -117,7 +118,7 @@ internal sealed class AlertRules(
                         $"{ShareExpiring}:{share.Id:N}:{share.ExpiresAt!.Value.UtcTicks}",
                         ShareExpiring,
                         $"A health data share expires on {Day(share.ExpiresAt.Value)}",
-                        DateOnly.FromDateTime(share.ExpiresAt.Value.UtcDateTime)
+                        time.DateOf(share.ExpiresAt.Value)
                     )
                 );
         }
@@ -143,20 +144,21 @@ internal sealed class AlertRules(
         return new(due.Count, cleared.Count);
     }
 
-    private static string Day(DateTimeOffset value) =>
-        value.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private string Day(DateTimeOffset value) =>
+        time.DateOf(value).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
-/// <summary>Evaluates the alert rules on a schedule, outside any interactive request.</summary>
+/// <summary>Evaluates the alert rules and refreshes care reminders on a schedule, outside any interactive request.</summary>
 internal sealed class AlertRuleWorker(
     AlertRules rules,
+    CareReminderRefresh refresh,
     TimeProvider time,
     ILogger<AlertRuleWorker> logger
 ) : PeriodicWorker(time, logger, TimeSpan.FromHours(1))
 {
     /// <inheritdoc />
     protected override string FailureHelp =>
-        "Alerts were not updated. Check the database connection and that the core and Health migrations are applied.";
+        "Alerts and care reminders were not updated. Check the database connection and that the core, Health and Pets migrations are applied.";
 
     /// <inheritdoc />
     protected override async Task RunPassAsync(CancellationToken cancellationToken)
@@ -168,5 +170,6 @@ internal sealed class AlertRuleWorker(
                 result.Current,
                 result.Resolved
             );
+        await refresh.RunAsync(cancellationToken);
     }
 }

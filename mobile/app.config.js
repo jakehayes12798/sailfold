@@ -87,7 +87,7 @@ module.exports = {
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       monochromeImage: "./assets/adaptive-icon-mono.png",
-      backgroundColor: "#F7F6F2",
+      backgroundColor: "#EEEFF8",
     },
     allowBackup: false,
     ...(firebase ? { googleServicesFile: firebase } : {}),
@@ -126,7 +126,7 @@ module.exports = {
     "./plugins/without-ios-push",
     ["expo-notifications", { defaultChannel: "care-reminders", icon: "./assets/notification-icon.png", color: "#3D4475" }],
     // The sign-in screen that follows is always dark, so the splash is too.
-    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 160, backgroundColor: "#0F1022" }],
+    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 160, backgroundColor: "#0C0D1D" }],
   ],
   extra: {
     gateway: configured

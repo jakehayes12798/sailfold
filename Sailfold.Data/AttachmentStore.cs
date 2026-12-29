@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Security.Cryptography;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
@@ -27,6 +28,16 @@ public interface IAttachmentTargets
     /// <param name="recordId">The record's id.</param>
     /// <returns>The record, or null when it does not exist or the caller may not see it. The two are not told apart.</returns>
     Task<AttachmentTarget?> FindAsync(string kind, Guid recordId);
+
+    /// <summary>
+    /// Says whose a record is even when the caller may not see it, so a refused change can be logged against that person.
+    /// Never use it to decide access or put its result in an answer.
+    /// </summary>
+    /// <param name="kind">One of <see cref="Kinds">Kinds</see>.</param>
+    /// <param name="recordId">The record's id.</param>
+    /// <returns>The record, or null when it does not exist. Null by default, for records that belong to no one person.</returns>
+    Task<AttachmentTarget?> DescribeForAccessLogAsync(string kind, Guid recordId) =>
+        Task.FromResult<AttachmentTarget?>(null);
 
     /// <summary>Decides whether the current caller may add, caption or remove photos on a record they can see.</summary>
     /// <param name="target">A record <see cref="FindAsync">FindAsync</see> returned.</param>
@@ -141,6 +152,12 @@ public sealed class AttachmentStore(
             ? "D:/Sailfold/attachments"
             : "/srv/sailfold/attachments";
 
+    /// <summary>The attachment folder the configuration names.</summary>
+    /// <param name="configuration">The app's configuration.</param>
+    /// <returns>The <see cref="RootKey">RootKey</see> folder, or <see cref="DefaultRoot">the default</see> when it is absent or empty.</returns>
+    public static string RootFrom(IConfiguration configuration) =>
+        configuration[RootKey] is { Length: > 0 } root ? root : DefaultRoot;
+
     private const string PhotoFolder = "photos";
     private const string VideoFolder = "videos";
     // Videos are received here, outside the folders the backup copies.
@@ -188,10 +205,10 @@ public sealed class AttachmentStore(
                 $"'{fileName}' is not a photo Sailfold can store. Its content is not JPEG, PNG, WebP or HEIC (videos and documents are not accepted). Choose a photo and upload it again."
             );
         caption = CleanCaption(caption);
-        var (target, single) = await RequireChangeableTargetAsync(kind, recordId);
+        var (target, single) = await RequireChangeableTargetAsync(kind, recordId, "add_attachment");
         RequireStore();
 
-        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         return await SaveAsync(
             target,
             single,
@@ -259,7 +276,7 @@ public sealed class AttachmentStore(
     {
         ArgumentNullException.ThrowIfNull(video);
         caption = CleanCaption(caption);
-        var (target, single) = await RequireChangeableTargetAsync(kind, recordId);
+        var (target, single) = await RequireChangeableTargetAsync(kind, recordId, "add_attachment");
         if (single)
             throw new ToolException(
                 $"A {target.RecordKind} takes a photo, not a video. Choose a photo for it, or attach the video to the pet or one of its records."
@@ -558,7 +575,7 @@ public sealed class AttachmentStore(
         caption = CleanCaption(caption);
         await using var core = await coreFactory.CreateDbContextAsync();
         var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        var row = await ChangeableAsync(core, id);
+        var row = await ChangeableAsync(core, caller, id, "set_attachment_caption");
         if (row.Caption != caption)
         {
             core.Attach(row);
@@ -581,7 +598,7 @@ public sealed class AttachmentStore(
     {
         await using var core = await coreFactory.CreateDbContextAsync();
         var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        var row = await ChangeableAsync(core, id);
+        var row = await ChangeableAsync(core, caller, id, "remove_attachment");
         await using var transaction = await core.Database.BeginTransactionAsync();
         await LockAsync(core, row.Sha256);
         core.Attachments.Remove(row);
@@ -649,7 +666,7 @@ public sealed class AttachmentStore(
         catch (Exception ex)
             when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"Attachment {removed.Id} was removed, but its stored file could not be deleted. {cause} Ask the household administrator to delete {removed.StoragePath} from the folder set by {RootKey}.",
                 ex
@@ -734,7 +751,7 @@ public sealed class AttachmentStore(
         catch (Exception ex)
             when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"The attachment folder could not be changed, so nothing was saved. {cause} Check the folder set by {RootKey}, its permissions and free space, then retry.",
                 ex
@@ -750,12 +767,35 @@ public sealed class AttachmentStore(
         targets.FirstOrDefault(t => t.Kinds.Contains(kind, StringComparer.Ordinal));
 
     // The attachment, when the caller may both see it and change it.
-    private async Task<Attachment> ChangeableAsync(CoreDbContext core, Guid id)
+    private async Task<Attachment> ChangeableAsync(CoreDbContext core, HouseholdCaller caller, Guid id, string tool)
     {
         var row = await core.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id);
-        if (row is null || await FindTargetAsync(row.RecordKind, row.RecordId) is not { } target)
-            throw Unavailable(id);
-        return await LensOf(row.RecordKind)!.CanChangeAsync(target) ? row : throw ChangeRefused(row.RecordKind);
+        var target = row is null ? null : await FindTargetAsync(row.RecordKind, row.RecordId);
+        if (target is not null && await LensOf(row!.RecordKind)!.CanChangeAsync(target))
+            return row;
+        await LogRefusalAsync(core, caller, row?.SubjectId, row?.Domain, tool);
+        throw target is null ? Unavailable(id) : ChangeRefused(row!.RecordKind);
+    }
+
+    // A refused read or change names whose data it was when that is a person (ADR-0006).
+    private static async Task LogRefusalAsync(
+        CoreDbContext core,
+        HouseholdCaller caller,
+        Guid? subjectId,
+        string? domain,
+        string tool
+    )
+    {
+        var person = await core.DataSubjects.AnyAsync(s => s.Id == subjectId && s.Kind == DataSubjectKind.Person);
+        await HouseholdAccess.WriteAccessLogAsync(
+            core,
+            caller,
+            person ? subjectId : null,
+            domain is null ? AccessDomain : LogDomain(domain),
+            tool,
+            "denied",
+            0
+        );
     }
 
     private static ToolException ChangeRefused(string kind) =>
@@ -767,7 +807,7 @@ public sealed class AttachmentStore(
 
     private static string Named(string kind) => kind.Replace('_', ' ');
 
-    // Reads of a Lens that has its own access domain are logged under it, so the person sees them in that Lens's access log.
+    // Reads of a Lens that has its own access domain are logged under it, so the person's access log names that domain.
     private static string LogDomain(string domain) =>
         domain is HealthDomain or CallRecordingService.Domain ? domain : AccessDomain;
 
@@ -797,28 +837,34 @@ public sealed class AttachmentStore(
         return lens is null ? null : await lens.FindAsync(kind!, recordId);
     }
 
-    private async Task<AttachmentTarget> RequireTargetAsync(string? kind, Guid recordId)
+    // The record a new file goes on, when the caller may change it, and whether it holds only one.
+    private async Task<(AttachmentTarget Target, bool Single)> RequireChangeableTargetAsync(
+        string? kind,
+        Guid recordId,
+        string tool
+    )
     {
         var normalized = kind?.Trim().ToLowerInvariant();
-        var kinds = targets.SelectMany(t => t.Kinds).ToArray();
-        if (!kinds.Contains(normalized, StringComparer.Ordinal))
+        if (LensOf(normalized) is not { } lens)
+        {
+            var kinds = targets.SelectMany(t => t.Kinds);
             throw new ToolException(
-                $"Photos cannot be attached to '{kind}'. Use one of: {string.Join(", ", kinds)}."
+                $"Photos and videos cannot be attached to '{kind}'. Use one of: {string.Join(", ", kinds)}."
             );
-        return await FindTargetAsync(normalized, recordId)
-            ?? throw new ToolException(
+        }
+        var target = await lens.FindAsync(normalized!, recordId);
+        if (target is not null && await lens.CanChangeAsync(target))
+            return (target, lens.HoldsOne(target.RecordKind));
+
+        var refused = target ?? await lens.DescribeForAccessLogAsync(normalized!, recordId);
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var caller = await HouseholdAccess.ResolveCallerAsync(core);
+        await LogRefusalAsync(core, caller, refused?.SubjectId, refused?.Domain, tool);
+        throw target is not null
+            ? ChangeRefused(target.RecordKind)
+            : new ToolException(
                 $"No {normalized} with id {recordId} is available to you. Open the record again and use its current id."
             );
-    }
-
-    // The record a new file goes on, when the caller may change it, and whether it holds only one.
-    private async Task<(AttachmentTarget Target, bool Single)> RequireChangeableTargetAsync(string? kind, Guid recordId)
-    {
-        var target = await RequireTargetAsync(kind, recordId);
-        var lens = LensOf(target.RecordKind)!;
-        if (!await lens.CanChangeAsync(target))
-            throw ChangeRefused(target.RecordKind);
-        return (target, lens.HoldsOne(target.RecordKind));
     }
 
     private async Task<Attachment?> VisibleAsync(CoreDbContext core, Guid id)
@@ -833,18 +879,8 @@ public sealed class AttachmentStore(
     {
         if (await VisibleAsync(core, id) is { } row)
             return row;
-        // A refused read of health or recording media names whose it was, so that person can see the attempt.
         var refused = await core.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id);
-        var named = refused is not null && LogDomain(refused.Domain) != AccessDomain;
-        await HouseholdAccess.WriteAccessLogAsync(
-            core,
-            caller,
-            named ? refused!.SubjectId : null,
-            named ? refused!.Domain : AccessDomain,
-            "view_attachment",
-            "denied",
-            0
-        );
+        await LogRefusalAsync(core, caller, refused?.SubjectId, refused?.Domain, "view_attachment");
         return null;
     }
 

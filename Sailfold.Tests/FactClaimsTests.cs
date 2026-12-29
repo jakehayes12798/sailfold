@@ -346,7 +346,7 @@ public class FactClaimsTests(DbFixture fixture) : IClassFixture<DbFixture>
         var pet = JsonDocument.Parse(
             await tools.AddPet($"Synthetic Pet {Guid.NewGuid():N}", "Cat")
         );
-        var subjectId = pet.RootElement.GetProperty("Id").GetGuid();
+        var subjectId = pet.RootElement.GetProperty("id").GetGuid();
         using var db = fixture.Core();
         var claim = await db.FactClaims.SingleAsync(c =>
             c.SubjectId == subjectId && c.Lens == "pets" && c.FactKey == $"profile:{subjectId:N}"

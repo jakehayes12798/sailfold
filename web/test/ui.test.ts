@@ -1,30 +1,9 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import { createElement, type FunctionComponent } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer, type ViteDevServer } from 'vite';
+import { test } from 'node:test';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { sectionAt, sections } from '../src/routes.ts';
 import { followSystemTheme } from '../src/theme.ts';
-
-// Node does not run JSX, so Vite (already a dependency) loads the components.
-let vite: ViteDevServer;
-before(async () => {
-  vite = await createServer({
-    root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
-});
-after(() => vite.close());
-
-const load = <T>(file: string) => vite.ssrLoadModule(`/src/${file}`) as Promise<T>;
-
-async function render<P>(file: string, name: string, props: P): Promise<string> {
-  const module = await load<Record<string, FunctionComponent<any>>>(file);
-  return renderToStaticMarkup(createElement(module[name], props as object));
-}
+import { load, render } from './ssr.ts';
 
 test('menu paths map to their section, and only under /dashboard', () => {
   assert.equal(sectionAt('/')?.id, 'home');
@@ -66,16 +45,12 @@ test('without web sign-in set up there is no sign-in button', async () => {
   assert.doesNotMatch(await render('Welcome.tsx', 'Welcome', {}), /Sign in with Google/);
 });
 
-test('the feature card names its state in words', async () => {
-  const card = { title: 'Synthetic vaccine is due Monday', detail: 'From a synthetic record.' };
-  const due = await render('components.tsx', 'FeatureCard', { ...card, state: 'due' });
-  assert.match(due, /Needs you first/);
+test('the sail header holds the page title and keeps its curve out of the way of screen readers', async () => {
+  const band = await render('components.tsx', 'Band', { title: 'Synthetic title', context: 'Synthetic context' });
+  assert.match(band, /<h1>Synthetic title<\/h1>/);
+  assert.match(band, /<svg class="band-sail"[^>]*aria-hidden="true"/);
   // The style guide keeps the brand art off results and health figures.
-  assert.doesNotMatch(due, /watermark|class="mark"/);
-  assert.doesNotMatch(due, /class="actions"/);
-  assert.match(await render('components.tsx', 'FeatureCard', { ...card, state: 'overdue', daysOverdue: 1 }), /Overdue by 1 day</);
-  assert.match(await render('components.tsx', 'FeatureCard', { ...card, state: 'overdue', daysOverdue: 3 }), /Overdue by 3 days</);
-  assert.match(await render('components.tsx', 'FeatureCard', { ...card, state: 'clear' }), /Nothing needs you today/);
+  assert.doesNotMatch(band, /watermark|class="mark"/);
 });
 
 test('failures are announced at once, other notes politely', async () => {
@@ -131,4 +106,10 @@ test('contextual Ask addresses round-trip and ignore anything else', async () =>
   assert.equal(askContext(askPath({ petId })), `pet/${petId}`);
   assert.equal(askPath({ petId: 'not-an-id' }), '/dashboard/ask/pets');
   for (const path of ['/dashboard/ask', '/dashboard/ask/unknown', '/dashboard/ask/pet/nope']) assert.equal(askContext(path), undefined);
+});
+
+test('a busy button says so and takes no press', async () => {
+  const busy = await render('components.tsx', 'Button', { busy: true, children: 'Saving…' });
+  assert.match(busy, /disabled="" aria-busy="true">Saving…/);
+  assert.doesNotMatch(await render('components.tsx', 'Button', { children: 'Save' }), /aria-busy|disabled/);
 });

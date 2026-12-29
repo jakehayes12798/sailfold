@@ -225,7 +225,7 @@ export function App() {
         </Note>
       )}
       {session && !session.configured && (
-        <Note>Web sign-in is not set up on this Gateway yet. The household administrator can follow the web app guide.</Note>
+        <Note>Web sign-in is not set up on your home server yet. The household administrator can follow the web app guide.</Note>
       )}
     </Welcome>
   );

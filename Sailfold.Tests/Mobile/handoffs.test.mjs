@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { connections, handoff } from "../../mobile/src/handoffs.ts";
+import { connections, handoff } from "../../packages/shared/src/handoffs.ts";
 import { act, mount, screen } from "./screen.mjs";
 import { GatewayError } from "../../mobile/src/gateway.ts";
 test("bank reconnection is offered only for the flagged connection and provider errors stay private", () => {
@@ -78,6 +78,20 @@ test("Health distinguishes partial imports, failed sync and sign-in without expo
   assert.match(failed.value, /Sync failed.*next sync.*home server/);
   assert.match(login.value, /Sign-in needed.*home server operator/);
   assert.doesNotMatch(JSON.stringify([partial, failed, login]), /private/);
+});
+
+test("Health says an unfinished disconnection needs repeating, not another sync", () => {
+  const [stuck] = connections(
+    { connections: [{ status: "disconnecting", lastError: "private" }] },
+    false,
+  );
+  assert.match(stuck.value, /Disconnecting did not finish.*disconnect it again/);
+  const [own] = connections(
+    { connections: [{ status: "disconnecting", connectionId: "id", canDisconnect: true }] },
+    false,
+  );
+  assert.match(own.value, /Choose Disconnect to finish/);
+  assert.doesNotMatch(stuck.value, /next sync|private/);
 });
 
 const origin = "https://gateway.example.test";

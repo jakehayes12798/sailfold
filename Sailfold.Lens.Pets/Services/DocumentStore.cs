@@ -100,19 +100,19 @@ public class DocumentStore(
                 StringComparison.OrdinalIgnoreCase
             )
         )
-            throw new ToolException("The import file must be inside the Pending folder.");
+            throw new ToolException($"The import file '{fileName}' resolves outside the Pending folder. Give only the name of a file placed directly in that folder.");
 
         var info = new FileInfo(sourcePath);
         if (!info.Exists)
-            throw new FileNotFoundException("No such file in the Pending folder.", fileName);
+            throw new FileNotFoundException($"No file named '{fileName}' is in the Pending folder. Put it there, check the spelling and retry.", fileName);
         if (
             (info.Attributes & FileAttributes.ReparsePoint) != 0
             || info.ResolveLinkTarget(returnFinalTarget: true) is not null
         )
-            throw new ToolException("Symbolic links and reparse points are not accepted.");
+            throw new ToolException($"'{fileName}' is a symbolic link or reparse point, which is not accepted. Copy the file itself into the Pending folder and retry.");
         if (!AllowedTypes.TryGetValue(info.Extension, out var contentType))
             throw new ToolException(
-                $"Unsupported file type '{info.Extension}'. Allowed: {string.Join(", ", AllowedTypes.Keys)}"
+                $"Unsupported file type '{info.Extension}'. Convert the file to one of: {string.Join(", ", AllowedTypes.Keys)}, then retry."
             );
 
         // Read once so the hash and stored copy are guaranteed to describe identical bytes.
@@ -134,7 +134,7 @@ public class DocumentStore(
             while ((read = await input.ReadAsync(chunk)) > 0)
             {
                 if (buffer.Length + read > MaxBytes)
-                    throw new ToolException("File is larger than 50 MB.");
+                    throw new ToolException($"'{fileName}' is larger than 50 MB. Split or compress it, then import the smaller file.");
                 await buffer.WriteAsync(chunk.AsMemory(0, read));
             }
             bytes = buffer.ToArray();
@@ -198,7 +198,7 @@ public class DocumentStore(
         string? notes
     )
     {
-        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         await using var db = await dbFactory.CreateDbContextAsync();
         var existing = await db.SourceDocuments.FirstOrDefaultAsync(d =>
             d.Sha256 == hash

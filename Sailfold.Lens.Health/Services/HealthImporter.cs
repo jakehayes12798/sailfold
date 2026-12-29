@@ -13,6 +13,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Lens.Health.Services;
 
+/// <summary>What one health import stored.</summary>
+/// <param name="DocumentId">The imported document.</param>
+/// <param name="DocumentAlreadyImported">Whether the same file had been imported before.</param>
+/// <param name="IngestRunId">The import run.</param>
+/// <param name="Added">Records added.</param>
+/// <param name="Updated">Records updated.</param>
+/// <param name="Skipped">Records skipped because nothing changed.</param>
+/// <param name="Unsupported">Entries that could not be converted.</param>
+/// <param name="Warnings">Problems met during the import.</param>
 public sealed record ImportResult(
     Guid DocumentId,
     bool DocumentAlreadyImported,
@@ -45,6 +54,7 @@ public class HealthImporter(
         return current.Version + 1;
     }
 
+    /// <summary>The version of the FHIR and C-CDA mapping, stored with each imported record.</summary>
     public const string MapperVersion = "fhir-r4-firely-1+ccda-3";
 
     private static readonly Dictionary<string, string> AllowedTypes = new(
@@ -274,6 +284,7 @@ public class HealthImporter(
     /// <param name="notes">Notes kept on the source document.</param>
     /// <param name="sourceKind">portal, document, or user.</param>
     /// <returns>What the import stored.</returns>
+    /// <param name="requestedSensitivity">The lowest sensitivity tier to store the records with.</param>
     public async Task<ImportResult> StageAndImportAsync(
         Guid subjectId,
         Provider provider,
@@ -340,6 +351,14 @@ public class HealthImporter(
         }
     }
 
+    /// <summary>Imports a file from the pending folder as one person's records from one provider.</summary>
+    /// <param name="subjectId">The person the records are about.</param>
+    /// <param name="provider">The provider they came from.</param>
+    /// <param name="requestedSensitivity">The lowest sensitivity tier to store them with.</param>
+    /// <param name="fileName">The name of the file in the pending folder.</param>
+    /// <param name="notes">Free-text notes stored with the document.</param>
+    /// <param name="sourceKind">portal, document, or user.</param>
+    /// <returns>What the import stored.</returns>
     public async Task<ImportResult> ImportAsync(
         Guid subjectId,
         Provider provider,
@@ -412,8 +431,7 @@ public class HealthImporter(
         // Set by any entry in the sensitive tier; the file's own document entry then takes the same tier.
         var holdsSensitive = false;
         var docRefHash = Convert
-            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")))
-            .ToLowerInvariant();
+            .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")));
         // A file once imported as sensitive as a whole stays so, including entries a newer mapper adds.
         if (
             alreadyImported
@@ -454,8 +472,7 @@ public class HealthImporter(
                     $"FHIR R4 validation reported {validation.Errors} errors and {validation.Warnings} warnings for a {type} resource. The imported record was retained."
                 );
             var hash = Convert
-                .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
-                .ToLowerInvariant();
+                .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
             var classified = FhirFields.ClassifySensitivity(
                 type,
                 resource,
@@ -962,6 +979,10 @@ public static class FhirFields
                 : Sensitivity.Standard
         );
 
+    /// <summary>The main code of a FHIR resource.</summary>
+    /// <param name="r">The resource's JSON.</param>
+    /// <param name="type">The resource type.</param>
+    /// <returns>The code system, code and readable name, each null when absent.</returns>
     public static (string? System, string? Code, string? Display) Coding(JsonElement r, string type)
     {
         var path = type switch
@@ -1011,6 +1032,10 @@ public static class FhirFields
         return (null, null, text);
     }
 
+    /// <summary>The clinical date of a FHIR resource.</summary>
+    /// <param name="r">The resource's JSON.</param>
+    /// <param name="type">The resource type.</param>
+    /// <returns>The date, or null when the resource has none that can be read.</returns>
     public static DateTimeOffset? Effective(JsonElement r, string type)
     {
         string[] names = type switch
@@ -1044,6 +1069,9 @@ public static class FhirFields
         return null;
     }
 
+    /// <summary>Parses a FHIR date or date-time, including a year or year and month alone.</summary>
+    /// <param name="s">The text to parse.</param>
+    /// <returns>The date, or null when it cannot be parsed.</returns>
     public static DateTimeOffset? ParseFhirDate(string? s)
     {
         if (string.IsNullOrWhiteSpace(s))
@@ -1211,6 +1239,10 @@ public static class FhirFields
         "nuvaring",
     ];
 
+    /// <summary>Whether a medication resource's name suggests it should be treated as sensitive.</summary>
+    /// <param name="type">The resource type.</param>
+    /// <param name="display">The medication's name.</param>
+    /// <returns>Whether it matches a sensitive medication.</returns>
     public static bool LooksSensitiveMedication(string type, string? display) =>
         MedicationTypes.Contains(type)
         && display is { Length: > 0 }

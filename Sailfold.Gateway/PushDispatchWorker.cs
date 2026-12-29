@@ -43,9 +43,9 @@ internal sealed class PushDispatchWorker(
                 .Database.SqlQuery<bool>(
                     $"""
                     SELECT EXISTS (
-                        SELECT 1 FROM core.push_registration r
-                        LEFT JOIN core.mobile_session s ON s.id = r.session_id
-                        JOIN core.activity_notification_preference p ON p.account_id = r.account_id
+                        SELECT 1 FROM notifications.push_registration r
+                        LEFT JOIN mobile.session s ON s.id = r.session_id
+                        JOIN notifications.activity_preference p ON p.account_id = r.account_id
                         WHERE r.permission_granted AND p.care_reminders
                           AND (CASE WHEN r.provider={PushDispatcher.WebPush} THEN r.signed_in_at > {signedInAfter}
                                ELSE s.id IS NOT NULL AND s.revoked_at IS NULL END)
@@ -65,7 +65,7 @@ internal sealed class PushDispatchWorker(
             var woken = await db
                 .Database.SqlQuery<Guid>(
                     $"""
-                    SELECT DISTINCT e.id AS "Value" FROM core.activity_snooze z
+                    SELECT DISTINCT e.id AS "Value" FROM notifications.activity_snooze z
                     JOIN core.care_reminder e ON e.id = z.event_id
                     WHERE e.status = {CareReminder.Active} AND z.until >= {since} AND z.until <= {now}
                     """
@@ -92,7 +92,7 @@ internal sealed class PushDispatchWorker(
                 failed++;
                 logger.LogError(
                     ex,
-                    "Push dispatch of care reminder {EventId} failed. Check the database connection and the Gateway role's grants on core.push_delivery and core.push_registration; it is retried on the next pass.",
+                    "Push dispatch of care reminder {EventId} failed. Check the database connection and the Gateway role's grants on notifications.push_delivery and notifications.push_registration; it is retried on the next pass.",
                     eventId
                 );
             }

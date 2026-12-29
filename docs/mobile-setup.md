@@ -56,7 +56,7 @@ The app logs only a stage and error code. Do not post raw logs, tokens or househ
 | `authorize` error | Member not yet added; otherwise check callback and logout URLs, domain, audience, application type and scopes |
 | `secure_store` error | Check device secure storage and screen lock |
 | "Native session rejected" | Sign in again; if it repeats, check the session claim, the linked login and the session record |
-| "Gateway access denied" | Check `Gateway:Users`, `MobileClientIds`, audience, scopes and grants |
+| "Home server access denied" | Check `Gateway:Users`, `MobileClientIds`, audience, scopes and grants |
 | "request limit was reached" | Wait a minute |
 | "unexpected response" | Update app and Gateway together |
 | Network message | Check the connection, public origin and host |

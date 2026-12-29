@@ -28,31 +28,31 @@ export function length(seconds: unknown): string {
 /** The answer of `list_call_recordings`. The file name is used only when nobody was named as the other party. */
 export function recordings(data: unknown): Recording[] {
   return rows(object(data).recordings).map((row) => {
-    const id = field(row.Id);
-    if (!id) throw new GatewayError('The gateway listed a recording without an id. Check the gateway version and reconnect.');
-    const subject = field(row.Subject);
-    const duration = length(row.DurationSeconds);
-    const called = field(row.CalledAt);
+    const id = field(row.id);
+    if (!id) throw new GatewayError('Your home server listed a recording without an id. Check the server version and reconnect.');
+    const subject = field(row.subject);
+    const duration = length(row.durationSeconds);
+    const called = field(row.calledAt);
     const when = called ? timestamp(called) : '';
     const facts: Recording['facts'] = [
       ['About', subject],
       ['Call time', when || 'Not recorded'],
-      ['Imported', timestamp(row.ImportedAt)],
+      ['Imported', timestamp(row.importedAt)],
       ['Length', duration || 'Not stated by the file'],
-      ['Direction', field(row.Direction, 'unknown')],
-      ['Captured with', field(row.CapturedHow, 'unknown')],
-      ['Consent note', field(row.ConsentNote, 'unknown')],
-      ['Notes', field(row.Notes)],
+      ['Direction', field(row.direction, 'unknown')],
+      ['Captured with', field(row.capturedHow, 'unknown')],
+      ['Consent note', field(row.consentNote, 'unknown')],
+      ['Notes', field(row.notes)],
       // A date alone, so it is shown as stored rather than shifted into the browser's time zone.
-      ['Due for deletion', field(row.ExpiresOn) && `${field(row.ExpiresOn)}${row.Expired === true ? ' (passed)' : ''}`],
+      ['Due for deletion', field(row.expiresOn) && `${field(row.expiresOn)}${row.expired === true ? ' (passed)' : ''}`],
     ];
     return {
       id,
-      title: field(row.Counterparty, field(row.FileName, 'Call recording')),
+      title: field(row.counterparty, field(row.fileName, 'Call recording')),
       subject,
-      contentType: field(row.ContentType),
+      contentType: field(row.contentType),
       duration,
-      detail: parts(subject, when || timestamp(row.ImportedAt), duration),
+      detail: parts(subject, when || timestamp(row.importedAt), duration),
       facts: facts.filter(([, value]) => value),
     };
   });

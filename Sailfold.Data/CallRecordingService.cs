@@ -1,3 +1,5 @@
+using Sailfold.Core.Text;
+using Sailfold.Core;
 using System.Security.Cryptography;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
@@ -111,7 +113,8 @@ public sealed class CallRecordingService(
     string documentRoot,
     DocumentFiles documentFiles,
     ILocalRecordingTranscriber? transcriber = null,
-    string? attachmentRoot = null
+    string? attachmentRoot = null,
+    TimeProvider? clock = null
 )
 {
     /// <summary>The access domain recordings are shared under. It is separate from <c>health</c> on purpose.</summary>
@@ -268,7 +271,7 @@ public sealed class CallRecordingService(
             || !await MayUseAsync(core, caller, subject, manage: false)
         )
         {
-            await LogAsync(caller, null, tool, "denied", 0);
+            await LogAsync(caller, PersonIdOf(subject), tool, "denied", 0);
             return null;
         }
         RequireEncryption();
@@ -278,10 +281,11 @@ public sealed class CallRecordingService(
             var path = DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath);
             bytes = await documentFiles.ReadAsync(path, recording.Sha256);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
             throw new ToolException(
-                "The encrypted audio could not be read. Ask the operator to check the recording store and try playback again."
+                $"The encrypted audio could not be read. {DocumentFileException.SafeCause(ex)} Ask the operator to check the recording store and try playback again.",
+                ex
             );
         }
         try
@@ -407,7 +411,7 @@ public sealed class CallRecordingService(
         if (!string.IsNullOrWhiteSpace(query.Text))
         {
             var pattern =
-                $"%{query.Text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                SqlLike.Contains(query.Text.Trim());
             rows = query.SearchTranscripts
                 ? rows.Where(r =>
                     core.RecordingTranscripts.Any(t =>
@@ -522,10 +526,11 @@ public sealed class CallRecordingService(
             {
                 audio = await documentFiles.ReadAsync(source, recording.Sha256);
             }
-            catch (IOException)
+            catch (IOException ex)
             {
                 throw new ToolException(
-                    "The encrypted recording file could not be read. Ask the operator to verify the recordings folder and retry."
+                    $"The encrypted recording file could not be read. {DocumentFileException.SafeCause(ex)} Ask the operator to verify the recordings folder and retry.",
+                    ex
                 );
             }
             LocalTranscript result;
@@ -623,7 +628,7 @@ public sealed class CallRecordingService(
             && await MayUseAsync(core, caller, subject, manage: false)
         )
             return (caller, recording);
-        await LogAsync(caller, null, tool, "denied", 0);
+        await LogAsync(caller, PersonIdOf(subject), tool, "denied", 0);
         throw new ToolException(
             "No call recording with that id is available to you for transcription. Use list_call_recordings and copy an accessible recording id."
         );
@@ -643,8 +648,7 @@ public sealed class CallRecordingService(
             : await core.DataSubjects.FirstOrDefaultAsync(s => s.Id == recording.SubjectId);
         if (recording is null || subject is null || !await CanManageAsync(core, caller, subject))
         {
-            if (subject is { Kind: DataSubjectKind.Person })
-                await LogAsync(caller, subject.Id, DeleteTool, "denied", 0);
+            await LogAsync(caller, PersonIdOf(subject), DeleteTool, "denied", 0);
             throw new ToolException(
                 "No call recording with that id exists that you may delete. Call list_call_recordings to see the recordings you can delete and copy an id from the result."
             );
@@ -652,17 +656,25 @@ public sealed class CallRecordingService(
 
         var summary = Summarize(recording, subject.DisplayName);
         // Remove the file first. A failure here changes nothing, and if the database step then fails the call can simply be repeated.
-        var path = DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath);
+        // A missing store (an unmounted drive, a wrong setting) is not a removed file: the audio would be left behind with no record.
+        if (!Directory.Exists(documentRoot))
+            throw new ToolException(
+                $"The recording was not deleted because the document store folder does not exist. Check {DocumentFiles.RootKey} and that its drive is attached, then try again."
+            );
         try
         {
-            File.Delete(path);
+            DocumentFiles.Remove(DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // The full detail is for the operator, in the log.
             Log.Warning(ex, "A call recording's audio file could not be removed.");
+            // A document-store refusal already names its cause and next step, without a host path.
+            var cause = ex is DocumentFileException
+                ? ex.Message
+                : $"Its audio file could not be removed ({ex.GetType().Name}). Close anything using the file under the document store's recordings folder and try again.";
             throw new ToolException(
-                $"The recording was not deleted because its audio file could not be removed ({ex.GetType().Name}). Close anything using the file under the document store's recordings folder and try again; the server log has the detail.",
+                $"The recording was not deleted. {cause} The server log has the detail.",
                 ex
             );
         }
@@ -766,7 +778,7 @@ public sealed class CallRecordingService(
         }
     }
 
-    private static (
+    private (
         string Direction,
         string CapturedHow,
         string ConsentNote,
@@ -775,7 +787,7 @@ public sealed class CallRecordingService(
         string? Notes
     ) Validate(RecordingImport r)
     {
-        if (r.ExpiresOn is { } expires && expires <= DateOnly.FromDateTime(DateTime.UtcNow))
+        if (r.ExpiresOn is { } expires && expires <= clock.Today())
             throw new ToolException(
                 $"The expiry date {expires:yyyy-MM-dd} is not in the future. Choose a later date, or leave it out to keep the recording until you delete it."
             );
@@ -866,7 +878,7 @@ public sealed class CallRecordingService(
 
         await LogAsync(
             caller,
-            match is { Kind: DataSubjectKind.Person } ? match.Id : null,
+            PersonIdOf(match),
             tool,
             "denied",
             0
@@ -929,6 +941,20 @@ public sealed class CallRecordingService(
         return visible;
     }
 
+    // A refusal names whose data it was when that is a person, so they can see the attempt.
+    private static Guid? PersonIdOf(DataSubject? subject) => subject is { Kind: DataSubjectKind.Person } ? subject.Id : null;
+
+    // Whose recording an id is, whether or not the caller may see it. Only for naming them in the access log.
+    internal async Task<Guid?> SubjectIdForAccessLogAsync(Guid recordingId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        return await core
+            .CallRecordings.AsNoTracking()
+            .Where(r => r.Id == recordingId)
+            .Select(r => (Guid?)r.SubjectId)
+            .SingleOrDefaultAsync();
+    }
+
     private async Task LogAsync(
         HouseholdCaller caller,
         Guid? subjectId,
@@ -970,7 +996,7 @@ public sealed class CallRecordingService(
         };
     }
 
-    private static RecordingSummary Summarize(CallRecording r, string subjectName) =>
+    private RecordingSummary Summarize(CallRecording r, string subjectName) =>
         new(
             r.Id,
             r.SubjectId,
@@ -987,7 +1013,7 @@ public sealed class CallRecordingService(
             r.ConsentNote,
             r.Notes,
             r.ExpiresOn,
-            r.ExpiresOn is { } expires && expires < DateOnly.FromDateTime(DateTime.UtcNow),
+            r.ExpiresOn is { } expires && expires < clock.Today(),
             r.ImportedAt
         );
 }

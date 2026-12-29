@@ -1,5 +1,6 @@
 import { Linking } from "react-native";
 import Constants from "expo-constants";
+import { File, Paths } from "expo-file-system";
 import * as Notifications from "expo-notifications";
 import type { PushDevice, PushPermission } from "./pushState";
 
@@ -19,6 +20,8 @@ function permission(
 ): PushPermission {
   return { granted: status.granted, canAskAgain: status.canAskAgain };
 }
+
+const withdrawalNote = () => new File(Paths.document, "push-withdrawal-pending");
 
 function createDevice(): PushDevice {
   // Without a handler Android shows nothing while the app is open.
@@ -62,6 +65,14 @@ function createDevice(): PushDevice {
     },
     unregister: () => Notifications.unregisterForNotificationsAsync(),
     openSettings: () => Linking.openSettings(),
+    withdrawal: {
+      pending: () => withdrawalNote().exists,
+      mark: (pending) => {
+        const note = withdrawalNote();
+        if (pending) note.create({ intermediates: true, overwrite: true });
+        else if (note.exists) note.delete();
+      },
+    },
   };
 }
 

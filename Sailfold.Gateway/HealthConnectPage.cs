@@ -19,7 +19,7 @@ internal static class HealthConnectPage
     private const string Gone =
         "<p>This link has expired or was already used. Ask your assistant for a new one.</p>";
 
-    /// <summary>Maps the page and its button.</summary>
+    /// <summary>Maps the page, its button and the portal's callback.</summary>
     /// <param name="app">The web application.</param>
     internal static void MapHealthConnectPage(this WebApplication app)
     {
@@ -32,7 +32,7 @@ internal static class HealthConnectPage
                     : RequesterSession.Page(Gone, 400);
             })
             .AllowAnonymous()
-            .RequireRateLimiting("health-systems-callback");
+            .RequireRateLimiting(GatewayRateLimit.HealthCallbackLimit);
         app.MapPost("/health-systems/connect", async (HttpContext c, HealthSystemSignIn signIn) =>
             {
                 c.Response.Headers.CacheControl = "no-store";
@@ -52,7 +52,32 @@ internal static class HealthConnectPage
             })
             .AllowAnonymous()
             .WithMetadata(new RequestSizeLimitAttribute(4 * 1024))
-            .RequireRateLimiting("health-systems-callback");
+            .RequireRateLimiting(GatewayRateLimit.HealthCallbackLimit);
+
+        // The health system app registers an HTTPS redirect. A sign-in started from chat (start_health_connection) is finished here, and only when the
+        // state is one the server issued, once, before it expires. Anything else is the local --health-connect sign-in: the browser (on the same PC) is
+        // handed on to its listener. The target is fixed, so it cannot be used to redirect anywhere else; the code in the query is useless without the
+        // sign-in's PKCE verifier. Pages carry no token, code or secret, and an unknown state gets the same answer as before.
+        app.MapGet("/health-systems/callback", async (HttpContext c, HealthSystemSignIn healthSignIn) =>
+            {
+                var result = await healthSignIn.CompleteAsync(
+                    c.Request.Query["state"],
+                    c.Request.Query["code"],
+                    c.Request.Query["error"].FirstOrDefault(),
+                    RequesterSession.Bound(c, HealthConnectPage.Flow, c.Request.Query["state"])
+                );
+                if (result.Kind == HealthCallbackKind.NotOurs)
+                    return Results.Redirect("http://localhost:8765/callback" + c.Request.QueryString.Value);
+                c.Response.Headers.CacheControl = "no-store";
+                c.Response.Headers["Referrer-Policy"] = "no-referrer";
+                return Results.Content(
+                    $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">{WebUtility.HtmlEncode(result.Message)}</p>",
+                    "text/html; charset=utf-8",
+                    statusCode: result.Kind == HealthCallbackKind.Connected ? 200 : 400
+                );
+            })
+            .AllowAnonymous()
+            .RequireRateLimiting(GatewayRateLimit.HealthCallbackLimit);
     }
 
     private static string Intro(PendingHealthSignIn pending) =>

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Core.Text;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
@@ -424,7 +425,7 @@ public sealed class CommitmentService(
             }
         );
 
-    private DateOnly Today() => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today() => clock.Today();
 
     private static IQueryable<Commitment> Visible(CoreDbContext core, Me me)
     {

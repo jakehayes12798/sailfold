@@ -129,9 +129,9 @@ Add-SailfoldSourceTag 'prompt' # marker-prompt
     $console = & $shell -NoProfile -ExecutionPolicy Bypass -File $backup -SkipUpload -PgBin (Join-Path $temp 'no-postgres') -LocalDir (Join-Path $temp 'dumps') -LogDir (Join-Path $temp 'logs') | Out-String
     Assert-True ($LASTEXITCODE -eq 1) "the backup without pg_dump must fail: $console"
     $log = (Get-Content -LiteralPath (Join-Path $temp 'logs/sailfold-backup.log') -Raw).TrimEnd()
-    Assert-True ($log -match '^\[sailfold-backup-dump\.ps1:\d+ Invoke-SailfoldDump\] \d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ FAILED: ') "the log entry must start with where it failed: $log"
+    Assert-True ($log -match '^\[sailfold-backup-dump\.ps1:\d+ Invoke-SailfoldDump\] \d{4}-\d\d-\d\d \d\d:\d\d:\d\d FAILED: ') "the log entry must start with where it failed: $log"
     $read = @(Read-SailfoldLogLine (Join-Path $temp 'logs/sailfold-backup.log'))[0]
-    Assert-True ($read -match '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ FAILED: ') "the reader must drop the tag: $read"
+    Assert-True ($read -match '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d FAILED: ') "the reader must drop the tag: $read"
     Assert-True ($console -notmatch 'synthetic-backup-password' -and $log -notmatch 'synthetic-backup-password') 'no secret is shown or logged'
 
     Write-Output "Script source tag checks passed under PowerShell $($PSVersionTable.PSVersion)."

@@ -71,6 +71,9 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Contains(log, l => l.Tool == "view_attachment" && l.Outcome == "denied");
         Assert.Contains(log, l => l.Tool == "view_attachment" && l.Outcome == "allowed");
         Assert.Contains(log, l => l.Tool == "list_attachments" && l.Outcome == "allowed");
+        // Refused changes too, whether the record was hidden from the caller or only shared for viewing.
+        foreach (var tool in new[] { "add_attachment", "set_attachment_caption", "remove_attachment" })
+            Assert.Contains(log, l => l.Tool == tool && l.Outcome == "denied");
     }
 
     /// <summary>A guardian manages a child's record photos.</summary>

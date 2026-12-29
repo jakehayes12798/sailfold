@@ -26,11 +26,12 @@ public sealed record PendingPlaidLink(
 
 /// <summary>
 /// Plaid Link sessions waiting to be opened, held in memory (lost on a restart, which only means asking for a new link).
-/// A state is good for one use: <see cref="Take"/> removes it, so a second fetch with the same value finds nothing.
+/// A state is good for one use: <see cref="Take">Take</see> removes it, so a second fetch with the same value finds nothing.
 /// Mirrors Health's <c>HealthSignInStore</c>.
 /// </summary>
 public sealed class PlaidLinkStore(TimeProvider? clock = null, int capacity = 50)
 {
+    /// <summary>How long a pending link stays usable.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;

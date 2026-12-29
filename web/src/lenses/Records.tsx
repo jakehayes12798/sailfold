@@ -144,23 +144,28 @@ export function RecordList({
 export function Records({
   gateway,
   view,
+  onRefresh,
   ...list
-}: { gateway: GatewayClient; view: View } & Omit<RecordsProps, 'title' | 'items' | 'filterKey' | 'emptyMessage'>) {
+}: { gateway: GatewayClient; view: View; onRefresh?: () => void } & Omit<RecordsProps, 'title' | 'items' | 'filterKey' | 'emptyMessage'>) {
   const { items, error, loading, checkedAt, denied, retry } = useToolQuery<Item>(gateway, view.tool, view.args, view.project);
   const pending = !items && !error;
+  const again = () => {
+    retry();
+    onRefresh?.();
+  };
   return (
     <section className="records-section" aria-label={view.title}>
       <header>
         <h2>{view.title}</h2>
         {checkedAt && <p className="muted small">Checked {new Date(checkedAt).toLocaleTimeString()}</p>}
-        <Button kind="tertiary" disabled={loading || pending} onClick={retry} aria-label={`Refresh ${view.title}`}>
+        <Button kind="tertiary" disabled={loading || pending} onClick={again} aria-label={`Refresh ${view.title}`}>
           {loading ? 'Refreshing…' : 'Refresh'}
         </Button>
       </header>
       {denied ? (
-        <NoAccess action={<Button onClick={retry}>Try again</Button>} />
+        <NoAccess action={<Button onClick={again}>Try again</Button>} />
       ) : error ? (
-        <Failed message={error} onRetry={retry} />
+        <Failed message={error} onRetry={again} />
       ) : !items ? (
         <Loading what={view.title} />
       ) : (

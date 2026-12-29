@@ -31,7 +31,7 @@ export type AppEvent = {
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const texts = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 const unsupported = () =>
-  new GatewayError('The Gateway returned unsupported webhook information. Update the app, or ask your home server operator to update Sailfold.');
+  new GatewayError('Your home server returned unsupported webhook information. Update the app, or ask your home server operator to update Sailfold.');
 
 export function webhookSetup(data: unknown): WebhookSetup {
   const value = object(data);

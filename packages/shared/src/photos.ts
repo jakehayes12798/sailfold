@@ -1,6 +1,6 @@
 // Photo and video rules both apps apply. The Gateway reads the content and enforces its own limits whatever these say.
 import { GatewayError } from "./errors.ts";
-import { isId, object, rows } from "./validation.ts";
+import { isUuid, object, rows } from "./validation.ts";
 
 /** The largest photo the Gateway accepts. */
 export const maxPhotoBytes = 50 * 1024 * 1024;
@@ -27,7 +27,7 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 export function photoList(value: unknown): Photo[] {
   return rows(value).map((row) => {
     const id = text(row.id);
-    if (!isId(id))
+    if (!isUuid(id))
       throw new GatewayError(
         "The home server listed a photo without an id, so the photos cannot be shown. Reload; if it repeats, update the app and the home server.",
       );

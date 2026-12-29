@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 
 const string LogPath = "C:/Dev/logs/sailfold-pets.log";
-const string DocumentRootKey = "Sailfold:Documents:Root";
 const string HouseholdNameKey = "Sailfold:HouseholdName";
 
 var migrate = args.Contains("--migrate");
@@ -54,7 +53,7 @@ try
         builder.Configuration,
         "Sailfold.Lens.Pets"
     );
-    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/sailfold-documents";
+    var documentRoot = DocumentFiles.RootFrom(builder.Configuration);
 
     builder.Services.AddPetsLens(
         connectionString,

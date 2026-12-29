@@ -476,7 +476,7 @@ public sealed class SmartHomeControl(
     // Asks the hub what the device is now, because it can be retyped or removed after being allowlisted.
     private async Task<string> RequireControllableAsync(SmartHomeConnection connection, string entityId, CancellationToken ct)
     {
-        HomeAssistantAddress.Approve(connection.Origin, options.AllowedOrigins);
+        HomeAssistantAddress.RequireSavedOrigin(connection.Origin, options.AllowedOrigins);
         var token = await secrets.ReadAsync(connection.TokenSecretId!, ct);
         var state = await reader.GetStateAsync(connection.Origin, token, entityId, ct)
             ?? throw new ArgumentException($"Home Assistant no longer has '{entityId}'. Check the hub.");

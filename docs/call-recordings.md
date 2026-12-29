@@ -7,8 +7,8 @@ Store phone call recordings for a person or pet, and optionally transcribe them 
 | Item | Where |
 |---|---|
 | Audio | `<DocumentRoot>\recordings`, encrypted with the [document key](document-encryption.md), which is required to import |
-| Metadata | `core.call_recording`: subject, file name, hash, size, duration, counterparty, call time, direction, capture method, consent note, notes, optional expiry and importer |
-| Audit | `core.call_recording_audit`: append-only import and delete rows with hash, size and actor, no audio or notes |
+| Metadata | `calls.recording`: subject, file name, hash, size, duration, counterparty, call time, direction, capture method, consent note, notes, optional expiry and importer |
+| Audit | `calls.audit`: append-only import and delete rows with hash, size and actor, no audio or notes |
 
 The same bytes are stored once per household. Importing them again adds nothing, and importing for a second subject is refused without saying who has them.
 

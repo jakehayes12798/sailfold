@@ -145,6 +145,7 @@ public sealed class HealthDataDeletionService(
         List<Attachment> Attached
     )
     {
+        /// <summary>How many records of each kind the deletion covers.</summary>
         public HealthDataCounts Counts =>
             new(
                 Resources.Count,
@@ -161,6 +162,7 @@ public sealed class HealthDataDeletionService(
                 Attached.Count
             );
 
+        /// <summary>A confirmation code derived from the subject and the records to be deleted.</summary>
         public string Code(Guid subject)
         {
             var ids = Resources
@@ -378,7 +380,7 @@ public sealed class HealthDataDeletionService(
             foreach (var grant in plan.Grants)
             {
                 grant.Note = null;
-                AccessService.RecordGrantEvent(core, grant, "deleted", me);
+                HouseholdAccess.RecordGrantEvent(core, grant, "deleted", me);
                 core.AccessGrants.Remove(grant);
             }
             await core.SaveChangesAsync();
@@ -451,7 +453,7 @@ public sealed class HealthDataDeletionService(
             );
             if (committing)
                 return await ResolveUnknownCommitAsync(deletion, ex);
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"{Intact} The deletion was rolled back. Cause: {cause} Retry; if it keeps failing, give the household administrator the time of the call and ask them to read the server log. A permission error there means scripts/install-gateway-service.ps1 has to be run again.",
                 ex
@@ -666,29 +668,13 @@ public sealed class HealthDataDeletionService(
         return (waiting, cause);
     }
 
-    /// <summary>Destroys a saved sign-in. One that is already gone counts as destroyed.</summary>
-    private async Task DestroySecretAsync(string secretId)
-    {
-        try
-        {
-            // Overwrite first: the token stops being usable even if this account may not delete secrets.
-            await tokens.WriteAsync(secretId, "deleted", CancellationToken.None);
-            await tokens.DeleteAsync(secretId, CancellationToken.None);
-        }
-        catch (InvalidOperationException ex)
-            when (ex.Message.Contains("404", StringComparison.Ordinal))
-        {
-            Log.Information("A saved sign-in was already gone from Secrets Manager");
-        }
-    }
-
     /// <summary>Removes one file or saved sign-in, unless something stored since the deletion now uses it.</summary>
     private async Task RemoveAsync(HealthDbContext db, Leftover item)
     {
         if (item.Kind == SecretKind)
         {
             if (!await db.HealthConnections.AnyAsync(c => c.RefreshTokenSecretId == item.Value))
-                await DestroySecretAsync(item.Value);
+                await tokens.DestroyAsync(item.Value);
             return;
         }
         if (item.Kind == AttachmentKind)

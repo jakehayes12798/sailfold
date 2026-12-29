@@ -5,7 +5,7 @@ import {
   decide,
   signal,
   emergencyVersion,
-} from "../../mobile/src/monitor.ts";
+} from "../../packages/shared/src/monitor.ts";
 const version = "11111111-1111-4111-8111-111111111111";
 const record = {
   state: "pending",
@@ -64,6 +64,9 @@ test("foreground result omits source details, distinguishes a pause and rejects 
   );
   assert.deepEqual(signal([{ state: "active", due: 2, item: "synthetic" }]), [
     "2 opted-in Health reminders due today or overdue.",
+  ]);
+  assert.deepEqual(signal([{ state: "active", due: 1 }]), [
+    "1 opted-in Health reminder due today or overdue.",
   ]);
   for (const due of [-1, null, 1.5, "2"])
     assert.throws(() => signal([{ state: "active", due }]), /Refresh/);

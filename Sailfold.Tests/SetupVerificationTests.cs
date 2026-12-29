@@ -1,3 +1,4 @@
+using Sailfold.Lens.Bills;
 using Sailfold.Core.Configuration;
 using Sailfold.Gateway;
 using Sailfold.Lens.Finance;
@@ -53,6 +54,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         services.AddSmartHomeLens(invalid, configuration);
         services.AddVehiclesLens(invalid);
         services.AddWellnessLens(invalid);
+        services.AddRemoteBillHistory(invalid);
         await using var provider = services.BuildServiceProvider();
         var verification = new SetupVerification(
             configuration,
@@ -63,7 +65,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         var checks = await verification.CheckAsync();
         Assert.Contains(checks, c => c.Check == "gateway build" && c.Passed);
         var migrations = checks.Where(c => c.Check.EndsWith("migrations")).ToArray();
-        Assert.Equal(7, migrations.Length);
+        Assert.Equal(8, migrations.Length);
         Assert.All(migrations, c =>
         {
             Assert.False(c.Passed);

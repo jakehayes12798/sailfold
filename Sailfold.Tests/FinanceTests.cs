@@ -1,3 +1,4 @@
+using Sailfold.Core.Configuration;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
@@ -174,7 +175,7 @@ public sealed class FakeFinanceSource : IFinanceSource
     }
 }
 
-public sealed class FakeTokenStore : IPlaidTokenStore
+public sealed class FakeTokenStore : ISecretStore
 {
     private readonly ConcurrentDictionary<string, string> _secrets = new();
 
@@ -187,6 +188,12 @@ public sealed class FakeTokenStore : IPlaidTokenStore
 
     public Task<string> ReadAsync(string secretId, CancellationToken ct) =>
         Task.FromResult(_secrets[secretId]);
+
+    public Task WriteAsync(string secretId, string value, CancellationToken ct)
+    {
+        _secrets[secretId] = value;
+        return Task.CompletedTask;
+    }
 
     /// <summary>When set, <c>DeleteAsync</c> throws it (a vault outage).</summary>
     public Exception? DeleteFailure { get; set; }
@@ -707,7 +714,11 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
 
         await using var db = fx.Finance();
         Assert.Equal(0, await db.Transactions.CountAsync(t => t.SubjectId == person.Id));
-        Assert.Null((await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id)).Cursor);
+        var saved = await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id);
+        Assert.Null(saved.Cursor);
+        // The refusal's own cause is kept, not replaced by the exception type.
+        Assert.Contains("account(s) it did not list", saved.LastError);
+        Assert.DoesNotContain(nameof(ToolException), saved.LastError);
         source.Reset();
     }
 

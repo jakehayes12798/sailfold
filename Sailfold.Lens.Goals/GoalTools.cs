@@ -10,7 +10,7 @@ namespace Sailfold.Lens.Goals;
 [McpServerToolType]
 public sealed class GoalTools(GoalService goals)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Creates a private goal.</summary>
     /// <param name="title">The name.</param>

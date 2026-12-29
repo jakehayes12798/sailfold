@@ -1,3 +1,4 @@
+import { isUuid } from "@sailfold/shared/validation";
 import { addBatch, drainBatches, maxQueuedBatches, readBatches, type QueueFormat, type UploadQueueStore } from "./durableQueue.ts";
 import { GatewayError, object, rows, type Gateway } from "./gateway.ts";
 import { requireCurrent } from "./healthSync.ts";
@@ -38,7 +39,6 @@ export type UsageBridge = {
 const invalid = () => new GatewayError(
   "The Android collector produced an invalid app usage report. Discard the pending uploads and try again. If it repeats, update Sailfold.",
 );
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const timestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/;
 const packageName = /^[A-Za-z]\w*(\.\w+)*$/;
 
@@ -54,7 +54,7 @@ export function usageBatch(value: unknown): UsageBatch {
   const { deviceId, usageAccess, collectedAt, timeZone } = report;
   if (
     report.sourceSystem !== "android_usage_stats" || report.collectorVersion !== usageCollectorVersion ||
-    typeof deviceId !== "string" || !uuid.test(deviceId) ||
+    typeof deviceId !== "string" || !isUuid(deviceId) ||
     (usageAccess !== "granted" && usageAccess !== "revoked") ||
     typeof collectedAt !== "string" || !timestamp.test(collectedAt) || !text(timeZone, 64)
   ) throw invalid();

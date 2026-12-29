@@ -66,8 +66,8 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
             new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())
         );
         Assert.True(GatewayPolicy.Allows("read", HostedPetAskTools.ToolName));
-        Assert.False(MobileDevices.Available(new DefaultHttpContext(), HostedPetAskTools.ToolName));
-        Assert.True(MobileDevices.Available(http.HttpContext, HostedPetAskTools.ToolName));
+        Assert.False(SessionToolFilter.Available(new DefaultHttpContext(), HostedPetAskTools.ToolName));
+        Assert.True(SessionToolFilter.Available(http.HttpContext, HostedPetAskTools.ToolName));
         foreach (
             var input in new[]
             {
@@ -98,34 +98,34 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
                 {
                     id,
                     name = "Private fixture name",
-                    Species = "Synthetic species",
-                    Breed = new string('x', 130),
-                    Notes = "Private fixture note",
-                    Microchip = "Synthetic chip identifier",
+                    species = "Synthetic species",
+                    breed = new string('x', 130),
+                    notes = "Private fixture note",
+                    microchip = "Synthetic chip identifier",
                 },
                 visits = Enumerable
                     .Range(1, 11)
                     .Select(day => new
                     {
-                        Date = new DateOnly(2025, 1, day),
-                        Clinic = "Fixture clinic",
-                        Notes = "Fixture visit notes",
+                        date = new DateOnly(2025, 1, day),
+                        clinic = "Fixture clinic",
+                        notes = "Fixture visit notes",
                     }),
                 vaccinations = new[]
                 {
                     new
                     {
-                        Vaccine = "Fixture vaccination",
-                        AdministeredOn = new DateOnly(2025, 1, 1),
+                        vaccine = "Fixture vaccination",
+                        administeredOn = new DateOnly(2025, 1, 1),
                     },
                 },
                 latestMeasurements = new[]
                 {
                     new
                     {
-                        Kind = "weight",
-                        Value = 4.5,
-                        Unit = "kg",
+                        kind = "weight",
+                        value = 4.5,
+                        unit = "kg",
                     },
                 },
                 conditions = new[] { "private fixture condition" },
@@ -136,7 +136,7 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
         Assert.Equal(10, facts.RootElement.GetProperty("visits").GetArrayLength());
         Assert.Equal(
             100,
-            facts.RootElement.GetProperty("profile").GetProperty("Breed").GetString()!.Length
+            facts.RootElement.GetProperty("profile").GetProperty("breed").GetString()!.Length
         );
         Assert.Contains("Fixture vaccination", exported);
         Assert.Contains("4.5", exported);

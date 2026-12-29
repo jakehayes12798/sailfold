@@ -5,6 +5,9 @@ namespace Sailfold.Data;
 /// <summary>Mapping for the ADR-0006 access-control tables in the shared <c>core</c> schema.</summary>
 public static class AccessModel
 {
+    /// <summary>Maps the sign-in, guardianship, grant and access-log tables.</summary>
+    /// <param name="b">The model being built.</param>
+    /// <param name="excludeFromMigrations">True when another context owns the migrations for these tables.</param>
     public static void Configure(ModelBuilder b, bool excludeFromMigrations)
     {
         void Table<T>(

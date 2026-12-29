@@ -8,6 +8,10 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 - **Host only** tools are served over stdio on the household PC and are never remote. The Pets and Health stdio servers also serve their Lens's remote tools.
 - `get_sailfold_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Media, Bills (stored history only), and Smart Home when enabled.
 
+Every tool that replies with JSON writes it compactly, with camelCase property names.
+
+**Breaking change for older clients.** `list_pets`, `get_pet_record`, the other Pets tools, the bill tools, call recordings, commitments and mailboxes used to reply with PascalCase names such as `Id`, `Species` and `FetchedAt`. They now reply with `id`, `species` and `fetchedAt`, and the old names are not sent. Update the web app and the mobile app together with the server: an installed client built before this change shows these fields as missing until it is updated. A script that reads these replies must read the new names.
+
 ## Gateway
 
 | Tool | Availability | Purpose |
@@ -118,11 +122,12 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `delete_call_recording` | Remote, write accounts | Permanently deletes one call recording: its encrypted audio file, metadata and any derived transcript. |
 | `delete_health_data` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `delete_health_data`, then `confirm_sailfold_action`) | Permanently deletes everything the Health Lens stores about one person (the caller, or their ward). Without `confirm=true` it only returns counts, what is kept and a `previewCode`; deleting needs `confirm=true` and that code. |
 | `delete_health_provider` | Host only (Health stdio server) | Removes a provider that has no records, sync history or connections, such as a leftover test entry. provider is an exact name or id. |
+| `disconnect_health_connection` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `disconnect_health_connection`, then `confirm_sailfold_action`) | Disconnects one person's connection to one health system (the caller, or their ward; never a share holder) and destroys its saved sign-in, keeping imported records. Without `confirm=true` it only returns the effect and a `previewCode`; disconnecting needs `confirm=true` and that code. |
 | `dismiss_health_reminder` | Remote, write accounts | Dismisses a Health Lens reminder without changing the imported health record. |
 | `get_call_recording_transcript` | Host only (Health stdio server) | Read a machine-generated call transcript only when the user explicitly requests its text. |
 | `get_conflicts` | Remote, read and write accounts | Lists unresolved health fact disagreements, showing both claim values, their source kinds, sources and assertion times. person is a name or 'me'. |
-| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. |
-| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first. |
+| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions), 'allergies' or 'vaccinations' (immunizations). |
+| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's data (and their children's) in every area, including refused attempts, newest first. Each row names its domain. The name keeps `health` for existing clients. |
 | `get_health_record` | Remote, read and write accounts | Returns one health record in full (the FHIR resource as the source sent it, plus where it came from) by id from search_health_records. |
 | `get_health_reminders` | Remote, read and write accounts | Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. |
 | `get_lab_orders` | Remote, read and write accounts | Lists laboratory and other test orders with preparation, status history, linked results and local follow-up state. |

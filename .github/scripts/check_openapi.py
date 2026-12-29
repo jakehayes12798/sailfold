@@ -91,20 +91,26 @@ def json_schemas(document, pick):
 def breaking_copies(document):
     """Copies of the document, each with one deliberate breaking change and a name for it."""
     removed = copy.deepcopy(document)
-    path = next(iter(removed["paths"]))
+    path = next(iter(removed["paths"]), None)
+    if path is None:
+        raise SystemExit("The OpenAPI document has no paths, so no breaking change can be tried. Regenerate the document and run this check again.")
     del removed["paths"][path]
     yield f"the path {path} is removed", removed
 
     narrowed = copy.deepcopy(document)
     successes = lambda o: [r for code, r in o.get("responses", {}).items() if code.startswith("2")]
-    name, schema = next((n, s) for n, s in json_schemas(narrowed, successes) if s.get("required"))
+    name, schema = next(((n, s) for n, s in json_schemas(narrowed, successes) if s.get("required")), (None, None))
+    if schema is None:
+        raise SystemExit("No success response has a required member to remove. Check the response schemas in the OpenAPI document and run this check again.")
     member = schema["required"].pop(0)
     del schema["properties"][member]
     yield f"the response member '{member}' of {name} is removed", narrowed
 
     demanding = copy.deepcopy(document)
     bodies = lambda o: [o["requestBody"]] if "requestBody" in o else []
-    name, schema = next((n, s) for n, s in json_schemas(demanding, bodies) if "properties" in s)
+    name, schema = next(((n, s) for n, s in json_schemas(demanding, bodies) if "properties" in s), (None, None))
+    if schema is None:
+        raise SystemExit("No request body has properties to add a required member to. Check the request schemas in the OpenAPI document and run this check again.")
     schema["properties"]["deliberatelyBreaking"] = {"type": "string"}
     schema.setdefault("required", []).append("deliberatelyBreaking")
     yield f"a new required member is added to the request of {name}", demanding

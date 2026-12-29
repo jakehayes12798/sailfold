@@ -69,7 +69,7 @@ public sealed class SmartHomeSync(
         try
         {
             // The approval can be withdrawn after connecting.
-            HomeAssistantAddress.Approve(connection.Origin, options.AllowedOrigins);
+            HomeAssistantAddress.RequireSavedOrigin(connection.Origin, options.AllowedOrigins);
             var token = await secrets.ReadAsync(secretId, ct);
             var info = await client.GetInfoAsync(connection.Origin, token, ct);
             connection.HubVersion = info.Version;

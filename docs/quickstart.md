@@ -113,16 +113,18 @@ If `/mcp` answers anything but 401 without a token, run `tailscale funnel --bg 5
 
 ## Keep the host available
 
-In an elevated PowerShell:
+After installing the Gateway, check the host, then apply what failed from an elevated PowerShell signed in as the Windows user who set up Tailscale:
 
 ```powershell
-powercfg /change standby-timeout-ac 0
-powercfg /change hibernate-timeout-ac 0
+.\scripts\set-host-always-on.ps1            # check only, changes nothing
+.\scripts\set-host-always-on.ps1 -Apply     # elevated
 ```
 
-- Set PostgreSQL and Tailscale services to **Automatic**, with **Restart the Service** on first and second failure. The installer already does this for the Gateway.
-- In Tailscale, turn on **Run unattended** so it connects before anyone signs in.
-- Set Windows Update active hours so restarts happen at a quiet time.
+It turns off sleep and hibernation on AC power, sets PostgreSQL and Tailscale to start automatically and restart after a failure, turns on Tailscale's [Run unattended](https://tailscale.com/kb/1088/run-unattended) so it connects before anyone signs in, and sets Windows Update active hours to 06:00 to 00:00, so automatic restarts happen overnight. Other hours: `-ActiveHoursStart` and `-ActiveHoursEnd` (at most 18 hours). It only reports the Gateway service, which the installer sets up. `Get-Help .\scripts\set-host-always-on.ps1` describes each item.
+
+- The power settings apply to the active power plan, so run the check again after changing plans. A laptop's lid and power button actions are not covered.
+- Windows can still restart during active hours once an update's deadline has passed, and the 03:00 backup falls in the overnight restart window.
+- Tailscale node keys expire. Consider disabling key expiry for the host in the Tailscale admin console.
 - Restart once during setup and check the public `/healthz` from another device before signing in to the host.
 
 ## Set up Lenses

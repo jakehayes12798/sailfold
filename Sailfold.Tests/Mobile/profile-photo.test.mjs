@@ -153,7 +153,7 @@ test("Android offers a photo for each visible person, and no changes on someone 
   });
   const PeoplePhotos = screen("PeoplePhotos", {
     "./gateway": gatewayModule,
-    "./people": shared,
+    "@sailfold/shared/people": shared,
     "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
   });
   const view = await mount(PeoplePhotos, { gateway: { has: () => true, call: async () => ({ people }) } });
@@ -166,7 +166,6 @@ test("Android offers a photo for each visible person, and no changes on someone 
   await view.close();
 
   const world = server({ stored: [{ id: photoId, kind: "profile", fileName: "old.jpg" }] });
-  const NodeFormData = globalThis.FormData;
   const ProfilePhoto = screen("ProfilePhoto", {
     "react-native": { Image: "Image", View: "View", Text: "Text" },
     "./gateway": gatewayModule,
@@ -178,7 +177,6 @@ test("Android offers a photo for each visible person, and no changes on someone 
   assert.equal(readOnly.find("Image")[0].accessibilityLabel, "Profile photo of Sample Relative");
   assert.equal(readOnly.find("Action").length, 0);
   await readOnly.close();
-  globalThis.FormData = NodeFormData;
 });
 
 test("Refresh reloads a photo that failed to load and keeps a picked one", async () => {

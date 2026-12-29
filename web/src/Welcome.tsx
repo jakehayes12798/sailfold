@@ -1,5 +1,5 @@
 import { operatorAccess } from '@sailfold/shared/privacy';
-import { House, MessageCircle, UserRound } from 'lucide-react';
+import { MessageCircle, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ButtonLink, Icon, Lockup, PrivacyFooter, Row } from './components.tsx';
 
@@ -43,14 +43,6 @@ export function Welcome({ signIn, children }: { signIn?: string; children?: Reac
             lead={<Icon of={MessageCircle} />}
             title="Plain about AI"
             detail="If you ask an AI assistant about your records, the details it reads are sent to that AI service."
-          />
-        </li>
-        <li>
-          <Row
-            level={2}
-            lead={<Icon of={House} />}
-            title="This website is new"
-            detail="You can sign in here today. Most screens are still being built."
           />
         </li>
       </ul>

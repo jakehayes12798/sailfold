@@ -19,7 +19,7 @@ public class SmartHomeTools(
     SmartHomeAccess access
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private static string Ser(object o) => JsonSerializer.Serialize(o, Json);
 
@@ -160,7 +160,7 @@ public class SmartHomeTools(
     [
         McpServerTool(Name = "get_smart_home_history", ReadOnly = true),
         Description(
-            "Recorded history and numeric trend of one smart home entity. History starts when the entity was shared. Times are UTC. Report only what is returned."
+            "Recorded history and numeric trend of one smart home entity. History starts when the entity was shared. Times are UTC. When TrendTruncated is true, say the trend covers only the newest records, not the whole window. Report only what is returned."
         )
     ]
     public Task<string> History(

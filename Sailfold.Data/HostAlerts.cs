@@ -43,7 +43,7 @@ public sealed class HostAlerts(
         if (active)
             await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.host_alert (id,key,active,body,changed_at,raised_at)
+                INSERT INTO notifications.host_alert (id,key,active,body,changed_at,raised_at)
                 VALUES ({Guid.NewGuid()},{key},true,{problem},{at},{at})
                 ON CONFLICT (key) DO UPDATE
                 SET active=true,body=EXCLUDED.body,changed_at=EXCLUDED.changed_at,raised_at=EXCLUDED.raised_at
@@ -54,7 +54,7 @@ public sealed class HostAlerts(
         else
             await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.host_alert SET active=false,body={recovery},changed_at={at}
+                UPDATE notifications.host_alert SET active=false,body={recovery},changed_at={at}
                 WHERE key={key} AND active
                 """,
                 cancellationToken
@@ -83,7 +83,7 @@ public sealed class HostAlerts(
             var quiet = await db
                 .Database.SqlQuery<Quiet>(
                     $"""
-                    SELECT quiet_start AS "QuietStart",quiet_end AS "QuietEnd",time_zone AS "TimeZone" FROM core.activity_notification_preference
+                    SELECT quiet_start AS "QuietStart",quiet_end AS "QuietEnd",time_zone AS "TimeZone" FROM notifications.activity_preference
                     WHERE account_id={account.Id} AND person_id={account.PersonId}
                     """
                 )
@@ -96,7 +96,7 @@ public sealed class HostAlerts(
             var alerts = await db
                 .Database.SqlQuery<Alert>(
                     $"""
-                    SELECT id AS "Id",active AS "Active",body AS "Body",changed_at AS "ChangedAt",raised_at AS "RaisedAt" FROM core.host_alert
+                    SELECT id AS "Id",active AS "Active",body AS "Body",changed_at AS "ChangedAt",raised_at AS "RaisedAt" FROM notifications.host_alert
                     ORDER BY changed_at
                     """
                 )
@@ -107,10 +107,10 @@ public sealed class HostAlerts(
                 // The claim keeps repeated passes from notifying twice.
                 var claimed = await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO core.host_alert_delivery (registration_id,alert_id,revision,person_id,sent_at)
+                    INSERT INTO notifications.host_alert_delivery (registration_id,alert_id,revision,person_id,sent_at)
                     SELECT {device.Id},{alert.Id},{alert.ChangedAt},{account.PersonId},{now.ToUniversalTime()}
                     WHERE {alert.Active} OR EXISTS (
-                        SELECT 1 FROM core.host_alert_delivery
+                        SELECT 1 FROM notifications.host_alert_delivery
                         WHERE registration_id={device.Id} AND alert_id={alert.Id} AND revision={alert.RaisedAt})
                     ON CONFLICT DO NOTHING
                     """,
@@ -160,7 +160,7 @@ public sealed class HostAlerts(
     private static Task ReleaseAsync(CoreDbContext db, Guid registrationId, Alert alert) =>
         db.Database.ExecuteSqlAsync(
             $"""
-            DELETE FROM core.host_alert_delivery
+            DELETE FROM notifications.host_alert_delivery
             WHERE registration_id={registrationId} AND alert_id={alert.Id} AND revision={alert.ChangedAt}
             """,
             CancellationToken.None

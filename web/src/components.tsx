@@ -1,6 +1,6 @@
-import { featureLabel, type FeatureState } from '@sailfold/shared/attention';
+import { dayName } from '@sailfold/shared/attention';
 import { privacyNotice } from '@sailfold/shared/privacy';
-import { CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Calendar, CircleAlert, CircleCheck, Clock, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 
 /** A Lucide line icon at the guide's size and stroke. Decorative: the words beside it carry the meaning. */
@@ -19,8 +19,14 @@ export type ButtonKind = 'primary' | 'secondary' | 'tertiary' | 'destructive';
 
 const buttonClass = (kind: ButtonKind) => (kind === 'secondary' ? 'button' : `button button-${kind}`);
 
-export function Button({ kind = 'secondary', ...props }: ComponentProps<'button'> & { kind?: ButtonKind }) {
-  return <button type="button" className={buttonClass(kind)} {...props} />;
+/** A button. While `busy` it shows a spinner and takes no press; give it words that say what it is doing. */
+export function Button({
+  kind = 'secondary',
+  busy = false,
+  disabled,
+  ...props
+}: ComponentProps<'button'> & { kind?: ButtonKind; busy?: boolean }) {
+  return <button type="button" className={buttonClass(kind)} disabled={busy || disabled} aria-busy={busy || undefined} {...props} />;
 }
 
 /** A link that looks like a button, for actions that are a navigation. */
@@ -53,13 +59,9 @@ export function Note({ tone = 'info', children, action }: { tone?: Tone; childre
   );
 }
 
+/** The plain page header: a sail holding the title and whose page it is. */
 export function PageHeader({ title, context }: { title: string; context?: ReactNode }) {
-  return (
-    <header>
-      {context && <p className="muted">{context}</p>}
-      <h1>{title}</h1>
-    </header>
-  );
+  return <Band title={title} context={context} />;
 }
 
 export function Loading({ what }: { what: string }) {
@@ -146,25 +148,67 @@ export function Lockup() {
 }
 
 /**
- * The single most urgent item on Home. The title says what and when, the detail where it came from and who can see it.
- * When nothing is urgent, use the clear state and say what comes next. Never show more than one on a page.
+ * The page header as a sail: whose page this is, its title and, under them, what needs the member. The curve is drawn
+ * here so it follows the theme.
  */
-export function FeatureCard({
+export function Band({
   title,
-  detail,
-  actions = [],
-  ...item
-}: FeatureState & { title: string; detail: string; actions?: [ReactNode?, ReactNode?] }) {
+  context,
+  actions,
+  children,
+}: {
+  title: string;
+  context?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <section className="feature">
-      <Chip tone={item.state === 'clear' ? 'success' : 'attention'}>
-        <Icon of={item.state === 'clear' ? CircleCheck : CircleAlert} />
-        {featureLabel(item)}
-      </Chip>
-      <h2>{title}</h2>
-      <p className="muted">{detail}</p>
-      {actions.length > 0 && <div className="actions">{actions}</div>}
-    </section>
+    <header className="band">
+      <div className="band-head">
+        <div>
+          {context && <p className="muted">{context}</p>}
+          <h1>{title}</h1>
+        </div>
+        {actions}
+      </div>
+      {children}
+      <svg className="band-sail" viewBox="0 0 800 40" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 40V6Q200 44 400 24T800 2V40Z" />
+      </svg>
+    </header>
+  );
+}
+
+/** The words for a reminder that is due: how late, or today. */
+export const dueWords = (daysOverdue: number) =>
+  daysOverdue > 0 ? `Overdue by ${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'}` : 'Due today';
+
+/** Reminders as rows on a sail header. Each says in words how soon it is due. */
+export function Needs({
+  items,
+}: {
+  items: { key?: string; item: string; who: string; dueOn: string; daysOverdue: number; action?: ReactNode }[];
+}) {
+  if (!items.length) return null;
+  return (
+    <ul className="needs">
+      {items.map((row, index) => {
+        const ahead = row.daysOverdue < 0;
+        return (
+          <li key={row.key ?? index}>
+            <Chip tone={ahead ? 'neutral' : 'attention'}>
+              <Icon of={ahead ? Calendar : row.daysOverdue ? CircleAlert : Clock} />
+              {ahead ? `Due ${dayName(row.dueOn)}` : dueWords(row.daysOverdue)}
+            </Chip>
+            <div className="row-text">
+              <h3>{row.item}</h3>
+              <p className="muted small">{[row.who, ahead ? '' : `due ${dayName(row.dueOn)}`].filter(Boolean).join(' · ')}</p>
+            </div>
+            {row.action}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

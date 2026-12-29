@@ -10,7 +10,7 @@ import React, { useRef, useState } from "react";
 import { RecordingInbox } from "./RecordingInbox";
 import { recordingShares } from "./recordingShares";
 import { AccessError, message } from "./gateway";
-import { canRevokeShares, grants, revoke, shareActive } from "./grants";
+import { canRevokeShares, grants, revoke, shareActive } from "@sailfold/shared/grants";
 import { SharingOverview } from "./SharingOverview";
 import { Action, Card, DecisionModal, Label } from "./ui";
 import { Results } from "./Results";
@@ -19,7 +19,7 @@ import type { Screen } from "./Workspace";
 
 const sections = [
   { title: "Services", detail: "Open and manage your household’s other apps." },
-  { title: "Connections", detail: "Check linked banks and patient portals." },
+  { title: "Connections", detail: "Check linked banks, patient portals and app events." },
   {
     title: "Profile photos",
     detail: "Set the photo that shows who is who.",

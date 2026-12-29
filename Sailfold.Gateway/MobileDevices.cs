@@ -67,18 +67,18 @@ public sealed record MobileSession(Guid AccountId, Guid PersonId, Guid Id)
         // A concurrent first launch creates only one row. Revoked rows remain tombstones.
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.mobile_session (id,person_id,account_id,login_hash,session_hash,platform,label,last_seen)
+            INSERT INTO mobile.session (id,person_id,account_id,login_hash,session_hash,platform,label,last_seen)
             VALUES ({id},{account.PersonId},{account.Id},{loginHash},{digest},{os},{os},now())
             ON CONFLICT (login_hash,session_hash) DO UPDATE SET last_seen=now()
-            WHERE mobile_session.account_id=EXCLUDED.account_id AND mobile_session.revoked_at IS NULL AND mobile_session.person_id=EXCLUDED.person_id
-              AND mobile_session.last_seen < now() - interval '1 minute'
+            WHERE session.account_id=EXCLUDED.account_id AND session.revoked_at IS NULL AND session.person_id=EXCLUDED.person_id
+              AND session.last_seen < now() - interval '1 minute'
             """,
             ct
         );
         var current = await db
             .Database.SqlQuery<Guid>(
                 $"""
-                SELECT id AS "Value" FROM core.mobile_session
+                SELECT id AS "Value" FROM mobile.session
                 WHERE account_id={account.Id} AND person_id={account.PersonId} AND session_hash={digest} AND revoked_at IS NULL
                 """
             )
@@ -98,56 +98,26 @@ public sealed class MobileDevices(
     IHttpContextAccessor http
 )
 {
-    internal static bool Available(HttpContext? context, string name) =>
-        (
-            name
-                is not (
-                    "list_mobile_devices"
-                    or "rename_mobile_device"
-                    or "revoke_mobile_device"
-                    or PushTools.RegisterTool
-                    or PushTools.StatusTool
-                    or HostedPetAskTools.ToolName
-                )
-            || context?.Features.Get<MobileSession>() is not null
-        )
-        && (
-            name
-                is not (
-                    ActivityTools.ListTool
-                    or ActivityTools.MarkReadTool
-                    or ActivityTools.GetPreferencesTool
-                    or ActivityTools.SetPreferencesTool
-                    or ActivityTools.SnoozeTool
-                    or "list_sailfold_actions"
-                    or "prepare_sailfold_action"
-                    or "confirm_sailfold_action"
-                    or "deny_sailfold_action"
-                    or "list_sailfold_action_history"
-                    // Consent an assistant must not give itself: a member's own app sessions only (ADR 0007).
-                    or "get_mobile_authority"
-                    or "change_mobile_monitor"
-                    or "run_mobile_monitor"
-                )
-            || MemberSession.From(context) is not null
-        );
+    internal const string ListTool = "list_mobile_devices";
+    internal const string RenameTool = "rename_mobile_device";
+    internal const string RevokeTool = "revoke_mobile_device";
 
     private MobileSession Session => MobileSession.Require(http.HttpContext);
 
     /// <summary>Returns only this login's active sessions and their last contact.</summary>
     [
-        McpServerTool(Name = "list_mobile_devices", ReadOnly = true),
+        McpServerTool(Name = ListTool, ReadOnly = true),
         Description("List the current member's active mobile sessions and last contact times.")
     ]
     public Task<string> ListDevices(CancellationToken ct) =>
-        ToolErrors.RunAsync("list_mobile_devices", async () =>
+        ToolErrors.RunAsync(ListTool, async () =>
         {
             var caller = Session;
             await using var db = await factory.CreateDbContextAsync(ct);
             var devices = await db
                 .Database.SqlQuery<Device>(
                     $"""
-                    SELECT id AS "Id",label AS "Label",platform AS "Platform",last_seen AS "LastSeen" FROM core.mobile_session
+                    SELECT id AS "Id",label AS "Label",platform AS "Platform",last_seen AS "LastSeen" FROM mobile.session
                     WHERE account_id={caller.AccountId} AND person_id={caller.PersonId} AND revoked_at IS NULL
                     ORDER BY last_seen DESC
                     """
@@ -161,7 +131,8 @@ public sealed class MobileDevices(
                     platform = d.Platform,
                     lastSeen = d.LastSeen,
                     current = d.Id == caller.Id,
-                })
+                }),
+                ToolJson.Options
             );
         });
 
@@ -169,13 +140,13 @@ public sealed class MobileDevices(
 
     /// <summary>Changes the display label of a registration owned by this login.</summary>
     [
-        McpServerTool(Name = "rename_mobile_device"),
+        McpServerTool(Name = RenameTool),
         Description(
             "Rename a mobile session identified by list_mobile_devices. Use a short non-personal label."
         )
     ]
     public Task<string> RenameDevice(Guid id, string label, CancellationToken ct) =>
-        ToolErrors.RunAsync("rename_mobile_device", async () =>
+        ToolErrors.RunAsync(RenameTool, async () =>
         {
             var caller = Session;
             if (string.IsNullOrWhiteSpace(label) || label.Length > 48 || label.Any(char.IsControl))
@@ -185,7 +156,7 @@ public sealed class MobileDevices(
             await using var db = await factory.CreateDbContextAsync(ct);
             var changed = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.mobile_session SET label={label.Trim()}
+                UPDATE mobile.session SET label={label.Trim()}
                 WHERE id={id} AND person_id={caller.PersonId} AND account_id={caller.AccountId} AND revoked_at IS NULL
                 """,
                 ct
@@ -195,19 +166,19 @@ public sealed class MobileDevices(
 
     /// <summary>Blocks subsequent gateway requests carrying this specific signed session.</summary>
     [
-        McpServerTool(Name = "revoke_mobile_device", Destructive = true),
+        McpServerTool(Name = RevokeTool, Destructive = true),
         Description(
             "Disconnect one of your active mobile sessions. Confirm the exact device before revoking it."
         )
     ]
     public Task<string> RevokeDevice(Guid id, CancellationToken ct) =>
-        ToolErrors.RunAsync("revoke_mobile_device", async () =>
+        ToolErrors.RunAsync(RevokeTool, async () =>
         {
             var caller = Session;
             await using var db = await factory.CreateDbContextAsync(ct);
             var changed = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.mobile_session SET revoked_at=now()
+                UPDATE mobile.session SET revoked_at=now()
                 WHERE id={id} AND person_id={caller.PersonId} AND account_id={caller.AccountId} AND revoked_at IS NULL
                 """,
                 ct
@@ -217,7 +188,7 @@ public sealed class MobileDevices(
 
     private static string Result(Guid id, int changed) =>
         changed == 1
-            ? JsonSerializer.Serialize(new { id })
+            ? JsonSerializer.Serialize(new { id }, ToolJson.Options)
             : throw new UnauthorizedAccessException(
                 "This device is not active under this account. Refresh your device list."
             );

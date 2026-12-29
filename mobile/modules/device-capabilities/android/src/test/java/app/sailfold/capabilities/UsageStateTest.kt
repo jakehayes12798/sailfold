@@ -150,4 +150,49 @@ class UsageStateTest {
     device.claimOwner(moved)
     assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
   }
+
+
+  private class MapStore : TextStore {
+    val saved = HashMap<String, String>()
+
+    override fun read(key: String): String? = saved[key]
+
+    override fun write(key: String, value: String?): Boolean {
+      if (value == null) saved.remove(key) else saved[key] = value
+      return true
+    }
+  }
+
+  @Test
+  fun dataSavedBeforeTheOwnerClaimKeepsThePhoneForItsMember() {
+    val device = UsageDevice(MapStore(), { setOf(memberPreferenceKey("first")) }) { "id" }
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("second") }
+    assertThrows(PhoneOtherAccount::class.java) { device.claim("second") }
+    assertThrows(PhoneOtherAccount::class.java) { device.release("second") }
+    device.claimOwner("first")
+    device.release("first")
+    device.claimOwner("second")
+  }
+
+  @Test
+  fun anUnclaimedPhoneHoldingTwoMembersDataNeedsARelease() {
+    val earlier = setOf(memberPreferenceKey("first"), memberPreferenceKey("second"))
+    val device = UsageDevice(MapStore(), { earlier }) { "id" }
+    for (member in listOf("first", "second", "third"))
+      assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(member) }
+    assertThrows(PhoneOtherAccount::class.java) { device.release("third") }
+    device.release("second")
+    device.claimOwner("third")
+  }
+
+  @Test
+  fun preparingASyncClaimsThePhoneBeforeSavingAnything() {
+    val device = UsageDevice(MapStore()) { "id" }
+    val saved = MapStore()
+    val checkpoints = SummaryCheckpoints(saved)
+    openOwnedCheckpoint(device, checkpoints, "first")
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("second") }
+    assertThrows(PhoneOtherAccount::class.java) { openOwnedCheckpoint(device, checkpoints, "second") }
+    assertEquals(setOf(memberPreferenceKey("first")), saved.saved.keys)
+  }
 }

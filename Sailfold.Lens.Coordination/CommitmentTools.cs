@@ -20,7 +20,7 @@ public sealed class CommitmentTools(CommitmentService commitments)
     )]
     public Task<string> ListCommitments(bool includeClosed = false, int? dueWithinDays = null) =>
         ToolErrors.RunAsync("list_commitments", async () =>
-            JsonSerializer.Serialize(await commitments.ListAsync(includeClosed, dueWithinDays))
+            JsonSerializer.Serialize(await commitments.ListAsync(includeClosed, dueWithinDays), ToolJson.Options)
         );
 
     /// <summary>Reads one commitment with its history.</summary>
@@ -32,7 +32,7 @@ public sealed class CommitmentTools(CommitmentService commitments)
     )]
     public Task<string> GetCommitment(Guid id) =>
         ToolErrors.RunAsync("get_commitment", async () =>
-            JsonSerializer.Serialize(await commitments.GetAsync(id))
+            JsonSerializer.Serialize(await commitments.GetAsync(id), ToolJson.Options)
         );
 
     /// <summary>Adds a commitment.</summary>
@@ -55,7 +55,8 @@ public sealed class CommitmentTools(CommitmentService commitments)
     ) =>
         ToolErrors.RunAsync("add_commitment", async () =>
             JsonSerializer.Serialize(
-                await commitments.AddAsync(title, owner, dueOn, visibility, sharedWith)
+                await commitments.AddAsync(title, owner, dueOn, visibility, sharedWith),
+                ToolJson.Options
             )
         );
 
@@ -76,7 +77,7 @@ public sealed class CommitmentTools(CommitmentService commitments)
         bool clearDueDate = false
     ) =>
         ToolErrors.RunAsync("update_commitment", async () =>
-            JsonSerializer.Serialize(await commitments.UpdateAsync(id, title, dueOn, clearDueDate))
+            JsonSerializer.Serialize(await commitments.UpdateAsync(id, title, dueOn, clearDueDate), ToolJson.Options)
         );
 
     /// <summary>Changes who may see a commitment.</summary>
@@ -95,7 +96,8 @@ public sealed class CommitmentTools(CommitmentService commitments)
     ) =>
         ToolErrors.RunAsync("set_commitment_visibility", async () =>
             JsonSerializer.Serialize(
-                await commitments.SetVisibilityAsync(id, visibility, sharedWith)
+                await commitments.SetVisibilityAsync(id, visibility, sharedWith),
+                ToolJson.Options
             )
         );
 
@@ -109,6 +111,6 @@ public sealed class CommitmentTools(CommitmentService commitments)
     )]
     public Task<string> SetCommitmentStatus(Guid id, string status) =>
         ToolErrors.RunAsync("set_commitment_status", async () =>
-            JsonSerializer.Serialize(await commitments.SetStatusAsync(id, status))
+            JsonSerializer.Serialize(await commitments.SetStatusAsync(id, status), ToolJson.Options)
         );
 }

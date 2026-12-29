@@ -2,21 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, mount, screen } from "./screen.mjs";
 import { back, destination, follow, initial, petRoute } from "../../mobile/src/navigation.ts";
-import { petDetails } from "../../mobile/src/petDetails.ts";
-import { questions } from "../../mobile/src/questions.ts";
+import { petDetails } from "../../packages/shared/src/petDetails.ts";
+import { questions } from "../../packages/shared/src/questions.ts";
 
 const first = "11111111-1111-4111-8111-111111111111";
 const second = "22222222-2222-4222-8222-222222222222";
 const pets = [
-  { id: first, name: "Fixture cat", Species: "Cat" },
-  { id: second, name: "Fixture dog", Species: "Dog" },
+  { id: first, name: "Fixture cat", species: "Cat" },
+  { id: second, name: "Fixture dog", species: "Dog" },
   { name: "Fixture without stable ID" },
 ];
 const record = (pet, value) => ({
   profile: pet,
-  visits: [{ Date: "2030-01-01", Clinic: "Fixture care" }],
-  vaccinations: [{ Vaccine: "Fixture vaccination", AdministeredOn: "2030-01-01" }],
-  latestMeasurements: [{ Kind: "weight", Value: value, Unit: "kg" }],
+  visits: [{ date: "2030-01-01", clinic: "Fixture care" }],
+  vaccinations: [{ vaccine: "Fixture vaccination", administeredOn: "2030-01-01" }],
+  latestMeasurements: [{ kind: "weight", value: value, unit: "kg" }],
 });
 
 test("authorized pet list actions select distinct detail pages and preserve the Back route", async () => {

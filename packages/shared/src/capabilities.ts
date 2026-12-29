@@ -41,7 +41,7 @@ const noIosPicker = (web: Support) => ({
   ios: no("No iOS photo picker is built, so iOS shows what is there but cannot add to it."),
 });
 
-const phoneSession = "The Gateway offers these tools only to a registered phone session.";
+const phoneSession = "The home server offers these tools only to a registered phone session.";
 
 export const capabilities: readonly Capability[] = [
   { id: "health-reminders", title: "Health reminders", tools: ["get_health_reminders"], support: both(yes) },
@@ -69,13 +69,13 @@ export const capabilities: readonly Capability[] = [
   { id: "health-visibility", title: "Whose health records you can see", tools: ["list_health_people"], support: both(yes) },
   { id: "finance-visibility", title: "Whose finances you can see", tools: ["list_finance_shares"], support: both(yes) },
   { id: "health-sharing", title: "Review and revoke Health shares", tools: ["list_health_shares"], support: both(yes) },
-  { id: "health-access-log", title: "Health access history", tools: ["get_health_access_log"], support: both(yes) },
+  { id: "health-access-log", title: "Access history", tools: ["get_health_access_log"], support: both(yes) },
   { id: "guided-questions", title: "Ask curated questions", tools: [], support: both(yes) },
   {
     id: "pet-hosted-ask",
     title: "Ask a hosted model about one pet",
     tools: ["ask_hosted_about_pet"],
-    support: both(no("The web app does not use this hosted model: its Ask page has the curated questions and, where the household turns it on, chat with its own model. The Gateway offers the hosted tool to phones only.")),
+    support: both(no("The web app does not use this hosted model: its Ask page has the curated questions and, where the household turns it on, chat with its own model. The home server offers the hosted tool to phones only.")),
     needsReview: true,
   },
   {
@@ -181,7 +181,7 @@ export const capabilities: readonly Capability[] = [
     title: "Restore the session with the device unlock",
     tools: [],
     support: androidOnly(
-      "The web app signs in with a Gateway session cookie, not a stored phone credential.",
+      "The web app signs in with a home server session cookie, not a stored phone credential.",
       "The unlock restore is built for Android only.",
     ),
   },

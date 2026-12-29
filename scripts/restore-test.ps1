@@ -34,9 +34,9 @@ function Get-RowCounts([string]$dbUser, [string]$password, [string]$db) {
     $env:PGPASSWORD = $password
     $sql = "select string_agg(format('select %L as t, count(*) as n from %I.%I', table_schema || '.' || table_name, table_schema, table_name), ' union all ' order by table_schema, table_name) from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and table_type = 'BASE TABLE'"
     $q = (& $psql -h localhost -U $dbUser -d $db -tAc $sql)
-    if ($LASTEXITCODE -ne 0 -or -not $q) { throw "Could not list tables in $db." }
+    if ($LASTEXITCODE -ne 0 -or -not $q) { throw "Could not list tables in $db as user '$dbUser' (psql exit $LASTEXITCODE). Check the password and that the database has tables, then run the restore test again." }
     $rows = & $psql -h localhost -U $dbUser -d $db -tAF '|' -c "$q order by t"
-    if ($LASTEXITCODE -ne 0) { throw "Could not count rows in $db." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not count rows in $db as user '$dbUser' (psql exit $LASTEXITCODE). Read the PostgreSQL message above, fix it and run the restore test again." }
     $rows | Where-Object { $_ }
 }
 
@@ -59,7 +59,7 @@ try {
     if (-not $rclone -and $env:LOCALAPPDATA) {
         $rclone = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter rclone.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
     }
-    if (-not $rclone) { throw 'rclone not found.' }
+    if (-not $rclone) { throw 'rclone was not found. Install rclone, add it to PATH and run the restore test again.' }
 
     # Newest dump on the remote.
     $name = Select-SailfoldDump @(& $rclone lsf "$Remote/db" 2>$null)
@@ -67,7 +67,7 @@ try {
     Write-SailfoldHost "Downloading $name from $Remote/db ..."
     & $rclone copy "$Remote/db/$name" $work 2>$null
     $dump = Join-Path $work $name
-    if (-not (Test-Path $dump)) { throw 'Download failed.' }
+    if (-not (Test-Path $dump)) { throw "Downloading '$name' from '$Remote/db' failed. Check the network, the rclone remote sign-in and free space in '$work', then run the restore test again." }
 
     # Superuser from a prompt.
     $adminPass = ConvertTo-SailfoldPlainText (Read-Host (Add-SailfoldSourceTag "Password for PostgreSQL user '$PostgresAdmin'") -AsSecureString)
@@ -75,12 +75,12 @@ try {
     $env:PGPASSWORD = $adminPass
     & $psql -h localhost -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -c "drop database if exists $Scratch" | Out-Null
     & $psql -h localhost -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -c "create database $Scratch" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the scratch database.' }
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the scratch database '$Scratch' as '$PostgresAdmin' (psql exit $LASTEXITCODE). Check the password and that nothing is connected to it, then run the restore test again." }
     $created = $true
 
     Write-SailfoldHost 'Restoring ...'
     & $pgRestore -h localhost -U $PostgresAdmin -d $Scratch --no-owner --no-privileges --exit-on-error $dump
-    if ($LASTEXITCODE -ne 0) { throw 'pg_restore reported errors.' }
+    if ($LASTEXITCODE -ne 0) { throw "pg_restore could not restore '$name' into '$Scratch' (exit $LASTEXITCODE). Read its message above; if the dump is damaged, test an older one." }
 
     $restored = Get-RowCounts $PostgresAdmin $adminPass $Scratch
     # Counted as the superuser, which can read every table.

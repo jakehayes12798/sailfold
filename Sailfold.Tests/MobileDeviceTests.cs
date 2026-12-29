@@ -8,6 +8,7 @@ using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Health.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 
 namespace Sailfold.Tests;
@@ -119,8 +120,8 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         const string name = "list_activity_events";
         var session = new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        Assert.False(MobileDevices.Available(null, name));
-        Assert.True(MobileDevices.Available(ContextFor(session).HttpContext, name));
+        Assert.False(SessionToolFilter.Available(null, name));
+        Assert.True(SessionToolFilter.Available(ContextFor(session).HttpContext, name));
         Assert.True(GatewayPolicy.Allows("read", name));
         Assert.False(GatewayPolicy.Allows(null, name));
         var unauthenticated = new ActivityTools(
@@ -344,7 +345,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
                 1L,
                 await db
                     .Database.SqlQuery<long>(
-                        $"""SELECT COUNT(*) AS "Value" FROM core.activity_read_receipt WHERE account_id={one.AccountId} AND event_id={shared.Id}"""
+                        $"""SELECT COUNT(*) AS "Value" FROM notifications.activity_read_receipt WHERE account_id={one.AccountId} AND event_id={shared.Id}"""
                     )
                     .SingleAsync()
             );
@@ -872,6 +873,94 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.False(ConfirmedActionTools.DirectCallAllowed(native, "delete_health_data"));
     }
 
+    /// <summary>A native session disconnects a health system only through prepare and confirm, and can finish a failed token removal.</summary>
+    [DbFact]
+    public async Task Health_system_disconnection_is_prepared_confirmed_and_finished()
+    {
+        var owner = fx.NewPerson();
+        var stranger = fx.NewPerson();
+        var session = Assert.IsType<MobileSession>(await Check(owner.Login, "disconnect-health"));
+        var other = Assert.IsType<MobileSession>(await Check(stranger.Login, "disconnect-health"));
+        var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
+        var provider = fx.NewHealthProvider("Disconnect");
+        var connection = new Sailfold.Lens.Health.Models.HealthConnection
+        {
+            SubjectId = owner.Id,
+            ProviderId = provider.Id,
+            FhirBase = "https://fhir.example.test",
+            PatientFhirId = "synthetic-" + owner.Id,
+            RefreshTokenSecretId = "synthetic-secret",
+        };
+        await using (var health = fx.Health())
+        {
+            health.Providers.Add(provider);
+            health.HealthConnections.Add(connection);
+            await health.SaveChangesAsync();
+        }
+        var tokens = new FlakyTokens();
+        var disconnection = new Sailfold.Lens.Health.Services.HealthConnectionDisconnectService(
+            fx.Get<IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>>(),
+            factory,
+            fx.Get<Sailfold.Lens.Health.Services.AccessService>(),
+            tokens,
+            new Sailfold.Lens.Health.Services.HealthSyncGate("Global\\Sailfold.Tests." + Guid.NewGuid().ToString("N"))
+        );
+        var http = ContextFor(session);
+        var actions = new ConfirmedActionTools(
+            factory,
+            http,
+            new Clock(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ConfirmedActionTools>.Instance,
+            healthConnections: disconnection
+        );
+        async Task<JsonElement> Prepare() =>
+            JsonSerializer.Deserialize<JsonElement>(
+                await actions.Prepare("disconnect_health_connection", default, connection.Id.ToString())
+            );
+        Task<string> Confirm(JsonElement p) =>
+            actions.Confirm(
+                p.GetProperty("proposalId").GetGuid(),
+                p.GetProperty("hash").GetString()!,
+                p.GetProperty("idempotencyKey").GetGuid(),
+                default
+            );
+
+        Assert.False(ConfirmedActionTools.DirectCallAllowed(http.HttpContext, "disconnect_health_connection"));
+        using (DbFixture.As(stranger.Login))
+        {
+            http.HttpContext!.Features.Set(other);
+            await Assert.ThrowsAsync<McpException>(() => Prepare());
+        }
+        http.HttpContext!.Features.Set(session);
+        using var scope = DbFixture.As(owner.Login);
+        var first = await Prepare();
+        Assert.Contains(provider.Name, first.GetProperty("effect").GetString());
+
+        tokens.Fail = true;
+        Assert.Contains("\"outcome\":\"cleanup-pending\"", await Confirm(first));
+        tokens.Fail = false;
+        Assert.Contains("\"outcome\":\"applied\"", await Confirm(await Prepare()));
+
+        await using (var health = fx.Health())
+            Assert.False(await health.HealthConnections.AnyAsync(c => c.Id == connection.Id));
+        await Assert.ThrowsAsync<McpException>(() => Prepare());
+    }
+
+    private sealed class FlakyTokens : Sailfold.Lens.Health.Services.IRefreshTokenStore
+    {
+        public bool Fail { get; set; }
+
+        public Task<string> CreateAsync(string name, string value, CancellationToken ct) =>
+            Task.FromResult("synthetic-secret");
+
+        public Task<string> ReadAsync(string secretId, CancellationToken ct) => Task.FromResult("");
+
+        public Task WriteAsync(string secretId, string value, CancellationToken ct) => Task.CompletedTask;
+
+        public Task DeleteAsync(string secretId, CancellationToken ct) =>
+            Fail ? throw new InvalidOperationException("synthetic refusal") : Task.CompletedTask;
+    }
+
     /// <summary>Native sessions cannot call the direct share revocation tool; other clients and tools are unaffected.</summary>
     [Fact]
     public void Native_sessions_must_use_prepared_share_revocation()
@@ -1049,7 +1138,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
                 .ExecuteDeleteAsync();
             var events = await db
                 .Database.SqlQuery<Guid>(
-                    $"""SELECT version AS "Value" FROM core.monitor_event WHERE account_id={session.AccountId}"""
+                    $"""SELECT version AS "Value" FROM mobile.monitor_event WHERE account_id={session.AccountId}"""
                 )
                 .ToListAsync();
             Assert.Contains(stopped, events);
@@ -1059,5 +1148,33 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.DoesNotContain(owner.Name, history);
         http.HttpContext.Features.Set<MobileSession>(null);
         await Assert.ThrowsAsync<McpException>(() => tools.Check(default));
+    }
+
+    /// <summary>A reminder counts as due from the household's day, which can be ahead of the UTC date.</summary>
+    [DbFact]
+    public async Task A_monitor_check_counts_reminders_due_on_the_households_day()
+    {
+        var owner = fx.NewPerson();
+        var session = Assert.IsType<MobileSession>(await Check(owner.Login, "monitor-day"));
+        // Still 28 February in UTC, already 1 March five hours east.
+        var clock = new HouseholdTestClock("2030-02-28T22:00:00Z", 5);
+        var health = ActivatorUtilities.CreateInstance<HealthTools>(fx.Services!, clock);
+        var monitor = new MonitorTools(
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            ContextFor(session),
+            health,
+            clock
+        );
+        using var scope = DbFixture.As(owner.Login);
+        await health.AddSelfReportedHealthFact(
+            """{"resourceType":"ServiceRequest","status":"active","occurrenceDateTime":"2030-03-01","code":{"text":"Synthetic monitored panel"}}"""
+        );
+        using var reminders = JsonDocument.Parse(await health.GetHealthReminders("me"));
+        var id = Assert.Single(reminders.RootElement.EnumerateArray()).GetProperty("id").GetString()!;
+        await health.SetHealthReminderOptIn(id, true, "me");
+        var version = Version(await monitor.Change("daily", Guid.Empty, default));
+        await monitor.Change("approve", version, default);
+
+        Assert.Contains("\"due\":1", await monitor.Check(default));
     }
 }

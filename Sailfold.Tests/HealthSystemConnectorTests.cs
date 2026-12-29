@@ -33,7 +33,7 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         public Task WriteAsync(string secretId, string value, CancellationToken ct)
         {
             if (FailWrites)
-                throw new InvalidOperationException("vault unavailable");
+                throw new InvalidOperationException(@"bws stderr at C:\synthetic\host\path");
             Values[secretId] = value;
             return Task.CompletedTask;
         }
@@ -139,9 +139,18 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         new(
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<HealthImporter>(),
-            fx.DocumentRoot,
             store
         );
+
+    /// <summary>The message names what could not be read and where to look, and repeats nothing the secrets reader said.</summary>
+    private static void AssertNoSecretsDetail(string? message)
+    {
+        Assert.NotNull(message);
+        Assert.Contains("Secrets Manager", message);
+        Assert.Contains("reference", message);
+        Assert.DoesNotContain("synthetic", message);
+        Assert.DoesNotContain("stderr", message);
+    }
 
     /// <summary>A reconnect that signs in another patient leaves the saved token and connection as they were.</summary>
     [DbFact]
@@ -169,6 +178,58 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.DoesNotContain("pat2", error.Message);
         Assert.Equal("synthetic-old-token", store.Values[conn.RefreshTokenSecretId]);
         Assert.Equal("pat1", (await Reload(conn.Id)).PatientFhirId);
+    }
+
+    /// <summary>A portal patient already connected for one person cannot be connected for another, and nothing is kept.</summary>
+    [DbFact]
+    public async Task A_patient_already_connected_for_another_person_is_refused_and_nothing_is_stored()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "synthetic-first-token");
+        var (person, provider) = await PersonAndProvider();
+        var server = new Epic(_ => Granted("unused", "unused"));
+
+        var error = await Assert.ThrowsAsync<HealthPatientInUseException>(() =>
+            Connector(store).CompleteConnectionAsync(
+                new HttpClient(server),
+                Base + "/",
+                Tokens("synthetic-access", "synthetic-second-token"),
+                person,
+                provider,
+                default
+            )
+        );
+
+        Assert.Contains("another person", error.Message);
+        Assert.DoesNotContain("pat1", error.Message);
+        Assert.Equal("synthetic-first-token", Assert.Single(store.Values).Value);
+        await using var db = fx.Health();
+        Assert.Equal(conn.Id, (await db.HealthConnections.SingleAsync()).Id);
+        Assert.False(await db.Resources.AnyAsync(x => x.SubjectId == person));
+    }
+
+    /// <summary>Patient ids are only unique within one health system, so the same id at another system is someone else.</summary>
+    [DbFact]
+    public async Task The_same_patient_id_at_another_health_system_can_be_connected()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        await Connection(store, "synthetic-first-token");
+        var (person, provider) = await PersonAndProvider();
+
+        await Connector(store).CompleteConnectionAsync(
+            new HttpClient(new Epic(_ => Granted("unused", "unused"))),
+            "https://other.example.net/R4",
+            Tokens("tok-" + Guid.NewGuid().ToString("N"), "synthetic-second-token"),
+            person,
+            provider,
+            default,
+            trustedAuthorizationHost: "fhir.example.org"
+        );
+
+        await using var db = fx.Health();
+        Assert.Equal(2, await db.HealthConnections.CountAsync());
     }
 
     /// <summary>A scheduled refresh whose token names another patient imports nothing and asks for a new sign-in.</summary>
@@ -203,6 +264,33 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         await using var db = fx.Health();
         return await db.HealthConnections.AsNoTracking().FirstAsync(c => c.Id == id);
+    }
+
+    /// <summary>An import that fails leaves no plaintext copy of the fetched record in the Pending folder.</summary>
+    [DbFact]
+    public async Task A_failed_portal_import_leaves_no_staged_file()
+    {
+        var first = fx.NewPerson();
+        var second = fx.NewPerson();
+        var provider = fx.NewHealthProvider("Synthetic Portal " + Guid.NewGuid().ToString("N")[..8]);
+        await using (var db = fx.Health())
+        {
+            db.Providers.Add(provider);
+            await db.SaveChangesAsync();
+        }
+        var document = Encoding.UTF8.GetBytes("<synthetic>" + Guid.NewGuid() + "</synthetic>");
+        var fetched = new SmartFhirFetch([], [], [new SmartFhirDocument("doc1", document)]);
+        var connector = Connector(new MemoryStore());
+        await connector.ImportAsync(first.Id, provider, fetched);
+
+        // The same document for a second person is refused, part-way through the import.
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            connector.ImportAsync(second.Id, provider, fetched)
+        );
+
+        Assert.Empty(
+            Directory.GetFiles(Path.Combine(fx.DocumentRoot, "Pending"), "health-portal-*")
+        );
     }
 
     [DbFact]
@@ -291,6 +379,7 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         Assert.False(first.Succeeded);
         Assert.Contains("--health-connect", first.Message);
+        Assert.Contains("start_health_connection", first.Message);
         var row = await Reload(conn.Id);
         Assert.Equal(HealthConnection.NeedsReconnect, row.Status);
         Assert.Contains("invalid_grant", row.LastError);
@@ -336,7 +425,10 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         );
 
         Assert.False(r.Succeeded);
-        Assert.Equal(HealthConnection.NeedsReconnect, (await Reload(conn.Id)).Status);
+        var row = await Reload(conn.Id);
+        Assert.Equal(HealthConnection.NeedsReconnect, row.Status);
+        AssertNoSecretsDetail(row.LastError);
+        AssertNoSecretsDetail(r.Message);
         await using var db = fx.Health();
         Assert.False(await db.Resources.AnyAsync(x => x.SubjectId == person));
     }
@@ -639,12 +731,15 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
             .SyncAllAsync(new HttpClient(epic), "c", null, default, (id, _) =>
                 id is null
                     ? Task.FromResult<string?>("default")
-                    : throw new InvalidOperationException("vault unavailable")
+                    : throw new InvalidOperationException(@"bws stderr at C:\synthetic\host\path")
             );
 
         Assert.Single(results, r => r.Succeeded);
-        Assert.Single(results, r => !r.Succeeded);
-        Assert.Equal(HealthConnection.Active, (await Reload(broken.Id)).Status);
+        var failed = Assert.Single(results, r => !r.Succeeded);
+        AssertNoSecretsDetail(failed.Message);
+        var row = await Reload(broken.Id);
+        Assert.Equal(HealthConnection.Active, row.Status);
+        AssertNoSecretsDetail(row.LastError);
         Assert.Single(epic.TokenRequests); // the unreadable one never reached Epic, and its saved token was not spent
         Assert.Equal("r-broken", store.Values[broken.RefreshTokenSecretId]);
     }
@@ -713,11 +808,11 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         var results = await Connector(store)
             .SyncAllAsync(new HttpClient(epic), "c", null, default, (id, _) =>
                 id is null
-                    ? throw new InvalidOperationException("default secret missing")
+                    ? throw new InvalidOperationException(@"bws stderr at C:\synthetic\host\path")
                     : Task.FromResult<string?>("own")
             );
 
         Assert.Single(results, r => r.Succeeded);
-        Assert.Single(results, r => !r.Succeeded && r.Message.Contains("default secret missing"));
+        AssertNoSecretsDetail(Assert.Single(results, r => !r.Succeeded).Message);
     }
 }

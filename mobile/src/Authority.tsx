@@ -9,9 +9,9 @@ import {
   signal,
   success,
   type Decision,
-} from "./monitor";
+} from "@sailfold/shared/monitor";
 import { message, type Gateway } from "./gateway";
-import { loadQuery, type Snapshot } from "./query";
+import { loadQuery, type Snapshot } from "@sailfold/shared/query";
 import { Label, Card, Action, DecisionModal, Waiting } from "./ui";
 import { Results } from "./Results";
 import { useOpenUntilDismissed, useScreenSession } from "./workspaceState";

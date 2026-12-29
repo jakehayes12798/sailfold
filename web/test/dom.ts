@@ -1,9 +1,9 @@
 // A DOM for tests that drive the whole app: the document, the page rendered into it and what a member does there.
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { after, afterEach, before } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { createServer, type ViteDevServer } from 'vite';
+import type { ViteDevServer } from 'vite';
+import { appServer } from './vite.ts';
 
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://sailfold.example/dashboard' });
 export const { window } = dom;
@@ -28,12 +28,7 @@ let root: import('react-dom/client').Root | undefined;
 before(async () => {
   react = await import('react');
   client = await import('react-dom/client');
-  vite = await createServer({
-    root: fileURLToPath(new URL('..', import.meta.url)),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
+  vite = await appServer();
 });
 after(async () => {
   await vite.close();
@@ -49,12 +44,16 @@ export async function unmount() {
 
 export const tick = () => react.act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
+/** Long enough for the first lazy module load on a loaded CI runner. */
+const patienceMs = 10_000;
+
 export async function until(predicate: () => unknown, what: string) {
-  for (let attempt = 0; attempt < 200; attempt++) {
-    if (predicate()) return;
+  const deadline = Date.now() + patienceMs;
+  while (!predicate()) {
+    if (Date.now() > deadline)
+      assert.fail(`Timed out after ${patienceMs} ms waiting for ${what}. The page says: ${text()}`);
     await tick();
   }
-  assert.fail(`Timed out waiting for ${what}. The page says: ${text()}`);
 }
 
 export const text = () => window.document.body.textContent ?? '';

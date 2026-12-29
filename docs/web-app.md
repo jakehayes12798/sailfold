@@ -36,12 +36,14 @@ Bank, patient portal, mailbox and credit report links open a Gateway page that s
 
 - Home shows your open reminders and account balances. Household shows whose Health and Finance records you can read, and pet care. One card per view can be pinned in that browser.
 - Ask offers curated questions that each call one read tool. With [local chat](configuration.md#local-chat) set up it also takes free text. Nothing you ask is saved.
-- Activity shows reminders, Health access history, approval history, active Health shares, [browser notifications](notifications.md#browser-notifications) and reminder checks. Stopping a share shows its exact effect and waits for Approve or Deny; an approval lasts 5 minutes and only the sign-in that prepared it can use it. AI connectors cannot see reminder checks.
+- Activity shows reminders, access history for every area (yours and your children's), approval history, active Health shares, [browser notifications](notifications.md#browser-notifications) and reminder checks. Stopping a share shows its exact effect and waits for Approve or Deny; an approval lasts 5 minutes and only the sign-in that prepared it can use it. AI connectors cannot see reminder checks.
+- The Pets Lens lists what is due today or overdue, then a card for each pet in order of urgency. A pet’s page lists its care, with a switcher to the other pets. A member with write access can mark a reminder done after confirming; nothing in Sailfold reopens it.
 - A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `Sailfold:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
 - A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Both apps show and change a person's photo under Household; a person who only shared with you is shown without change controls. MCP can list, view and remove one.
 - `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
 - Lenses has a page each for Health, Finance and Pets, limited to what your login offers, and says what that Lens does only elsewhere.
-- Finance connects a bank (and reconnects or disconnects one) and imports a credit report, for your own account. Health connects a patient portal. Each sign-in or upload finishes on a separate page opened from a one-use link.
+- Health shows one person at a time, with a switcher when your login can see more than one. The chosen name is not put in the address.
+- Finance connects a bank (and reconnects or disconnects one) and imports a credit report, for your own account. Health connects a patient portal, and disconnects one of your own or your child's after showing what that does. Each sign-in or upload finishes on a separate page opened from a one-use link.
 - Services, in the header, opens the household's other apps. Its settings page (`/dashboard/services`) adds, edits, orders and disables them, and sets up [events from those apps](webhooks.md), which Activity lists under "From your apps".
 
 ## Browsers, screen sizes and accessibility
@@ -51,8 +53,8 @@ The app is built for current Chrome, Edge, Firefox and Safari, on a computer, ta
 | Window width | Layout |
 |---|---|
 | Up to 600 px | Menu fixed at the bottom; tables stack into blocks |
-| 601 to 1100 px | Menu on its own row under the lockup and account |
-| Wider | One top bar; Ask, Activity, Lenses and Recordings use side-by-side columns where they fit |
+| 601 to 960 px | One top bar with menu icons; names stay for screen readers |
+| Wider | One top bar with menu words; the account name shows from 1101 px. Pages are at most 1088 px wide |
 
 The target is WCAG 2.2 AA: a skip link, landmarks and headings, visible focus that the fixed menu and player do not cover, focus moved to the page after navigation (including Back and Forward), reflow at 320 px (400% zoom), light and dark themes, forced-colors support and no motion when the device asks for less. The automated checks do not replace a screen reader or a real phone, so those are still manual.
 
@@ -114,4 +116,4 @@ npm --prefix web run build
 
 The app imports the Gateway client from [packages/shared](../packages/shared/README.md), so keep the whole repository when building. A Gateway build copies `web/dist`. For local sign-in, a Development run may set `Gateway:Web:ClientSecret`, and `Gateway:PublicUrl` must match the browser address and be registered as a callback.
 
-Design follows the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.
+Design follows the [web design system](design/web-design-system.md) and the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.

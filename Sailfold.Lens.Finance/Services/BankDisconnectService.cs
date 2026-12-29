@@ -1,3 +1,5 @@
+using Sailfold.Core.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
@@ -70,7 +72,7 @@ public sealed class BankDisconnectService(
     IDbContextFactory<CoreDbContext> coreFactory,
     AccessService access,
     IFinanceSource source,
-    IPlaidTokenStore tokens,
+    [FromKeyedServices(FinanceServiceCollectionExtensions.PlaidTokenStoreKey)] ISecretStore tokens,
     PlaidWebLink link
 )
 {

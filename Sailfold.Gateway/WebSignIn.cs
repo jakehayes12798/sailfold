@@ -122,11 +122,7 @@ internal static class WebSignIn
 
         string? ReadFromVault(string secretId)
         {
-            BwsAccessToken.Apply(configuration);
-            const string key = "Gateway:Web:ResolvedClientSecret";
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(secretId, key)])
-                .Build()[key];
+            return SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
         }
     }
 

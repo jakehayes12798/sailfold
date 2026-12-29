@@ -126,6 +126,16 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
 
         using (DbFixture.As(other.Login))
             await SeesNothing();
+        // The person whose photo it is can see each refused attempt in their access history.
+        await using (var core = fx.Core())
+        {
+            var refusals = await core.AccessLog
+                .Where(e => e.SubjectId == owner.Id && e.CallerPersonId == other.Id && e.Outcome == "denied")
+                .Select(e => e.Tool)
+                .ToListAsync();
+            foreach (var tool in new[] { "view_attachment", "add_attachment", "set_attachment_caption", "remove_attachment" })
+                Assert.Contains(tool, refusals);
+        }
         // A sign-in linked to nobody sees no person's photo.
         using (DbFixture.As("https://test.example/|test|unlinked"))
             await SeesNothing();

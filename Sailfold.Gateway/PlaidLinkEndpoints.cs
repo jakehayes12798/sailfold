@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Sailfold.Lens.Finance.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,7 +17,7 @@ internal static class PlaidLinkEndpoints
     private const string Gone =
         "<p>This link has expired or was already used. Ask your assistant for a new one.</p>";
 
-    /// <summary>Maps the page and its button.</summary>
+    /// <summary>Maps the page, its button, its callback and Plaid's webhook.</summary>
     /// <param name="app">The web application.</param>
     internal static void MapPlaidLinkPage(this WebApplication app)
     {
@@ -33,7 +34,7 @@ internal static class PlaidLinkEndpoints
                     : RequesterSession.Page(Gone, 400);
             })
             .AllowAnonymous()
-            .RequireRateLimiting("plaid-link");
+            .RequireRateLimiting(GatewayRateLimit.PlaidLinkLimit);
         app.MapPost("/plaid/link", async (HttpContext c, PlaidWebLink plaid) =>
             {
                 c.Response.Headers.CacheControl = "no-store";
@@ -59,6 +60,84 @@ internal static class PlaidLinkEndpoints
             })
             .AllowAnonymous()
             .WithMetadata(new RequestSizeLimitAttribute(4 * 1024))
-            .RequireRateLimiting("plaid-link");
+            .RequireRateLimiting(GatewayRateLimit.PlaidLinkLimit);
+        app.MapPost("/plaid/callback", async (HttpContext c, PlaidWebLink plaid) =>
+            {
+                c.Response.Headers.CacheControl = "no-store";
+                PlaidCallbackBody? body = null;
+                if (c.Request.HasJsonContentType())
+                {
+                    if (
+                        await BoundedRequestBody.ReadAsync(
+                            c.Request,
+                            BoundedRequestBody.PlaidCallbackBytes,
+                            c.RequestAborted
+                        )
+                        is not { } json
+                    )
+                        return Results.Json(
+                            new
+                            {
+                                message = "Linking did not finish because the sign-in page sent too much data. Ask your assistant for a new link and select fewer accounts.",
+                            },
+                            statusCode: StatusCodes.Status413PayloadTooLarge
+                        );
+                    try
+                    {
+                        body = JsonSerializer.Deserialize<PlaidCallbackBody>(
+                            json,
+                            JsonSerializerOptions.Web
+                        );
+                    }
+                    catch (JsonException)
+                    {
+                        body = null;
+                    }
+                }
+                var result = await plaid.CompleteAsync(
+                    body?.State,
+                    body?.PublicToken,
+                    body?.InstitutionName,
+                    body?.Accounts,
+                    await RequesterSession.PersonAsync(c)
+                );
+                return Results.Json(
+                    new { message = result.Message },
+                    statusCode: result.Kind == PlaidCallbackKind.Connected ? 200 : 400
+                );
+            })
+            .AllowAnonymous()
+            .WithMetadata(new RequestSizeLimitAttribute(BoundedRequestBody.PlaidCallbackBytes))
+            .RequireRateLimiting(GatewayRateLimit.PlaidCallbackLimit);
+        app.MapPost("/plaid/webhook", async (HttpContext c, PlaidWebLink plaid) =>
+            {
+                // An unsigned request is refused before its body is read.
+                var signature = c.Request.Headers["Plaid-Verification"].FirstOrDefault();
+                if (string.IsNullOrEmpty(signature))
+                    return Results.Unauthorized();
+                if (
+                    await BoundedRequestBody.ReadAsync(
+                        c.Request,
+                        BoundedRequestBody.PlaidWebhookBytes,
+                        c.RequestAborted
+                    )
+                    is not { } body
+                )
+                    return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                return await plaid.HandleWebhookAsync(body, signature)
+                    ? Results.Ok()
+                    : Results.Unauthorized();
+            })
+            .AllowAnonymous()
+            .WithMetadata(new RequestSizeLimitAttribute(BoundedRequestBody.PlaidWebhookBytes))
+            .RequireRateLimiting(GatewayRateLimit.PlaidWebhookLimit);
     }
 }
+
+/// <summary>The JSON the hosted Plaid Link page posts to /plaid/callback.</summary>
+public sealed record PlaidCallbackBody(
+    string? State,
+    string? PublicToken,
+    string? InstitutionName,
+    List<LinkedAccountInfo?>? Accounts
+);

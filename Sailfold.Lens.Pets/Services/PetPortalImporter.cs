@@ -479,7 +479,7 @@ public static class PetPortalImporter
         var summary = Text(value.Summary, 4000, $"visits[{index}].summary");
         var source = new PetPortalVisit
         {
-            Date = date.ToString("yyyy-MM-dd"),
+            Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Clinic = clinic,
             Reason = reason,
             Summary = summary,
@@ -500,7 +500,7 @@ public static class PetPortalImporter
             );
         var source = new PetPortalWeight
         {
-            Date = date.ToString("yyyy-MM-dd"),
+            Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Value = value.Value,
             Unit = unit,
         };
@@ -522,8 +522,8 @@ public static class PetPortalImporter
         var source = new PetPortalVaccination
         {
             Vaccine = vaccine,
-            Date = date.ToString("yyyy-MM-dd"),
-            NextDueOn = nextDue?.ToString("yyyy-MM-dd"),
+            Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            NextDueOn = nextDue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Manufacturer = manufacturer,
             LotNumber = lot,
         };

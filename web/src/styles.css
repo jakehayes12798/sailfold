@@ -7,11 +7,11 @@
 
 body {
   margin: 0;
-  background: var(--ge-canvas);
-  color: var(--ge-ink);
-  font-family: var(--ge-font-sans);
-  font-size: 0.875rem;
-  line-height: 1.57;
+  background: var(--sf-canvas);
+  color: var(--sf-ink);
+  font-family: var(--sf-font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
 
@@ -19,7 +19,7 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--ge-font-display);
+  font-family: var(--sf-font-display);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -31,13 +31,13 @@ h1 {
 }
 
 h2 {
-  font-size: 1.4375rem;
+  font-size: 1.3125rem;
   line-height: 1.3;
 }
 
 h3 {
-  font-size: 1.125rem;
-  line-height: 1.33;
+  font-size: 1.0625rem;
+  line-height: 1.35;
 }
 
 p {
@@ -45,11 +45,11 @@ p {
 }
 
 a {
-  color: var(--ge-accent);
+  color: var(--sf-accent);
 }
 
 :focus-visible {
-  outline: 3px solid var(--ge-accent);
+  outline: 3px solid var(--sf-accent);
   outline-offset: 2px;
 }
 
@@ -58,11 +58,11 @@ main:focus {
 }
 
 .muted {
-  color: var(--ge-muted);
+  color: var(--sf-muted);
 }
 
 .small {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 
@@ -77,7 +77,7 @@ main:focus {
   gap: 8px;
 }
 
-/* Buttons */
+/* Buttons. The hover rules have no more weight than a kind, so a pressed choice keeps its own look. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -85,41 +85,119 @@ main:focus {
   gap: 8px;
   min-height: 2.75rem;
   padding: 8px 20px;
-  border: 1px solid var(--ge-line);
-  border-radius: var(--ge-radius-control);
-  background: var(--ge-surface);
-  color: var(--ge-ink);
+  border: 1px solid var(--sf-control);
+  border-radius: var(--sf-radius-control);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: filter 150ms;
+  transition:
+    background-color var(--sf-fade),
+    box-shadow var(--sf-fade),
+    transform var(--sf-press);
 }
 
-.button:hover {
-  filter: brightness(1.07);
+.button:where(:hover:not(:disabled)) {
+  background: var(--sf-accent-soft);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .button-primary {
-  border-color: var(--ge-accent);
-  background: var(--ge-accent);
-  color: var(--ge-on-accent);
+  border-color: var(--sf-accent);
+  background: var(--sf-accent);
+  color: var(--sf-on-accent);
+}
+
+.button-primary:hover:not(:disabled) {
+  box-shadow: 0 0 0 4px var(--sf-accent-soft);
 }
 
 .button-tertiary {
   border-color: transparent;
   background: transparent;
-  color: var(--ge-accent);
+  color: var(--sf-accent);
 }
 
 .button-destructive {
-  border-color: var(--ge-danger);
-  color: var(--ge-danger);
+  border-color: var(--sf-danger);
+  color: var(--sf-danger);
 }
 
+.button-destructive:hover:not(:disabled) {
+  background: var(--sf-danger-soft);
+}
+
+/* A dashed edge and a flat fill say unavailable without relying on faded color. */
 .button:disabled {
-  opacity: 0.45;
+  border: 1px dashed var(--sf-control);
+  background: var(--sf-sunk);
+  color: var(--sf-muted);
   cursor: not-allowed;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.button[aria-busy='true']::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Fields. One look everywhere; :where lets a screen size its own. */
+:where(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 8px 14px;
+  border: 1px solid var(--sf-control);
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+:where(input, select, textarea):disabled {
+  border-style: dashed;
+  background: var(--sf-sunk);
+  color: var(--sf-muted);
+}
+
+[aria-invalid='true'] {
+  border: 2px solid var(--sf-danger);
+}
+
+input[type='file'] {
+  padding: 4px;
+}
+
+::file-selector-button {
+  min-height: 2rem;
+  margin-right: 12px;
+  padding: 4px 16px;
+  border: 1px solid var(--sf-control);
+  border-radius: var(--sf-radius-control);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* Chips and notes: the color always comes with words, and notes with an icon. */
@@ -128,31 +206,31 @@ main:focus {
   align-items: center;
   gap: 4px;
   padding: 2px 10px;
-  border-radius: var(--ge-radius-control);
-  background: var(--ge-sunk);
-  color: var(--ge-muted);
+  border-radius: var(--sf-radius-control);
+  background: var(--sf-sunk);
+  color: var(--sf-muted);
   font-size: 0.75rem;
   font-weight: 600;
 }
 
 .tone-attention {
-  background: var(--ge-attention-soft);
-  color: var(--ge-attention);
+  background: var(--sf-attention-soft);
+  color: var(--sf-attention);
 }
 
 .tone-success {
-  background: var(--ge-success-soft);
-  color: var(--ge-success);
+  background: var(--sf-success-soft);
+  color: var(--sf-success);
 }
 
 .tone-danger {
-  background: var(--ge-danger-soft);
-  color: var(--ge-danger);
+  background: var(--sf-danger-soft);
+  color: var(--sf-danger);
 }
 
 .tone-info {
-  background: var(--ge-info-soft);
-  color: var(--ge-info);
+  background: var(--sf-info-soft);
+  color: var(--sf-info);
 }
 
 .note {
@@ -162,7 +240,7 @@ main:focus {
   gap: 12px;
   margin-top: 16px;
   padding: 12px 16px;
-  border-radius: var(--ge-radius-surface);
+  border-radius: var(--sf-radius-surface);
 }
 
 .note > p {
@@ -174,7 +252,10 @@ main:focus {
 .blank {
   margin-top: 32px;
   padding: 48px 16px;
-  border-block: 1px solid var(--ge-line);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
   text-align: center;
 }
 
@@ -193,7 +274,7 @@ main:focus {
   height: 14px;
   margin: 14px 0;
   border-radius: 7px;
-  background: var(--ge-sunk);
+  background: var(--sf-sunk);
   animation: fade 1.2s ease-in-out infinite alternate;
 }
 
@@ -214,7 +295,7 @@ main:focus {
   align-items: center;
   gap: 12px;
   padding: 16px 0;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
 }
 
 .row:first-child {
@@ -226,54 +307,102 @@ main:focus {
   min-width: 12rem;
 }
 
+/* An address or secret has no spaces to wrap at. */
+.row-text code {
+  overflow-wrap: anywhere;
+}
+
 .tile {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--ge-accent-soft);
-  color: var(--ge-accent);
+  background: var(--sf-accent-soft);
+  color: var(--sf-accent);
   font-weight: 600;
 }
 
-/* "Needs you first": at most one on a page. */
-.feature {
-  margin-top: 24px;
-  padding: 24px;
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-feature);
-  color: var(--ge-on-feature);
+/* The sail header. Its curve is filled with the page color. */
+.band {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 28px 56px;
+  border-radius: var(--sf-radius-band) var(--sf-radius-band) 0 0;
+  background: var(--sf-feature);
+  color: var(--sf-on-feature);
 }
 
-.feature h2 {
-  margin: 12px 0 8px;
-  font-size: 1.875rem;
-  line-height: 1.2;
+.band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.feature .muted {
-  color: var(--ge-on-feature-muted);
+.band-head > div:first-child {
+  min-width: min(16rem, 100%);
 }
 
-.feature .actions {
-  margin-top: 20px;
+.band h2 {
+  margin: 24px 0 4px;
 }
 
-.feature .button {
-  border-color: var(--ge-on-feature);
-  background: var(--ge-on-feature);
-  color: var(--ge-feature);
+.band .muted {
+  color: var(--sf-on-feature-muted);
 }
 
-.feature .button ~ .button {
+.band a:not(.button) {
+  color: var(--sf-on-feature);
+}
+
+.band .button {
+  border-color: var(--sf-on-feature);
   background: transparent;
-  color: var(--ge-on-feature);
+  color: var(--sf-on-feature);
+}
+
+.band .button-primary {
+  background: var(--sf-on-feature);
+  color: var(--sf-feature);
+}
+
+.band .button:hover:not(:disabled) {
+  filter: brightness(1.2);
 }
 
 /* The accent ring does not reach 3:1 on the feature color. */
-.feature :focus-visible {
-  outline-color: var(--ge-on-feature);
+.band :focus-visible {
+  outline-color: var(--sf-on-feature);
+}
+
+.band-sail {
+  position: absolute;
+  inset: auto 0 -1px;
+  width: 100%;
+  height: 32px;
+  fill: var(--sf-canvas);
+}
+
+.needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.needs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(127 127 160 / 0.4);
+}
+
+.needs .row-text {
+  flex: 1;
+  min-width: min(14rem, 100%);
 }
 
 /* Shell */
@@ -283,8 +412,8 @@ main:focus {
   top: -100px;
   z-index: 3;
   padding: 8px 16px;
-  border-radius: var(--ge-radius-control);
-  background: var(--ge-surface);
+  border-radius: var(--sf-radius-control);
+  background: var(--sf-surface);
 }
 
 .skip:focus {
@@ -297,7 +426,7 @@ main:focus {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 28px;
-  border-bottom: 1px solid var(--ge-line);
+  border-bottom: 1px solid var(--sf-line);
 }
 
 .brand {
@@ -342,14 +471,14 @@ main:focus {
   min-height: 2.75rem;
   padding: 8px 10px;
   border-bottom: 2px solid transparent;
-  color: var(--ge-muted);
+  color: var(--sf-muted);
   font-weight: 600;
   text-decoration: none;
 }
 
 .nav a[aria-current='page'] {
-  border-bottom-color: var(--ge-accent);
-  color: var(--ge-ink);
+  border-bottom-color: var(--sf-accent);
+  color: var(--sf-ink);
 }
 
 .topbar-actions {
@@ -367,9 +496,9 @@ main:focus {
   min-height: 2.75rem;
   padding: 0 8px;
   border: 0;
-  border-radius: var(--ge-radius-control);
+  border-radius: var(--sf-radius-control);
   background: transparent;
-  color: var(--ge-muted);
+  color: var(--sf-muted);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -393,17 +522,17 @@ main:focus {
   gap: 12px;
   min-height: 2.75rem;
   padding: 8px;
-  border-radius: var(--ge-radius-control);
+  border-radius: var(--sf-radius-control);
   color: inherit;
   text-decoration: none;
 }
 
 a.service:hover {
-  background: var(--ge-accent-soft);
+  background: var(--sf-accent-soft);
 }
 
 .service-down {
-  color: var(--ge-danger);
+  color: var(--sf-danger);
   font-weight: 600;
 }
 
@@ -414,7 +543,7 @@ a.service:hover {
 
 .service-icon {
   width: 34px;
-  color: var(--ge-accent);
+  color: var(--sf-accent);
 }
 
 .service-form {
@@ -437,7 +566,7 @@ a.service:hover {
   min-height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: var(--ge-radius-control);
+  border-radius: var(--sf-radius-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -465,8 +594,8 @@ p.small > a:only-child {
 }
 
 .row h2 {
-  font-size: 1.125rem;
-  line-height: 1.33;
+  font-size: 1.0625rem;
+  line-height: 1.35;
 }
 
 .account-menu {
@@ -475,11 +604,11 @@ p.small > a:only-child {
   width: min(17rem, calc(100vw - 32px));
   margin: 0;
   padding: 16px;
-  border: 1px solid var(--ge-line);
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-surface);
-  color: var(--ge-ink);
-  box-shadow: 0 14px 36px rgb(0 0 0 / 0.2);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  box-shadow: var(--sf-shadow-overlay);
 }
 
 .account-menu .button {
@@ -489,7 +618,7 @@ p.small > a:only-child {
 }
 
 .page {
-  max-width: 1080px;
+  max-width: 1144px;
   margin: 0 auto;
   padding: 40px 28px 48px;
 }
@@ -557,23 +686,25 @@ p.small > a:only-child {
   min-width: 0;
 }
 
-/* Tablets and narrow windows: the menu takes a row of its own under the lockup and the account. */
-@media (min-width: 601px) and (max-width: 1100px) {
-  .topbar {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .topbar .nav {
-    order: 3;
-    justify-content: center;
-    width: 100%;
+/* Narrower windows drop the name beside the account, then the menu's words; the names stay for screen readers. */
+@media (max-width: 1100px) {
+  .account-name {
+    display: none;
   }
 }
 
-@media (max-width: 800px) {
-  .account-name {
-    display: none;
+@media (min-width: 601px) and (max-width: 960px) {
+  .nav a {
+    min-width: 2.75rem;
+  }
+
+  .nav a span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -584,11 +715,11 @@ p.small > a:only-child {
   }
 
   h1 {
-    font-size: 1.75rem;
+    font-size: 1.875rem;
   }
 
-  .feature h2 {
-    font-size: 1.5625rem;
+  .band {
+    padding: 20px 16px 48px;
   }
 
   input,
@@ -617,8 +748,8 @@ p.small > a:only-child {
     grid-template-columns: repeat(5, 1fr);
     gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--ge-line);
-    background: var(--ge-surface);
+    border-top: 1px solid var(--sf-line);
+    background: var(--sf-surface);
   }
 
   .nav a {
@@ -627,11 +758,11 @@ p.small > a:only-child {
     padding: 8px 0;
     border-bottom: 0;
     border-top: 2px solid transparent;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 
   .nav a[aria-current='page'] {
-    border-top-color: var(--ge-accent);
+    border-top-color: var(--sf-accent);
   }
 
   .nav .icon {
@@ -651,14 +782,9 @@ p.small > a:only-child {
 .split {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 32px;
-  margin-top: 24px;
+  gap: 16px;
+  margin-top: 16px;
   align-items: start;
-}
-
-.split section,
-.split details {
-  margin-bottom: 32px;
 }
 
 .split .actions {
@@ -678,7 +804,7 @@ p.small > a:only-child {
   align-items: center;
   gap: 8px 16px;
   padding: 12px 0;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
 }
 
 .list .row-text {
@@ -710,19 +836,6 @@ p.small > a:only-child {
   margin-top: 12px;
 }
 
-.field input,
-.field select {
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 8px 14px;
-  border: 1px solid var(--ge-control);
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-surface);
-  color: var(--ge-ink);
-  font: inherit;
-  font-size: 1rem;
-}
-
 .check {
   display: flex;
   align-items: center;
@@ -732,8 +845,8 @@ p.small > a:only-child {
 
 summary {
   min-height: 2.75rem;
-  font-family: var(--ge-font-display);
-  font-size: 1.4375rem;
+  font-family: var(--sf-font-display);
+  font-size: 1.3125rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -745,9 +858,9 @@ form > .button {
 .review {
   flex-basis: 100%;
   padding: 12px 16px;
-  border: 1px solid var(--ge-line);
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-surface);
 }
 
 @media (max-width: 800px) {
@@ -778,7 +891,9 @@ form > .button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }
@@ -789,7 +904,7 @@ form > .button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(var(--ge-space-unit) * 4);
+  gap: calc(var(--sf-space-unit) * 4);
   min-height: 44px;
   cursor: pointer;
 }
@@ -801,9 +916,9 @@ form > .button {
   width: 44px;
   height: 24px;
   margin: 0;
-  border: 1px solid var(--ge-control);
-  border-radius: var(--ge-radius-control);
-  background: var(--ge-surface);
+  border: 1px solid var(--sf-control);
+  border-radius: var(--sf-radius-control);
+  background: var(--sf-surface);
   cursor: pointer;
 }
 
@@ -815,17 +930,17 @@ form > .button {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--ge-control);
+  background: var(--sf-control);
   transition: transform 0.15s;
 }
 
 .switch input:checked {
-  border-color: var(--ge-accent);
-  background: var(--ge-accent);
+  border-color: var(--sf-accent);
+  background: var(--sf-accent);
 }
 
 .switch input:checked::before {
-  background: var(--ge-on-accent);
+  background: var(--sf-on-accent);
   transform: translateX(20px);
 }
 
@@ -838,4 +953,37 @@ form > .button {
 .chat-records {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* A sail-colored card inside a page: no curve, so it is rounded all round. */
+.band-card {
+  margin: 16px 0;
+  padding: 24px;
+  border-radius: var(--sf-radius-band);
+}
+
+/* Screens made of sections: each is a panel, once. */
+.split > *,
+.person,
+.service-form,
+.blank + section {
+  margin-bottom: 16px;
+  padding: 20px;
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
+}
+
+/* A list that sits straight on the page, such as Services: each entry is a card. */
+.page > .row {
+  margin-top: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
+}
+
+.service-form {
+  margin-top: 16px;
 }

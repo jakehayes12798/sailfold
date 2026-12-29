@@ -1,5 +1,5 @@
-import { uploadReceipt } from "@sailfold/shared/photos";
-import { GatewayError, problemText } from "./gateway";
+import { isVideoType as isVideo, maxPhotoBytes, maxVideoBytes, uploadReceipt } from "@sailfold/shared/photos";
+import { GatewayError, message, problemText } from "./gateway";
 
 export {
   isVideoType as isVideo,
@@ -82,4 +82,17 @@ export function dataUri({ type, bytes }: { type: string; bytes: Uint8Array }) {
   for (let at = 0; at < bytes.length; at += 0x8000)
     binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   return "data:" + type + ";base64," + btoa(binary);
+}
+
+/** Why an action failed. Errors from the picker are not gateway errors, and their text names what Android refused. */
+export const cause = (reason: unknown) =>
+  reason instanceof Error && reason.message ? reason.message : message(reason);
+
+/** Why a picked photo or video is over its upload limit, or undefined when it may be sent. An unreported size is left to the server. */
+export function tooLarge({ type, size }: PickedPhoto) {
+  const video = isVideo(type);
+  if (size === null || size <= (video ? maxVideoBytes : maxPhotoBytes)) return undefined;
+  return video
+    ? "This video exceeds the 500 MB upload limit. Trim it or choose a smaller copy."
+    : "This photo exceeds the 50 MB upload limit. Choose a smaller copy.";
 }

@@ -77,7 +77,7 @@ export function readPreferences(data: unknown): Preferences {
   const value = object(data);
   if (typeof value.careReminders !== "boolean" || typeof value.timeZone !== "string")
     throw new GatewayError(
-      "The Gateway returned unsupported activity settings. Reload, or ask your home server operator to check the Gateway version.",
+      "Your home server returned unsupported activity settings. Reload, or ask your home server operator to check the server version.",
     );
   return {
     careReminders: value.careReminders,
@@ -129,6 +129,7 @@ const actionNames: Record<string, string> = {
   disconnect_bank_connection: "Disconnect a bank",
   delete_credit_report: "Delete a credit report",
   delete_health_data: "Delete health data",
+  disconnect_health_connection: "Disconnect a health system",
   pause_personal_reminder_monitor: "Pause reminder checks",
 };
 

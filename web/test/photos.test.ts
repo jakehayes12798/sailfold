@@ -12,9 +12,9 @@ const visit = id(2);
 // Synthetic answers in the shapes get_pet_record and list_attachments return.
 const record = {
   profile: { id: pet, name: 'Synthetic Biscuit' },
-  visits: [{ Id: visit, Date: '2030-01-02', Reason: 'Checkup' }],
+  visits: [{ id: visit, date: '2030-01-02', reason: 'Checkup' }],
   vaccinations: [],
-  medications: [{ Id: id(3), Name: 'Sample tablet' }],
+  medications: [{ id: id(3), name: 'Sample tablet' }],
   conditions: [],
   latestMeasurements: [],
 };

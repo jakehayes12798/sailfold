@@ -37,7 +37,7 @@ public enum PushSendOutcome
     TransientFailure,
 }
 
-/// <summary>Sends one notification through a platform provider such as FCM or APNs.</summary>
+/// <summary>Sends one notification through a platform provider such as FCM.</summary>
 public interface IPushProvider
 {
     /// <summary>Tells whether this host can send to devices of a provider. Devices it cannot send to are not claimed.</summary>
@@ -86,6 +86,9 @@ public sealed class PushDispatcher(
     Func<string, bool>? browserAllowed = null
 )
 {
+    /// <summary>The provider name of an Android (Firebase Cloud Messaging) registration.</summary>
+    public const string Fcm = "fcm";
+
     /// <summary>The provider name of a browser (Web Push) registration.</summary>
     public const string WebPush = "webpush";
 
@@ -167,7 +170,7 @@ public sealed class PushDispatcher(
                 .Database.SqlQuery<Preference>(
                     $"""
                     SELECT care_reminders AS "CareReminders",quiet_start AS "QuietStart",quiet_end AS "QuietEnd",time_zone AS "TimeZone",daily_limit AS "DailyLimit"
-                    FROM core.activity_notification_preference
+                    FROM notifications.activity_preference
                     WHERE account_id={account.Id} AND person_id={account.PersonId}
                     """
                 )
@@ -202,7 +205,7 @@ public sealed class PushDispatcher(
             var snoozedUntil = await db
                 .Database.SqlQuery<DateTimeOffset>(
                     $"""
-                    SELECT until AS "Value" FROM core.activity_snooze
+                    SELECT until AS "Value" FROM notifications.activity_snooze
                     WHERE account_id={account.Id} AND person_id={account.PersonId} AND event_id={eventId}
                     """
                 )
@@ -226,8 +229,8 @@ public sealed class PushDispatcher(
                     .Database.SqlQuery<int>(
                         $"""
                         SELECT count(DISTINCT (d.event_id, d.revision))::int AS "Value"
-                        FROM core.push_delivery d
-                        JOIN core.push_registration r ON r.id = d.registration_id
+                        FROM notifications.push_delivery d
+                        JOIN notifications.push_registration r ON r.id = d.registration_id
                         WHERE r.account_id={account.Id} AND d.person_id={account.PersonId} AND d.sent_at > {dayAgo}
                           AND NOT (d.event_id={eventId} AND d.revision={current.UpdatedAt})
                         """
@@ -256,7 +259,7 @@ public sealed class PushDispatcher(
             {
                 var claimed = await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO core.push_delivery (registration_id,event_id,revision,person_id,sent_at)
+                    INSERT INTO notifications.push_delivery (registration_id,event_id,revision,person_id,sent_at)
                     VALUES ({device.Id},{eventId},{current.UpdatedAt},{account.PersonId},{now.ToUniversalTime()})
                     ON CONFLICT (registration_id,event_id,revision) DO UPDATE SET sent_at=EXCLUDED.sent_at
                     WHERE push_delivery.sent_at < {rearmed}
@@ -326,7 +329,7 @@ public sealed class PushDispatcher(
     ) =>
         db.Database.ExecuteSqlAsync(
             $"""
-            DELETE FROM core.push_delivery
+            DELETE FROM notifications.push_delivery
             WHERE registration_id={registrationId} AND event_id={eventId} AND revision={revision}
             """,
             CancellationToken.None

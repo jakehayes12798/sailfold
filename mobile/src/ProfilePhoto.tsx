@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
-import { message, type Gateway } from "./gateway";
+import type { Gateway } from "./gateway";
 import { photoPicker } from "./photoPicker";
 import {
+  cause,
   dataUri,
   isVideo,
-  maxPhotoBytes,
   photoForm,
   photoList,
   photoReceipt,
+  tooLarge,
   type PickedPhoto,
 } from "./photos";
 import { Action, Label, usePalette } from "./ui";
@@ -23,9 +24,6 @@ export async function loadProfilePhoto(gateway: Gateway, subjectId: string) {
     ? { id: found.id, uri: dataUri(await gateway.photoContent(found.id)) }
     : undefined;
 }
-
-const cause = (reason: unknown) =>
-  reason instanceof Error && reason.message ? reason.message : message(reason);
 
 const size = 128;
 
@@ -130,10 +128,8 @@ export function ProfilePhoto({
   const save = () =>
     run(async () => {
       if (!chosen) return;
-      if (chosen.size !== null && chosen.size > maxPhotoBytes)
-        throw new Error(
-          "This photo exceeds the 50 MB upload limit. Choose a smaller copy.",
-        );
+      const refusal = tooLarge(chosen);
+      if (refusal) throw new Error(refusal);
       const bytes = await photoPicker!.read(chosen.uri);
       photoReceipt(
         await gateway.uploadPhoto(

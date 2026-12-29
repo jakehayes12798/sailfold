@@ -135,9 +135,13 @@ internal fun ownerIdentity(account: String): String =
  * The member the phone's data belongs to, and the install's random app usage device identifier. A phone's
  * health and usage history is one person's, so once a member has collected either no other sign-in on the
  * phone may, until that member releases it.
+ *
+ * @param earlierAccounts the member storage keys that syncs have left on this phone. Versions before the
+ * owner claim saved none, so while no claim or release is recorded these say whose data the phone holds.
  */
 internal class UsageDevice(
   private val store: TextStore,
+  private val earlierAccounts: () -> Set<String> = { emptySet() },
   private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
   /** True when [member] owns the phone and has collected app usage on this install. */
@@ -169,7 +173,14 @@ internal class UsageDevice(
    * @throws IllegalStateException when the removal cannot be saved.
    */
   fun release(member: String) {
-    reset(member)
+    // Any member with saved data may release an unclaimed phone, so that it cannot be stuck.
+    val allowed = when (val owner = store.read(OWNER)) {
+      null -> unclaimedAccounts().let { it.isEmpty() || memberPreferenceKey(member) in it }
+      else -> isOwner(owner, member)
+    }
+    if (!allowed) throw PhoneOtherAccount()
+    requireSaved(store.write(RELEASED, "true"))
+    requireSaved(store.write(ID, null))
     requireSaved(store.write(OWNER, null))
   }
 
@@ -197,8 +208,15 @@ internal class UsageDevice(
 
   private fun requireOwnerOrNone(member: String) {
     val owner = store.read(OWNER)
-    if (owner != null && !isOwner(owner, member)) throw PhoneOtherAccount()
+    val allowed =
+      if (owner != null) isOwner(owner, member)
+      else unclaimedAccounts().all { it == memberPreferenceKey(member) }
+    if (!allowed) throw PhoneOtherAccount()
   }
+
+  // A release hands the phone on, so data saved before it no longer says who owns the phone.
+  private fun unclaimedAccounts(): Set<String> =
+    if (store.read(RELEASED) == null) earlierAccounts() else emptySet()
 
   private fun ownerKey(member: String): String = memberPreferenceKey(ownerIdentity(member))
 
@@ -213,5 +231,6 @@ internal class UsageDevice(
   private companion object {
     const val ID = "device"
     const val OWNER = "owner"
+    const val RELEASED = "released"
   }
 }

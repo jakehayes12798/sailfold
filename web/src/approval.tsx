@@ -1,16 +1,11 @@
-import { confirmAction, prepareAction, type Proposal } from '@sailfold/shared/actions';
+import { canApprove, confirmAction, denyAction, prepareAction, type Proposal } from '@sailfold/shared/actions';
 import { approvalStatus } from '@sailfold/shared/activity';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Note } from './components.tsx';
 import { useSend } from './useSend.ts';
 
-/** Whether this member can approve actions here. The browser never falls back to calling an action directly. */
-export function canApprove(gateway: Pick<GatewayClient, 'has'>): boolean {
-  return ['prepare_sailfold_action', 'confirm_sailfold_action', 'deny_sailfold_action'].every((tool) =>
-    gateway.has(tool),
-  );
-}
+export { canApprove };
 
 type State =
   | { step: 'idle'; problem?: string }
@@ -31,6 +26,7 @@ export function Approval({
   label,
   name,
   onSettled,
+  hints,
 }: {
   gateway: GatewayClient;
   action: string;
@@ -40,6 +36,8 @@ export function Approval({
   name: string;
   /** Runs when something may have changed, so lists can be read again. It gets the outcome once there is one. */
   onSettled?: (outcome?: string) => void;
+  /** This action's likely causes and next steps, added to a failure to prepare or confirm it. */
+  hints?: { prepare: string; confirm: string };
 }) {
   const [state, setState] = useState<State>({ step: 'idle' });
   // Each step shows its own failure, so only the one-send-at-a-time guard is used.
@@ -57,11 +55,11 @@ export function Approval({
         const proposal = await prepareAction(
           gateway,
           { action, ...(target ? { target } : {}) },
-          'The Gateway returned an invalid or expired proposal. Try again.',
+          'Your home server returned an invalid or expired proposal. Try again.',
         );
         setState({ step: 'review', proposal });
       } catch (cause) {
-        setState({ step: 'idle', problem: `Nothing was changed. ${message(cause)}` });
+        setState({ step: 'idle', problem: [`Nothing was changed. ${message(cause)}`, hints?.prepare].filter(Boolean).join(' ') });
       }
       onSettled?.();
     });
@@ -70,12 +68,12 @@ export function Approval({
     once(async () => {
       setState((before) => (before.step === 'unknown' ? { ...before, busy: true } : { step: 'review', proposal, busy: true }));
       try {
-        const outcome = await confirmAction(gateway, action, proposal, 'The Gateway did not return a receipt for this approval.');
+        const outcome = await confirmAction(gateway, action, proposal, 'Your home server did not return a receipt for this approval.');
         const result = typeof outcome === 'string' ? outcome : '';
         setState({ step: 'done', outcome: result });
         onSettled?.(result);
       } catch (cause) {
-        setState({ step: 'unknown', proposal, problem: message(cause) });
+        setState({ step: 'unknown', proposal, problem: [message(cause), hints?.confirm].filter(Boolean).join(' ') });
         onSettled?.();
       }
     });
@@ -84,7 +82,7 @@ export function Approval({
     once(async () => {
       setState({ step: 'review', proposal, busy: true });
       try {
-        await gateway.call('deny_sailfold_action', { proposalId: proposal.proposalId });
+        await denyAction(gateway, proposal);
         setState({ step: 'done', outcome: 'denied' });
         onSettled?.('denied');
         return;
