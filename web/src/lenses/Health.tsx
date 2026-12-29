@@ -9,7 +9,8 @@ import { useAnswer } from '../results.tsx';
 import { useToolQuery } from '../useToolQuery.ts';
 import { inWords } from './dates.ts';
 
-const mine = (person?: PhotoPerson) => !person || person.relationship.toLowerCase() === 'self';
+// The server names the signed-in person's relationship "you".
+const mine = (person?: PhotoPerson) => !person || person.relationship.toLowerCase() === 'you';
 
 /** A view of the member's own records, asked about someone else. The Gateway decides what may be read. */
 export function about(view: View, person?: PhotoPerson): View {
@@ -22,8 +23,8 @@ export function about(view: View, person?: PhotoPerson): View {
 }
 
 /** The reminders in the header: what needs the chosen person now. Nothing is said until they are known. */
-function Due({ gateway, view, now }: { gateway: GatewayClient; view: View; now: Date }) {
-  const query = useToolQuery<unknown>(gateway, view.tool, view.args, answer);
+function Due({ gateway, view, now, refresh }: { gateway: GatewayClient; view: View; now: Date; refresh: number }) {
+  const query = useToolQuery<unknown>(gateway, view.tool, view.args, answer, refresh);
   let due;
   try {
     if (query.items && !query.error) due = needsYou(query.items[0], now);
@@ -54,7 +55,7 @@ export function Health({
   about: string;
   now: Date;
   /** Draws one view as a list, the same way every Lens does. */
-  records: (view: View) => ReactNode;
+  records: (view: View, onRefresh?: () => void) => ReactNode;
 }) {
   return gateway.has('list_health_people') ? (
     <WithPeople gateway={gateway} views={views} about={description} now={now} records={records} />
@@ -63,7 +64,13 @@ export function Health({
   );
 }
 
-type Shown = { gateway: GatewayClient; views: View[]; about: string; now: Date; records: (view: View) => ReactNode };
+type Shown = {
+  gateway: GatewayClient;
+  views: View[];
+  about: string;
+  now: Date;
+  records: (view: View, onRefresh?: () => void) => ReactNode;
+};
 
 function WithPeople(props: Shown) {
   const list = useAnswer(props.gateway, 'list_health_people');
@@ -93,15 +100,19 @@ function WithPeople(props: Shown) {
 
 function For({ gateway, views, about: description, now, records, person }: Shown & { person?: PhotoPerson }) {
   const shown = views.map((view) => about(view, person));
+  // Asking the list again asks the header again too, so the two never disagree about what is due.
+  const [refresh, setRefresh] = useState(0);
   const reminders = shown.find((view) => view.tool === 'get_health_reminders');
   return (
     <>
       <Band title="Health" context={mine(person) ? description : `Records for ${person!.name}`}>
-        {reminders && <Due key={person?.id} gateway={gateway} view={reminders} now={now} />}
+        {reminders && <Due key={person?.id} gateway={gateway} view={reminders} now={now} refresh={refresh} />}
       </Band>
       {shown.map((view) => (
         <div key={`${view.tool}-${person?.id ?? ''}`}>
-          {records(view.tool === 'get_health_reminders' ? comingUp(view, now) : inWords(view))}
+          {view.tool === 'get_health_reminders'
+            ? records(comingUp(view, now), () => setRefresh((count) => count + 1))
+            : records(inWords(view))}
         </div>
       ))}
     </>

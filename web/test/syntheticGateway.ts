@@ -34,7 +34,7 @@ export const tools: Record<string, (args: Record<string, unknown>) => unknown> =
     vaccinations: [{ id: id(202), vaccine: 'Synthetic vaccine', administeredOn: '2026-02-03', nextDueOn: '2027-02-03' }],
     latestMeasurements: [{ id: id(203), kind: 'Weight', observedOn: '2026-02-03', value: 4.2, unit: 'kg' }],
   }),
-  list_health_people: () => ({ people: [{ id: id(301), name: long, relationship: 'self', canManage: true }] }),
+  list_health_people: () => ({ people: [{ id: id(301), name: long, relationship: 'you', canManage: true }] }),
   list_finance_shares: () => ({ people: [{ name: 'Sam Synthetic', relationship: 'partner' }] }),
   list_attachments: (args) =>
     args.subjectId ? [] : [{ id: id(401), kind: 'pet', recordId: petId, fileName: `${long}.jpg`, contentType: 'image/jpeg', caption: long, addedAt: '2026-03-04T00:00:00Z' }],
