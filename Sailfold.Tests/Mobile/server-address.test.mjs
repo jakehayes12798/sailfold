@@ -44,9 +44,45 @@ test("rejects each unusable address and says why", () => {
     assert.throws(() => parseAddress(input), reason, input);
 });
 
-test("the audience follows the address unless the household uses a fixed one", () => {
+const fixed = { ...built, audience: "fixed-api" };
+
+test("the audience follows the address, and a fixed audience keeps the built address", () => {
   assert.equal(connectionAt(built, next).audience, next + "/mcp");
-  assert.equal(connectionAt({ ...built, audience: "fixed-api" }, next).audience, "fixed-api");
+  assert.equal(connectionAt(fixed, fixed.origin).audience, "fixed-api");
+  assert.throws(() => connectionAt(fixed, next), /built for https:\/\/old\.example\.test.*GATEWAY_ORIGIN/);
+});
+
+test("a build with a fixed audience ignores a saved address and will not switch", async () => {
+  const failures = [];
+  const saved = savedConnection(fixed, { read: () => next }, (error) => failures.push(error));
+  assert.equal(saved, fixed);
+  assert.match(failures[0].message, /GATEWAY_ORIGIN/);
+  const { log, run } = switching({
+    built: fixed,
+    current: fixed,
+    fetcher: async () => assert.fail("no request is made"),
+  });
+  await assert.rejects(run(next), /GATEWAY_ORIGIN/);
+  assert.deepEqual(log, []);
+});
+
+test("the app offers no address change for a fixed audience", () => {
+  const native = mobileModule("native.ts", {
+    "react-native": { Platform: { OS: "android", Version: 34 } },
+    expo: { requireOptionalNativeModule: () => null },
+    "./preferences": { unlockSupported: false },
+    "expo-constants": { expoConfig: { extra: { gateway: fixed } } },
+    "expo/fetch": { fetch() {} },
+    "expo-file-system": {
+      Paths: {},
+      File: class {
+        get exists() { return true; }
+        textSync() { return next; }
+      },
+    },
+    "react-native-auth0": class {},
+  });
+  assert.equal(native.server, null);
 });
 
 test("starts with the saved address, and with the built one when it is unusable", () => {

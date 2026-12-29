@@ -23,10 +23,12 @@ public static class ToolErrors
 {
     /// <summary>
     /// Runs a tool body and converts its failures into <see cref="McpException">McpException</see>, the only exception type whose message the MCP library
-    /// returns to the caller. A <see cref="ToolException">ToolException</see>, <see cref="ICallerFacingException">ICallerFacingException</see>,
-    /// <see cref="ArgumentException">ArgumentException</see> or <see cref="UnauthorizedAccessException">UnauthorizedAccessException</see> keeps its
-    /// own message, because those are written for the caller. Any other exception is logged in full and reported with its type and a
-    /// reference, so the caller knows it was a server fault and the operator can find the detail in the server log.
+    /// returns to the caller. A <see cref="ToolException">ToolException</see> or <see cref="ICallerFacingException">ICallerFacingException</see>
+    /// keeps its own message, and so does an <see cref="ArgumentException">ArgumentException</see> or
+    /// <see cref="UnauthorizedAccessException">UnauthorizedAccessException</see> thrown by Sailfold code, because those are written for the
+    /// caller. Any other exception, including those two types when the .NET runtime or a library throws them (whose messages are not written for
+    /// a caller), is logged in full and reported with its type and a reference, so the caller knows it was a server fault and the operator can
+    /// find the detail in the server log.
     /// </summary>
     /// <typeparam name="T">The tool's result type.</typeparam>
     /// <param name="tool">The tool name, used in the message and the log.</param>
@@ -48,11 +50,8 @@ public static class ToolErrors
             throw;
         }
         catch (Exception ex)
-            when (ex
-                    is ToolException
-                        or ICallerFacingException
-                        or ArgumentException
-                        or UnauthorizedAccessException
+            when (ex is ToolException or ICallerFacingException
+                || ex is ArgumentException or UnauthorizedAccessException && ThrownBySailfold(ex)
             )
         {
             throw new McpException(ex.Message, ex);
@@ -72,4 +71,8 @@ public static class ToolErrors
             );
         }
     }
+
+    // The method that threw says who wrote the message.
+    private static bool ThrownBySailfold(Exception ex) =>
+        ex.TargetSite?.Module.Assembly.GetName().Name?.StartsWith("Sailfold.", StringComparison.Ordinal) == true;
 }

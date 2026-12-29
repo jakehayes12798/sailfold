@@ -16,6 +16,8 @@ Secrets, sign-in and integrations. Settings live in .NET User Secrets on the hos
 | `Gateway:Admin:*` | [Admin database explorer](web-app.md#admin-database-explorer) |
 | `Gateway:DevSigningKey` | Development only; refused elsewhere |
 
+Provider return addresses (`Sailfold:Plaid:PublicUrl`, `Sailfold:HealthSystems:RedirectUri` and `Sailfold:Google:RedirectUri`) must use the same host as `Gateway:PublicUrl`. Bank, patient portal, mailbox and credit report links are finished in the requester's web session ([web app](web-app.md)), and a browser sends its cookies only to the host that set them. The Gateway logs a warning at startup for a setting on another host. Without web sign-in, the tools that make these links are refused.
+
 ## Secrets
 
 | Secret | Where it lives | If lost |
@@ -160,6 +162,8 @@ dotnet user-secrets set "$($system):FhirBase" 'https://fhir.example.invalid/r4' 
 dotnet user-secrets set "$($system):ClientId" '<client id>' --project Sailfold.Gateway
 ```
 
+The host's `--health-connect` and `--health-sync` commands read `Sailfold:HealthSystems:ClientId` and, for a confidential client, `Sailfold:HealthSystems:ClientSecretId` (the secret's ID) from the Health Lens project's User Secrets, not from a system's entry. A sandbox dry run reads `NonProdClientId` and `SandboxClientSecretId` instead ([health import](health-import.md#host-commands)).
+
 Set `PublicClient` to `true` for a public PKCE client. For a confidential client set `ClientSecretId` to the secret's ID. Set `TrustedAuthorizationHost` when verified SMART metadata uses a different authorization host. Only systems the operator defines appear to assistants; with none, chat-based connections are off. Connecting is described in [health import](health-import.md#connect-a-health-system).
 
 ## Connect Google mailboxes
@@ -178,15 +182,25 @@ A personal mailbox is visible only to whoever connected it; a shared one to ever
 
 Plaid: set `Sailfold:Plaid:ClientId` directly, `ClientSecretSecretId` to the secret's ID and `TokenProjectId` to the Gateway project. `Environment` is `Production` by default; `Sandbox` is for test data and needs its own client ID and secret, and banks linked there must be relinked in Production. `PublicUrl` defaults to `Gateway:PublicUrl`. Check your Plaid plan's cost first.
 
-Ask your assistant to link a bank: it returns a one-use link to the Gateway's page. Only the person or a guardian can link. Transactions arrive by signed webhook, with a background sync as a safety net; `sync_finance_item` pulls on demand and `list_plaid_connections` shows errors and `needs-reconnect`.
+Ask your assistant to link a bank: it returns a one-use link to the Gateway's page. Only the person or a guardian can link, and they finish it in a browser [signed in to the web app](web-app.md) as themself (the same applies to health, mailbox and credit report links). Transactions arrive by signed webhook, with a background sync as a safety net; `sync_finance_item` pulls on demand and `list_plaid_connections` shows errors and `needs-reconnect`.
 
 Investments are off by default (`Sailfold:Plaid:InvestmentsEnabled`). Confirm the plan includes them at no cost before enabling, because holdings can be billed per connection; disconnecting is what ends a connection's cost.
 
-Credit reports need no provider account. Set `Gateway:PublicUrl`, then ask to import one: you get a link to upload a text-based bureau PDF (up to 25 MB and 100 pages), review the redacted text and confirm. The PDF is processed in memory and not stored. Get reports yourself from [AnnualCreditReport.com](https://www.annualcreditreport.com/); Sailfold never asks for bureau credentials.
+Credit reports need no provider account. Set `Gateway:PublicUrl`, then ask to import one: you get a link, opened while signed in to the web app, to upload a text-based bureau PDF (up to 25 MB and 100 pages), review the redacted text and confirm. The PDF is processed in memory and not stored. Get reports yourself from [AnnualCreditReport.com](https://www.annualcreditreport.com/); Sailfold never asks for bureau credentials.
 
 ## Bills
 
 Run `dotnet run --project Sailfold.Lens.Bills -- --migrate` once. `get_all_bills` runs only on the host, with provider logins the Gateway never holds. The Gateway serves stored history (`list_bill_history`) to adults only, so remote values are as old as the last host refresh.
+
+Each provider login is a Bitwarden secret whose ID goes in the Bills project's User Secrets (`scripts/setup-bitwarden-secrets-manager.sh` can set them):
+
+| Setting | Meaning |
+|---|---|
+| `Sailfold:Lens:Bills:SecretIds:<Source>.<Field>` | Secret ID; the shipped sources use `FirstEnergy.Username`, `FirstEnergy.Password`, `FamilyMobile.PhoneNumber` and `FamilyMobile.Password` |
+| `Sailfold:Lens:Bills:Headless` | Whether the browser is hidden; default `true` |
+| `Sailfold:Lens:Bills:MaxConcurrency` | Sources fetched at once, 1 to 8; default 2 |
+
+The process also needs `BWS_ACCESS_TOKEN` and the `bws` CLI.
 
 ## Weather
 

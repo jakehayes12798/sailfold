@@ -1,6 +1,6 @@
 # GuardianEye Brand & UI Style Guide
 
-Version 2.0. The web and mobile apps have the tokens, fonts and icons. The wordmark files are not redrawn yet.
+**Archived.** Sailfold replaced the GuardianEye brand; follow the [Sailfold brand style guide](sailfold/STYLE-GUIDE.md). Nothing below is current, and no test reads it.
 
 ## 1. Brand foundation
 
@@ -268,6 +268,6 @@ CSS custom properties for the web app:
       --ge-on-feature-muted: #BCCADA;
     }
 
-The mobile app draws with [the shared tokens](../../packages/shared/src/tokens.ts) and the web app with the CSS above. Tests keep both equal to this section.
+The apps no longer use these values.
 
 Design principle: GuardianEye should feel like a steady hand on the household's shoulder, not an eye watching over its shoulder.

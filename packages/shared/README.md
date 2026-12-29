@@ -11,6 +11,8 @@ Expo or browser-only module. Screens and platform adapters stay in each app.
 | `.../lensViews`, `dashboard`, `petDetails`, `questions`, `history`, `query`, `routes` | What a screen asks for and how it reads the answer |
 | `.../actions`, `grants`, `monitor`, `handoffs` | Prepare and confirm, shares, reminder checks, browser handoffs |
 | `.../capabilities` | What each platform offers and why ([matrix](../../docs/capability-matrix.md)) |
+| `.../activity`, `attention`, `privacy` | The activity feed, the "Needs you first" item and privacy text |
+| `.../people`, `services`, `webhooks` | Household people, connected services and webhook setup |
 | `.../tokens` | Light and dark palettes |
 
 ## Signing in
@@ -34,5 +36,5 @@ for npm (web). Both link the folder, so installing an app needs no separate inst
 TypeScript source, so the app's bundler compiles it: Metro needs [metro.config.js](../../mobile/metro.config.js);
 Vite needs no extra step, and its TypeScript config needs `allowImportingTsExtensions`.
 
-From this folder run `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test` and `pnpm build`. The last two
-checks include [a browser consumer](check/web-consumer.ts) that type-checks and bundles with no React Native.
+From this folder run `pnpm install --frozen-lockfile`, `pnpm check` and `pnpm test`. The type check has DOM types
+only, so it fails on a React Native or Expo import, and the web app's build bundles the package for a browser.

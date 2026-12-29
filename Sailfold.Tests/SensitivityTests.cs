@@ -1,0 +1,355 @@
+using System.Text.Json;
+using Sailfold.Lens.Health.Models;
+using Sailfold.Lens.Health.Services;
+using Sailfold.Lens.Health.Tools;
+using Microsoft.EntityFrameworkCore;
+
+namespace Sailfold.Tests;
+
+/// <summary>ADR-0006: which record content is classed sensitive automatically. All synthetic.</summary>
+public class SensitivityRulesTests
+{
+    private const string Icd = "http://hl7.org/fhir/sid/icd-10-cm";
+    private const string Snomed = "http://snomed.info/sct";
+    private const string Loinc = "http://loinc.org";
+
+    private static bool Sensitive(string type, string json)
+    {
+        using var parsed = JsonDocument.Parse(json);
+        return SensitivityRules.IsSensitive(type, parsed.RootElement);
+    }
+
+    private static string Coded(string system, string code) =>
+        $$"""{"system":"{{system}}","code":"{{code}}"}""";
+
+    /// <summary>Each category is recognised from its codes alone.</summary>
+    /// <param name="system">Coding system.</param>
+    /// <param name="code">Coded value.</param>
+    /// <param name="expected">Whether it is sensitive.</param>
+    [Theory]
+    [InlineData(Icd, "F32.9", true)]
+    [InlineData(Icd, "O09.90", true)]
+    [InlineData(Icd, "Z34.90", true)]
+    [InlineData(Icd, "Z30.011", true)]
+    [InlineData(Icd, "Z14.1", true)]
+    [InlineData(Icd, "Z15.01", true)]
+    [InlineData(Icd, "B20", true)]
+    [InlineData(Icd, "R45.851", true)]
+    [InlineData(Icd, "I10", false)]
+    [InlineData(Icd, "R75", true)]
+    [InlineData(Icd, "Z13.71", true)]
+    [InlineData(Icd, "T39.1X2A", true)]
+    [InlineData(Icd, "T58.02XA", true)]
+    [InlineData(Icd, "X78.1XXA", true)]
+    [InlineData(Icd, "T39.1X1A", false)]
+    [InlineData(Icd, "R78.81", false)]
+    [InlineData("http://hl7.org/fhir/sid/icd-10-pcs", "F00Z1ZZ", false)]
+    [InlineData(Snomed, "370143000", true)]
+    [InlineData(Snomed, "77386006", true)]
+    [InlineData(Snomed, "38341003", false)]
+    [InlineData(Loinc, "56888-1", true)]
+    [InlineData(Loinc, "2106-3", true)]
+    [InlineData(Loinc, "8480-6", false)]
+    public void Codes_are_classified(string system, string code, bool expected) =>
+        Assert.Equal(
+            expected,
+            Sensitive("Condition", $$$"""{"code":{"coding":[{{{Coded(system, code)}}}]}}""")
+        );
+
+    /// <summary>Content that only a later coding, a category, a label or the wording gives away.</summary>
+    /// <param name="type">FHIR resource type.</param>
+    /// <param name="json">The resource.</param>
+    /// <param name="expected">Whether it is sensitive.</param>
+    [Theory]
+    [InlineData("Condition", """{"code":{"coding":[{"system":"http://snomed.info/sct","code":"38341003"},{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"F41.1"}]}}""", true)]
+    [InlineData("Condition", """{"category":[{"text":"Behavioral health"}],"code":{"text":"Synthetic entry"}}""", true)]
+    [InlineData("Observation", """{"code":{"text":"Panel"},"component":[{"code":{"text":"HIV 1 antibody"}}]}""", true)]
+    [InlineData("DocumentReference", """{"type":{"coding":[{"display":"Psychotherapy note"}]}}""", true)]
+    [InlineData("Observation", """{"meta":{"security":[{"system":"http://terminology.hl7.org/CodeSystem/v3-Confidentiality","code":"R"}]}}""", true)]
+    [InlineData("Observation", """{"meta":{"security":[{"system":"http://terminology.hl7.org/CodeSystem/v3-Confidentiality","code":"N"}]}}""", false)]
+    [InlineData("Observation", """{"code":{"text":"Urine drug screen"}}""", true)]
+    [InlineData("AllergyIntolerance", """{"code":{"text":"Fentanyl"}}""", false)]
+    [InlineData("MedicationRequest", """{"medicationReference":{"display":"sertraline 50 MG tablet"}}""", true)]
+    [InlineData("Observation", """{"code":{"text":"Archive shiver marker"}}""", false)]
+    [InlineData("Observation", """{"meta":{"security":[{"system":"http://terminology.hl7.org/CodeSystem/v3-ActCode","code":"SPI"}]}}""", true)]
+    [InlineData("ServiceRequest", """{"code":{"text":"Panel"},"orderDetail":[{"text":"HIV antibody"}]}""", true)]
+    public void Resources_are_classified(string type, string json, bool expected) =>
+        Assert.Equal(expected, Sensitive(type, json));
+
+    /// <summary>Common names for tests, conditions and procedures in the sensitive categories are recognised.</summary>
+    /// <param name="text">The name as written on a record.</param>
+    [Theory]
+    [InlineData("HIV1 RNA")]
+    [InlineData("HIV1/2 Ab")]
+    [InlineData("HPV")]
+    [InlineData("Human papillomavirus")]
+    [InlineData("RPR")]
+    [InlineData("VDRL")]
+    [InlineData("Borderline personality disorder")]
+    [InlineData("Mood disorder")]
+    [InlineData("Dysthymia")]
+    [InlineData("Adjustment disorder")]
+    [InlineData("Acute stress disorder")]
+    [InlineData("Gender dysphoria")]
+    [InlineData("Opioid-use disorder")]
+    [InlineData("Alcohol-use disorder")]
+    [InlineData("Amphetamine use disorder")]
+    [InlineData("IVF")]
+    [InlineData("Vasectomy")]
+    [InlineData("Tubal ligation")]
+    [InlineData("PHQ-9")]
+    [InlineData("GAD-7")]
+    public void Common_names_are_classified(string text) =>
+        Assert.True(SensitivityRules.IsSensitiveCoding(null, null, text));
+
+    /// <summary>HIV, contraceptive and methadone medicines are recognised by name.</summary>
+    /// <param name="name">The medicine as written on a record.</param>
+    [Theory]
+    [InlineData("Truvada 200 MG-300 MG tablet")]
+    [InlineData("bictegravir / emtricitabine / tenofovir alafenamide")]
+    [InlineData("ethinyl estradiol / levonorgestrel")]
+    [InlineData("Nexplanon 68 MG implant")]
+    [InlineData("methadone 10 MG tablet")]
+    public void Medicines_are_classified(string name) =>
+        Assert.True(FhirFields.LooksSensitiveMedication("MedicationRequest", name));
+}
+
+/// <summary>Database checks: file entries, re-flagging, explicit marks and the current list.</summary>
+public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
+{
+    private HealthTools Tools => fx.Get<HealthTools>();
+    private HealthImporter Importer => fx.Get<HealthImporter>();
+
+    private async Task<Provider> NewProvider(string sensitivity = Sensitivity.Standard)
+    {
+        await using var db = fx.Health();
+        var provider = new Provider
+        {
+            Name = "Provider-" + Guid.NewGuid().ToString("N")[..8],
+            DefaultSensitivity = sensitivity,
+        };
+        db.Providers.Add(provider);
+        await db.SaveChangesAsync();
+        return provider;
+    }
+
+    private Task<ImportResult> Import(Guid subject, Provider provider, params string[] resources)
+    {
+        var name = $"sensitivity-{Guid.NewGuid():N}.json";
+        var entries = string.Join(',', resources.Select(r => $$$"""{"resource":{{{r}}}}"""));
+        File.WriteAllText(
+            Path.Combine(fx.DocumentRoot, "Pending", name),
+            $$$"""{"resourceType":"Bundle","type":"collection","entry":[{{{entries}}}]}"""
+        );
+        return Importer.ImportAsync(subject, provider, "standard", name, null);
+    }
+
+    private static string Condition(string id, string icd) =>
+        $$$"""{"resourceType":"Condition","id":"{{{id}}}","code":{"coding":[{"system":"http://snomed.info/sct","code":"38341003"},{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"{{{icd}}}"}]}}""";
+
+    /// <summary>One sensitive entry, in a later coding, raises the file's own document entry.</summary>
+    [DbFact]
+    public async Task A_sensitive_entry_raises_the_file_document_and_reflag_raises_old_rows()
+    {
+        var owner = fx.NewPerson();
+        var provider = await NewProvider();
+        await Import(owner.Id, provider, Condition("c-1", "Z34.90"));
+
+        await using (var db = fx.Health())
+        {
+            var rows = await db
+                .Resources.Where(r => r.SubjectId == owner.Id && r.ResourceType != "Provenance")
+                .ToListAsync();
+            Assert.Equal(2, rows.Count);
+            Assert.All(rows, r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity));
+            // As stored before these rules existed.
+            foreach (var row in rows)
+                row.Sensitivity = Sensitivity.Standard;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True(await Importer.ReflagSensitiveAsync() >= 2);
+
+        await using var check = fx.Health();
+        Assert.All(
+            await check
+                .Resources.Where(r => r.SubjectId == owner.Id && r.ResourceType != "Provenance")
+                .ToListAsync(),
+            r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity)
+        );
+        Assert.Equal(0, await Importer.ReflagSensitiveAsync());
+    }
+
+    private async Task<ImportResult> ImportFile(
+        Guid subject,
+        Provider provider,
+        string name,
+        string content,
+        string sensitivity = Sensitivity.Standard
+    )
+    {
+        File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", name), content);
+        return await Importer.ImportAsync(subject, provider, sensitivity, name, null);
+    }
+
+    /// <summary>Importing a file again as sensitive raises what the first import stored.</summary>
+    [DbFact]
+    public async Task Reimporting_a_file_as_sensitive_raises_what_is_already_stored()
+    {
+        var owner = fx.NewPerson();
+        var provider = await NewProvider();
+        var content =
+            $$$$"""{"resourceType":"Bundle","type":"collection","entry":[{"resource":{"resourceType":"Condition","id":"plain-{{{{Guid.NewGuid():N}}}}","code":{"text":"Synthetic condition"}}}]}""";
+        var name = $"mark-{Guid.NewGuid():N}.json";
+        await ImportFile(owner.Id, provider, name, content);
+        await ImportFile(owner.Id, provider, name, content, Sensitivity.Sensitive);
+        await ImportFile(owner.Id, provider, name, content);
+
+        await using var db = fx.Health();
+        var rows = await db.Resources.Where(r => r.SubjectId == owner.Id).ToListAsync();
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity));
+        Assert.Contains(
+            "securityLabel",
+            Assert.Single(rows, r => r.ResourceType == "DocumentReference").Resource
+        );
+    }
+
+    /// <summary>A restricted C-CDA document covers every entry read from it.</summary>
+    [DbFact]
+    public async Task A_restricted_clinical_document_raises_every_entry()
+    {
+        var owner = fx.NewPerson();
+        var provider = await NewProvider();
+        var id = Guid.NewGuid().ToString("N");
+        var content = $"""
+            <ClinicalDocument xmlns="urn:hl7-org:v3">
+              <id root="{id}" />
+              <confidentialityCode code="R" />
+              <component><structuredBody><component><section>
+                <code code="11450-4" codeSystem="2.16.840.1.113883.6.1" />
+                <entry><act classCode="ACT" moodCode="EVN"><entryRelationship typeCode="SUBJ">
+                  <observation classCode="OBS" moodCode="EVN">
+                    <id root="{id}" extension="p1" />
+                    <value xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CD" code="38341003" codeSystem="2.16.840.1.113883.6.96" displayName="Synthetic condition" />
+                  </observation>
+                </entryRelationship></act></entry>
+              </section></component></structuredBody></component>
+            </ClinicalDocument>
+            """;
+        await ImportFile(owner.Id, provider, $"restricted-{id}.xml", content);
+
+        await using var db = fx.Health();
+        var rows = await db.Resources.Where(r => r.SubjectId == owner.Id).ToListAsync();
+        Assert.Contains(rows, r => r.ResourceType == "Condition");
+        Assert.All(rows, r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity));
+    }
+
+    /// <summary>Marking a corrected record also raises the version it replaced.</summary>
+    [DbFact]
+    public async Task A_sensitive_correction_raises_earlier_versions()
+    {
+        var me = fx.NewPerson();
+        static string Fact(string text) =>
+            $$$"""{"resourceType":"Condition","clinicalStatus":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/condition-clinical","code":"active"}]},"code":{"text":"{{{text}}}"}}""";
+        using (DbFixture.As(me.Login))
+        {
+            await Tools.AddSelfReportedHealthFact(Fact("Synthetic first wording"));
+            Guid id;
+            await using (var first = fx.Health())
+                id = (await first.Resources.SingleAsync(r => r.SubjectId == me.Id)).Id;
+            await Tools.CorrectSelfReportedHealthFact(
+                id.ToString(),
+                Fact("Synthetic second wording"),
+                sensitive: true
+            );
+        }
+
+        await using var db = fx.Health();
+        var rows = await db.Resources.Where(r => r.SubjectId == me.Id).ToListAsync();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity));
+    }
+
+    /// <summary>A person can mark a self-report and lab rows the rules do not recognise, including ones already saved.</summary>
+    [DbFact]
+    public async Task A_person_can_mark_self_reports_and_lab_results_sensitive()
+    {
+        var me = fx.NewPerson();
+        var provider = await NewProvider();
+        const string fact =
+            """{"resourceType":"Condition","clinicalStatus":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/condition-clinical","code":"active"}]},"code":{"text":"Synthetic condition"}}""";
+        const string rows =
+            """[{"test":"Synthetic Marker","value":"1","collectedOn":"2020-02-03"}]""";
+        using (DbFixture.As(me.Login))
+        {
+            await Tools.AddSelfReportedHealthFact(fact);
+            await Tools.AddSelfReportedHealthFact(fact, sensitive: true);
+            await Tools.ImportLabResults(rows, provider.Name, confirm: true);
+            await Tools.ImportLabResults(rows, provider.Name, confirm: true, sensitive: true);
+        }
+
+        await using var db = fx.Health();
+        var stored = await db
+            .Resources.Where(r =>
+                r.SubjectId == me.Id
+                && (r.ResourceType == "Condition" || r.ResourceType == "Observation")
+            )
+            .ToListAsync();
+        Assert.Equal(2, stored.Count);
+        Assert.All(stored, r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity));
+    }
+
+    /// <summary>A standard share learns neither a sensitive provider's name nor its visit date from the current list.</summary>
+    /// <param name="markedAfterImport">Whether the provider was marked sensitive only after its records arrived.</param>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Current_list_leaves_out_sensitive_providers_for_a_standard_share(
+        bool markedAfterImport
+    )
+    {
+        var owner = fx.NewPerson();
+        var friend = fx.NewPerson();
+        var provider = await NewProvider(
+            markedAfterImport ? Sensitivity.Standard : Sensitivity.Sensitive
+        );
+        // Unique per case: the same file cannot be imported for two people.
+        var id = "m-" + Guid.NewGuid().ToString("N")[..8];
+        await Import(
+            owner.Id,
+            provider,
+            $$$"""{"resourceType":"MedicationStatement","id":"{{{id}}}","status":"active","medicationCodeableConcept":{"text":"Synthetic medicine"}}""",
+            $$$"""{"resourceType":"List","id":"l-1","status":"current","mode":"snapshot","date":"2021-07-08","code":{"coding":[{"system":"http://loinc.org","code":"10160-0"}]},"entry":[{"item":{"reference":"MedicationStatement/{{{id}}}"}}]}"""
+        );
+        if (markedAfterImport)
+        {
+            await using var db = fx.Health();
+            await db
+                .Providers.Where(p => p.Id == provider.Id)
+                .ExecuteUpdateAsync(u =>
+                    u.SetProperty(p => p.DefaultSensitivity, Sensitivity.Sensitive)
+                );
+        }
+        var access = fx.Get<AccessService>();
+        using (DbFixture.As(owner.Login))
+        {
+            await access.CreateGrantAsync(
+                await access.GetCallerAsync(),
+                owner.Id,
+                friend.Id,
+                includeSensitive: false,
+                null,
+                null
+            );
+            Assert.Contains(provider.Name, await Tools.GetCurrentHealthList("medications"));
+        }
+
+        using (DbFixture.As(friend.Login))
+        {
+            var shared = await Tools.GetCurrentHealthList("medications", owner.Name);
+            Assert.DoesNotContain(provider.Name, shared);
+            Assert.DoesNotContain("2021-07-08", shared);
+        }
+    }
+}

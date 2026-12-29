@@ -171,7 +171,8 @@ public sealed partial class SmartHomeTests
         using (await Get<SmartHomeGate>().EnterAsync())
         {
             disabling = AsAsync(_owner.Login, () => Control.DisableAsync(light));
-            await Task.Delay(500); // Lets the disable reach the gate first.
+            // The disable is queued before the confirmation is made, so it gets the gate first.
+            await EventuallyAsync(() => Task.FromResult(Get<SmartHomeGate>().Waiting == 1), "the disable to queue for the gate");
             confirming = Control.ConfirmAsync(StateOf(link), true);
         }
         await disabling;

@@ -8,6 +8,10 @@ Create a branch from the latest `main` before starting new work. Work directly o
 
 This repository and its Issues and PRs are public. Never commit or publish real personal information, PII, health or financial information, credentials, or secrets in code, tests, documentation, notes, logs, screenshots, attachments, PR descriptions, issues, or comments. Use synthetic examples and redact excerpts before sharing. Inspect the staged diff and all text or files about to be posted for these data.
 
+## Security issues
+
+Sensitive security Issues belong in the private repository [`sailfold-security`](https://github.com/jakehayes12798/sailfold-security), never here. That covers an unfixed vulnerability, an access-control or privacy gap, an exposed secret or personal value, and anything that describes how to exploit one. During Issue intake, search both repositories. Do not copy finding details or attack steps from the private repository into anything public here: Issues, comments, PR descriptions, commit messages, code comments or test names. A public PR that fixes a private Issue describes the change neutrally, may refer to it as `sailfold-security#<number>`, and leaves the `(I #DDD)` prefix off its squash subject. If you cannot reach the private repository, report the finding to the owner directly instead of filing it here.
+
 ## Change requests
 
 For every user-requested change, follow [Issue intake](CONTRIBUTING.md#issue-intake) to find existing coverage, split distinct deliverables, settle intent, and get approval for proposed Issues and relationships before creating them.

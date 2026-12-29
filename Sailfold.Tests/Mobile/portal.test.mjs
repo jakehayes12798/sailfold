@@ -9,45 +9,21 @@ const portal = {
   slug: "synthetic-hospital",
   fhirBase: "https://records.example.test/fhir/R4",
 };
-const url = new URL("https://login.example.test/authorize");
-for (const [key, value] of Object.entries({
-  aud: portal.fhirBase,
-  redirect_uri: origin + "/health-systems/callback",
-  response_type: "code",
-  state: "synthetic-oauth-state-123",
-  code_challenge_method: "S256",
-  code_challenge: "x".repeat(43),
-}))
-  url.searchParams.set(key, value);
+const url = new URL(origin + "/health-systems/connect");
+url.searchParams.set("state", "synthetic-oauth-state-123");
 const response = { signInLink: url.href, expires: "2099-01-01" };
 
-test("the portal link requires the selected FHIR system, gateway callback, PKCE and unexpired HTTPS", () => {
+test("the portal link must be the gateway's own connect page, unexpired and over HTTPS", () => {
   assert.equal(handoff(response, origin, "portal", portal), url.href);
-  for (const [key, value] of [
-    ["redirect_uri", "https://other.example.test/health-systems/callback"],
-    ["aud", "https://other.example.test"],
-    ["response_type", "token"],
-    ["code_challenge_method", "plain"],
-    ["state", ""],
-  ]) {
-    const invalid = new URL(url);
-    invalid.searchParams.set(key, value);
-    assert.throws(
-      () =>
-        handoff(
-          { ...response, signInLink: invalid.href },
-          origin,
-          "portal",
-          portal,
-        ),
-      /new link/,
-    );
-  }
   for (const signInLink of [
+    "https://login.example.test/authorize?state=synthetic-oauth-state-123",
+    url.href.replace("gateway.", "other."),
+    url.href.replace("/connect", "/callback"),
+    origin + "/health-systems/connect?state=",
     url.href + "&state=extra",
     url.href.replace("https:", "http:"),
     url.href + "#extra",
-    url.href.replace("login.", "user@"),
+    url.href.replace("gateway.", "user@gateway."),
   ]) {
     assert.throws(
       () => handoff({ ...response, signInLink }, origin, "portal", portal),

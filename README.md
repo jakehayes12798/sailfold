@@ -22,6 +22,7 @@ One Gateway serves the web app, the mobile app and MCP, and hosts the Lenses, on
 | Digital Wellness | Screen time uploaded from a member's Android phone |
 | Weather | Forecasts and alerts from the US National Weather Service |
 | Smart Home | Optional Home Assistant states, read-only unless the owner turns on confirmed control of a light or plug; not verified against a real hub |
+| Media | A shared household watch list |
 | Call recordings | Encrypted audio kept with the person or pet it concerns, with local transcription |
 
 [The MCP tool surface](docs/mcp-tools.md) lists every tool and where it can be called. [The capability matrix](docs/capability-matrix.md) shows what the web, Android and iOS apps offer. iOS code is shared with Android and has not been verified on a device.
@@ -37,7 +38,7 @@ flowchart TD
 
     subgraph GatewayProcess["Sailfold.Gateway process"]
         Gateway["Authenticated Gateway"]
-        Lenses["Pets, Health, Finance, Mail, Goals, Vehicles,\nCoordination, Wellness and Weather Lenses"]
+        Lenses["Pets, Health, Finance, Mail, Goals, Vehicles,\nCoordination, Wellness, Weather and Media Lenses"]
         SmartHome["Optional Smart Home Lens"]
         BillHistory["Bill history"]
         Gateway --> Lenses

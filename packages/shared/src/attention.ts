@@ -1,4 +1,4 @@
-// The "Needs you first" item both apps put above Home (docs/brand/STYLE-GUIDE.md section 7).
+// The "Needs you first" item both apps put above Home (docs/brand/sailfold/STYLE-GUIDE.md).
 import { rows } from "./client.ts";
 import { field, type View } from "./lensViews.ts";
 
