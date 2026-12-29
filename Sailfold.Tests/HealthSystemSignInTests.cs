@@ -221,11 +221,13 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         HttpStatusCode status = HttpStatusCode.OK
     ) => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private static HttpResponseMessage Granted() =>
+    private static HttpResponseMessage Granted(string patient = "pat1") =>
         Json(
             "{\"access_token\":\"a-"
                 + Guid.NewGuid().ToString("N")
-                + "\",\"patient\":\"pat1\",\"refresh_token\":\"rt-secret-value\"}"
+                + "\",\"patient\":\""
+                + patient
+                + "\",\"refresh_token\":\"rt-secret-value\"}"
         );
 
     private sealed record Setup(
@@ -273,7 +275,9 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
                 : new(),
         };
         var tokens = new MemoryStore();
-        var server = new Epic(token ?? (_ => Granted()));
+        // Its own patient per setup: the class shares a database, and one portal patient belongs to one person.
+        var patient = "pat-" + Guid.NewGuid().ToString("N");
+        var server = new Epic(token ?? (_ => Granted(patient)));
         var http = new HttpClient(server);
         var store = new HealthSignInStore();
         var reads = new List<string?>();
@@ -785,7 +789,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Empty(setup.Server.TokenRequests);
     }
 
-    /// <summary>An unreadable BWS client ID stops sign-in before endpoint discovery or pending-state creation.</summary>
+    /// <summary>An unreadable BWS client ID stops sign-in before endpoint discovery, and the caller sees no host detail.</summary>
     [DbFact]
     public async Task An_unreadable_BWS_client_id_prevents_sign_in_creation()
     {
@@ -796,17 +800,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             defaultClientIdSecretId: "synthetic-unreadable-client-id-item",
             secretReader: _ =>
                 Task.FromException<string?>(
-                    new InvalidOperationException("synthetic vault read failure")
+                    new InvalidOperationException(
+                        @"Could not start bws (no file at C:\synthetic\host\path). stderr: synthetic-stderr-text"
+                    )
                 ),
             publicClient: true
         );
         using var _ = DbFixture.As(login);
 
-        var error = await Assert.ThrowsAsync<ToolException>(() =>
+        var error = await Assert.ThrowsAnyAsync<ToolException>(() =>
             setup.Web.StartAsync("me", provider.Name, "example-health")
         );
 
-        Assert.Equal("synthetic vault read failure", error.Message);
+        Assert.Contains("OAuth client ID for Example Health", error.Message);
+        Assert.Contains("reference", error.Message);
+        Assert.Contains("Next step", error.Message);
+        Assert.DoesNotContain("synthetic-stderr-text", error.Message);
+        Assert.DoesNotContain(@"C:\synthetic", error.Message);
+        Assert.DoesNotContain("synthetic-unreadable-client-id-item", error.Message);
         Assert.Equal(["synthetic-unreadable-client-id-item"], setup.SecretReads);
         Assert.Equal(["OAuth client ID for Example Health"], setup.SecretPurposes);
         Assert.Equal(0, setup.Server.DiscoveryRequests);
@@ -899,6 +910,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == person));
         Assert.Empty(s.Tokens.Values);
+    }
+
+    [DbFact]
+    public async Task The_callback_says_why_a_patient_connected_for_another_person_was_refused()
+    {
+        var shared = "pat-" + Guid.NewGuid().ToString("N");
+        var (first, _, _, firstState, _) = await Started(_ => Granted(shared));
+        Assert.Equal(HealthCallbackKind.Connected, (await first.Web.CompleteAsync(firstState, "c", null)).Kind);
+        var (second, person, _, state, _) = await Started(_ => Granted(shared));
+
+        var result = await second.Web.CompleteAsync(state, "c", null);
+
+        Assert.Equal(HealthCallbackKind.Failed, result.Kind);
+        Assert.Contains("another person", result.Message);
+        Assert.DoesNotContain(shared, result.Message);
+        Assert.Empty(second.Tokens.Values);
+        await using var db = fx.Health();
+        Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == person));
     }
 
     [DbFact]

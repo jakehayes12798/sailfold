@@ -589,7 +589,12 @@ public sealed class HealthSystemSignIn(
         string clientId;
         try
         {
-            clientId = await options.ResolveClientIdAsync(systemSlug, system, readSecret, ct);
+            clientId = await options.ResolveClientIdAsync(
+                systemSlug,
+                system,
+                (id, what, token) => SecretCalls.RunAsync(what, () => readSecret(id, what, token)),
+                ct
+            );
         }
         catch (InvalidOperationException ex)
         {
@@ -805,7 +810,7 @@ public sealed class HealthSystemSignIn(
                 "Signed in. Your record is connected. You can close this tab."
             );
         }
-        catch (HealthPatientMismatchException ex)
+        catch (Exception ex) when (ex is HealthPatientMismatchException or HealthPatientInUseException)
         {
             Log.Warning("Health portal sign-in was refused: {Reason}", ex.Message);
             return new HealthCallbackResult(HealthCallbackKind.Failed, ex.Message);
