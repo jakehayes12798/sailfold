@@ -151,6 +151,7 @@ try {
     $output = & $database -Backup *>&1 | Out-String
     Assert-True ($output -like '*Sailfold__Database__BackupConnectionStringSecretId=00000000-0000-0000-0000-000000000009*') 'the backup secret id is given for backup.env'
     Assert-True (($global:geSql -join "`n") -match 'sailfold_backup LOGIN .* NOBYPASSRLS') 'the shared backup role SQL is run'
+    Assert-True ([bool]($global:geCalls | Where-Object { $_ -like '*psql*-d sailfold *' })) 'the backup role SQL runs in the Sailfold database'
 
     if ($IsLinux -and (Get-Command systemd-analyze -ErrorAction SilentlyContinue)) {
         $values = @{ USER = 'root'; INSTALL_DIR = '/tmp'; DOTNET = '/bin/true'; BWS_DIR = '/usr/bin'; CONFIG_FILE = '/etc/hostname'; LOG_DIR = '/tmp'; DOCUMENT_ROOT = '/tmp'; ATTACHMENT_ROOT = '/tmp' }

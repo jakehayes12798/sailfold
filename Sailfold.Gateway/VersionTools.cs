@@ -15,7 +15,7 @@ public sealed class VersionTools(IReadOnlyList<ComponentVersion> components)
     [
         McpServerTool(Name = "get_sailfold_version", ReadOnly = true),
         Description(
-            "Reports which build of Sailfold is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, and media and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. Use this when something looks broken or the user asks what version this is, and include the answer in any bug report."
+            "Reports which build of Sailfold is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, media, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. Use this when something looks broken or the user asks what version this is, and include the answer in any bug report."
         )
     ]
     public Task<string> GetVersion() =>

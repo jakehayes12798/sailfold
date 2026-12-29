@@ -16,11 +16,14 @@ const string DocumentRootKey = "Sailfold:Documents:Root";
 
 // Administrative commands (run on the PC; they are not MCP tools):
 //   --migrate                                   apply core and health migrations, create the import folders
-//   --reflag-medications                        raise existing psychiatric/ADHD/sleep medication records to sensitive
+//   --check-health                              exit 0 when the Lens can reach its database, 1 otherwise
+//   --reflag-sensitive                          apply the current sensitivity rules to stored records (only ever raises);
+//                                               --reflag-medications is the old name for the same command
 //   --reimport-documents                        re-run stored XML documents through the current mapper
 //   --health-sync [--health-base <url>] [--dry-run] [--probe-refresh] [--person "Name" --provider "Name"]
 //                                               sign in to a health system (SMART, PKCE) and import your own record;
 //                                               the default endpoint is Epic's sandbox, which only allows --dry-run
+//                                               (--save-sample <path> then saves the sandbox records as a FHIR bundle)
 //   --health-connect --health-base <url> --person "Name" --provider "Name" [--health-secret-id <Secrets Manager id of this health system's client secret>]
 //                                               sign in once on this PC and save a refresh token (Secrets Manager) so the record can be refreshed
 //                                               (a person can also connect from chat with the start_health_connection tool, served by the gateway)
@@ -42,7 +45,7 @@ static string? ReadVaultSecret(string? secretId, string what) =>
 
 var migrate = args.Contains("--migrate");
 var checkHealth = args.Contains("--check-health");
-var reflag = args.Contains("--reflag-medications");
+var reflag = args.Contains("--reflag-sensitive") || args.Contains("--reflag-medications");
 var reimport = args.Contains("--reimport-documents");
 var healthSync = args.Contains("--health-sync");
 var healthConnect = args.Contains("--health-connect");
@@ -177,10 +180,6 @@ try
                     TimeSpan.Zero
                 ) ?? throw new InvalidOperationException("Another health sync is already running.");
             var clientId = builder.Configuration["Sailfold:HealthSystems:ClientId"] ?? "";
-            if (healthConnect && string.IsNullOrWhiteSpace(clientId))
-                throw new InvalidOperationException(
-                    "Missing 'Sailfold:HealthSystems:ClientId' in user secrets for --health-connect."
-                );
             var defaultSecretId = builder.Configuration["Sailfold:HealthSystems:ClientSecretId"];
             var projectId = builder.Configuration["Sailfold:HealthSystems:TokenProjectId"]
                 ?? throw new InvalidOperationException(
@@ -253,22 +252,28 @@ try
                 providerName
             );
             var secretId = Arg(args, "--health-secret-id");
-            var clientSecret = ReadVaultSecret(
-                secretId ?? defaultSecretId,
-                "health portal client secret"
-            );
+            var profile = await Sailfold
+                .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
+                .ResolveHostProfileAsync(
+                    fhirBase,
+                    secretId,
+                    (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
+                    CancellationToken.None
+                );
             var summary = await connector.ConnectAsync(
                 http,
                 fhirBase,
-                clientId,
-                clientSecret,
+                profile.ClientId,
+                profile.ClientSecret,
                 8765,
                 Console.WriteLine,
                 who.Id,
                 provider,
                 CancellationToken.None,
                 builder.Configuration["Sailfold:HealthSystems:RedirectUri"],
-                secretId
+                profile.ClientSecretId,
+                profile.PublicClient,
+                profile.TrustedAuthorizationHost
             );
             foreach (var w in summary.Warnings)
                 Console.WriteLine("Warning: " + w);
@@ -290,23 +295,29 @@ try
                 throw new InvalidOperationException(
                     "The Epic sandbox holds made-up patients. Use --dry-run with it; nothing from it may be stored in a real person's record."
                 );
-            var clientId = builder.Configuration[
-                isSandbox
-                    ? "Sailfold:HealthSystems:NonProdClientId"
-                    : "Sailfold:HealthSystems:ClientId"
-            ]
-                ?? throw new InvalidOperationException(
-                    $"Missing 'Sailfold:HealthSystems:{(isSandbox ? "NonProdClientId" : "ClientId")}' in user secrets."
-                );
             // A confidential client's secret lives in Bitwarden Secrets Manager; the config holds only the secret's id.
-            var clientSecret = ReadVaultSecret(
-                builder.Configuration[
-                    isSandbox
-                        ? "Sailfold:HealthSystems:SandboxClientSecretId"
-                        : "Sailfold:HealthSystems:ClientSecretId"
-                ],
-                "health portal client secret"
-            );
+            var profile = isSandbox
+                ? new Sailfold.Lens.Health.Services.HealthClientProfile(
+                    builder.Configuration["Sailfold:HealthSystems:NonProdClientId"]
+                        ?? throw new InvalidOperationException(
+                            "Missing 'Sailfold:HealthSystems:NonProdClientId' in user secrets."
+                        ),
+                    ReadVaultSecret(
+                        builder.Configuration["Sailfold:HealthSystems:SandboxClientSecretId"],
+                        "health portal client secret"
+                    ),
+                    null,
+                    false,
+                    null
+                )
+                : await Sailfold
+                    .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
+                    .ResolveHostProfileAsync(
+                        fhirBase,
+                        null,
+                        (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
+                        CancellationToken.None
+                    );
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             {
                 Timeout = TimeSpan.FromSeconds(60),
@@ -319,12 +330,13 @@ try
             var fetched = await Sailfold.Lens.Health.Services.SmartFhirSync.RunAsync(
                 http,
                 fhirBase,
-                clientId,
+                profile.ClientId,
                 8765,
                 Console.WriteLine,
                 CancellationToken.None,
                 probe,
-                clientSecret
+                profile.ClientSecret,
+                profile.TrustedAuthorizationHost
             );
             foreach (var note in fetched.Notes)
                 Console.WriteLine("Note: " + note);
@@ -412,8 +424,8 @@ try
         {
             var n = await host
                 .Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>()
-                .ReflagMedicationsAsync();
-            Console.WriteLine($"{n} medication records moved to the sensitive tier.");
+                .ReflagSensitiveAsync();
+            Console.WriteLine($"{n} records moved to the sensitive tier.");
             return;
         }
 

@@ -1,6 +1,6 @@
 # Sailfold brand style guide
 
-**Status:** Draft under review (issue 609). The web and mobile apps follow this guide.
+**Status:** Draft. The web and mobile apps follow this guide.
 
 ## Idea
 
@@ -83,6 +83,16 @@ Values are in [`tokens.json`](tokens.json), by role, for light and dark. `Sailfo
 - Never use color as the only indicator of state.
 
 The app colors are for app icons, faces and 16 px marks only: Watch `#3A4A8C`, Read `#6A4C93`, Find `#2F6FAE`, Cook `#557A33`, Play `#A83E6E`.
+
+## "Needs you first" card
+
+Home shows at most one feature card above the list: the single most urgent item, never repeated in the list below. It has a state chip with icon and words, a title that says what and when, one line saying where it came from and who can see it, and at most two actions. The states are due ("Needs you first"), overdue ("Overdue by 3 days") and all clear ("Nothing needs you today", with what is next). Never invent urgency to fill it.
+
+## Accessibility and trust
+
+- Meet WCAG 2.2 AA for text, controls, focus indicators and status messages, with a visible keyboard focus ring.
+- Make clear whose records a screen shows, and separate what stays at home from what is sent to an AI service or other provider.
+- Never claim that data is current when that was not checked, or that nothing exists when a source was never connected.
 
 ## Type
 

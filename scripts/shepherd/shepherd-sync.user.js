@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sailfold Shepherd sync
 // @description  Saves the visits, weights and vaccines your signed-in Shepherd pet portal shows into one file for Sailfold.
-// @version      1.0.0
+// @version      1.0.1
 // @match        https://petportal.vet/*
 // @grant        none
 // @noframes
@@ -251,16 +251,16 @@
     ]);
   }
 
-  // Tags, classes and roles only: no text, links or ids, so it shows why a page did not match without showing records.
+  // Tags, common roles and whether there is a test id: no text, links, ids, class names or other attribute values, because a
+  // portal can build those from record names. It shows why a page did not match without showing records.
+  const ROLES = /^(article|button|cell|columnheader|dialog|grid|gridcell|group|heading|link|list|listitem|main|navigation|none|presentation|region|row|rowgroup|rowheader|tab|table|tablist|tabpanel)$/;
+
   function outline(element, depth = 0) {
     if (/^(script|style|svg)$/i.test(element.localName)) return [];
-    const marks = ['role', 'data-testid']
-      .filter((a) => element.getAttribute(a))
-      .map((a) => `[${a}=${element.getAttribute(a)}]`)
-      .join('');
-    const classes = [...element.classList].map((c) => `.${c}`).join('');
+    const role = element.getAttribute('role');
+    const marks = (role && ROLES.test(role) ? `[role=${role}]` : '') + (element.hasAttribute('data-testid') ? '[data-testid]' : '');
     return [
-      `${'  '.repeat(depth)}${element.localName}${classes}${marks}`,
+      `${'  '.repeat(depth)}${element.localName}${marks}`,
       ...[...element.children].flatMap((child) => outline(child, depth + 1)),
     ];
   }
@@ -328,7 +328,7 @@
     } catch (error) {
       const page = outline(lastPage.body).join('\n');
       reader.close();
-      dialog(error.message, [['Save page outline (no page text)', () => save('shepherd-outline.txt', page)]]);
+      dialog(`${error.message}\n\nRead a saved outline before you share it.`, [['Save page outline (no page text)', () => save('shepherd-outline.txt', page)]]);
     } finally {
       button.disabled = false;
       button.textContent = 'Save records for Sailfold';

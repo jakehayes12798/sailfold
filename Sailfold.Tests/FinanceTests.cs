@@ -66,8 +66,7 @@ public sealed class FakeFinanceSource : IFinanceSource
         InvestmentLinks.Add(investments);
         return Task.FromResult(
             new LinkTokenResult(
-                "link-sandbox-" + Guid.NewGuid().ToString("N"),
-                DateTimeOffset.UtcNow.AddMinutes(30)
+                "link-sandbox-" + Guid.NewGuid().ToString("N")
             )
         );
     }
@@ -107,8 +106,7 @@ public sealed class FakeFinanceSource : IFinanceSource
         await Task.Delay(ExchangeDelay, ct);
         return new ExchangeResult(
             "access-sandbox-" + Guid.NewGuid().ToString("N"),
-            "item-" + Guid.NewGuid().ToString("N")[..10],
-            null
+            "item-" + Guid.NewGuid().ToString("N")[..10]
         );
     }
 
@@ -397,7 +395,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         string expectedMessage
     )
     {
-        var tools = new FinanceTools(null!, null!);
+        var tools = new FinanceTools(null!, null!, null!, null!, null!);
         var error = await Assert.ThrowsAsync<McpException>(() =>
             tools.GetSpendingSummary(start, end)
         );
@@ -1260,6 +1258,29 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         AssertShares(new Dictionary<Guid, bool> { [revoked.Id] = true }, await Shares(revoked));
         AssertShares(new Dictionary<Guid, bool> { [expired.Id] = true }, await Shares(expired));
         AssertShares(new Dictionary<Guid, bool> { [unrelated.Id] = true }, await Shares(unrelated));
+    }
+
+    /// <summary>A browser that is not the requester's links nothing: no token exchange and no row.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_link_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var person = fx.NewPerson();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+        var plaid = fx.Get<PlaidWebLink>();
+        string url;
+        using (DbFixture.As(person.Login))
+            (url, _, _) = await plaid.StartAsync("me", null);
+        var state = url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..];
+        var exchanges = fx.Get<FakeFinanceSource>().ExchangeCalls;
+
+        var result = await plaid.CompleteAsync(state, "public-sandbox-token", "Test Bank", OfferedOne, browser);
+
+        Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+        Assert.Equal(exchanges, fx.Get<FakeFinanceSource>().ExchangeCalls);
+        await using var db = fx.Finance();
+        Assert.False(await db.PlaidItems.AnyAsync(i => i.SubjectId == person.Id));
     }
 
     [DbFact]

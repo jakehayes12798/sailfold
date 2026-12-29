@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Button, Failed, Icon, Note } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
 import { useAnswer } from '../results.tsx';
+import { useSend } from '../useSend.ts';
 import { contentPath, photoAccept, photoRejection, photos, type Photo } from './model.ts';
 import './photos.css';
 
@@ -29,13 +30,11 @@ export function ProfilePhoto({
 }) {
   const [refresh, setRefresh] = useState(0);
   const [file, setFile] = useState<File>();
-  const [problem, setProblem] = useState('');
+  const { run, busy: sending, problem, setProblem } = useSend();
   const [done, setDone] = useState('');
-  const [sending, setSending] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [broken, setBroken] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const busy = useRef(false);
   const list = useAnswer(gateway, 'list_attachments', { subjectId }, refresh);
   const write = canManage && gateway.has('set_attachment_caption');
   const label = name ? `Profile photo of ${name}` : 'Profile photo';
@@ -48,25 +47,21 @@ export function ProfilePhoto({
     error = message(cause);
   }
 
-  async function change(work: () => Promise<string>, failed: string) {
-    if (busy.current) return;
-    busy.current = true;
-    setSending(true);
-    setProblem('');
-    setDone('');
-    try {
-      setDone(await work());
-      setFile(undefined);
-      setRemoving(false);
-      if (input.current) input.current.value = '';
-    } catch (cause) {
-      setProblem(`${failed} ${message(cause)}`);
-    } finally {
-      busy.current = false;
-      setSending(false);
-      setRefresh((count) => count + 1);
-    }
-  }
+  const change = (work: () => Promise<string>, failed: string) =>
+    run(
+      async () => {
+        setDone('');
+        try {
+          setDone(await work());
+          setFile(undefined);
+          setRemoving(false);
+          if (input.current) input.current.value = '';
+        } finally {
+          setRefresh((count) => count + 1);
+        }
+      },
+      (cause) => `${failed} ${cause}`,
+    );
 
   function send(event: FormEvent) {
     event.preventDefault();

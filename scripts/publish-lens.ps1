@@ -71,6 +71,9 @@ function Publish-SailfoldLens {
         if (-not [IO.File]::Exists((Join-Path $stage $Entry))) {
             throw "Lens publish could not activate '$outputPath' because '$Entry' is missing from the staged output. Check the project and build output, then retry."
         }
+        # The stage is beside the output, so this covers the folders above both.
+        Protect-SailfoldFolderPath -Path $stage -InteractiveAccount $InteractiveAccount
+        if ($installed) { Assert-SailfoldTrustedOwner -Path $outputPath -InteractiveAccount $InteractiveAccount }
         Set-SailfoldPrivateFolderAcl -Path $stage -InteractiveAccount $InteractiveAccount -InteractiveAccess M
         try {
             if ($installed) {
