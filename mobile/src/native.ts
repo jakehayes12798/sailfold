@@ -20,6 +20,7 @@ import { safeErrorCode, session } from "./session";
 import {
   type AddressStore,
   type Connection,
+  addressCanChange,
   savedConnection,
   switchServer,
 } from "./serverAddress";
@@ -143,8 +144,9 @@ function diagnose(operation: string) {
     });
 }
 
-// Only Android lets a member move the app to another address without a new build.
-const movable = Platform.OS === "android" && !!built;
+// Only Android lets a member move the app to another address without a new build, and only when the
+// build's audience follows the address.
+const movable = Platform.OS === "android" && !!built && addressCanChange(built);
 let current =
   built && movable ? savedConnection(built, store, diagnose("load")) : built;
 export let client = current ? createClient(current) : null;
