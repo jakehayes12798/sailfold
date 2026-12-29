@@ -1,6 +1,9 @@
+import { uuidPattern } from "@sailfold/shared/validation";
 // The Gateway sends `/activity/{lens}/{eventId}`. Anything else is ignored.
-const link =
-  /^\/activity\/(health|pets)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
+const link = new RegExp(
+  "^/activity/(health|pets)/(" + uuidPattern + ")$",
+  "i",
+);
 
 export type ActivityEvent = { lens: "health" | "pets"; id: string };
 

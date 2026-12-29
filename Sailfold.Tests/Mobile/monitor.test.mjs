@@ -5,7 +5,7 @@ import {
   decide,
   signal,
   emergencyVersion,
-} from "../../mobile/src/monitor.ts";
+} from "../../packages/shared/src/monitor.ts";
 const version = "11111111-1111-4111-8111-111111111111";
 const record = {
   state: "pending",

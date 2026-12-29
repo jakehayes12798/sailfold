@@ -147,16 +147,17 @@ internal sealed class AlertRules(
         value.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
-/// <summary>Evaluates the alert rules on a schedule, outside any interactive request.</summary>
+/// <summary>Evaluates the alert rules and refreshes care reminders on a schedule, outside any interactive request.</summary>
 internal sealed class AlertRuleWorker(
     AlertRules rules,
+    CareReminderRefresh refresh,
     TimeProvider time,
     ILogger<AlertRuleWorker> logger
 ) : PeriodicWorker(time, logger, TimeSpan.FromHours(1))
 {
     /// <inheritdoc />
     protected override string FailureHelp =>
-        "Alerts were not updated. Check the database connection and that the core and Health migrations are applied.";
+        "Alerts and care reminders were not updated. Check the database connection and that the core, Health and Pets migrations are applied.";
 
     /// <inheritdoc />
     protected override async Task RunPassAsync(CancellationToken cancellationToken)
@@ -168,5 +169,6 @@ internal sealed class AlertRuleWorker(
                 result.Current,
                 result.Resolved
             );
+        await refresh.RunAsync(cancellationToken);
     }
 }

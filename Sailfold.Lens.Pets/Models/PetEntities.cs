@@ -3,7 +3,7 @@ using Sailfold.Data;
 namespace Sailfold.Lens.Pets.Models;
 
 /// <summary>
-/// Species-agnostic pet profile. Shares its key with a Pet-kind <see cref="DataSubject"/>, so a dog, rabbit,
+/// Species-agnostic pet profile. Shares its key with a Pet-kind <see cref="DataSubject">DataSubject</see>, so a dog, rabbit,
 /// or anything else is just another row; nothing here is cat-specific.
 /// Species, breed and reproductive status mirror the HL7 FHIR R4 <c>patient-animal</c> extension: free text
 /// plus an optional code (SNOMED CT Veterinary Extension where known), so a FHIR export is a direct mapping.
@@ -105,7 +105,7 @@ public class Measurement
     public DateOnly ObservedOn { get; set; }
     public string? ReferenceRange { get; set; }
 
-    /// <summary>Optional LOINC (or other) code, kept alongside the plain-text <see cref="Kind"/>.</summary>
+    /// <summary>Optional LOINC (or other) code, kept alongside the plain-text <see cref="Kind">Kind</see>.</summary>
     public string? Code { get; set; }
     public Guid? VisitId { get; set; }
     public Guid? SourceDocumentId { get; set; }

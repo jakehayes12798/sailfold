@@ -1,4 +1,4 @@
--- Least-privilege grants for the installed gateway's PostgreSQL role (Issue #146). Used by scripts/install-gateway-service.ps1 and
+-- Least-privilege grants for the installed gateway's PostgreSQL role. Used by scripts/install-gateway-service.ps1 and
 -- scripts/linux/install-gateway-service.ps1, which replace __ROLE__, __PASSWORD__ and __DB__. Run as a PostgreSQL superuser; safe to re-run.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '__ROLE__') THEN

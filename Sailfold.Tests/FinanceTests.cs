@@ -707,7 +707,11 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
 
         await using var db = fx.Finance();
         Assert.Equal(0, await db.Transactions.CountAsync(t => t.SubjectId == person.Id));
-        Assert.Null((await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id)).Cursor);
+        var saved = await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id);
+        Assert.Null(saved.Cursor);
+        // The refusal's own cause is kept, not replaced by the exception type.
+        Assert.Contains("account(s) it did not list", saved.LastError);
+        Assert.DoesNotContain(nameof(ToolException), saved.LastError);
         source.Reset();
     }
 

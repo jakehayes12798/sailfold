@@ -213,7 +213,9 @@ if (args.Contains("--migrate"))
     await MigrateAsync<PetsDbContext>("pets");
     await MigrateAsync<HealthDbContext>("health");
     await MigrateAsync<FinanceDbContext>("finance");
-    await MigrateAsync<BillsDbContext>("bills");
+    // Not MigrateAsync<BillsDbContext>: BillHistory also removes the demonstration bills an earlier release stored.
+    await migrateHost.Services.GetRequiredService<BillHistory>().MigrateAsync();
+    Console.WriteLine("  bills: migrated");
     await MigrateAsync<SmartHomeDbContext>("smarthome");
     await MigrateAsync<VehiclesDbContext>("vehicles");
     await MigrateAsync<WellnessDbContext>("wellness");
@@ -415,6 +417,7 @@ builder.Services.AddSingleton<IReadOnlyList<ComponentVersion>>(componentVersions
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AlertRules>();
+builder.Services.AddSingleton<CareReminderRefresh>();
 builder.Services.AddHostedService<AlertRuleWorker>();
 builder.Services.AddSingleton<RecordPruning>();
 builder.Services.AddHostedService<RecordPruningWorker>();

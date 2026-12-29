@@ -8,6 +8,26 @@ namespace Sailfold.Tests;
 
 public class BillHistoryTests
 {
+    /// <summary>Migration deletes the demonstration source's saved bills and keeps every other source's.</summary>
+    [DbFact]
+    public async Task MigrationRemovesOnlyTheDemonstrationSourcesBills()
+    {
+        await using var dataSource = NpgsqlDataSource.Create(
+            Environment.GetEnvironmentVariable(DbFactAttribute.Variable)!
+        );
+        var history = new BillHistory(dataSource);
+        await history.MigrateAsync();
+        var kept = Guid.NewGuid().ToString();
+        BillReport Bill() => new() { Name = "Synthetic utility", AmountDue = 42.50m, Success = true };
+        await history.ApplyAsync("ExampleBillSource", Bill());
+        await history.ApplyAsync(kept, Bill());
+
+        await history.MigrateAsync();
+
+        Assert.Empty(await history.ReadAsync(10, "ExampleBillSource"));
+        Assert.Single(await history.ReadAsync(10, kept));
+    }
+
     [DbFact]
     public async Task RepeatedFetchesAreIdempotentAndOutageReturnsLatestStoredBill()
     {

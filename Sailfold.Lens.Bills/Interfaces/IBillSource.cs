@@ -8,6 +8,14 @@ namespace Sailfold.Lens.Bills.Interfaces;
 /// </summary>
 public interface IBillSource
 {
+    /// <summary>The provider name shown to the household, whether or not a refresh succeeds.</summary>
+    string Name { get; }
+
+    /// <summary>
+    /// Identifies this provider's rows in the stored bill history. It must never change, or earlier rows are no longer found.
+    /// </summary>
+    string HistoryKey { get; }
+
     /// <summary>
     /// Logs into the provider's site using the given page.
     /// </summary>

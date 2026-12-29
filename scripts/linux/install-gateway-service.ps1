@@ -84,7 +84,7 @@ Assert-SailfoldLinuxPath -Name DotnetPath -Path $DotnetPath
 Assert-SailfoldLinuxPath -Name BwsPath -Path $BwsPath
 
 Write-Step 'Reading the gateway settings from User Secrets'
-$secrets = Read-GatewayUserSecrets -Dotnet $DotnetPath -Project $Project
+$secrets = Read-GatewayServiceSecrets -Dotnet $DotnetPath -Project $Project
 $connection = Get-GatewayAdminConnection -Secrets $secrets -Dotnet $DotnetPath -RepoRoot $RepoRoot
 if ($connection.Host -notin 'localhost', '127.0.0.1', '::1') { throw "The database connection string names the host '$($connection.Host)'. This installer creates the gateway's role on the local PostgreSQL only. Use a connection string with Host=localhost." }
 $built = New-GatewayServiceSettings -Secrets $secrets -Connection $connection -DbRole $DbRole -LogDir $LogDir -DocumentRoot $DocumentRoot `

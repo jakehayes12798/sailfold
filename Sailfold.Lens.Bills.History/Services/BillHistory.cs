@@ -8,7 +8,7 @@ namespace Sailfold.Lens.Bills.Services;
 /// <summary>Stores successful local Bills Lens observations in PostgreSQL.</summary>
 public sealed class BillHistory(NpgsqlDataSource database)
 {
-    /// <summary>Applies the <c>bills</c> migrations using the local database owner connection.</summary>
+    /// <summary>Applies the <c>bills</c> migrations, then removes demonstration bills, using the local database owner connection.</summary>
     /// <param name="cancellationToken">Cancels the migration.</param>
     /// <returns>A task that completes when the schema is up to date.</returns>
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
@@ -17,6 +17,16 @@ public sealed class BillHistory(NpgsqlDataSource database)
         BillsDbContext.Configure(options, database);
         await using var context = new BillsDbContext(options.Options);
         await context.Database.MigrateAsync(cancellationToken);
+        await RemoveExampleBillsAsync(cancellationToken);
+    }
+
+    /// <summary>Removes the made-up bills that an earlier release's demonstration source stored beside real ones.</summary>
+    private async Task RemoveExampleBillsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand(
+            "DELETE FROM bills.observations WHERE source = 'ExampleBillSource'"
+        );
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>Saves a successful observation or returns the last stored bill alongside a failed refresh status.</summary>

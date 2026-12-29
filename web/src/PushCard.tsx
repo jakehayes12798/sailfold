@@ -1,5 +1,5 @@
 import { careEvents } from '@sailfold/shared/activity';
-import { isId, message, type GatewayClient } from '@sailfold/shared/client';
+import { isUuid, message, type GatewayClient } from '@sailfold/shared/client';
 import { parts } from '@sailfold/shared/lensViews';
 import { useCallback, useEffect, useState } from 'react';
 import { Failed, Loading, Note } from './components.tsx';
@@ -83,5 +83,5 @@ export function NotifiedReminder({ gateway, lens, id }: { gateway: GatewayClient
 /** The reminder a path such as /dashboard/activity/health/{id} points at. */
 export function notifiedReminder(path: string) {
   const match = /^\/dashboard\/activity\/(health|pets)\/([^/]+)$/i.exec(path);
-  return match && isId(match[2]) ? { lens: match[1]!.toLowerCase(), id: match[2]!.toLowerCase() } : undefined;
+  return match && isUuid(match[2]) ? { lens: match[1]!.toLowerCase(), id: match[2]!.toLowerCase() } : undefined;
 }

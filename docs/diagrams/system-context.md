@@ -1,0 +1,56 @@
+# System context
+
+- **Status:** Implemented
+- **Purpose / scope:** the clients, the parts that run on the household's host, the external services and the trust boundaries. It does not show classes, tables, or the install and update scripts. External services other than sign-in are optional.
+- **Source of truth:** [Gateway startup](../../Sailfold.Gateway/Program.cs), [architecture](../architecture.md), [MCP tools](../mcp-tools.md), [self-hosting](../adr/0003-self-hosted-by-the-household.md), [local AI unless opted in](../adr/0009-ai-is-local-unless-the-household-opts-in.md)
+
+```mermaid
+flowchart LR
+  subgraph clients["Clients, outside the host"]
+    Web["Web app in a browser"]
+    Phone["Mobile app"]
+    Assistant["AI assistant"]
+  end
+  Tunnel["Tailscale Funnel"]
+
+  subgraph host["Household host"]
+    Gateway["Gateway, loopback only: sign-in checks, access rules, API and MCP tools"]
+    Lenses["Lenses, in the Gateway process"]
+    Local["Local stdio Lens servers: Pets, Health, Bills"]
+    LocalAI["Local model server, optional"]
+    DB[("PostgreSQL")]
+    Files[("Stored files, encrypted when a key is configured")]
+  end
+
+  subgraph external["External services"]
+    OIDC["OIDC provider"]
+    Secrets["Secrets Manager"]
+    Services["Plaid, health systems, Gmail, National Weather Service"]
+    Home["Home Assistant"]
+    Push["Push services"]
+    HostedAI["Hosted model for pet questions, opt-in"]
+    Senders["Webhook senders"]
+    Billers["Bill provider websites"]
+  end
+
+  Web -->|"HTTPS, session cookie"| Tunnel
+  Phone -->|"HTTPS, bearer token"| Tunnel
+  Assistant -->|"HTTPS MCP, bearer token"| Tunnel
+  Tunnel --> Gateway
+  Senders -->|"signed webhooks, through the tunnel"| Tunnel
+  Gateway --> Lenses
+  Gateway -->|"loopback"| LocalAI
+  Gateway -.->|"token validation and web sign-in"| OIDC
+  Gateway -.-> Secrets
+  Gateway -.->|"wake-up notices"| Push
+  Gateway -.->|"when opted in"| HostedAI
+  Lenses --> DB
+  Lenses --> Files
+  Lenses -.-> Services
+  Lenses -.-> Home
+  Local -->|"host only tools"| DB
+  Local --> Files
+  Local -.->|"Bills refresh"| Billers
+```
+
+Dotted arrows are calls the Gateway or a Lens makes to a service off the path of a client request. A hosted AI assistant is outside the household's boundary and receives whatever the tools it calls return.

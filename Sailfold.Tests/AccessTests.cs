@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Sailfold.Data;
+using Sailfold.Lens.Health.Tools;
 using Sailfold.Lens.Health.Services;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -14,6 +16,42 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         await using var core = fx.Core();
         return await AccessService.ReachAsync(core, caller, subject);
+    }
+
+    /// <summary>The access log tool shows every domain's rows about the caller and their wards, and nobody else's.</summary>
+    [DbFact]
+    public async Task The_access_log_covers_every_domain_for_the_caller_and_their_wards_only()
+    {
+        var parent = fx.NewPerson();
+        var child = fx.NewPerson("Child");
+        var other = fx.NewPerson("Other");
+        var viewer = fx.NewPerson("Viewer");
+        string[] domains = ["health", "recordings", "finance", "vehicles", "attachments"];
+        await using (var core = fx.Core())
+        {
+            core.Guardianships.Add(
+                new Guardianship
+                {
+                    GuardianId = parent.Id,
+                    ChildId = child.Id,
+                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                }
+            );
+            await core.SaveChangesAsync();
+            var caller = new HouseholdCaller(viewer.Login, viewer.Id, viewer.Name);
+            foreach (var domain in domains)
+                foreach (var subject in new Guid?[] { parent.Id, child.Id, other.Id, null })
+                    await HouseholdAccess.WriteAccessLogAsync(core, caller, subject, domain, "synthetic_read", "denied", 0);
+        }
+
+        using var _ = DbFixture.As(parent.Login);
+        using var log = JsonDocument.Parse(await fx.Get<HealthTools>().GetHealthAccessLog(200));
+        var rows = log
+            .RootElement.EnumerateArray()
+            .Select(r => (Records: r.GetProperty("records").GetString(), Domain: r.GetProperty("domain").GetString()))
+            .ToList();
+        var expected = new[] { parent.Name, child.Name }.SelectMany(name => domains.Select(d => ((string?)name, (string?)d)));
+        Assert.Equal(expected.Order(), rows.Order());
     }
 
     [DbFact]

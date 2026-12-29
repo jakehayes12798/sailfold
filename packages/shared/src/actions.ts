@@ -1,7 +1,7 @@
-import { emptyId, isId, object, GatewayError, type GatewayClient } from "./client.ts";
+import { emptyId, isUuid, object, GatewayError, type GatewayClient } from "./client.ts";
 import { field } from "./lensViews.ts";
 
-const identifier = (value: unknown): value is string => isId(value) && value !== emptyId;
+const identifier = (value: unknown): value is string => isUuid(value) && value !== emptyId;
 
 export type Proposal = {
   proposalId: string;

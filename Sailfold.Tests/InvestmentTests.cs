@@ -1,13 +1,16 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Going.Plaid;
 using Sailfold.Core.Tools;
+using Sailfold.Lens.Finance;
 using Sailfold.Lens.Finance.Interfaces;
 using Sailfold.Lens.Finance.Models;
 using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Finance.Tools;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 
 namespace Sailfold.Tests;
@@ -264,6 +267,91 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
         Assert.Equal([false, true], results.Select(r => r.Investments));
         Assert.Equal(PlaidItem.Active, results[0].Status);
         Assert.Equal("failed", results[1].Status);
+    }
+
+    /// <summary>A sync where one bank fails still reports the other bank and a failure reference without provider detail.</summary>
+    [DbFact]
+    public async Task A_failing_bank_does_not_stop_the_other_banks_or_hide_their_results()
+    {
+        var person = fx.NewPerson("Investor");
+        using var scope = DbFixture.As(person.Login);
+        var source = Reset();
+        foreach (var bank in new[] { "First Synthetic Bank", "Second Synthetic Bank" })
+        {
+            source.Accounts.Clear();
+            source.Accounts.Add(Account("dep-" + Guid.NewGuid().ToString("N")[..10], 5m, "Depository"));
+            source.Pages.Enqueue(new SyncPage([], [], [], "linked", false));
+            Assert.Equal(PlaidCallbackKind.Connected, (await Link(person.Login, false, bank)).Kind);
+        }
+        source.Pages.Enqueue(new SyncPage([], [], [], "synced", false));
+        source.FailOnCall = source.Calls + 1;
+        source.FailOnCallWith = new FinanceSourceException("INTERNAL_SERVER_ERROR", "synthetic-sensitive");
+
+        var synced = await fx.Get<FinanceTools>().SyncFinanceItem();
+
+        var entries = JsonDocument.Parse(synced).RootElement.GetProperty("synced").EnumerateArray().ToList();
+        Assert.Equal(
+            ["active", "failed"],
+            entries.Select(e => e.GetProperty("status").GetString()!.ToLowerInvariant()).Order()
+        );
+        var failed = entries.Single(e => e.GetProperty("status").GetString() == "failed");
+        Assert.Equal("bank", failed.GetProperty("kind").GetString());
+        Assert.Contains("Reference ", failed.GetProperty("error").GetString());
+        Assert.DoesNotContain("synthetic-sensitive", synced);
+    }
+
+    /// <summary>A sync that fails before the attempt begins is logged under the reference the caller is given.</summary>
+    [DbFact]
+    public async Task A_sync_that_cannot_start_is_logged_under_the_returned_reference()
+    {
+        var linked = await Linked();
+        using var scope = DbFixture.As(linked.Login);
+        // The first context lists the person's items; the second is the sync's own, opened before its attempt is recorded.
+        var factory = new FailingContextFactory(
+            fx.Get<IDbContextFactory<FinanceDbContext>>(),
+            failOnCall: 2
+        );
+        var link = ActivatorUtilities.CreateInstance<PlaidWebLink>(fx.Services!, factory);
+        var log = new RecordingSink();
+        var previous = Serilog.Log.Logger;
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(log).CreateLogger();
+        SyncSummary result;
+        try
+        {
+            result = Assert.Single(await link.SyncPersonAsync("me", null));
+        }
+        finally
+        {
+            Serilog.Log.Logger = previous;
+        }
+
+        Assert.Equal("failed", result.Status);
+        Assert.StartsWith("Holdings sync could not start (InvalidOperationException).", result.Error);
+        Assert.DoesNotContain("synthetic-outage", result.Error);
+        var reference = Regex.Match(result.Error!, "Reference ([0-9a-f-]{36})").Groups[1].Value;
+        var logged = Assert.Single(log.Events, e => e.RenderMessage().Contains(reference));
+        Assert.Equal("synthetic-outage", logged.Exception?.Message);
+    }
+
+    private sealed class FailingContextFactory(
+        IDbContextFactory<FinanceDbContext> inner,
+        int failOnCall
+    ) : IDbContextFactory<FinanceDbContext>
+    {
+        private int _calls;
+
+        public FinanceDbContext CreateDbContext() =>
+            ++_calls == failOnCall
+                ? throw new InvalidOperationException("synthetic-outage")
+                : inner.CreateDbContext();
+    }
+
+    private sealed class RecordingSink : Serilog.Core.ILogEventSink
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<Serilog.Events.LogEvent> Events { get; } =
+            new();
+
+        public void Emit(Serilog.Events.LogEvent logEvent) => Events.Enqueue(logEvent);
     }
 
     [DbFact]
