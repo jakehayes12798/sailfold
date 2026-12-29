@@ -1,15 +1,15 @@
-import { feature } from '@sailfold/shared/attention';
+import { dayName, needsYou, urgentRow } from '@sailfold/shared/attention';
 import { message } from '@sailfold/shared/client';
 import type { View } from '@sailfold/shared/lensViews';
 import type { Snapshot } from '@sailfold/shared/query';
-import { Heart, PawPrint, Pin, Wallet, type LucideIcon } from 'lucide-react';
+import { CircleAlert, Clock, Heart, PawPrint, Pin, Wallet, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Button, ButtonLink, Chip, Failed, FeatureCard, Icon, Loading, NoAccess, Row, followLink } from '../components.tsx';
+import { Button, ButtonLink, Chip, Failed, Icon, Loading, NoAccess, Row, followLink } from '../components.tsx';
 import { recordPath, scope, sourcePath } from './model.ts';
 
 const icons: Record<string, LucideIcon> = { Health: Heart, Finance: Wallet, Pets: PawPrint };
 
-/** How many rows a card shows before "Show all". */
+/** How many rows a card, or the header, shows before the rest are only counted. */
 const shortList = 3;
 
 type Navigate = (path: string) => void;
@@ -25,7 +25,10 @@ function LensLink({ path, navigate, children }: { path: string; navigate: Naviga
   );
 }
 
-/** What needs the member first. Nothing is shown until the reminders are known, so "nothing due" is never a guess. */
+/**
+ * What needs the member: everything due today or overdue. Nothing is said until the reminders are known, so "nothing
+ * needs you" is never a guess.
+ */
 export function Attention({
   view,
   answer,
@@ -38,18 +41,53 @@ export function Attention({
   now: Date;
 }) {
   if (!view || !answer?.items) return null;
-  let card;
+  let due, next;
   try {
-    card = feature(view.lens, answer.items[0], now);
+    due = needsYou(answer.items[0], now);
+    next = urgentRow(answer.items[0]);
   } catch {
     return null; // The card for the same answer says what is wrong with it.
   }
   const open = (
-    <LensLink key="open" path={sourcePath(view)} navigate={navigate}>
+    <LensLink path={sourcePath(view)} navigate={navigate}>
       {`Open ${view.lens}`}
     </LensLink>
   );
-  return <FeatureCard {...card} actions={[open]} />;
+  const from = view.lens === 'Pets' ? 'Household pet care' : 'From your own Health reminders';
+  if (!due.length)
+    return (
+      <>
+        <h2>Nothing needs you today</h2>
+        <p className="muted">
+          {next
+            ? `Next: ${String(next.item || 'Care reminder')}, ${dayName(String(next.dueOn).slice(0, 10))}.`
+            : `${from}: nothing is open in the next 30 days.`}
+        </p>
+        <div className="actions">{open}</div>
+      </>
+    );
+  return (
+    <>
+      <h2>{due.length === 1 ? '1 needs you' : `${due.length} need you`}</h2>
+      <p className="muted">{from}.</p>
+      <ul className="needs">
+        {due.slice(0, shortList).map((item, index) => (
+          <li key={index}>
+            <Chip tone="attention">
+              <Icon of={item.daysOverdue ? CircleAlert : Clock} />
+              {item.daysOverdue ? `Overdue by ${item.daysOverdue} ${item.daysOverdue === 1 ? 'day' : 'days'}` : 'Due today'}
+            </Chip>
+            <div className="row-text">
+              <h3>{item.item}</h3>
+              <p className="muted small">{[item.who, `due ${dayName(item.dueOn)}`].filter(Boolean).join(' · ')}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {due.length > shortList && <p className="muted">and {due.length - shortList} more</p>}
+      <div className="actions">{open}</div>
+    </>
+  );
 }
 
 export function DashboardCard({

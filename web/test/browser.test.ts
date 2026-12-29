@@ -284,23 +284,25 @@ test('a member without the action tools is offered no action', async () => {
   assert.deepEqual([...new Set(fake.calls.map((call) => call.tool))], ['list_finance_accounts']);
 });
 
-test('Home shows the "Needs you first" item once, not again in the list below', async () => {
+test('Home lists what is due in the header and the rest below, each once', async () => {
   gatewayFor({
     get_health_reminders: () => [
-      { item: 'Synthetic later booster', dueOn: '2027-01-05', status: 'upcoming' },
-      { item: 'Synthetic first booster', dueOn: '2027-01-02', status: 'upcoming' },
+      { item: 'Synthetic later booster', dueOn: '2099-01-05', status: 'upcoming' },
+      { item: 'Synthetic late booster', dueOn: '2020-01-02', status: 'upcoming' },
     ],
   });
   await open('/dashboard');
-  await until(() => text().includes('Synthetic later booster'), 'the reminders');
-  assert.equal(text().split('Synthetic first booster').length - 1, 1);
-  assert.match(window.document.querySelector('.feature')!.textContent!, /Synthetic first booster/);
+  await until(() => text().includes('Synthetic later booster') && text().includes('1 needs you'), 'the reminders');
+  for (const item of ['Synthetic late booster', 'Synthetic later booster']) assert.equal(text().split(item).length - 1, 1);
+  const header = window.document.querySelector('.band')!.textContent!;
+  assert.match(header, /Synthetic late booster/);
+  assert.doesNotMatch(header, /Synthetic later booster/);
 });
 
 test('Home does not repeat the only reminder, and says there are no others', async () => {
-  gatewayFor({ get_health_reminders: () => [{ item: 'Synthetic only booster', dueOn: '2027-01-02' }] });
+  gatewayFor({ get_health_reminders: () => [{ item: 'Synthetic only booster', dueOn: '2020-01-02' }] });
   await open('/dashboard');
-  await until(() => text().includes('No other reminders in the next 30 days.'), 'the emptied list');
+  await until(() => text().includes('Nothing else is due in the next 30 days.') && text().includes('1 needs you'), 'the emptied list');
   assert.equal(text().split('Synthetic only booster').length - 1, 1);
 });
 
