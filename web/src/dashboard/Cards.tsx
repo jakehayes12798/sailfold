@@ -2,9 +2,9 @@ import { dayName, needsYou, urgentRow } from '@sailfold/shared/attention';
 import { message } from '@sailfold/shared/client';
 import type { View } from '@sailfold/shared/lensViews';
 import type { Snapshot } from '@sailfold/shared/query';
-import { CircleAlert, Clock, Heart, PawPrint, Pin, Wallet, type LucideIcon } from 'lucide-react';
+import { Heart, PawPrint, Pin, Wallet, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Button, ButtonLink, Chip, Failed, Icon, Loading, NoAccess, Row, followLink } from '../components.tsx';
+import { Button, ButtonLink, Chip, Failed, Icon, Loading, Needs, NoAccess, Row, followLink } from '../components.tsx';
 import { recordPath, scope, sourcePath } from './model.ts';
 
 const icons: Record<string, LucideIcon> = { Health: Heart, Finance: Wallet, Pets: PawPrint };
@@ -70,20 +70,7 @@ export function Attention({
     <>
       <h2>{due.length === 1 ? '1 needs you' : `${due.length} need you`}</h2>
       <p className="muted">{from}.</p>
-      <ul className="needs">
-        {due.slice(0, shortList).map((item, index) => (
-          <li key={index}>
-            <Chip tone="attention">
-              <Icon of={item.daysOverdue ? CircleAlert : Clock} />
-              {item.daysOverdue ? `Overdue by ${item.daysOverdue} ${item.daysOverdue === 1 ? 'day' : 'days'}` : 'Due today'}
-            </Chip>
-            <div className="row-text">
-              <h3>{item.item}</h3>
-              <p className="muted small">{[item.who, `due ${dayName(item.dueOn)}`].filter(Boolean).join(' · ')}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <Needs items={due.slice(0, shortList)} />
       {due.length > shortList && <p className="muted">and {due.length - shortList} more</p>}
       <div className="actions">{open}</div>
     </>

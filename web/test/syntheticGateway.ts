@@ -8,7 +8,7 @@ const long = 'Synthetic-Unbroken-Value-'.repeat(5);
 const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: count }, (_, n) => make(n + 1));
 
 const due = () =>
-  many(4, (n) => ({ item: n === 1 ? long : `Synthetic booster ${n}`, dueOn: '2027-01-05', status: 'due', pet: 'Synthetic pet', kind: 'vaccine' }));
+  many(4, (n) => ({ item: n === 1 ? long : `Synthetic booster ${n}`, dueOn: '2027-01-05', status: 'due', pet: 'Synthetic pet', petId, id: id(150 + n), kind: 'vaccine' }));
 
 export const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
   get_health_reminders: due,
@@ -26,6 +26,7 @@ export const tools: Record<string, (args: Record<string, unknown>) => unknown> =
   list_finance_accounts: () => ({
     accounts: [{ name: long, currentBalance: 123456789.12, currency: 'USD', institution: 'Synthetic Bank', type: 'checking', retrievedAt: '2026-12-01T10:00:00Z' }],
   }),
+  complete_pet_care_reminder: () => ({}),
   list_pets: () => [{ id: petId, name: 'Synthetic pet', species: 'Cat', breed: long, status: 'Active' }],
   get_pet_record: () => ({
     profile: { id: petId, name: 'Synthetic pet', species: 'Cat', color: long },

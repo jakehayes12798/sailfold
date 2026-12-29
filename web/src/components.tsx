@@ -1,5 +1,6 @@
+import { dayName } from '@sailfold/shared/attention';
 import { privacyNotice } from '@sailfold/shared/privacy';
-import { CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Calendar, CircleAlert, CircleCheck, Clock, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 
 /** A Lucide line icon at the guide's size and stroke. Decorative: the words beside it carry the meaning. */
@@ -179,6 +180,39 @@ export function Band({
         <path d="M0 40V6Q200 44 400 24T800 2V40Z" />
       </svg>
     </header>
+  );
+}
+
+/** The words for a reminder that is due: how late, or today. */
+export const dueWords = (daysOverdue: number) =>
+  daysOverdue > 0 ? `Overdue by ${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'}` : 'Due today';
+
+/** Reminders as rows on a sail header. Each says in words how soon it is due. */
+export function Needs({
+  items,
+}: {
+  items: { key?: string; item: string; who: string; dueOn: string; daysOverdue: number; action?: ReactNode }[];
+}) {
+  if (!items.length) return null;
+  return (
+    <ul className="needs">
+      {items.map((row, index) => {
+        const ahead = row.daysOverdue < 0;
+        return (
+          <li key={row.key ?? index}>
+            <Chip tone={ahead ? 'neutral' : 'attention'}>
+              <Icon of={ahead ? Calendar : row.daysOverdue ? CircleAlert : Clock} />
+              {ahead ? `Due ${dayName(row.dueOn)}` : dueWords(row.daysOverdue)}
+            </Chip>
+            <div className="row-text">
+              <h3>{row.item}</h3>
+              <p className="muted small">{[row.who, ahead ? '' : `due ${dayName(row.dueOn)}`].filter(Boolean).join(' · ')}</p>
+            </div>
+            {row.action}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

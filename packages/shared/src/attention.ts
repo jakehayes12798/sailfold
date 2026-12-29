@@ -8,7 +8,7 @@ export const urgentTool = { personal: "get_health_reminders", household: "get_up
 export type Urgent = { item: string; who: string; dueOn: string; daysOverdue: number };
 
 /** The reminder rows that are still open and have a due date, earliest first. */
-function openRows(data: unknown) {
+export function openReminders(data: unknown) {
   return rows(data)
     .filter((row) => !["completed", "dismissed"].includes(field(row.status).toLowerCase()))
     .filter((row) => /^\d{4}-\d{2}-\d{2}/.test(field(row.dueOn)))
@@ -17,7 +17,7 @@ function openRows(data: unknown) {
 
 /** The open reminder row with the earliest due date. Completed and dismissed reminders never need attention. */
 export function urgentRow(data: unknown) {
-  return openRows(data)[0];
+  return openReminders(data)[0];
 }
 
 /**
@@ -41,26 +41,30 @@ export function mostUrgent(data: unknown, now: Date): Urgent | undefined {
   return first && urgent(first, now);
 }
 
-function urgent(row: Record<string, unknown>, now: Date): Urgent {
+/** Whole days from the member's local day to a yyyy-MM-dd date: 0 today, negative once it has passed. */
+export function daysUntil(date: string, now: Date): number {
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((Date.parse(date) - today) / 86_400_000);
+}
+
+function urgent(row: Record<string, unknown>, now: Date): Urgent {
   const dueOn = field(row.dueOn).slice(0, 10);
   return {
     item: field(row.item, "Care reminder"),
     who: field(row.pet, field(row.person)),
     dueOn,
-    daysOverdue: Math.max(0, Math.round((today - Date.parse(dueOn)) / 86_400_000)),
+    daysOverdue: Math.max(0, -daysUntil(dueOn, now)),
   };
 }
 
 /** Whether an open reminder row is due today or already past. */
 function isDue(row: Record<string, unknown>, now: Date) {
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Date.parse(field(row.dueOn).slice(0, 10)) <= today;
+  return daysUntil(field(row.dueOn).slice(0, 10), now) <= 0;
 }
 
 /** Every open reminder due today or already past, most overdue first, then by name. */
 export function needsYou(data: unknown, now: Date): Urgent[] {
-  return openRows(data)
+  return openReminders(data)
     .filter((row) => isDue(row, now))
     .map((row) => urgent(row, now))
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.item.localeCompare(b.item));
@@ -72,7 +76,7 @@ export function comingUp(view: View, now: Date): View {
     ...view,
     emptyMessage: "Nothing else is due in the next 30 days.",
     project: (data) =>
-      openRows(data)
+      openReminders(data)
         .filter((row) => !isDue(row, now))
         .map((row) => ({
           title: field(row.item, "Care reminder"),
