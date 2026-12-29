@@ -28,6 +28,10 @@ Add members with [`add-household-member.ps1`](configuration.md#add-a-household-m
 | `Gateway:Web:AbsoluteHours` | 8 | Sign out this long after sign-in |
 | `Gateway:Web:StaticRoot` | `webapp` beside the Gateway | Built app folder |
 
+## Links from your assistant
+
+Bank, patient portal, mailbox and credit report links open a Gateway page that says whose records the result is saved to. Only the member who asked can go on, in a browser signed in here as themself; open the sign-in first if the page asks, then press the button again. The reason is in [the decision record](adr/0026-finish-sign-in-links-in-the-requesters-web-session.md). Without web sign-in set up, these links cannot be finished.
+
 ## What is in it
 
 - Home shows your open reminders and account balances. Household shows whose Health and Finance records you can read, and pet care. One card per view can be pinned in that browser.

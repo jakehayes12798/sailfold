@@ -22,18 +22,32 @@ internal static class CreditReportImportPage
         <p>Upload one Equifax, Experian, or TransUnion PDF at a time. Scanned/image-only PDFs are not supported. The source PDF is processed for this review and is not saved. Full SSNs and dates of birth are removed; account numbers are masked.</p>
         <form method="post" action="/finance/credit-report/preview" enctype="multipart/form-data">
           <input type="hidden" name="state" id="state">
+          <p id="recipient" role="status"></p>
           <label>Credit report PDF <input type="file" name="report" accept="application/pdf,.pdf" required></label>
           <button type="submit" id="submit" disabled>Extract text for review</button>
         </form>
         <p id="status" role="alert">This upload link is missing or expired. Ask your assistant for a new one.</p>
+        <p id="retry" hidden><a href="/web/signin" target="_blank" rel="noopener">Sign in to the web app</a> <button type="button">Check again</button></p>
         </main>
         <script nonce="{{nonce}}">
         const state = new URLSearchParams(location.hash.slice(1)).get("state");
         history.replaceState(null, "", location.pathname);
+        const show = (id, text) => { document.getElementById(id).textContent = text; };
+        // The upload stays off until the Gateway has named whose records this browser's signed-in member is saving to.
+        const check = async () => {
+          try {
+            const answer = await fetch("/finance/credit-report/recipient", { method: "POST", body: new URLSearchParams({ state }) });
+            const { message } = await answer.json();
+            document.getElementById("submit").disabled = !answer.ok;
+            document.getElementById("retry").hidden = answer.ok;
+            show("recipient", answer.ok ? message : "");
+            show("status", answer.ok ? "" : message);
+          } catch { show("status", "The link could not be checked. Check your connection and press Check again."); }
+        };
         if (state && /^[A-Za-z0-9_-]{20,100}$/.test(state)) {
           document.getElementById("state").value = state;
-          document.getElementById("submit").disabled = false;
-          document.getElementById("status").hidden = true;
+          document.getElementById("retry").addEventListener("click", check);
+          check();
         }
         </script></body></html>
         """;
@@ -112,6 +126,7 @@ internal static class CreditReportImportPage
               <h2>Extracted report pages</h2>
               {{pages}}
               <label><input type="checkbox" name="reviewed" value="true" required> I reviewed the extracted text and confirmed the bureau and report date.</label>
+              <p><strong>{{WebUtility.HtmlEncode(RequesterSession.SavedTo(preview.PersonName))}}</strong></p>
               <p>Saving adds the edited report text to Sailfold. SSNs, dates of birth, and long account identifiers are redacted again before saving.</p>
               <button type="submit">Save reviewed report</button>
             </form>

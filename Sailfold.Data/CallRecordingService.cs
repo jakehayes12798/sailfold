@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
+using Serilog;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -660,8 +661,11 @@ public sealed class CallRecordingService(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // The full detail is for the operator, in the log.
+            Log.Warning(ex, "A call recording's audio file could not be removed.");
             throw new ToolException(
-                $"The recording was not deleted because its audio file could not be removed ({ex.Message}). Close anything using the file under the document store's recordings folder and try again."
+                $"The recording was not deleted because its audio file could not be removed ({ex.GetType().Name}). Close anything using the file under the document store's recordings folder and try again; the server log has the detail.",
+                ex
             );
         }
         await using var transaction = await core.Database.BeginTransactionAsync();
@@ -744,8 +748,10 @@ public sealed class CallRecordingService(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            Log.Warning(ex, "An imported recording's original could not be removed from the Pending folder.");
             throw new ToolException(
-                $"The recording was imported, but the original in the Pending folder could not be removed ({ex.Message}). Delete '{file.FileName}' from the Pending folder by hand; importing it again changes nothing."
+                $"The recording was imported, but the original in the Pending folder could not be removed ({ex.GetType().Name}). Delete '{file.FileName}' from the Pending folder by hand; importing it again changes nothing. The server log has the detail.",
+                ex
             );
         }
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Sailfold.Data;
 using Sailfold.Gateway;
@@ -205,6 +206,47 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         await Rules(now).EvaluateAsync();
 
         Assert.All(await Alerts(owner.Id), a => Assert.Equal(CareReminder.Completed, a.Status));
+    }
+
+    /// <summary>An alert is dated by the household's day, not the UTC date of the instant.</summary>
+    [DbFact]
+    public async Task An_expiring_share_alert_is_dated_on_the_households_day()
+    {
+        var owner = await Enroll();
+        var other = await Enroll();
+        // Near the present, so the rules do not treat other tests' connections as long stale.
+        var today = DateTime.UtcNow.Date;
+        var share = new AccessGrant
+        {
+            SubjectId = owner.Id,
+            GranteeId = other.Id,
+            Domain = "health",
+            ExpiresAt = new DateTimeOffset(today.AddDays(3).AddHours(2), TimeSpan.Zero),
+        };
+        await using (var db = fx.Core())
+        {
+            db.AccessGrants.Add(share);
+            await db.SaveChangesAsync();
+        }
+        var clock = new HouseholdTestClock(
+            today.AddHours(12).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+            -5
+        );
+
+        await new AlertRules(
+            Factory,
+            fx.Get<IDbContextFactory<HealthDbContext>>(),
+            fx.Get<CareReminderService>(),
+            clock
+        ).EvaluateAsync();
+
+        var alert = Assert.Single(await Alerts(owner.Id));
+        var day = DateOnly.FromDateTime(today.AddDays(2));
+        Assert.Equal(day, alert.DueOn);
+        Assert.EndsWith(
+            day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            alert.ItemDisplay
+        );
     }
 
     /// <summary>A snooze holds delivery for that account only, and ending it announces the event once more.</summary>

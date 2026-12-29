@@ -6,6 +6,7 @@ using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Health.Services;
+using Sailfold.Lens.Health.Tools;
 using Sailfold.Lens.Pets.Models;
 using Sailfold.Lens.Pets.Services;
 using Sailfold.Lens.Pets.Tools;
@@ -90,6 +91,23 @@ public sealed class HouseholdDayRuleTests
         Assert.Contains("is not in the future", error.Message);
     }
 
+    [Fact]
+    public void A_credit_report_is_due_for_refresh_on_its_90th_household_day()
+    {
+        // 90 days before the household's 1 March, which is 91 before the UTC date.
+        var report = new DateOnly(2029, 12, 1);
+
+        Assert.Equal(90, CreditReportFreshness.AgeDays(report, Evening));
+        Assert.True(Due(report));
+        Assert.False(Due(report.AddDays(1)));
+
+        static bool Due(DateOnly date) =>
+            JsonSerializer
+                .SerializeToElement(CreditReportFreshness.ReminderFor(date, Evening))
+                .GetProperty("due")
+                .GetBoolean();
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("Development")]
@@ -162,9 +180,9 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task A_guardianship_starts_and_ends_on_the_households_day()
     {
-        var guardian = fx.NewPerson("Guard");
+        var guardian = fx.NewPerson("Guardian");
         var child = fx.NewPerson("Child");
-        var ward = fx.NewPerson("Ward");
+        var ward = fx.NewPerson("Kid");
         await using var core = fx.Core();
         core.Guardianships.Add(
             new Guardianship
@@ -197,9 +215,9 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     [DbFact]
-    public async Task A_reading_dated_the_households_tomorrow_is_refused()
+    public async Task A_reading_more_than_a_day_after_the_households_day_is_refused()
     {
-        var owner = fx.NewPerson("Drive");
+        var owner = fx.NewPerson("Drv");
         using var _ = DbFixture.As(owner.Login);
         var write = ActivatorUtilities.CreateInstance<VehicleWriteTools>(
             fx.Services!,
@@ -210,16 +228,19 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
             .GetProperty("vehicleId")
             .GetString()!;
 
-        await write.RecordOdometerAsync(vehicle, 1000, "2030-03-01");
-        await Assert.ThrowsAsync<McpException>(() =>
-            write.RecordOdometerAsync(vehicle, 1100, "2030-03-02")
+        // A reading may be dated one day ahead; 3 March is two days after the household's day,
+        // though only one after the UTC date.
+        await write.RecordOdometerAsync(vehicle, 1000, "2030-03-02");
+        var error = await Assert.ThrowsAsync<McpException>(() =>
+            write.RecordOdometerAsync(vehicle, 1100, "2030-03-03")
         );
+        Assert.Contains("in the future", error.Message);
     }
 
     [DbFact]
     public async Task Screen_time_defaults_to_the_households_day()
     {
-        var owner = fx.NewPerson("Screen");
+        var owner = fx.NewPerson("Usage");
         using var _ = DbFixture.As(owner.Login);
         var tools = ActivatorUtilities.CreateInstance<WellnessTools>(fx.Services!, Evening);
 
@@ -231,7 +252,11 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task A_vaccine_due_on_the_households_day_is_not_yet_overdue()
     {
-        var subject = new DataSubject { Kind = DataSubjectKind.Pet, DisplayName = "Due pet" };
+        var subject = new DataSubject
+        {
+            Kind = DataSubjectKind.Pet,
+            DisplayName = $"Synthetic household pet {Guid.NewGuid().ToString("N")[..8]}",
+        };
         await using (var core = fx.Core())
         {
             core.DataSubjects.Add(subject);
@@ -264,5 +289,37 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
 
         Assert.NotEqual("overdue", today);
         Assert.Equal("overdue", tomorrow);
+    }
+
+    [DbFact]
+    public async Task Health_reminders_and_lab_orders_are_late_only_after_the_households_day()
+    {
+        var owner = fx.NewPerson("SyntheticOrder");
+        using var _ = DbFixture.As(owner.Login);
+        var onTheDay = ActivatorUtilities.CreateInstance<HealthTools>(fx.Services!, Evening);
+        var dayAfter = ActivatorUtilities.CreateInstance<HealthTools>(
+            fx.Services!,
+            new HouseholdTestClock("2030-03-02T12:00:00Z", -5)
+        );
+        await onTheDay.AddSelfReportedHealthFact(
+            """{"resourceType":"ServiceRequest","status":"active","occurrenceDateTime":"2030-03-01","code":{"text":"Synthetic due panel"}}"""
+        );
+
+        async Task<(string?, bool)> StateAsync(HealthTools tools)
+        {
+            var reminder = Assert.Single(
+                Parse(await tools.GetHealthReminders("me")).EnumerateArray()
+            );
+            var order = Assert.Single(
+                Parse(await tools.GetLabOrders()).GetProperty("orders").EnumerateArray()
+            );
+            return (
+                reminder.GetProperty("status").GetString(),
+                order.GetProperty("needsFollowUp").GetBoolean()
+            );
+        }
+
+        Assert.Equal(("upcoming", false), await StateAsync(onTheDay));
+        Assert.Equal(("overdue", true), await StateAsync(dayAfter));
     }
 }

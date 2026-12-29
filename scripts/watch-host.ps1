@@ -13,7 +13,8 @@
 .PARAMETER MaximumBackupAgeHours
   The off-site backup is stale when its last success is older than this.
 .PARAMETER BackupLogPath
-  The backup log. Defaults to sailfold-backup.log under -LogDir. -NoBackup skips the backup.
+  The backup log. Defaults to sailfold-backup.log under -LogDir, or in the folder above it when -LogDir is the gateway's
+  own 'gateway' log folder (the default). -NoBackup skips the backup.
 .PARAMETER Register
   Registers a task that runs this check every five minutes as the current user, whether or not they are signed in, and exit.
   Needs an elevated prompt.
@@ -22,7 +23,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateNotNullOrEmpty()][string]$LogDir = 'C:\Dev\logs',
+    [ValidateNotNullOrEmpty()][string]$LogDir = 'C:\Dev\logs\gateway',
     [ValidateRange(1, 1048576)][int]$MinimumFreeGiB = 10,
     [ValidateRange(1, 8760)][int]$MaximumBackupAgeHours = 36,
     [string]$BackupLogPath,
@@ -36,7 +37,11 @@ param(
 . (Join-Path $PSScriptRoot 'host-backup-log.ps1')
 $ErrorActionPreference = 'Stop'
 $taskName = 'Sailfold host watch'
-if (-not $BackupLogPath) { $BackupLogPath = Join-Path $LogDir 'sailfold-backup.log' }
+if (-not $BackupLogPath) {
+    # The backup log stays above the gateway's own folder, which the service can write. Combine, unlike Join-Path, needs no C: drive.
+    $backupFolder = $LogDir -replace '[\\/]gateway[\\/]?$', ''
+    $BackupLogPath = [IO.Path]::Combine($backupFolder, 'sailfold-backup.log')
+}
 
 if ($Unregister) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue

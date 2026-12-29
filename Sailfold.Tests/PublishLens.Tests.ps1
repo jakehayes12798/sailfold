@@ -18,6 +18,9 @@ function Set-SailfoldPrivateFolderAcl {
     if ($publishScenario -eq 'acl-failed') { throw 'Synthetic ACL failure.' }
 }
 
+function Protect-SailfoldFolderPath { param($Path, $InteractiveAccount) }
+function Assert-SailfoldTrustedOwner { param($Path, $InteractiveAccount) }
+
 function Move-SailfoldLensDirectory($Source, $Destination) {
     if ($moveScenario -eq 'locked' -and $Source -eq $live) { throw [IO.IOException]::new('Synthetic sharing violation.') }
     if ($moveScenario -in 'activation-failed', 'rollback-failed' -and (Split-Path -Leaf $Source) -like '*.stage-*') {
