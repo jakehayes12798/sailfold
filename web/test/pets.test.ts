@@ -100,3 +100,21 @@ test('refreshing the accounts list updates the Finance header too', async () => 
   await click('Refresh My accounts · cached balances');
   await until(() => text().includes('2 accounts.'), 'the refreshed header');
 });
+
+test('a people list that fails says why and can be asked again, while your own records stay', async () => {
+  let fails = true;
+  gatewayFor({
+    list_health_people: () => {
+      if (fails) throw new Error('Synthetic people failure.');
+      return { people: [{ id: 'a', name: 'Synthetic Self', relationship: 'you' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] };
+    },
+    get_health_reminders: () => [],
+  });
+  await open('/dashboard/lenses/health');
+  await until(() => text().includes('could not list whose records you can see'), 'the failure');
+  assert.match(text(), /My reminders/);
+  fails = false;
+  await click('Try again');
+  await until(() => text().includes('Synthetic Child'), 'the person switcher');
+  assert.doesNotMatch(text(), /could not list/);
+});

@@ -1,9 +1,9 @@
 import { comingUp, needsYou } from '@sailfold/shared/attention';
-import type { GatewayClient } from '@sailfold/shared/client';
+import { message, type GatewayClient } from '@sailfold/shared/client';
 import type { View } from '@sailfold/shared/lensViews';
 import { photoPeople, type PhotoPerson } from '@sailfold/shared/people';
 import { useState, type ReactNode } from 'react';
-import { Band, Needs } from '../components.tsx';
+import { Band, Failed, Needs } from '../components.tsx';
 import { Switcher } from '../subjects.tsx';
 import { useAnswer } from '../results.tsx';
 import { useToolQuery } from '../useToolQuery.ts';
@@ -75,11 +75,13 @@ type Shown = {
 function WithPeople(props: Shown) {
   const list = useAnswer(props.gateway, 'list_health_people');
   const [chosen, setChosen] = useState('');
+  // Without the list, the member's own records are still shown, and the failure is said with a way to ask again.
   let people: PhotoPerson[] = [];
+  let problem = list.error;
   try {
     if (list.items) people = photoPeople(list.items[0]);
-  } catch {
-    people = []; // Without the list, the member's own records are still shown.
+  } catch (cause) {
+    problem = message(cause);
   }
   const person = people.find((item) => item.id === chosen) ?? people.find(mine);
   return (
@@ -94,6 +96,7 @@ function WithPeople(props: Shown) {
         />
       )}
       <For {...props} person={person} />
+      {problem && <Failed message={`Sailfold could not list whose records you can see. ${problem}`} onRetry={list.retry} />}
     </>
   );
 }
