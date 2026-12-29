@@ -65,6 +65,8 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             .Where(x => x.GetProperty("pet").GetString() == name)
             .ToArray();
         Assert.Equal(2, firstRows.Length);
+        // The web app puts each reminder on its pet by this id, since two pets may share a name.
+        Assert.All(firstRows, x => Assert.NotEqual(Guid.Empty, x.GetProperty("petId").GetGuid()));
         Assert.Equal(
             firstRows.Select(x => x.GetProperty("id").GetGuid()).Order(),
             secondRows.Select(x => x.GetProperty("id").GetGuid()).Order()

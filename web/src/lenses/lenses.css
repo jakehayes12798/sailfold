@@ -1,10 +1,6 @@
-/* The Lens explorer is data-heavy, so it may use the guide's wider page. */
-.page:has(.lenses) {
-  max-width: 1440px;
-}
-
 .lenses .back {
   display: inline-block;
+  margin-right: 16px;
   margin-bottom: 8px;
   font-weight: 600;
 }
@@ -117,34 +113,9 @@
   border-top: 1px solid var(--sf-line);
 }
 
-.detail {
-  align-self: start;
-  padding: 20px;
-  border: 1px solid var(--sf-line);
-  border-radius: var(--sf-radius-surface);
-  background: var(--sf-surface);
-}
-
-.detail .records-section {
-  margin-bottom: 0;
-}
-
 .not-here ul {
   margin: 8px 0 0;
   padding-left: 20px;
-}
-
-@media (min-width: 1000px) {
-  .lens-split-open {
-    grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
-  }
-}
-
-/* Narrow screens: a pet's page replaces the list, and each table row stacks. */
-@media (max-width: 999px) {
-  .lens-split-open .overview {
-    display: none;
-  }
 }
 
 @media (max-width: 600px) {
@@ -193,4 +164,169 @@
 .lenses .flagged {
   color: var(--sf-danger);
   font-weight: 600;
+}
+
+/* Pets: a card for each, and one pet's page. */
+.subjects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 45%), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subject {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-sail);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
+  transition:
+    transform var(--sf-lift),
+    box-shadow var(--sf-fade);
+}
+
+.subject:hover {
+  box-shadow: var(--sf-shadow-hover);
+  transform: translateY(-3px);
+}
+
+/* The name's link covers the whole card. */
+.subject h2 a {
+  color: var(--sf-ink);
+  text-decoration: none;
+}
+
+.subject h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.subject-today {
+  border: 2px dashed var(--sf-attention);
+}
+
+.subject-overdue {
+  border: 5px solid var(--sf-attention);
+}
+
+/* The corner sail grows with urgency; its icon and size differ, not only its color. */
+.marker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 48px;
+  height: 48px;
+  padding: 8px;
+  border-bottom-left-radius: 100%;
+  background: var(--sf-accent-soft);
+  color: var(--sf-accent);
+}
+
+.subject-today .marker {
+  width: 58px;
+  height: 58px;
+  background: var(--sf-attention-soft);
+  color: var(--sf-attention);
+}
+
+.subject-overdue .marker {
+  width: 70px;
+  height: 70px;
+  background: var(--sf-attention);
+  color: var(--sf-surface);
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--sf-accent-soft);
+  color: var(--sf-accent);
+  font-weight: 600;
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.switcher a,
+.more-pets a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 2.75rem;
+  padding: 4px 12px 4px 4px;
+  border: 2px solid transparent;
+  border-radius: var(--sf-radius-control);
+  color: var(--sf-ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.switcher .face,
+.more-pets .face {
+  width: 36px;
+  height: 36px;
+}
+
+.switcher a[aria-current='page'],
+.more-pets a[aria-current='page'] {
+  border-color: var(--sf-accent);
+  background: var(--sf-surface);
+}
+
+.flag {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--sf-attention);
+  color: var(--sf-surface);
+  font-size: 0.75rem;
+}
+
+.more-pets:popover-open {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  box-shadow: var(--sf-shadow-overlay);
+}
+
+.confirm {
+  flex-basis: 100%;
 }

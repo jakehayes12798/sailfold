@@ -64,11 +64,11 @@ test('a Lens explains what only other Sailfold apps do', async () => {
   assert.doesNotMatch(await page('/dashboard/lenses/finance'), /Not in the web app/);
 });
 
-test('a pet address opens the pet beside the list, and only with access to the record', async () => {
+test('a pet address opens that pet alone, and only with access to the record', async () => {
   const open = await page(lensPath('pets', pet));
-  assert.match(open, /lens-split lens-split-open/);
-  assert.match(open, /aria-label="Household pets"/);
+  assert.match(open, /All pets/);
   assert.match(open, /aria-label="Profile and care"/);
+  assert.doesNotMatch(open, /All Lenses/);
   const denied = await page(lensPath('pets', pet), { has: (tool: string) => tool === 'list_pets' });
   assert.match(denied, /You do not have access to this/);
   assert.doesNotMatch(denied, /Profile and care/);

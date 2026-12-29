@@ -33,6 +33,7 @@ const screens: Screen[] = [
   { name: 'Lenses', path: '/dashboard/lenses', ready: says('Each Lens shows') },
   { name: 'Health Lens', path: '/dashboard/lenses/health', ready: `${says('Synthetic record 2')} && ${says('Synthetic Portal Clinic')}` },
   { name: 'Finance Lens', path: '/dashboard/lenses/finance', ready: `${says('Synthetic Bank')} && ${says('Synthetic Credit Union')}` },
+  { name: 'Pets Lens', path: '/dashboard/lenses/pets', ready: `${says('Synthetic booster 2')} && ${says('Synthetic pet')}` },
   { name: 'Pet page', path: `/dashboard/lenses/pets/${petId}`, ready: says('Synthetic vaccine') },
   {
     name: 'Ask with an answer',

@@ -242,6 +242,7 @@ public partial class PetsTools(
                     .Select(r => new
                     {
                         id = r.Id == Guid.Empty ? (Guid?)null : r.Id,
+                        petId = r.SubjectId,
                         pet = names[r.SubjectId],
                         item = r.ItemDisplay,
                         kind = r.ItemKind,
