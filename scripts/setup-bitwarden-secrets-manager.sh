@@ -284,24 +284,8 @@ warn "Windows apps only pick up new user env vars at their NEXT launch —"
 warn "fully quit and reopen Claude Desktop / Codex (not just close the window)"
 warn "before Sailfold.Lens.Bills will see this token."
 
-# ── Stage 7: verify + save the secret IDs ─────────────────────
-stage "Verify bws output shape, then save the secret IDs"
-say "Sailfold.Core/Configuration/SecretsManagerConfigurationProvider.cs assumes"
-say "'bws secret get <id>' prints a JSON object with a \"value\" field. Let's check"
-say "that against a real call before trusting it."
-say ""
-RAW_OUTPUT=$(bws secret get "$FIRSTENERGY_USERNAME_SECRET_ID" 2>&1) || true
-printf '  %sraw output of: bws secret get %s%s\n' "$DIM" "$FIRSTENERGY_USERNAME_SECRET_ID" "$RESET"
-printf '  ---\n%s\n  ---\n' "$RAW_OUTPUT"
-if printf '%s' "$RAW_OUTPUT" | grep -q '"value"'; then
-  note "looks like the JSON-with-\"value\"-field assumption holds — no code change needed."
-else
-  warn "output doesn't look like {\"value\": ...} JSON — SecretsManagerConfigurationProvider.cs's"
-  warn "TryGetSecret parsing will need updating to match the shape printed above."
-  SKIPPED+=("update SecretsManagerConfigurationProvider.cs's TryGetSecret parsing to match the real bws output shown above")
-fi
-
-say ""
+# ── Stage 7: save the secret IDs ──────────────────────────────
+stage "Save the secret IDs"
 if confirm "Save the secret IDs to .NET User Secrets for Sailfold.Lens.Bills (keeps them out of source control)?"; then
   BILLS_PROJECT="$REPO_DIR/Sailfold.Lens.Bills"
   if dotnet user-secrets set "Sailfold:Lens:Bills:SecretIds:FirstEnergy.Username" "$FIRSTENERGY_USERNAME_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \

@@ -187,11 +187,7 @@ public class NwsClientTests
     {
         var installer = File.ReadAllText(
             Path.Combine(
-                AppContext.BaseDirectory,
-                "..",
-                "..",
-                "..",
-                "..",
+                TestRepository.Root(),
                 "scripts",
                 "sql",
                 "gateway-role.sql"
