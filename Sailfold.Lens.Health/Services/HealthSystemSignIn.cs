@@ -254,6 +254,12 @@ public sealed record PendingHealthSignIn(
 
     /// <summary>The portal's sign-in address, given only to the requester's browser.</summary>
     public string AuthorizeUrl { get; init; } = "";
+
+    /// <summary>The connection the person already had to this provider when the sign-in started, if any.</summary>
+    public Guid? ExistingConnectionId { get; init; }
+
+    /// <summary>Whether that connection's disconnection had already started, so that signing in is meant to restore it.</summary>
+    public bool ExistingWasDisconnecting { get; init; }
 }
 
 /// <summary>What became of a state value that came back from the portal.</summary>
@@ -281,6 +287,11 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, PendingHealthSignIn> _pending = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _spent = new();
+    // Sign-ins the portal has returned but that may still be finishing, so a disconnection can still stop them.
+    private readonly ConcurrentDictionary<string, PendingHealthSignIn> _taken = new();
+    private readonly ConcurrentDictionary<string, bool> _cancelled = new();
+    // Makes moving a sign-in from pending to taken one step for Cancel, which would otherwise miss it in between.
+    private readonly Lock _handover = new();
 
     /// <summary>Starts a sign-in and returns it. Any earlier one for the same person and provider is dropped. Fails when too many are waiting.</summary>
     public PendingHealthSignIn Add(
@@ -331,10 +342,24 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     /// <param name="personName">Whose record it connects.</param>
     /// <param name="providerName">The provider.</param>
     /// <param name="authorizeUrl">The portal's sign-in address.</param>
-    public void Present(PendingHealthSignIn pending, string personName, string providerName, string authorizeUrl) =>
+    /// <param name="existing">The connection the person already has to the provider, or <see langword="null"/>.</param>
+    public void Present(
+        PendingHealthSignIn pending,
+        string personName,
+        string providerName,
+        string authorizeUrl,
+        HealthConnection? existing = null
+    ) =>
         _pending.TryUpdate(
             pending.State,
-            pending with { PersonName = personName, ProviderName = providerName, AuthorizeUrl = authorizeUrl },
+            pending with
+            {
+                PersonName = personName,
+                ProviderName = providerName,
+                AuthorizeUrl = authorizeUrl,
+                ExistingConnectionId = existing?.Id,
+                ExistingWasDisconnecting = existing?.Status == HealthConnection.Disconnecting,
+            },
             pending
         );
 
@@ -357,12 +382,38 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     /// <summary>Consumes a state once. Null when it is unknown, already used or expired.</summary>
     public PendingHealthSignIn? Take(string? state)
     {
-        if (string.IsNullOrEmpty(state) || !_pending.TryRemove(state, out var entry))
+        if (string.IsNullOrEmpty(state))
             return null;
-        var now = _clock.GetUtcNow();
-        _spent[state] = now + Remembered;
-        return entry.ExpiresAt > now ? entry : null;
+        lock (_handover)
+        {
+            if (!_pending.TryRemove(state, out var entry))
+                return null;
+            var now = _clock.GetUtcNow();
+            _spent[state] = now + Remembered;
+            _taken[state] = entry;
+            return entry.ExpiresAt > now ? entry : null;
+        }
     }
+
+    /// <summary>Stops every sign-in for one person and provider, including one the portal has already returned.</summary>
+    /// <param name="subjectId">The person.</param>
+    /// <param name="providerId">The provider.</param>
+    public void Cancel(Guid subjectId, Guid providerId)
+    {
+        var now = _clock.GetUtcNow();
+        lock (_handover)
+        {
+            foreach (var p in _pending.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
+                Spend(p.State, now);
+            foreach (var p in _taken.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
+                _cancelled[p.State] = true;
+        }
+    }
+
+    /// <summary>Whether a sign-in that was already taken has since been cancelled.</summary>
+    /// <param name="state">The sign-in's state value.</param>
+    /// <returns><see langword="true"/> when it must not be finished.</returns>
+    public bool IsCancelled(string state) => _cancelled.ContainsKey(state);
 
     private void Spend(string state, DateTimeOffset now)
     {
@@ -377,7 +428,11 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
                 Spend(state, now);
         foreach (var (state, until) in _spent)
             if (until <= now)
+            {
                 _spent.TryRemove(state, out _);
+                _taken.TryRemove(state, out _);
+                _cancelled.TryRemove(state, out _);
+            }
     }
 }
 
@@ -582,8 +637,14 @@ public sealed class HealthSystemSignIn(
             }
 
         Provider provider;
+        HealthConnection? existing;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
+        {
             provider = await ProviderLookup.RequireAsync(db, providerName, ct);
+            existing = await db
+                .HealthConnections.AsNoTracking()
+                .SingleOrDefaultAsync(c => c.SubjectId == subject.Id && c.ProviderId == provider.Id, ct);
+        }
 
         var origin = system.FhirBase.TrimEnd('/');
         string clientId;
@@ -658,7 +719,7 @@ public sealed class HealthSystemSignIn(
             offlineAccess: true,
             supportedScopes: smart.ScopesSupported
         );
-        store.Present(pending, subject.Name, provider.Name, url);
+        store.Present(pending, subject.Name, provider.Name, url, existing);
         await access.LogAsync(caller, subject.Id, "start_health_connection", "allowed", 0);
         // The caller gets Sailfold's own page, never the portal address: that page requires the requester's web session.
         var page = new Uri(options.RedirectUri!).GetLeftPart(UriPartial.Authority);
@@ -790,8 +851,26 @@ public sealed class HealthSystemSignIn(
                 "Another refresh is running. Ask your assistant to start again in a minute."
             );
         }
+        // Checked under the sync lock, which a disconnection also holds.
+        const string Disconnected =
+            "Nothing was connected, because this connection was disconnected while you were signing in. Ask your assistant for a new link if you still want to connect it.";
+        if (store.IsCancelled(pending.State))
+            return new HealthCallbackResult(HealthCallbackKind.Failed, Disconnected);
         try
         {
+            // Another process, such as the local Health Lens, cannot reach this store, so the database has the last word.
+            if (pending.ExistingConnectionId is { } existingId)
+            {
+                await using var db = await healthFactory.CreateDbContextAsync(ct);
+                var current = await db
+                    .HealthConnections.AsNoTracking()
+                    .SingleOrDefaultAsync(c => c.Id == existingId, ct);
+                if (
+                    current is null
+                    || current.Status == HealthConnection.Disconnecting && !pending.ExistingWasDisconnecting
+                )
+                    return new HealthCallbackResult(HealthCallbackKind.Failed, Disconnected);
+            }
             var secretId = pending.ClientSecretId;
             await connector.CompleteConnectionAsync(
                 http,

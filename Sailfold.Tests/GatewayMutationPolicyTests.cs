@@ -219,6 +219,7 @@ public sealed class GatewayMutationPolicyTests
     [InlineData("enable_smart_home_control", "Disclosure")]
     [InlineData("disable_smart_home_control", "DestructiveOrRevocation")]
     [InlineData("disconnect_bank_connection", "DestructiveOrRevocation")]
+    [InlineData("disconnect_health_connection", "DestructiveOrRevocation")]
     [InlineData("run_mobile_monitor", "VersionedConsent")]
     public void Representative_writes_are_classified(string tool, string expected) =>
         Assert.Equal(expected, GatewayMutationPolicy.Classify(tool)?.ToString());
