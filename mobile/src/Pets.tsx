@@ -26,11 +26,16 @@ function useCare(gateway: Gateway) {
   let all: Pet[] = [];
   let reminders: Care[] = [];
   let problem = list.error;
+  let dueProblem = due.error;
   try {
     if (list.data !== undefined) all = pets(list.data);
-    if (due.data !== undefined) reminders = care(due.data, new Date());
   } catch (cause) {
     problem = message(cause);
+  }
+  try {
+    if (due.data !== undefined) reminders = care(due.data, new Date());
+  } catch (cause) {
+    dueProblem = message(cause);
   }
   const next = (pet: Pet) => reminders.find((item) => item.petId === pet.id);
   return {
@@ -39,7 +44,9 @@ function useCare(gateway: Gateway) {
     all,
     reminders,
     problem,
-    known: due.data !== undefined && !due.error,
+    /** Why the reminders cannot be relied on: the request failed or its answer could not be read. */
+    dueProblem,
+    known: due.data !== undefined && !dueProblem,
     next,
     level: (pet: Pet) => levelOf(next(pet)),
   };
@@ -120,9 +127,9 @@ function Problems({ state }: { state: ReturnType<typeof useCare> }) {
           <Action title="Try loading pets again" secondary onPress={state.list.retry} />
         </>
       )}
-      {!!state.due.error && (
+      {!!state.dueProblem && (
         <>
-          <Label kind="alert">Care reminders did not load. {state.due.error}</Label>
+          <Label kind="alert">Care reminders did not load. {state.dueProblem}</Label>
           <Action title="Try loading reminders again" secondary onPress={state.due.retry} />
         </>
       )}
@@ -145,7 +152,7 @@ export function Pets({ gateway, open }: Props) {
     if (!ready) order.current = undefined;
   }, [ready]);
   const { all, reminders, known, next, level } = state;
-  if (!order.current && state.list.data !== undefined && (known || !state.due.offered || state.due.error))
+  if (!order.current && state.list.data !== undefined && (known || !state.due.offered || state.dueProblem))
     order.current = byUrgency(all, reminders).map((pet) => pet.id);
   const place = (pet: Pet) => {
     const at = order.current?.indexOf(pet.id) ?? -1;

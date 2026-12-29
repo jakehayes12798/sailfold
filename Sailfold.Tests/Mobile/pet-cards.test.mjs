@@ -207,3 +207,22 @@ test("pictures line up whether or not a care card has a corner marker", async ()
   // A picture card that never carries a marker keeps its ordinary padding.
   assert.ok((await rightPadding(undefined)) < padding[0]);
 });
+
+test("reminders that cannot be read claim nothing about care, and their retry asks for them again", async () => {
+  let reply = {};
+  const view = await petList(["list_pets", "get_upcoming_due"], [], {
+    call: async (name) => (name === "list_pets" ? pets : reply),
+  });
+  try {
+    assert.equal(view.find("Sail")[0].heading, undefined);
+    assert.ok(!view.find("View").some((found) => found.accessibilityLabel?.includes("Nothing due")));
+    const said = view.find("Label").filter((label) => label.kind === "alert").map((label) => [label.children].flat().join(""));
+    assert.equal(said.length, 1);
+    assert.match(said[0], /^Care reminders did not load\./);
+    reply = [];
+    await view.press("Try loading reminders again");
+    assert.equal(view.find("Sail")[0].heading, "Nothing needs you today");
+  } finally {
+    await view.close();
+  }
+});
