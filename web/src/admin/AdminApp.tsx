@@ -13,13 +13,25 @@ import {
   type RowsRequest,
   type Table,
 } from './api.ts';
+import { Button, Failed, Loading } from '../components.tsx';
 import { formatJson } from '../json.ts';
 import './admin.css';
 
 type View = { kind: 'home' } | { kind: 'rows'; request: RowsRequest } | { kind: 'record'; request: RowsRequest } | { kind: 'schema'; table: string };
 
 /** Loads something, showing its loading and error states, and loads again when the key changes. */
-function Loaded<T>({ load, loadKey, children }: { load: () => Promise<T>; loadKey: string; children: (value: T) => ReactNode }) {
+function Loaded<T>({
+  what,
+  load,
+  loadKey,
+  children,
+}: {
+  /** What is being read, for the loading words. */
+  what: string;
+  load: () => Promise<T>;
+  loadKey: string;
+  children: (value: T) => ReactNode;
+}) {
   const [state, setState] = useState<{ key: string; value?: T; error?: string }>({ key: loadKey });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -34,16 +46,8 @@ function Loaded<T>({ load, loadKey, children }: { load: () => Promise<T>; loadKe
     };
     // The key names everything the load depends on.
   }, [loadKey, attempt]);
-  if (state.error)
-    return (
-      <>
-        <p role="alert">{state.error}</p>
-        <button type="button" onClick={() => setAttempt(attempt + 1)}>
-          Try again
-        </button>
-      </>
-    );
-  if (state.value === undefined || state.key !== loadKey) return <p role="status">Loading…</p>;
+  if (state.error) return <Failed message={state.error} onRetry={() => setAttempt(attempt + 1)} />;
+  if (state.value === undefined || state.key !== loadKey) return <Loading what={what} />;
   return <>{children(state.value)}</>;
 }
 
@@ -51,7 +55,7 @@ export function AdminApp({ csrfToken }: { csrfToken: string }) {
   const client = useMemo(() => adminClient(csrfToken), [csrfToken]);
   const load = useCallback(() => client.tables(), [client]);
   return (
-    <Loaded load={load} loadKey="tables">
+    <Loaded what="the table list" load={load} loadKey="tables">
       {(tables) => <Explorer client={client} tables={tables} />}
     </Loaded>
   );
@@ -64,10 +68,13 @@ function Explorer({ client, tables }: { client: AdminClient; tables: Table[] }) 
   const go = (next: View) => setHistory([...history, next]);
   const table = (name: string) => tables.find((t) => t.name === name);
   const shown = matchingTables(tables, filterText);
-  // A narrow window hides the table list once something is open, so the keyboard moves to what was opened.
+  // A narrow window hides the table list once something is open, so the keyboard moves to what was opened. Back removes
+  // itself on the way to the first view, so the keyboard stays there too.
   const pane = useRef<HTMLElement>(null);
+  const moved = useRef(false);
   useEffect(() => {
-    if (history.length > 1) pane.current?.focus();
+    moved.current ||= history.length > 1;
+    if (moved.current) pane.current?.focus();
   }, [history.length]);
 
   return (
@@ -77,26 +84,26 @@ function Explorer({ client, tables }: { client: AdminClient; tables: Table[] }) 
           Find a table or column
           <input type="search" value={filterText} onChange={(e) => setFilterText(e.target.value)} />
         </label>
-        <button type="button" onClick={() => go({ kind: 'home' })}>
+        <Button onClick={() => go({ kind: 'home' })}>
           Status and record search
-        </button>
+        </Button>
         {shown.length === 0 && <p>No table or column matches.</p>}
         <ul>
           {shown.map((t) => (
             <li key={t.name}>
-              <button type="button" className="link" onClick={() => go({ kind: 'rows', request: { table: t.name } })}>
+              <Button kind="tertiary" onClick={() => go({ kind: 'rows', request: { table: t.name } })}>
                 {t.name}
                 {t.view ? ' (view)' : ''}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       </nav>
       <section aria-live="polite" tabIndex={-1} ref={pane}>
         {history.length > 1 && (
-          <button type="button" onClick={() => setHistory(history.slice(0, -1))}>
+          <Button onClick={() => setHistory(history.slice(0, -1))}>
             Back
-          </button>
+          </Button>
         )}
         {view.kind === 'home' && <Home client={client} tables={tables} go={go} />}
         {view.kind === 'schema' && table(view.table) && <Schema table={table(view.table)!} go={go} />}
@@ -138,10 +145,10 @@ function Home({ client, tables, go }: { client: AdminClient; tables: Table[]; go
           Find a record by id
           <input value={id} onChange={(e) => setId(e.target.value)} />
         </label>
-        <button type="submit">Find</button>
+        <Button type="submit">Find</Button>
       </form>
       {sought && (
-        <Loaded load={() => client.find(sought)} loadKey={sought}>
+        <Loaded what="matching records" load={() => client.find(sought)} loadKey={sought}>
           {(matches) =>
             matches.length === 0 ? (
               <p>No record has this id.</p>
@@ -149,9 +156,9 @@ function Home({ client, tables, go }: { client: AdminClient; tables: Table[]; go
               <ul>
                 {matches.map((m) => (
                   <li key={m.table}>
-                    <button type="button" className="link" onClick={() => open(m.table, { [m.column]: sought })}>
+                    <Button kind="tertiary" onClick={() => open(m.table, { [m.column]: sought })}>
                       {m.table}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -159,7 +166,7 @@ function Home({ client, tables, go }: { client: AdminClient; tables: Table[]; go
           }
         </Loaded>
       )}
-      <Loaded load={client.status} loadKey="status">
+      <Loaded what="the status" load={client.status} loadKey="status">
         {(status) => (
           <>
             <h3>Recorded failures</h3>
@@ -169,9 +176,9 @@ function Home({ client, tables, go }: { client: AdminClient; tables: Table[]; go
               <ul>
                 {status.failures.map((f) => (
                   <li key={f.table + JSON.stringify(f.key)}>
-                    <button type="button" className="link" onClick={() => open(f.table, f.key)}>
+                    <Button kind="tertiary" onClick={() => open(f.table, f.key)}>
                       {f.table}
-                    </button>
+                    </Button>
                     : {f.error}
                   </li>
                 ))}
@@ -182,9 +189,9 @@ function Home({ client, tables, go }: { client: AdminClient; tables: Table[]; go
               {status.freshness.map((f) => (
                 <tr key={f.table}>
                   <td>
-                    <button type="button" className="link" onClick={() => go({ kind: 'rows', request: { table: f.table } })}>
+                    <Button kind="tertiary" onClick={() => go({ kind: 'rows', request: { table: f.table } })}>
                       {f.table}
-                    </button>
+                    </Button>
                   </td>
                   <td>{f.rows}</td>
                   <td>{f.latest ?? 'none'}</td>
@@ -255,15 +262,15 @@ function RowsView({ client, table, initial, go }: { client: AdminClient; table: 
   return (
     <>
       <h2>{table.name}</h2>
-      <button type="button" onClick={() => go({ kind: 'schema', table: table.name })}>
+      <Button onClick={() => go({ kind: 'schema', table: table.name })}>
         Schema
-      </button>
+      </Button>
       <form onSubmit={submit}>
         <label>
           Search rows
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <button type="submit">Search</button>
+        <Button type="submit">Search</Button>
       </form>
       {queryable.length > 0 && (
         <form onSubmit={addFilter}>
@@ -290,7 +297,7 @@ function RowsView({ client, table, initial, go }: { client: AdminClient; table: 
             Value
             <input value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
           </label>
-          <button type="submit">Add filter</button>
+          <Button type="submit">Add filter</Button>
         </form>
       )}
       {filters.length > 0 && (
@@ -298,14 +305,14 @@ function RowsView({ client, table, initial, go }: { client: AdminClient; table: 
           {filters.map((f, i) => (
             <li key={i}>
               {f.column} {f.op} {f.value}{' '}
-              <button type="button" onClick={() => change({ filters: filters.filter((_, n) => n !== i) })}>
+              <Button onClick={() => change({ filters: filters.filter((_, n) => n !== i) })}>
                 Remove
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
-      <Loaded load={() => client.rows(request)} loadKey={JSON.stringify(request)}>
+      <Loaded what="rows" load={() => client.rows(request)} loadKey={JSON.stringify(request)}>
         {(rows: Rows) => {
           const size = request.limit!;
           const page = earlier.length;
@@ -328,14 +335,13 @@ function RowsView({ client, table, initial, go }: { client: AdminClient; table: 
                     'Record',
                     ...columns.map((c) =>
                       c.queryable ? (
-                        <button
-                          type="button"
-                          className="link"
+                        <Button
+                          kind="tertiary"
                           onClick={() => change({ sort: request.sort === c.name ? `-${c.name}` : c.name })}
                         >
                           {c.name}
                           {request.sort === c.name ? ' ↑' : request.sort === `-${c.name}` ? ' ↓' : ''}
-                        </button>
+                        </Button>
                       ) : (
                         c.name
                       ),
@@ -348,9 +354,9 @@ function RowsView({ client, table, initial, go }: { client: AdminClient; table: 
                       <tr key={i}>
                         <td>
                           {record && (
-                            <button type="button" onClick={() => go({ kind: 'record', request: record })}>
+                            <Button onClick={() => go({ kind: 'record', request: record })}>
                               Open
-                            </button>
+                            </Button>
                           )}
                         </td>
                         {columns.map((c) => (
@@ -362,13 +368,13 @@ function RowsView({ client, table, initial, go }: { client: AdminClient; table: 
                 </Grid>
               )}
               <p>
-                <button type="button" disabled={page === 0} onClick={previous}>
+                <Button disabled={page === 0} onClick={previous}>
                   Previous
-                </button>{' '}
+                </Button>{' '}
                 Page {page + 1} of {Math.max(1, Math.ceil(rows.total / size))}{' '}
-                <button type="button" disabled={!rows.hasMore} onClick={next}>
+                <Button disabled={!rows.hasMore} onClick={next}>
                   Next
-                </button>
+                </Button>
               </p>
               {rows.hidden.length > 0 && <p>Hidden as secret or not yet classified: {rows.hidden.join(', ')}</p>}
             </>
@@ -386,7 +392,7 @@ function Record({ client, table, request, go }: { client: AdminClient; table: Ta
   return (
     <>
       <h2>Record in {table.name}</h2>
-      <Loaded load={() => client.rows(request)} loadKey={JSON.stringify(request)}>
+      <Loaded what="the record" load={() => client.rows(request)} loadKey={JSON.stringify(request)}>
         {(rows: Rows) => {
           const row: Row | undefined = rows.items[0];
           if (!row) return <p>This record no longer exists.</p>;
@@ -399,9 +405,9 @@ function Record({ client, table, request, go }: { client: AdminClient; table: Ta
                   <section key={group}>
                     <h3>{group}</h3>
                     {group === 'Raw payloads' && (
-                      <button type="button" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+                      <Button aria-pressed={raw} onClick={() => setRaw(!raw)}>
                         Show as stored
-                      </button>
+                      </Button>
                     )}
                     <dl>
                       {columns.map((c) => (
@@ -431,9 +437,9 @@ function Record({ client, table, request, go }: { client: AdminClient; table: Ta
                     return (
                       next && (
                         <li key={direction + key.table + key.name}>
-                          <button type="button" className="link" onClick={() => go({ kind: 'rows', request: next })}>
+                          <Button kind="tertiary" onClick={() => go({ kind: 'rows', request: next })}>
                             {direction === 'to' ? `${key.columns.join(', ')} → ${key.target}` : `${key.table} rows that point here`}
-                          </button>
+                          </Button>
                         </li>
                       )
                     );
@@ -468,17 +474,17 @@ function Schema({ table, go }: { table: Table; go: (view: View) => void }) {
         {table.foreignKeys.map((k) => (
           <li key={k.name}>
             {k.columns.join(', ')} →{' '}
-            <button type="button" className="link" onClick={() => go({ kind: 'schema', table: k.target })}>
+            <Button kind="tertiary" onClick={() => go({ kind: 'schema', table: k.target })}>
               {k.target}
-            </button>
+            </Button>
           </li>
         ))}
         {table.referencedBy.map((k) => (
           <li key={k.table + k.name}>
             Referenced by{' '}
-            <button type="button" className="link" onClick={() => go({ kind: 'schema', table: k.table })}>
+            <Button kind="tertiary" onClick={() => go({ kind: 'schema', table: k.table })}>
               {k.table}
-            </button>{' '}
+            </Button>{' '}
             ({k.columns.join(', ')})
           </li>
         ))}

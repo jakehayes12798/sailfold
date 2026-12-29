@@ -22,7 +22,19 @@ const sizes = [
   [1440, 900],
 ] as const;
 
-type Screen = { name: string; path: string; ready: string; then?: string; after?: string };
+type Screen = {
+  name: string;
+  path: string;
+  ready: string;
+  then?: string;
+  after?: string;
+  /** Changes what the synthetic Gateway answers before the screen loads. */
+  given?: () => void;
+  /** The button that opened what is on top, where a keyboard user would be. */
+  from?: string;
+  /** The screen stays loading. */
+  busy?: boolean;
+};
 
 const clickText = (text: string) =>
   `[...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).startsWith(${JSON.stringify(text)}))?.click()`;
@@ -55,7 +67,8 @@ const screens: Screen[] = [
     path: '/dashboard/recordings',
     ready: says('Synthetic caller 2'),
     then: `document.querySelector('.recording button').click()`,
-    after: `Boolean(document.querySelector('audio'))`,
+    // The synthetic Gateway has no audio, so the player ends in its failure and retry. Wait for that before Tab.
+    after: `Boolean(document.querySelector('audio')) && ${says('could not be played')}`,
   },
   { name: 'Services', path: '/dashboard/services', ready: `${says('Add a service')} && ${says('X-Webhook-Secret')}` },
   {
@@ -63,10 +76,41 @@ const screens: Screen[] = [
     path: '/dashboard/lenses',
     ready: says('Each Lens shows'),
     then: clickText('Services'),
+    from: '.services-button',
     after: says('Synthetic books') + ' || ' + says('Synthetic-Unbroken-Value'),
   },
-  { name: 'Account menu', path: '/dashboard/lenses', ready: says('Each Lens shows'), then: clickText('Account:'), after: says('Signed in as') },
+  { name: 'Account menu', path: '/dashboard/lenses', ready: says('Each Lens shows'), then: clickText('Account:'), from: '.account-button', after: says('Signed in as') },
 ];
+
+const subjects = 10;
+
+/** The screens the household menu does not lead to: the explorer's views, the signed-out page and the state screens. */
+const otherScreens: Screen[] = [
+  { name: 'More subjects', from: '.switcher [popovertarget]', path: `/dashboard/lenses/pets/${petId}`, ready: says('more'), given: () => void (state.pets = subjects), then: `document.querySelector('.switcher [popovertarget]').click()`, after: `Boolean(document.querySelector('#more-subjects:popover-open'))` },
+  { name: 'Explorer status', path: '/dashboard/admin', ready: says('Schema versions'), given: () => void (state.adminSite = true) },
+  { name: 'Explorer rows', path: '/dashboard/admin', ready: says('Schema versions'), given: () => void (state.adminSite = true), then: `document.querySelector('.explorer nav li button').click()`, after: says('Synthetic value 2') },
+  { name: 'Explorer record', path: '/dashboard/admin', ready: says('Schema versions'), given: () => void (state.adminSite = true), then: `document.querySelector('.explorer section li button').click()`, after: says('Related records') },
+  { name: 'Signed out', path: '/', ready: says('Sign in with Google'), given: () => void (state.signedIn = false) },
+  { name: 'Loading', path: '/dashboard/activity', ready: says('Loading '), given: () => void state.stalled.add('list_activity_events'), busy: true },
+  { name: 'Failed', path: '/dashboard/services', ready: says('The tool failed'), given: () => void state.failing.add('list_connected_services') },
+  { name: 'Explorer failed', path: '/dashboard/admin', ready: says('Synthetic failure'), given: () => void ((state.adminSite = true), state.failing.add('tables')) },
+  { name: 'No access', path: '/dashboard/admin', ready: says('You do not have access'), given: () => void ((state.adminSite = true), (state.adminHere = false)) },
+  { name: 'Explorer elsewhere', path: '/dashboard/admin', ready: says('Not served on this address'), given: () => void (state.adminElsewhere = true) },
+  { name: 'Page not found', path: '/dashboard/nowhere', ready: says('Page not found') },
+];
+
+/** Puts the synthetic Gateway back to the household every test starts with. */
+function reset() {
+  Object.assign(state, { signedIn: true, adminSite: false, adminHere: true, adminElsewhere: false, pets: 1 });
+  state.failing.clear();
+  state.stalled.clear();
+}
+
+/** Everything a member can see and should be able to reach with Tab, that Tab has not landed on. */
+const unreached = `[...document.querySelectorAll('a[href], button, input, select, textarea, summary, audio[controls], [tabindex="0"]')]
+  .filter((node) => node.checkVisibility() && !node.disabled && !node.closest('[inert]') && !(node.type === 'radio' && !node.checked))
+  .filter((node) => !window.seen.has(node))
+  .map((node) => node.tagName + ' ' + (node.getAttribute('aria-label') ?? node.textContent ?? '').slice(0, 40))`;
 
 /** Elements that stick out of the window, outside any box that scrolls on its own. */
 const overflowing = `(() => {
@@ -134,6 +178,7 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
   });
 
   async function show(screen: Screen) {
+    screen.given?.();
     await page.send('Page.navigate', { url: 'about:blank' });
     await page.send('Page.navigate', { url: origin + screen.path });
     await page.until(`location.pathname !== 'blank' && (${screen.ready})`, screen.name);
@@ -141,7 +186,7 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
       await page.evaluate(screen.then);
       await page.until(screen.after!, `${screen.name}, after the first step`);
     }
-    await page.until(`!document.querySelector('[aria-busy="true"]')`, `${screen.name} to finish loading`);
+    if (!screen.busy) await page.until(`!document.querySelector('[aria-busy="true"]')`, `${screen.name} to finish loading`);
     await page.evaluate(`document.fonts.ready.then(() => true)`);
   }
 
@@ -218,16 +263,25 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
       await page.size(width, height);
       await page.media('light');
       const problems: string[] = [];
-      for (const screen of screens.filter((item) => !item.name.endsWith('menu'))) {
-        await show(screen);
-        await page.evaluate(`document.activeElement?.blur(); scrollTo(0, 0); window.first = null`);
-        for (let presses = 0; presses < 150; presses++) {
-          await page.press('Tab');
-          const problem = await page.evaluate<string>(focusProblem);
-          if (problem) problems.push(`${screen.name}: ${problem}`);
-          // Back at the first control: the whole page has been visited.
-          if (await page.evaluate(`window.first ? document.activeElement === window.first : void (window.first = document.activeElement)`)) break;
+      try {
+        for (const screen of [...screens, ...otherScreens]) {
+          reset();
+          await show(screen);
+          await page.evaluate(`document.activeElement?.blur(); scrollTo(0, 0); window.first = null; window.seen = new Set()`);
+          if (screen.from)
+            await page.evaluate(`window.first = document.querySelector(${JSON.stringify(screen.from)}); window.first.focus(); window.seen.add(window.first)`);
+          for (let presses = 0; presses < 250; presses++) {
+            await page.press('Tab');
+            const problem = await page.evaluate<string>(focusProblem);
+            if (problem) problems.push(`${screen.name}: ${problem}`);
+            await page.evaluate(`void window.seen.add(document.activeElement)`);
+            // Back at the first control: the whole page has been visited.
+            if (await page.evaluate(`window.first ? document.activeElement === window.first : void (window.first = document.activeElement)`)) break;
+          }
+          for (const missed of await page.evaluate<string[]>(unreached)) problems.push(`${screen.name}: Tab never reaches ${missed}`);
         }
+      } finally {
+        reset();
       }
       assert.deepEqual([...new Set(problems)], []);
     });
@@ -242,6 +296,92 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
     await page.evaluate(`document.querySelector('nav[aria-label="Main"] a').focus(); history.back()`);
     await page.until(`location.pathname === '/dashboard'`, 'Home to come back');
     await page.until(`document.activeElement.id === 'main'`, 'focus to follow Back to the page');
+  });
+
+  const focus = (selector: string) => page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+  const focused = (selector: string) => page.evaluate<boolean>(`document.activeElement === document.querySelector(${JSON.stringify(selector)})`);
+  const focusButton = (name: string) =>
+    page.evaluate(`[...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).startsWith(${JSON.stringify(name)})).focus()`);
+
+  for (const [key, label] of [['Enter', 'Enter'], [' ', 'Space']] as const)
+    test(`${label} presses the shared button, the retry after a failure included`, async () => {
+      await page.size(1440, 900);
+      try {
+        for (const screen of otherScreens.filter((item) => item.name === 'Failed' || item.name === 'Explorer failed')) {
+          reset();
+          await show(screen);
+          await focusButton('Try again');
+          state.failing.clear();
+          await page.press(key);
+          await page.until(`!document.querySelector('[role="alert"]') && !document.querySelector('[aria-busy="true"]')`, `${screen.name} to load again`);
+        }
+        reset();
+        await show(screens.find((item) => item.name.startsWith('Activity'))!);
+        await focusButton('Deny');
+        await page.press(key);
+        await page.until(says('Denied, nothing changed'), 'the approval to be denied');
+      } finally {
+        reset();
+      }
+    });
+
+  for (const [name, path, invoker, popover, pets] of [
+    ['Services', '/dashboard/lenses', '.services-button', '#services', 1],
+    ['Account', '/dashboard/lenses', '.account-button', '#account', 1],
+    ['"+N more"', `/dashboard/lenses/pets/${petId}`, '.switcher [popovertarget]', '#more-subjects', subjects],
+  ] as const)
+    test(`the keyboard opens and closes the ${name} popover`, async () => {
+      await page.size(1440, 900);
+      const open = `document.querySelector('${popover}').matches(':popover-open')`;
+      try {
+        await show({ name, path, ready: `Boolean(document.querySelector('${invoker}'))`, given: () => void (state.pets = pets) });
+        for (const key of ['Enter', ' '] as const) {
+          await focus(invoker);
+          await page.press(key);
+          await page.until(open, `${name} to open`);
+          await page.press('Tab');
+          assert.ok(await page.evaluate<boolean>(`document.querySelector('${popover}').contains(document.activeElement)`), 'Tab goes into the popover');
+          await page.press('Escape');
+          await page.until(`!${open}`, `Escape to close ${name}`);
+          assert.ok(await focused(invoker), 'focus returns to the button that opened it');
+          await page.press(key);
+          await page.until(open, `${name} to open again`);
+          await page.press(key);
+          await page.until(`!${open}`, `the same button to close ${name}`);
+        }
+      } finally {
+        reset();
+      }
+    });
+
+  test('Escape on the approval review refuses it, and nothing runs', async () => {
+    await page.size(1440, 900);
+    await show({ name: 'Activity', path: '/dashboard/activity', ready: says('Stop sharing') });
+    await focusButton('Stop sharing');
+    await page.press('Enter');
+    await page.until(`document.activeElement.classList.contains('review')`, 'focus to move to the review');
+    await page.press('Escape');
+    await page.until(says('Denied, nothing changed'), 'the refusal');
+    await page.press('Tab');
+    assert.ok(await page.evaluate<boolean>(`Boolean(document.activeElement.closest('main'))`), 'Tab carries on within the page');
+  });
+
+  test('the explorer keeps its buttons at 44 pixels and its keyboard place when going back', async () => {
+    await page.size(1440, 900);
+    try {
+      await show(otherScreens.find((item) => item.name === 'Explorer rows')!);
+      assert.deepEqual(
+        await page.evaluate<string[]>(`[...document.querySelectorAll('.explorer button')]
+          .filter((b) => b.checkVisibility() && (b.getBoundingClientRect().height < 44 || !b.classList.contains('button'))).map((b) => b.textContent)`),
+        [],
+      );
+      await focusButton('Back');
+      await page.press('Enter');
+      await page.until(says('Schema versions'), 'the status');
+      assert.ok(await focused('.explorer section'), 'focus stays with what Back showed');
+    } finally {
+      reset();
+    }
   });
 
   test('a lost connection is said, and cleared when it returns', async () => {

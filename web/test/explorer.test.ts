@@ -78,8 +78,8 @@ function held(answer: Answer) {
   return { route: () => promise, release: () => react.act(async () => release()) };
 }
 
-const alert = () => window.document.querySelector('[role="alert"]')?.textContent;
-const loading = () => [...window.document.querySelectorAll('[role="status"]')].some((e) => e.textContent === 'Loading…');
+const alert = () => window.document.querySelector('[role="alert"] p')?.textContent;
+const loading = () => [...window.document.querySelectorAll('[role="status"]')].some((e) => e.textContent?.startsWith('Loading '));
 const openTable = async () => {
   await open('/dashboard/admin');
   await click('pets.visit');

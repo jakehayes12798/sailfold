@@ -1,6 +1,6 @@
 import type { GatewayClient } from '@sailfold/shared/client';
 import { useRef, type MouseEvent } from 'react';
-import { followLink } from './components.tsx';
+import { closeOnLeave, followLink } from './components.tsx';
 import { switcherSplit } from './lenses/petsModel.ts';
 import { contentPath, photos } from './photos/model.ts';
 import { useAnswer } from './results.tsx';
@@ -100,7 +100,7 @@ export function Switcher<T extends Subject>({
       {shown.map(face)}
       {hidden.length > 0 && (
         <>
-          <button type="button" className="button" popoverTarget="more-subjects">
+          <button type="button" className="button" popoverTarget="more-subjects" onBlur={closeOnLeave('more-subjects')}>
             +{hidden.length} more
             {hidden.some(needs) && (
               <>
@@ -109,7 +109,7 @@ export function Switcher<T extends Subject>({
               </>
             )}
           </button>
-          <div id="more-subjects" className="more-subjects" popover="auto" ref={popover}>
+          <div id="more-subjects" className="more-subjects" popover="auto" ref={popover} onBlur={closeOnLeave('more-subjects')}>
             {hidden.map(face)}
           </div>
         </>

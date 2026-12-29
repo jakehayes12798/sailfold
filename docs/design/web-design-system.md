@@ -82,6 +82,7 @@ Every screen uses the same width and alignment.
 - **Panel:** `surface`, radius 22, a title and at most one action beside it.
 - **Buttons:** primary (filled `accent`), secondary (`control` edge), quiet (text only) and destructive (`danger`). Each has hover, visible keyboard focus, pressed, disabled (sunk fill and dashed edge, not only faded) and working (spinner and words) states. Targets are at least 44 px high.
 - **Fields:** one style everywhere. A visible label, and an error under the field that says what to enter.
+- **Popovers** (Services, account, "+N more"): Escape closes one and returns to its button. It also closes when the keyboard leaves it, so it never covers what has focus.
 - **Chips:** words, with an icon when they report a state.
 - **Confirmation:** a destructive action states its exact effect and what cannot be undone. Stopping a Health share keeps the existing approve or deny step.
 - **Loading:** skeleton lines and words. **Empty:** the sleeping glider only when nothing needs doing, never when data failed to load or was never connected. **Failed:** no glider; say what failed, why and what to do.
@@ -118,7 +119,7 @@ Pet care reminders exist only for vaccines and medications (`get_upcoming_due`, 
 | Pets | Overview and subject pages as above, with care, weight, visits and documents |
 | Health | Person switcher, records list with a filter, coming up, sharing, connections |
 | Finance | Account count and the age of the oldest balance in the header, then accounts, connections, imports. No total: card and loan balances are debts, so a sum would mislead |
-| Database explorer | Table list and rows side by side; on phones one at a time. Says it is read only and logged |
+| Database explorer | Table list and rows side by side; on phones one at a time. Says it is read only and logged. Dense in text, spacing and table cells; its buttons, loading, failure and retry are the shared ones |
 | Launcher (`/`) | A card for Sailfold and each connected service ([Issue #279](https://github.com/jakehayes12798/sailfold/issues/279)) |
 
 Ask, Activity, Household, Services, Recordings and the signed-out page were not prototyped. Build them from the same parts and show the owner before merging. Changing the signed-out page's wording needs the owner's approval.

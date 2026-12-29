@@ -27,7 +27,8 @@ export const tools: Record<string, (args: Record<string, unknown>) => unknown> =
     accounts: [{ name: long, currentBalance: 123456789.12, currency: 'USD', institution: 'Synthetic Bank', type: 'checking', retrievedAt: '2026-12-01T10:00:00Z' }],
   }),
   complete_pet_care_reminder: () => ({}),
-  list_pets: () => [{ id: petId, name: 'Synthetic pet', species: 'Cat', breed: long, status: 'Active' }],
+  list_pets: () =>
+    many(state.pets, (n) => ({ id: n === 1 ? petId : id(20 + n), name: n === 1 ? 'Synthetic pet' : `Synthetic pet ${n}`, species: 'Cat', breed: long, status: 'Active' })),
   get_pet_record: () => ({
     profile: { id: petId, name: 'Synthetic pet', species: 'Cat', color: long },
     visits: [{ id: id(201), date: '2026-02-03', clinic: 'Synthetic Vet', summary: long }],
@@ -134,7 +135,19 @@ const admin: Record<string, unknown> = {
 };
 
 /** What the next session request answers. Tests change it to show the signed-out and admin pages. */
-export const state = { signedIn: true, adminSite: false };
+export const state = {
+  signedIn: true,
+  adminSite: false,
+  /** Whether the admin address names this member as an administrator. */
+  adminHere: true,
+  /** An administrator on the public address, where the explorer is not served. */
+  adminElsewhere: false,
+  /** How many pets the household has; past seven the switcher offers "+N more". */
+  pets: 1,
+  /** Tools and admin paths that fail until a test clears them, and ones that never answer. */
+  failing: new Set<string>(),
+  stalled: new Set<string>(),
+};
 
 /** Answers the session, chat, admin and MCP requests. Other requests go on to the dev server. */
 export function handle(request: IncomingMessage, response: ServerResponse, next: () => void) {
@@ -152,12 +165,18 @@ export function handle(request: IncomingMessage, response: ServerResponse, next:
             access: 'write',
             name: 'Alexandria Synthetic-Longname',
             csrfToken: 'synthetic-token',
-            ...(state.adminSite ? { adminSite: true, admin: { here: true, url: '/dashboard/admin' } } : {}),
+            ...(state.adminSite ? { adminSite: true, ...(state.adminHere ? { admin: { here: true, url: '/dashboard/admin' } } : {}) } : {}),
+            ...(state.adminElsewhere ? { admin: { here: false, url: 'https://sailfold.example/dashboard/admin' } } : {}),
           }
         : { configured: true, signedIn: false },
     );
   if (url === '/api/v1/web/chat') return send({ enabled: true });
-  if (url.startsWith('/api/v1/web/admin/')) return send(admin[url.slice('/api/v1/web/admin/'.length)] ?? {});
+  if (url.startsWith('/api/v1/web/admin/')) {
+    const path = url.slice('/api/v1/web/admin/'.length);
+    if (state.stalled.has(path)) return;
+    if (state.failing.has(path)) return send({ error: 'Synthetic failure. Try again.' }, 500);
+    return send(admin[path] ?? {});
+  }
   if (url === '/api/v1/webhooks/inbound')
     return send({
       configured: true,
@@ -181,6 +200,9 @@ export function handle(request: IncomingMessage, response: ServerResponse, next:
     if (method === 'initialize') return reply({ protocolVersion: '2025-11-25' });
     if (method === 'notifications/initialized') return send({}, 202);
     if (method === 'tools/list') return reply({ tools: Object.keys(tools).map((name) => ({ name })) });
+    if (state.stalled.has(params.name)) return;
+    if (state.failing.has(params.name))
+      return reply({ isError: true, content: [{ type: 'text', text: 'Synthetic failure. Try again.' }] });
     return reply({ content: [{ type: 'text', text: JSON.stringify(tools[params.name](params.arguments ?? {})) }] });
   });
 }
