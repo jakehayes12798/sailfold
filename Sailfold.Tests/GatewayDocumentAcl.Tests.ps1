@@ -51,10 +51,12 @@ try {
         @{ Sid = 'S-1-5-11'; Rights = 0x1301BF; Open = $true },      # Authenticated Users, Modify
         @{ Sid = 'S-1-5-11'; Rights = -536805376; Open = $true },    # the same as an inherit-only generic entry
         @{ Sid = 'S-1-5-32-545'; Rights = 0x4; Open = $true },       # Users, create folders
+        @{ Sid = 'S-1-5-19'; Rights = 0x1301BF; Open = $true },      # LOCAL SERVICE, Modify
+        @{ Sid = 'S-1-5-80-1-2-3-4-5'; Rights = 0x1301BF; Open = $true }, # a service that is not granted here
         @{ Sid = 'S-1-5-32-545'; Rights = 0x1200A9; Open = $false }, # Users, read and execute
         @{ Sid = 'S-1-5-32-544'; Rights = 0x1F01FF; Open = $false }  # Administrators, full control
     )) {
-        if ((Test-SailfoldBroadWriteRight -Sid $case.Sid -Rights $case.Rights) -ne $case.Open) { throw "Wrong answer for $($case.Sid) with rights $($case.Rights); expected $($case.Open)." }
+        if ((Test-SailfoldUntrustedWriteRight -Sid $case.Sid -Rights $case.Rights) -ne $case.Open) { throw "Wrong answer for $($case.Sid) with rights $($case.Rights); expected $($case.Open)." }
     }
 
     # Attached photos: the gateway adds and removes them.
@@ -70,5 +72,6 @@ $installer = Get-Content -Raw (Join-Path $scripts 'install-gateway-service.ps1')
 if ($installer -notmatch '(?m)^Set-GatewayDocumentFolderAcl ') { throw 'install-gateway-service.ps1 no longer calls Set-GatewayDocumentFolderAcl.' }
 if ($installer -notmatch '(?m)^Set-GatewayLogFolderAcl ') { throw 'install-gateway-service.ps1 no longer calls Set-GatewayLogFolderAcl.' }
 if ($installer -notmatch 'Protect-SailfoldFolderPath ') { throw 'install-gateway-service.ps1 no longer protects the folders above the program and log folders.' }
+if ($installer -notmatch '(?m)^Assert-SailfoldTrustedTreeOwner -Path \$InstallDir ') { throw 'install-gateway-service.ps1 no longer checks who owns the files in the program folder.' }
 if ($installer -match 'Set-SailfoldPrivateFolderAcl -Path \$LogDir') { throw 'install-gateway-service.ps1 grants access on the shared log folder directly.' }
 Write-Host 'Gateway folder access: passed'
