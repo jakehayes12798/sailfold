@@ -143,6 +143,110 @@ public partial class HealthTools(
             .ToLowerInvariant();
     }
 
+    /// <summary>Parses a self-reported FHIR resource; every tool that accepts one allows the same resource types.</summary>
+    private static (JsonObject Node, string Type) ParseSelfReportedResource(
+        string json,
+        string argument
+    )
+    {
+        JsonObject node;
+        try
+        {
+            node = JsonNode.Parse(json) as JsonObject
+                ?? throw new ArgumentException($"{argument} must be a FHIR R4 JSON object.");
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException(
+                $"{argument} is not valid JSON ({ex.Message}); provide a FHIR R4 resource as a JSON object.",
+                argument,
+                ex
+            );
+        }
+        var type = node["resourceType"]?.ToString();
+        if (
+            type
+            is not (
+                "MedicationStatement"
+                or "Condition"
+                or "AllergyIntolerance"
+                or "Immunization"
+                or LabOrders.ResourceType
+            )
+        )
+            throw new ArgumentException(
+                $"{argument} resourceType '{type}' is not supported; use MedicationStatement, Condition, AllergyIntolerance, Immunization, or ServiceRequest."
+            );
+        return (node, type);
+    }
+
+    /// <summary>
+    /// Validates a normalized self-reported resource and builds the version to store, with one classification and one content hash
+    /// for every tool that records what a person said.
+    /// </summary>
+    /// <param name="node">The normalized FHIR resource.</param>
+    /// <param name="type">Its resource type.</param>
+    /// <param name="subjectId">The person the record is about.</param>
+    /// <param name="reporterId">The person reporting it.</param>
+    /// <param name="assertedAt">When it was reported.</param>
+    /// <param name="previous">The version this one replaces, if any.</param>
+    /// <param name="sensitivityFloor">The lowest tier the record may get, such as one a person marked by hand.</param>
+    /// <returns>The new, unsaved version.</returns>
+    /// <exception cref="ArgumentException">The resource is not valid FHIR R4, or an order names no test.</exception>
+    private static HealthResource BuildSelfReportedResource(
+        JsonObject node,
+        string type,
+        Guid subjectId,
+        Guid reporterId,
+        DateTimeOffset assertedAt,
+        HealthResource? previous,
+        string sensitivityFloor
+    )
+    {
+        var raw = node.ToJsonString();
+        var validation = FhirR4.Validate(FhirR4.Parse(raw));
+        if (!validation.Success)
+            throw new ArgumentException(
+                $"FHIR R4 validation rejected the {type} resource with {validation.Errors} errors; correct its required fields and retry."
+            );
+        using var parsed = JsonDocument.Parse(raw);
+        var (system, code, display) = FhirFields.Coding(parsed.RootElement, type);
+        if (type == LabOrders.ResourceType && string.IsNullOrWhiteSpace(display ?? code))
+            throw new ArgumentException(
+                "The ServiceRequest does not say which test was ordered. Add code.text with the test or panel name as written on the order and retry."
+            );
+        return new HealthResource
+        {
+            SubjectId = subjectId,
+            ResourceType = type,
+            FhirId = node["id"]!.GetValue<string>(),
+            Version = (previous?.Version ?? 0) + 1,
+            Resource = raw,
+            EffectiveAt = FhirFields.Effective(parsed.RootElement, type),
+            CodeSystem = system,
+            Code = code,
+            Display = display,
+            Sensitivity = FhirFields.ClassifySensitivity(
+                type,
+                parsed.RootElement,
+                Sensitivity.Max(previous?.Sensitivity ?? Sensitivity.Standard, sensitivityFloor)
+            ),
+            SourceKind = "self_reported",
+            SourceType = "user",
+            ReporterId = reporterId,
+            AssertedAt = assertedAt,
+            ClaimStatus = "current",
+            ContentHash = Convert
+                .ToHexString(
+                    SHA256.HashData(
+                        Encoding.UTF8.GetBytes(FactClaims.CanonicalizeHealthResourceJson(raw))
+                    )
+                )
+                .ToLowerInvariant(),
+            MappingVersion = "self-reported-fhir-r4-1",
+        };
+    }
+
     /// <summary>Adds a self-reported FHIR R4 health fact for the caller or their child.</summary>
     [McpServerTool(Name = "add_self_reported_health_fact")]
     [Description(
@@ -297,34 +401,7 @@ public partial class HealthTools(
             );
         }
         var now = DateTimeOffset.UtcNow;
-        JsonObject node;
-        try
-        {
-            node = JsonNode.Parse(resourceJson)?.AsObject()
-                ?? throw new ArgumentException("resourceJson must be a FHIR R4 JSON object.");
-        }
-        catch (JsonException ex)
-        {
-            throw new ArgumentException(
-                $"resourceJson is not valid JSON ({ex.Message}); provide a FHIR R4 resource as a JSON object.",
-                nameof(resourceJson),
-                ex
-            );
-        }
-        var type = node["resourceType"]?.GetValue<string>();
-        if (
-            type
-            is not (
-                "MedicationStatement"
-                or "Condition"
-                or "AllergyIntolerance"
-                or "Immunization"
-                or LabOrders.ResourceType
-            )
-        )
-            throw new ArgumentException(
-                "resourceJson resourceType must be MedicationStatement, Condition, AllergyIntolerance, Immunization, or ServiceRequest."
-            );
+        var (node, type) = ParseSelfReportedResource(resourceJson, nameof(resourceJson));
         NormalizeSelfReportedResource(node, type!, subject.Id, me, now, "dedup");
         var dedupHash = ClinicalDedupHash(node.ToJsonString());
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -388,12 +465,16 @@ public partial class HealthTools(
             now,
             previous?.FhirId ?? "sr-" + Guid.NewGuid().ToString("N")
         );
-        var raw = node.ToJsonString();
-        var validation = FhirR4.Validate(FhirR4.Parse(raw));
-        if (!validation.Success)
-            throw new ArgumentException(
-                $"FHIR R4 validation rejected the {type} resource with {validation.Errors} errors; correct its required fields and retry."
-            );
+        var built = BuildSelfReportedResource(
+            node,
+            type,
+            subject.Id,
+            me,
+            now,
+            previous,
+            sensitive ? Sensitivity.Sensitive : Sensitivity.Standard
+        );
+        var raw = built.Resource;
         if (
             action == "correct"
             && previous is not null
@@ -425,59 +506,10 @@ public partial class HealthTools(
             previous!.IsCurrent = false;
             previous.SupersededAt = now;
         }
-        var hash = Convert
-            .ToHexString(
-                SHA256.HashData(
-                    Encoding.UTF8.GetBytes(FactClaims.CanonicalizeHealthResourceJson(raw))
-                )
-            )
-            .ToLowerInvariant();
-        string? system;
-        string? code;
-        string? display;
-        string sensitivity;
-        using (var parsed = JsonDocument.Parse(raw))
-        {
-            (system, code, display) = FhirFields.Coding(parsed.RootElement, type!);
-            sensitivity = FhirFields.ClassifySensitivity(
-                type!,
-                parsed.RootElement,
-                Sensitivity.Max(
-                    previous?.Sensitivity ?? Sensitivity.Standard,
-                    sensitive ? Sensitivity.Sensitive : Sensitivity.Standard
-                )
-            );
-        }
-        if (type == LabOrders.ResourceType && string.IsNullOrWhiteSpace(display ?? code))
-            throw new ArgumentException(
-                "The ServiceRequest does not say which test was ordered. Add code.text with the test or panel name as written on the order and retry."
-            );
-        DateTimeOffset? effectiveAt;
-        using (var parsedResource = JsonDocument.Parse(raw))
-            effectiveAt = FhirFields.Effective(parsedResource.RootElement, type!);
-        var resource =
-            previous is not null && action == "add"
-                ? previous
-                : new HealthResource
-                {
-                    SubjectId = subject.Id,
-                    ResourceType = type!,
-                    FhirId = node["id"]!.GetValue<string>(),
-                    Version = (previous?.Version ?? 0) + 1,
-                    Resource = raw,
-                    EffectiveAt = effectiveAt,
-                    CodeSystem = system,
-                    Code = code,
-                    Display = display,
-                    Sensitivity = sensitivity,
-                    SourceKind = "self_reported",
-                    SourceType = "user",
-                    ReporterId = me,
-                    AssertedAt = now,
-                    ClaimStatus = "current",
-                    ContentHash = hash,
-                    MappingVersion = "self-reported-fhir-r4-1",
-                };
+        var (system, code, display) = (built.CodeSystem, built.Code, built.Display);
+        var effectiveAt = built.EffectiveAt;
+        var sensitivity = built.Sensitivity;
+        var resource = previous is not null && action == "add" ? previous : built;
         var key =
             action == "correct" && previous?.FactClaimId is { } previousClaimId
                 ? await core
@@ -690,44 +722,10 @@ public partial class HealthTools(
                     throw new ArgumentException(
                         "newValueJson must be a FHIR R4 resource under 100,000 characters; shorten it and retry."
                     );
-                JsonObject node;
-                try
-                {
-                    node = JsonNode.Parse(newValueJson)?.AsObject()
-                        ?? throw new ArgumentException(
-                            "newValueJson must be a FHIR R4 JSON object."
-                        );
-                }
-                catch (JsonException ex)
-                {
-                    throw new ArgumentException(
-                        $"newValueJson is not valid JSON ({ex.Message}); provide a FHIR R4 resource object.",
-                        nameof(newValueJson),
-                        ex
-                    );
-                }
-                var type = node["resourceType"]?.GetValue<string>();
-                if (
-                    type
-                    is not (
-                        "MedicationStatement"
-                        or "Condition"
-                        or "AllergyIntolerance"
-                        or "Immunization"
-                    )
-                )
-                    throw new ArgumentException(
-                        "newValueJson resourceType must be MedicationStatement, Condition, AllergyIntolerance, or Immunization."
-                    );
+                var (node, type) = ParseSelfReportedResource(newValueJson, nameof(newValueJson));
                 var now = DateTimeOffset.UtcNow;
                 var fhirId = "sr-" + Guid.NewGuid().ToString("N");
-                NormalizeSelfReportedResource(node, type!, conflict.SubjectId, me, now, fhirId);
-                var raw = node.ToJsonString();
-                var validation = FhirR4.Validate(FhirR4.Parse(raw));
-                if (!validation.Success)
-                    throw new ArgumentException(
-                        $"FHIR R4 validation rejected the {type} value with {validation.Errors} errors; correct its required fields and retry."
-                    );
+                NormalizeSelfReportedResource(node, type, conflict.SubjectId, me, now, fhirId);
                 var previous = await db.Resources.FirstOrDefaultAsync(r =>
                     r.FactClaimId == conflict.ExistingClaimId
                 );
@@ -738,9 +736,24 @@ public partial class HealthTools(
                 if (previous is not null)
                 {
                     fhirId = previous.FhirId;
-                    NormalizeSelfReportedResource(node, type!, conflict.SubjectId, me, now, fhirId);
-                    raw = node.ToJsonString();
+                    NormalizeSelfReportedResource(node, type, conflict.SubjectId, me, now, fhirId);
                 }
+                // A manual mark on either side of the disagreement is kept.
+                var incomingMarked = await db.Resources.AnyAsync(r =>
+                    r.FactClaimId == conflict.IncomingClaimId
+                    && r.Sensitivity == Sensitivity.Sensitive
+                );
+                // Built before the claim is resolved, so a resource that cannot be stored leaves the conflict open.
+                var resource = BuildSelfReportedResource(
+                    node,
+                    type,
+                    conflict.SubjectId,
+                    me,
+                    now,
+                    previous,
+                    incomingMarked ? Sensitivity.Sensitive : Sensitivity.Standard
+                );
+                var raw = resource.Resource;
                 var selected = await FactClaims.ResolveWithCorrectionAsync(
                     core,
                     conflictKey,
@@ -753,58 +766,15 @@ public partial class HealthTools(
                     previous.IsCurrent = false;
                     previous.SupersededAt = now;
                 }
-                // A manual mark on either side of the disagreement is kept.
-                var incomingMarked = await db.Resources.AnyAsync(r =>
-                    r.FactClaimId == conflict.IncomingClaimId
-                    && r.Sensitivity == Sensitivity.Sensitive
-                );
-                (string? system, string? code, string? display) coding;
-                DateTimeOffset? effective;
-                string classified;
-                using (var parsed = JsonDocument.Parse(raw))
-                {
-                    classified = FhirFields.ClassifySensitivity(
-                        type!,
-                        parsed.RootElement,
-                        incomingMarked
-                            ? Sensitivity.Sensitive
-                            : previous?.Sensitivity ?? Sensitivity.Standard
-                    );
-                    coding = FhirFields.Coding(parsed.RootElement, type!);
-                    effective = FhirFields.Effective(parsed.RootElement, type!);
-                }
-                var hash = Convert
-                    .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
-                    .ToLowerInvariant();
-                var resource = new HealthResource
-                {
-                    SubjectId = conflict.SubjectId,
-                    ResourceType = type!,
-                    FhirId = node["id"]!.GetValue<string>(),
-                    Version = (previous?.Version ?? 0) + 1,
-                    Resource = raw,
-                    EffectiveAt = effective,
-                    CodeSystem = coding.system,
-                    Code = coding.code,
-                    Display = coding.display,
-                    Sensitivity = classified,
-                    SourceKind = "self_reported",
-                    SourceType = "user",
-                    ReporterId = me,
-                    AssertedAt = now,
-                    ClaimStatus = "current",
-                    FactClaimId = resolvedClaimId,
-                    ContentHash = hash,
-                    MappingVersion = "self-reported-fhir-r4-1",
-                };
+                resource.FactClaimId = resolvedClaimId;
                 db.Resources.Add(resource);
-                if (classified == Sensitivity.Sensitive && previous is not null)
+                if (resource.Sensitivity == Sensitivity.Sensitive && previous is not null)
                     await HealthImporter.RaiseAllVersionsAsync(db, previous);
                 db.ChangeLog.Add(
                     new HealthChangeLogEntry
                     {
                         Action = "resolve",
-                        Kind = type!,
+                        Kind = type,
                         RecordId = resource.Id,
                         SubjectId = conflict.SubjectId,
                         Before = previous?.Resource,

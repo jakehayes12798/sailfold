@@ -799,7 +799,8 @@ public class HealthImporter(
                         Sensitivity =
                             holdsSensitive || wholeFile ? Sensitivity.Sensitive : baseSensitivity,
                         ProviderId = provider.Id,
-                        SourceKind = sourceKind,
+                        SourceKind = "provider",
+                        SourceType = sourceKind,
                         AssertedAt = doc.ImportedAt,
                         SourceDocumentId = doc.Id,
                         IngestRunId = run.Id,
