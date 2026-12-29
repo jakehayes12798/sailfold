@@ -347,12 +347,13 @@ public sealed class HealthDataDeletionService(
                 );
 
             await core.FactConflicts.Where(c => plan.Conflicts.Contains(c.Id)).ExecuteDeleteAsync();
+            // Before the claims: a record refers to the claim it rests on.
+            await db.Resources.Where(r => plan.Resources.Contains(r.Id)).ExecuteDeleteAsync();
             await core
                 .FactClaims.Where(c => plan.Claims.Contains(c.Id))
                 .ExecuteUpdateAsync(u => u.SetProperty(c => c.SupersedesId, (Guid?)null));
             await core.FactClaims.Where(c => plan.Claims.Contains(c.Id)).ExecuteDeleteAsync();
             await core.CareReminders.Where(r => plan.Reminders.Contains(r.Id)).ExecuteDeleteAsync();
-            await db.Resources.Where(r => plan.Resources.Contains(r.Id)).ExecuteDeleteAsync();
             await db.IngestRuns.Where(r => plan.Runs.Contains(r.Id)).ExecuteDeleteAsync();
             var connections = plan.Connections.Select(c => c.Id).ToList();
             await db.HealthConnections.Where(c => connections.Contains(c.Id)).ExecuteDeleteAsync();

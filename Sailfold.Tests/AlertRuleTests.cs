@@ -94,7 +94,7 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
                     personId,
                     "health",
                     $"synthetic-alert-test-{Guid.NewGuid():N}",
-                    "review",
+                    "medication",
                     "Synthetic checkup",
                     new DateOnly(2030, 1, 2)
                 )

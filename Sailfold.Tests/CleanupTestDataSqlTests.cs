@@ -314,7 +314,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await using (var pets = fx.Pets())
         {
             await pets.Database.ExecuteSqlInterpolatedAsync(
-                $"""INSERT INTO pets.pet (subject_id, species, birth_date_approximate, status) VALUES ({child.Id}, 'cat', false, 'active')"""
+                $"""INSERT INTO pets.pet (subject_id, species, birth_date_approximate, status) VALUES ({child.Id}, 'cat', false, 'Active')"""
             );
         }
         await using (var core = fx.Core())

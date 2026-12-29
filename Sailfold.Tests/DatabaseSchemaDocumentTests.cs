@@ -109,7 +109,7 @@ public sealed partial class DatabaseSchemaDocumentTests(DbFixture fx) : IClassFi
             FROM pg_index i
             JOIN pg_class c ON c.oid = i.indrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE i.indisunique AND i.indpred IS NULL AND {Scope}
+            WHERE i.indisunique AND i.indpred IS NULL AND i.indexprs IS NULL AND {Scope}
             ORDER BY 1
             """))
         await using (var reader = await command.ExecuteReaderAsync())

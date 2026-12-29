@@ -238,12 +238,16 @@ erDiagram
     core_data_subject |o--o{ core_fact_claim : "actor_subject_id"
     core_data_subject ||--o{ core_fact_claim : "subject_id"
     core_fact_claim |o--o{ core_fact_claim : "supersedes_id"
+    core_fact_claim |o--o{ core_fact_claim : "supersedes_id, subject_id"
     core_source_document |o--o{ core_fact_claim : "source_document_id"
     core_data_subject |o--o{ core_fact_conflict : "resolved_by"
     core_data_subject ||--o{ core_fact_conflict : "subject_id"
     core_fact_claim ||--o{ core_fact_conflict : "existing_claim_id"
+    core_fact_claim ||--o{ core_fact_conflict : "existing_claim_id, subject_id"
     core_fact_claim ||--o{ core_fact_conflict : "incoming_claim_id"
+    core_fact_claim ||--o{ core_fact_conflict : "incoming_claim_id, subject_id"
     core_fact_claim |o--o{ core_fact_conflict : "resolved_claim_id"
+    core_fact_claim |o--o{ core_fact_conflict : "resolved_claim_id, subject_id"
     core_data_subject ||--o{ core_guardianship : "child_id"
     core_data_subject ||--o{ core_guardianship : "guardian_id"
     core_data_subject ||--o{ core_person_account : "person_id"
@@ -365,7 +369,7 @@ Unique: `(domain, event_key)`
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(kind, display_name)`
+Unique: `(kind, display_name)`; `(kind, lower(btrim(display_name::text)))`
 
 </details>
 
@@ -375,7 +379,7 @@ Unique: `(kind, display_name)`
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `core.fact_claim` |
 | `lens` | varchar(50) |  |  |  |
 | `fact_key` | varchar(500) |  |  |  |
 | `value` | jsonb |  |  |  |
@@ -391,7 +395,7 @@ Unique: `(kind, display_name)`
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(subject_id, lens, fact_key)` where `is_effective`
+Unique: `(id, subject_id)`; `(subject_id, lens, fact_key)` where `is_effective`
 
 </details>
 
@@ -401,7 +405,7 @@ Unique: `(subject_id, lens, fact_key)` where `is_effective`
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `core.fact_claim` |
 | `lens` | varchar(50) |  |  |  |
 | `fact_key` | varchar(500) |  |  |  |
 | `existing_claim_id` | uuid |  | FK | `core.fact_claim` |
@@ -556,11 +560,14 @@ erDiagram
     core_data_subject["core.data_subject"]
     core_data_subject ||--o{ finance_account : "subject_id"
     finance_plaid_item ||--o{ finance_account : "plaid_item_id"
+    finance_plaid_item ||--o{ finance_account : "plaid_item_id, subject_id"
     core_data_subject ||--o{ finance_credit_report : "subject_id"
     core_data_subject ||--o{ finance_ingest_run : "subject_id"
     finance_plaid_item ||--o{ finance_ingest_run : "plaid_item_id"
+    finance_plaid_item ||--o{ finance_ingest_run : "plaid_item_id, subject_id"
     core_data_subject ||--o{ finance_investment_holding : "subject_id"
     finance_account ||--o{ finance_investment_holding : "finance_account_id"
+    finance_account ||--o{ finance_investment_holding : "finance_account_id, subject_id"
     finance_credit_report ||--o{ finance_liability_observation : "credit_report_id, subject_id"
     finance_liability |o--o{ finance_liability_observation : "liability_id, subject_id"
     core_data_subject ||--o{ finance_liability : "subject_id"
@@ -568,6 +575,7 @@ erDiagram
     core_data_subject ||--o{ finance_recurring_decision : "subject_id"
     core_data_subject ||--o{ finance_transaction : "subject_id"
     finance_account ||--o{ finance_transaction : "finance_account_id"
+    finance_account ||--o{ finance_transaction : "finance_account_id, subject_id"
     finance_ingest_run ||--o{ finance_transaction : "ingest_run_id"
 ```
 
@@ -577,7 +585,7 @@ erDiagram
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `finance.plaid_item` |
 | `plaid_item_id` | uuid |  | FK | `finance.plaid_item` |
 | `plaid_account_id` | varchar(100) |  | UK |  |
 | `name` | varchar(200) |  |  |  |
@@ -591,7 +599,7 @@ erDiagram
 | `updated_at` | timestamptz |  |  |  |
 | `created_at` | timestamptz |  |  |  |
 
-Unique: `(plaid_account_id)`
+Unique: `(id, subject_id)`; `(plaid_account_id)`
 
 </details>
 
@@ -642,7 +650,7 @@ Unique: `(id, subject_id)`; `(subject_id, content_hash)`
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `finance.plaid_item` |
 | `plaid_item_id` | uuid |  | FK | `finance.plaid_item` |
 | `started_at` | timestamptz |  |  |  |
 | `finished_at` | timestamptz | yes |  |  |
@@ -663,7 +671,7 @@ Unique: `(id, subject_id)`; `(subject_id, content_hash)`
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `finance.account` |
 | `finance_account_id` | uuid |  | FK | `finance.account` |
 | `plaid_security_id` | varchar(100) |  |  |  |
 | `name` | varchar(200) | yes |  |  |
@@ -734,7 +742,7 @@ Unique: `(credit_report_id, liability_id)`; `(credit_report_id, source_position)
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(item_id)`
+Unique: `(id, subject_id)`; `(item_id)`
 
 </details>
 
@@ -764,7 +772,7 @@ Unique: `(subject_id, series_id)`
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `finance.account` |
 | `finance_account_id` | uuid |  | FK | `finance.account` |
 | `plaid_transaction_id` | varchar(100) |  |  |  |
 | `version` | integer |  |  |  |
@@ -783,7 +791,7 @@ Unique: `(subject_id, series_id)`
 | `superseded_at` | timestamptz | yes |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(plaid_transaction_id, version)`
+Unique: `(plaid_transaction_id)` where `is_current`; `(plaid_transaction_id, version)`
 
 </details>
 
@@ -938,8 +946,10 @@ erDiagram
     core_data_subject |o--o{ health_resource : "reporter_id"
     core_data_subject ||--o{ health_resource : "subject_id"
     core_fact_claim |o--o{ health_resource : "fact_claim_id"
+    core_fact_claim |o--o{ health_resource : "fact_claim_id, subject_id"
     core_source_document |o--o{ health_resource : "source_document_id"
     health_ingest_run |o--o{ health_resource : "ingest_run_id"
+    health_ingest_run |o--o{ health_resource : "ingest_run_id, subject_id"
     health_provider |o--o{ health_resource : "provider_id"
 ```
 
@@ -1026,6 +1036,8 @@ Unique: `(subject_id, provider_id)`
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
+Unique: `(id, subject_id)`
+
 </details>
 
 <details>
@@ -1041,7 +1053,7 @@ Unique: `(subject_id, provider_id)`
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(name)`
+Unique: `(lower(btrim(name::text)))`; `(name)`
 
 </details>
 
@@ -1051,7 +1063,7 @@ Unique: `(name)`
 | Column | Type | Nullable | Key | References |
 |---|---|---|---|---|
 | `id` | uuid |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `core.fact_claim`, `health.ingest_run` |
 | `resource_type` | varchar(50) |  |  |  |
 | `fhir_id` | varchar(200) |  |  |  |
 | `version` | integer |  |  |  |
@@ -1182,7 +1194,7 @@ erDiagram
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(alias)` where `is_shared`; `(owner_person_id, alias)`
+Unique: `(alias)` where `is_shared`; `(lower(btrim(alias::text)))` where `is_shared`; `(owner_person_id, alias)`; `(owner_person_id, lower(btrim(alias::text)))`
 
 </details>
 
@@ -2089,7 +2101,7 @@ erDiagram
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
 
-Unique: `(name)` where `is_shared`; `(owner_person_id, name)`
+Unique: `(lower(btrim(name::text)))` where `is_shared`; `(name)` where `is_shared`; `(owner_person_id, lower(btrim(name::text)))`; `(owner_person_id, name)`
 
 </details>
 
@@ -2115,8 +2127,10 @@ erDiagram
     core_data_subject["core.data_subject"]
     core_data_subject ||--o{ wellness_usage_app : "subject_id"
     wellness_usage_day ||--o{ wellness_usage_app : "device_id, date"
+    wellness_usage_day ||--o{ wellness_usage_app : "device_id, date, subject_id"
     core_data_subject ||--o{ wellness_usage_day : "subject_id"
     wellness_usage_device ||--o{ wellness_usage_day : "device_id"
+    wellness_usage_device ||--o{ wellness_usage_day : "device_id, subject_id"
     core_data_subject ||--o{ wellness_usage_device : "subject_id"
 ```
 
@@ -2128,7 +2142,7 @@ erDiagram
 | `device_id` | uuid |  | PK, FK | `wellness.usage_day` |
 | `date` | date |  | PK, FK | `wellness.usage_day` |
 | `package` | varchar(255) |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `wellness.usage_day` |
 | `seconds` | integer |  |  |  |
 | `label` | varchar(100) | yes |  |  |
 | `category` | varchar(20) | yes |  |  |
@@ -2144,7 +2158,7 @@ erDiagram
 |---|---|---|---|---|
 | `device_id` | uuid |  | PK, FK | `wellness.usage_device` |
 | `date` | date |  | PK |  |
-| `subject_id` | uuid |  | FK | `core.data_subject` |
+| `subject_id` | uuid |  | FK | `core.data_subject`, `wellness.usage_device` |
 | `starts_at` | timestamptz |  |  |  |
 | `ends_at` | timestamptz |  |  |  |
 | `time_zone` | varchar(64) |  |  |  |
@@ -2153,6 +2167,8 @@ erDiagram
 | `collected_at` | timestamptz |  |  |  |
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
+
+Unique: `(device_id, date, subject_id)`
 
 </details>
 
@@ -2171,5 +2187,7 @@ erDiagram
 | `removed_at` | timestamptz | yes |  |  |
 | `created_at` | timestamptz |  |  |  |
 | `updated_at` | timestamptz |  |  |  |
+
+Unique: `(id, subject_id)`
 
 </details>

@@ -193,7 +193,7 @@ public sealed class HealthConnectImporter(
 
         var now = DateTimeOffset.UtcNow;
         var provider = await db.Providers.SingleOrDefaultAsync(
-            p => p.Name == "Health Connect",
+            p => p.Name.Trim().ToLower() == "health connect",
             ct
         );
         if (provider is null)

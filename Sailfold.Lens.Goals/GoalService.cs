@@ -571,7 +571,7 @@ public sealed class GoalService(
                     );
                 // The archived days become a pause, so they are not counted as missed.
                 if (archived < today)
-                    core.GoalPauses.Add(Pause(goal, archived, today.AddDays(-1)));
+                    AddPause(core, await core.GoalPauses.Where(p => p.GoalId == goal.Id).ToListAsync(), goal, archived, today.AddDays(-1));
                 goal.ArchivedOn = null;
                 changed = true;
             }
@@ -593,7 +593,7 @@ public sealed class GoalService(
                 );
                 if (!covered)
                 {
-                    core.GoalPauses.Add(Pause(goal, start, end));
+                    AddPause(core, pauses, goal, start, end);
                     changed = true;
                 }
             }
@@ -849,6 +849,22 @@ public sealed class GoalService(
             RecordedAt = clock.GetUtcNow(),
             RecordedBy = login,
         };
+
+    // A goal's pauses may not overlap (the database refuses it), so a pause that meets earlier ones becomes one range with them.
+    private static void AddPause(CoreDbContext core, IEnumerable<GoalPause> pauses, Goal goal, DateOnly from, DateOnly? until)
+    {
+        var overlapping = pauses
+            .Where(p => p.EndsOn is null || p.EndsOn >= p.StartsOn)
+            .Where(p => p.StartsOn <= (until ?? DateOnly.MaxValue) && (p.EndsOn ?? DateOnly.MaxValue) >= from)
+            .ToList();
+        foreach (var pause in overlapping)
+        {
+            from = pause.StartsOn < from ? pause.StartsOn : from;
+            until = until is null || pause.EndsOn is null ? null : pause.EndsOn > until ? pause.EndsOn : until;
+        }
+        core.GoalPauses.RemoveRange(overlapping);
+        core.GoalPauses.Add(Pause(goal, from, until));
+    }
 
     private static GoalPause Pause(Goal goal, DateOnly from, DateOnly? until) =>
         new()
