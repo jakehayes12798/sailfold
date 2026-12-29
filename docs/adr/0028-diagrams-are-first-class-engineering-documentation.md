@@ -44,6 +44,15 @@ For mixed diagrams, label individual components or paths when their status diffe
 
 Show meaningful boundaries and relationships explicitly: direction of flow, protocols, relevant interfaces, trust/security boundaries, data ownership, and conditional or failure paths where they affect understanding. Do not put credentials, tokens, personal information, or real household secrets in diagrams. Use placeholders for environment-specific values.
 
+Each general-purpose diagram page must begin with concise metadata outside the diagram source:
+
+- **Status:** Proposed, Implemented, or Verified.
+- **Purpose / scope:** what the diagram explains and any important exclusions.
+- **Source of truth:** links to the relevant code, configuration, ADR, or operational documentation.
+- **Verification:** required only for Verified diagrams; name the test or manual procedure and the date it passed.
+
+Use clear labels rather than relying on color or shape alone. Label arrows with the protocol, event, or meaning when it is not self-evident; make trust boundaries and optional/failure paths explicit when they affect security or behavior. Choose a readable direction and layout for the particular flow rather than forcing every diagram into one orientation. Add a small legend when notation is not obvious.
+
 ### Maintenance and review
 
 Update an existing diagram in the same PR as a change that materially affects what it describes. This includes changes to:
