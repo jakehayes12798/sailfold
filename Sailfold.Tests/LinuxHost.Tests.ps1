@@ -33,9 +33,11 @@ function global:Start-Sleep { }
 
 $saved = $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGPASSWORD
 $savedRuntime = $env:XDG_RUNTIME_DIR
+$savedSecretId = $env:Sailfold__Database__ConnectionStringSecretId
 $temp = [IO.Directory]::CreateTempSubdirectory('ge-linux-test-').FullName
 try {
     $global:SailfoldLinuxTestHost = $true
+    $env:Sailfold__Database__ConnectionStringSecretId = $null
     $env:BWS_ACCESS_TOKEN = 'synthetic-host-token'
     $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN = 'synthetic-gateway-token'
     $global:geSecrets = @(
@@ -127,7 +129,7 @@ try {
     function global:dotnet {
         if ($args[0] -eq 'user-secrets' -and $args[1] -eq 'list') { $global:geSecrets }
         $global:geCalls.Add("dotnet $($args -join ' ')")
-        $global:LASTEXITCODE = 0
+        $global:LASTEXITCODE = if ($global:geListFails -and $args[1] -eq 'list') { 1 } else { 0 }
     }
     function global:Read-Host { '00000000-0000-0000-0000-000000000009' }
     function global:bws {
@@ -135,6 +137,12 @@ try {
         $global:LASTEXITCODE = 0
     }
     $database = Join-Path $scripts 'linux/setup-database.ps1'
+    # A failed read is not "no secrets": nothing may create a new password or database after it.
+    $global:geListFails = $true
+    Assert-Throws { & $database *>&1 | Out-Null } '*Could not read User Secrets*dotnet exit code 1*Next:*' 'a failed user-secrets list stops the database setup'
+    Assert-True (($global:geSql -join "`n") -notmatch 'PASSWORD|CREATE DATABASE') 'no password or database SQL runs after a failed read'
+    Assert-True ($global:geSql.Count -eq 0) 'no SQL at all runs after a failed read'
+    $global:geListFails = $false
     $output = & $database -HouseholdName 'Example Household' *>&1 | Out-String
     Assert-True (-not (Test-Path (Join-Path $temp 'sailfold-connection-string'))) 'the handed-off connection string is removed'
     Assert-True ($output -notmatch 'Password=') 'the database script prints no password'
@@ -181,7 +189,8 @@ try {
 } finally {
     $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGPASSWORD = $saved
     $env:XDG_RUNTIME_DIR = $savedRuntime
-    Remove-Variable -Name SailfoldLinuxTestHost, geCalls, geFiles, geSql, geSecrets -Scope Global -ErrorAction SilentlyContinue
+    $env:Sailfold__Database__ConnectionStringSecretId = $savedSecretId
+    Remove-Variable -Name SailfoldLinuxTestHost, geCalls, geFiles, geSql, geSecrets, geListFails -Scope Global -ErrorAction SilentlyContinue
     Remove-Item -Path Function:\sudo, Function:\setfacl, Function:\synthetic-dotnet, Function:\bws, Function:\Invoke-WebRequest, Function:\Start-Sleep, Function:\dotnet, Function:\Read-Host, 'Function:\/opt/synthetic-sdk/dotnet' -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

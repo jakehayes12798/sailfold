@@ -1,5 +1,5 @@
 # Checks the helpers the host scripts share, and that no script copies them again.
-# Needs no database, bws, secrets or elevation.
+# Needs no database, bws, secrets or elevation: stand-ins take their place.
 $ErrorActionPreference = 'Stop'
 $scripts = (Resolve-Path (Join-Path $PSScriptRoot '../scripts')).Path
 . (Join-Path $scripts 'connection-string.ps1')
@@ -39,6 +39,67 @@ try {
 } finally {
     $env:PATH = $savedPath
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# --== Unreadable User Secrets ==-- #
+# Stand-ins for dotnet, bws, psql and the prompts, so no real secret, vault or database is touched.
+. (Join-Path $scripts 'guardianeye-database-secret.ps1')
+function Get-SailfoldSecretIdVariable { }
+$secretId = '00000000-0000-0000-0000-000000000001'
+$global:geReadable = @()
+$global:geBwsCalls = [Collections.Generic.List[string]]::new()
+function global:dotnet {
+    $project = "$($args[-1])"
+    if ($project -in $global:geReadable) {
+        'Sailfold:Database:ConnectionStringSecretId = 00000000-0000-0000-0000-000000000001'
+        $global:LASTEXITCODE = 0
+        return
+    }
+    'Sailfold:Database:ConnectionString = synthetic-secret-value'
+    "synthetic diagnostic for $(Split-Path -Leaf $project)"
+    $global:LASTEXITCODE = 1
+}
+function global:bws {
+    $global:geBwsCalls.Add($args -join ' ')
+    '{"value":"synthetic-connection-string"}'
+    $global:LASTEXITCODE = 0
+}
+function global:Read-Host { New-Object Security.SecureString }
+
+$savedEnv = $env:BWS_ACCESS_TOKEN, $env:Sailfold__Database__ConnectionStringSecretId, $env:PATH
+$stubs = Join-Path ([IO.Path]::GetTempPath()) ('ge-stubs-' + [guid]::NewGuid().ToString('N'))
+try {
+    $env:BWS_ACCESS_TOKEN = 'synthetic-token'
+    $env:Sailfold__Database__ConnectionStringSecretId = $null
+
+    $global:geReadable = @('second-project')
+    $value = Get-SailfoldDatabaseConnectionString @('first-project', 'second-project')
+    Assert-True ($value -ceq 'synthetic-connection-string') 'a later project supplies the id when the first cannot be read'
+    Assert-True (($global:geBwsCalls -join '|') -ceq "secret get $secretId") 'the id from the second project is the one fetched'
+
+    $global:geReadable = @()
+    $global:geBwsCalls.Clear()
+    $failure = $null
+    try { Get-SailfoldDatabaseConnectionString @('first-project', 'second-project') } catch { $failure = $_.Exception.Message }
+    Assert-True ($failure -like '*No database secret id found*set the Sailfold__Database__ConnectionStringSecretId*') "the next step is named: $failure"
+    Assert-True ($failure -like '*dotnet exit code 1*first-project*dotnet exit code 1*second-project*Next: verify the .NET SDK*') "each cause is named: $failure"
+    Assert-True ($failure -notlike '*synthetic-secret-value*') 'no secret value is in the message'
+    Assert-True ($global:geBwsCalls.Count -eq 0) 'the vault is not read without an id'
+
+    # The Pets database setup stops at the failed read, before it runs psql.
+    New-Item -ItemType Directory -Force $stubs | Out-Null
+    $psqlRan = Join-Path $stubs 'psql-ran'
+    Set-Content -LiteralPath (Join-Path $stubs 'psql.ps1') -Value "New-Item -ItemType File -Path '$psqlRan' | Out-Null"
+    $env:PATH = $stubs + [IO.Path]::PathSeparator + $env:PATH
+    $failure = $null
+    try { & (Join-Path $scripts 'setup-pets-database.ps1') } catch { $failure = $_.Exception.Message }
+    Assert-True ($failure -like '*Could not read User Secrets*Next:*' -and $failure -notlike '*synthetic-secret-value*') "the Pets setup reports the failed read: $failure"
+    Assert-True (-not (Test-Path -LiteralPath $psqlRan)) 'the Pets setup runs no SQL after a failed read'
+} finally {
+    $env:BWS_ACCESS_TOKEN, $env:Sailfold__Database__ConnectionStringSecretId, $env:PATH = $savedEnv
+    Remove-Item -Path Function:\dotnet, Function:\bws, Function:\Read-Host -ErrorAction SilentlyContinue
+    Remove-Variable -Name geReadable, geBwsCalls -Scope Global -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $stubs -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # --== No script copies a shared helper ==-- #

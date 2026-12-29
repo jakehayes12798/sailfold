@@ -1,9 +1,15 @@
 . "$PSScriptRoot\sailfold-secret-helpers.ps1"
 . "$PSScriptRoot\user-secrets.ps1"
-function Get-SailfoldDatabaseConnectionString([string[]]$SecretsProjects, [string]$Variable = 'Sailfold__Database__ConnectionStringSecretId') {
+# Separate so a test can stand in for it: a user-level variable cannot be hidden from the process that reads it.
+function Get-SailfoldSecretIdVariable([string]$Variable) {
     # A variable saved after this session or scheduled task started is only in the user environment.
-    $secretId = [Environment]::GetEnvironmentVariable($Variable)
-    if (-not $secretId) { $secretId = [Environment]::GetEnvironmentVariable($Variable, 'User') }
+    $value = [Environment]::GetEnvironmentVariable($Variable)
+    if (-not $value) { $value = [Environment]::GetEnvironmentVariable($Variable, 'User') }
+    return $value
+}
+
+function Get-SailfoldDatabaseConnectionString([string[]]$SecretsProjects, [string]$Variable = 'Sailfold__Database__ConnectionStringSecretId') {
+    $secretId = Get-SailfoldSecretIdVariable $Variable
     $readFailures = @()
     foreach ($project in $SecretsProjects) {
         if ($secretId) { break }
