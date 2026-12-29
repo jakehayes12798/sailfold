@@ -86,6 +86,8 @@ function HealthCard({ source, gateway, member }: { source: HealthSource; gateway
     if (cause instanceof GatewayError) return cause.message;
     if (code === "ERR_PHONE_OTHER_ACCOUNT")
       return "This phone’s health data belongs to another Sailfold member, so nothing was collected. Sync only from your own phone, or ask that member to release it.";
+    if (code === "ERR_PHONE_OWNER_UNKNOWN")
+      return "This phone synced before Sailfold recorded who it belongs to, so nothing was collected. If its history is yours, choose Release this phone below, then sync again. If it may be someone else’s, ask them first.";
     if (code === "ERR_MISSING_HEALTH_PERMISSION")
       return "Android " + noun + " access was revoked. Grant it in Health Connect, then retry.";
     if (code === "ERR_TOO_MANY_RECORDS")

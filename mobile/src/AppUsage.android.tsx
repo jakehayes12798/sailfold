@@ -32,6 +32,8 @@ export function AppUsage({ gateway, member }: { gateway: Gateway; member: string
     if (cause instanceof GatewayError) return cause.message;
     if (code === "ERR_PHONE_OTHER_ACCOUNT")
       return "This phone’s health and app usage data belongs to another Sailfold member, so nothing was collected. Sync only from your own phone, or ask that member to release it.";
+    if (code === "ERR_PHONE_OWNER_UNKNOWN")
+      return "This phone synced before Sailfold recorded who it belongs to, so nothing was collected. If its history is yours, choose Release this phone under Phone owner, then sync again. If it may be someone else’s, ask them first.";
     return "Sailfold couldn’t " + operation + " (" + code + "). Check Usage Access and device storage, then retry.";
   }
 
