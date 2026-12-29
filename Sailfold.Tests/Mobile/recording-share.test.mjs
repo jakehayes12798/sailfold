@@ -158,3 +158,44 @@ test("a sign-in without upload access says upload is not available", async () =>
   assert.match(shown, /Recording upload is not available for this sign-in\./);
   assert.doesNotMatch(shown, /could not be checked/);
 });
+
+// Both ways a draft is removed: the member discards it, or saving a recording clears it.
+for (const [operation, from, review, remove] of [
+  ["discard", "the draft", false, (view) => view.find("Action").find(({ title }) => title === "Discard draft").onPress()],
+  ["discard", "the review", true, (view) => view.find("RecordingReview")[0].discard()],
+  ["save-discard", "the review", true, (view) => view.find("RecordingReview")[0].saved("Synthetic saved.")],
+]) {
+  test(`a failed ${operation} from ${from} shows and logs a safe code`, async () => {
+    const RecordingInbox = screen("RecordingInbox", {
+      "./RecordingReview": { RecordingReview: "RecordingReview" },
+      "./RecordingPlayback": { RecordingPlayback: "RecordingPlayback" },
+      "./recordingShares": {
+        recordingShares: {
+          snapshot: async () => ({ drafts: [{ id: "synthetic-ready", state: "ready" }], full: false }),
+          discard: async () => {
+            throw Object.assign(new Error("synthetic private text"), { code: "E_SYNTHETIC" });
+          },
+          subscribe: () => ({ remove: () => {} }),
+          uploadSource: async () => undefined,
+        },
+      },
+    });
+    const warn = console.warn;
+    const logged = [];
+    console.warn = (...args) => logged.push(args);
+    let view;
+    try {
+      view = await mount(RecordingInbox, {
+        gateway: { recordingFeatures: async () => ({ upload: review, playback: false }), has: () => false },
+      });
+      await act(async () => remove(view));
+      const shown = view.find("Label").map(({ children }) => [children].flat().join("")).join(" ");
+      assert.match(shown, /\(code E_SYNTHETIC\)/);
+      assert.doesNotMatch(shown, /synthetic private text/);
+      assert.deepEqual(logged, [["Sailfold audio inbox diagnostic", { operation, code: "E_SYNTHETIC" }]]);
+    } finally {
+      console.warn = warn;
+      await view?.close();
+    }
+  });
+}
