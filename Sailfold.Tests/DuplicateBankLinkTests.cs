@@ -216,6 +216,49 @@ public sealed class DuplicateBankLinkTests(DbFixture fx) : IClassFixture<DbFixtu
         Assert.DoesNotContain("ToolException", result.Message);
     }
 
+    /// <summary>A link that cannot be started or finished names the cause, where to look and what to do.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task A_provider_failure_while_linking_says_the_cause_and_next_step()
+    {
+        var person = fx.NewPerson();
+        var source = fx.Get<FakeFinanceSource>();
+        source.Reset([FromSource(Checking)]);
+        var plaid = fx.Get<PlaidWebLink>();
+        try
+        {
+            source.LinkTokenFailure = new InvalidOperationException("synthetic internal detail");
+            using (DbFixture.As(person.Login))
+            {
+                var refused = await Assert.ThrowsAsync<ToolException>(() => plaid.StartAsync("me", null));
+                Assert.Contains("Could not start linking with Plaid (InvalidOperationException", refused.Message);
+                Assert.Contains("Check the Gateway log and the Sailfold:Plaid settings, then try again", refused.Message);
+                Assert.DoesNotContain("synthetic internal detail", refused.Message);
+            }
+
+            source.LinkTokenFailure = null;
+            string url;
+            using (DbFixture.As(person.Login))
+                (url, _, _) = await plaid.StartAsync("me", null);
+            source.ExchangeFailure = new InvalidOperationException("synthetic internal detail");
+            var result = await plaid.CompleteAsync(
+                url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..],
+                "public-sandbox-token",
+                "Synthetic Bank",
+                [Checking]
+            );
+
+            Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+            Assert.Contains("Linking did not finish. Cause: InvalidOperationException", result.Message);
+            Assert.Contains("Start again with a new link; if it repeats, check the Gateway log", result.Message);
+            Assert.DoesNotContain("synthetic internal detail", result.Message);
+        }
+        finally
+        {
+            source.Reset();
+        }
+    }
+
     [DbFact]
     public async Task Relinking_the_same_bank_adds_nothing()
     {

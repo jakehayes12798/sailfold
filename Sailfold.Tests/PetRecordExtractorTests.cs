@@ -430,7 +430,7 @@ public class PetRecordExtractorTests
         Assert.Contains(noUnit, p => p.Contains("unit is required"));
         Assert.Empty(none);
         Assert.Equal("[lb_av]", clean["unit"]);
-        Assert.Contains(bad, p => p.Contains("not a number greater than 0"));
+        Assert.Contains(bad, p => p.Contains("not a number greater than 0 and no more than 100000; write it with a period"));
         Assert.Contains(bad, p => p.Contains("unit 'stone' is not a supported weight unit"));
     }
 }

@@ -90,5 +90,29 @@ class BreakingCopyTests(unittest.TestCase):
         self.assertIn("deliberatelyBreaking", copies[2]["components"]["schemas"]["Change"]["required"])
 
 
+class BreakingCopyRefusalTests(unittest.TestCase):
+    def refusal(self, change):
+        document = copy.deepcopy(DOCUMENT)
+        change(document)
+        with self.assertRaises(SystemExit) as raised:
+            list(check_openapi.breaking_copies(document))
+        return str(raised.exception)
+
+    def test_no_paths_says_to_regenerate(self):
+        message = self.refusal(lambda d: d["paths"].clear())
+        self.assertIn("has no paths", message)
+        self.assertIn("Regenerate the document and run this check again", message)
+
+    def test_no_required_response_member_says_to_check_the_response_schemas(self):
+        message = self.refusal(lambda d: d["components"]["schemas"]["Changed"].pop("required"))
+        self.assertIn("No success response has a required member", message)
+        self.assertIn("Check the response schemas", message)
+
+    def test_no_request_properties_says_to_check_the_request_schemas(self):
+        message = self.refusal(lambda d: d["components"]["schemas"]["Change"].pop("properties"))
+        self.assertIn("No request body has properties", message)
+        self.assertIn("Check the request schemas", message)
+
+
 if __name__ == "__main__":
     unittest.main()

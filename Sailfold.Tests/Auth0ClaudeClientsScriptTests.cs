@@ -71,6 +71,25 @@ public sealed class Auth0ClaudeClientsScriptTests
         Assert.Contains(expected, output);
     }
 
+    /// <summary>A tenant that still registers unknown clients is named with what to delete and turn off.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [Fact]
+    public async Task Open_registration_says_what_to_delete_and_turn_off()
+    {
+        var (_, output) = await CheckRefusalAsync(201, """{"client_id":"created-id"}""");
+
+        // PowerShell may wrap the long message anywhere, so the spacing is ignored.
+        var text = Regex.Replace(output, @"[\s|]", "");
+        foreach (var part in (string[])
+            [
+                "Open registration is still ON",
+                "Delete that application in Applications",
+                "turn off Dynamic Client Registration",
+                "'Close open connector registration'), then run this check again.",
+            ])
+            Assert.Contains(Regex.Replace(part, @"\s", ""), text);
+    }
+
     /// <summary>A refusal from a host that is not the named tenant proves nothing about the tenant.</summary>
     [Fact]
     public async Task Refusal_from_another_issuer_fails()

@@ -65,12 +65,20 @@ public sealed class FakeFinanceSource : IFinanceSource
     )
     {
         InvestmentLinks.Add(investments);
+        if (LinkTokenFailure is { } failure)
+            return Task.FromException<LinkTokenResult>(failure);
         return Task.FromResult(
             new LinkTokenResult(
                 "link-sandbox-" + Guid.NewGuid().ToString("N")
             )
         );
     }
+
+    /// <summary>When set, <c>CreateLinkTokenAsync</c> throws it.</summary>
+    public Exception? LinkTokenFailure { get; set; }
+
+    /// <summary>When set, <c>ExchangePublicTokenAsync</c> throws it.</summary>
+    public Exception? ExchangeFailure { get; set; }
 
     /// <summary>The <c>investments</c> flag of each link token asked for.</summary>
     public List<bool> InvestmentLinks { get; } = [];
@@ -105,6 +113,8 @@ public sealed class FakeFinanceSource : IFinanceSource
     {
         ExchangeCalls++;
         await Task.Delay(ExchangeDelay, ct);
+        if (ExchangeFailure is { } failure)
+            throw failure;
         return new ExchangeResult(
             "access-sandbox-" + Guid.NewGuid().ToString("N"),
             "item-" + Guid.NewGuid().ToString("N")[..10]
@@ -161,6 +171,8 @@ public sealed class FakeFinanceSource : IFinanceSource
         Holdings.Clear();
         HoldingsFailure = null;
         HoldingsCalls = 0;
+        LinkTokenFailure = null;
+        ExchangeFailure = null;
     }
 
     public Exception? KeyFailure { get; set; }
@@ -718,6 +730,8 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Null(saved.Cursor);
         // The refusal's own cause is kept, not replaced by the exception type.
         Assert.Contains("account(s) it did not list", saved.LastError);
+        Assert.Contains("the sync will try again", saved.LastError);
+        Assert.Contains("in the Gateway log", saved.LastError);
         Assert.DoesNotContain(nameof(ToolException), saved.LastError);
         source.Reset();
     }

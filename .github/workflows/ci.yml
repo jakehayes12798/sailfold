@@ -332,6 +332,11 @@ jobs:
         shell: pwsh
         run: ./Sailfold.Tests/RetiredGateway.Tests.ps1
 
+      - name: Test host script failure messages name the cause and next step
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/ScriptErrorMessages.Tests.ps1
+
       - name: Test backup dump selection and failure messages
         if: matrix.shard == 1
         shell: pwsh
