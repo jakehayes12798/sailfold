@@ -1,5 +1,7 @@
 -- Least-privilege grants for the installed gateway's PostgreSQL role. Used by scripts/install-gateway-service.ps1 and
 -- scripts/linux/install-gateway-service.ps1, which replace __ROLE__, __PASSWORD__ and __DB__. Run as a PostgreSQL superuser; safe to re-run.
+-- One transaction: when any statement fails, the role keeps the password and grants it had. Run psql with ON_ERROR_STOP=1.
+BEGIN;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '__ROLE__') THEN
     CREATE ROLE __ROLE__ LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
@@ -57,3 +59,4 @@ GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;
 GRANT DELETE ON health.resource, health.ingest_run, health.connection, health.provider TO __ROLE__;
 GRANT DELETE ON core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant TO __ROLE__;
 GRANT EXECUTE ON FUNCTION health.blank_deleted_person_log_content(uuid) TO __ROLE__;
+COMMIT;

@@ -441,6 +441,14 @@ jobs:
         shell: pwsh
         run: ./scripts/test-convert-health-system-secrets.ps1
 
+      - name: Test the Windows gateway installer (PowerShell 7)
+        shell: pwsh
+        run: ./Sailfold.Tests/GatewayInstallWindows.Tests.ps1
+
+      - name: Test the Windows gateway installer (Windows PowerShell)
+        shell: powershell
+        run: ./Sailfold.Tests/GatewayInstallWindows.Tests.ps1
+
       - name: Test private folder permissions (PowerShell 7)
         shell: pwsh
         run: ./scripts/test-private-folder-acl.ps1
@@ -448,6 +456,14 @@ jobs:
       - name: Test private folder permissions (Windows PowerShell)
         shell: powershell
         run: ./scripts/test-private-folder-acl.ps1
+
+      - name: Test the always-on host settings (PowerShell 7)
+        shell: pwsh
+        run: ./Sailfold.Tests/HostAlwaysOn.Tests.ps1
+
+      - name: Test the always-on host settings (Windows PowerShell)
+        shell: powershell
+        run: ./Sailfold.Tests/HostAlwaysOn.Tests.ps1
 
   # The one check to require on main is named build-and-test, so this job reports the result of every other job. A job
   # may be skipped only when the change cannot affect it.

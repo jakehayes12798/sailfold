@@ -145,14 +145,22 @@ public class HealthSignInStoreTests
     }
 }
 
-public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
+public partial class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
 {
     private const string Base = "https://fhir.example.org/api/FHIR/R4";
     private const string Redirect = "https://host.example/health-systems/callback";
 
     private sealed class MemoryStore : IRefreshTokenStore
     {
-        public Task DeleteAsync(string secretId, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteAsync(string secretId, CancellationToken ct)
+        {
+            if (FailDelete)
+                throw new InvalidOperationException("synthetic Secrets Manager refusal");
+            Values.Remove(secretId);
+            return Task.CompletedTask;
+        }
+
+        public bool FailDelete { get; set; }
 
         public Dictionary<string, string> Values { get; } = [];
 

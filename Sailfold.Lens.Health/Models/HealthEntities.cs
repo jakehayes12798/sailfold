@@ -45,6 +45,8 @@ public class HealthConnection
     public const string Active = "active";
     /// <summary>The person must sign in again.</summary>
     public const string NeedsReconnect = "needs-reconnect";
+    /// <summary>A disconnection has started; the connection is no longer used and a repeat call finishes removing it.</summary>
+    public const string Disconnecting = "disconnecting";
 
     /// <summary>The connection's identifier.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();

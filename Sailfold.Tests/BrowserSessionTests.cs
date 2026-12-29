@@ -62,7 +62,7 @@ public sealed class BrowserSessionTests(DbFixture fx) : IClassFixture<DbFixture>
                 .Concat(Names(typeof(HostedPetAskTools))),
             name => Assert.False(SessionToolFilter.Available(browser, name), name)
         );
-        foreach (var tool in new[] { "revoke_health_share", "disconnect_bank_connection", "delete_credit_report", "delete_health_data" })
+        foreach (var tool in new[] { "revoke_health_share", "disconnect_bank_connection", "delete_credit_report", "delete_health_data", "disconnect_health_connection" })
         {
             Assert.False(ConfirmedActionTools.DirectCallAllowed(browser, tool), tool);
             Assert.True(ConfirmedActionTools.DirectCallAllowed(new DefaultHttpContext(), tool), tool);

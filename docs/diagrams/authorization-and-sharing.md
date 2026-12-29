@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Purpose / scope:** who may read records in the areas whose sharing rules differ. Vehicles, app usage and other areas are described in [household Lenses](../adr/0021-household-lenses.md) and are not drawn. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
-- **Source of truth:** [per-person access](../adr/0006-access-is-per-person.md), [shared rules](../../Sailfold.Data/HouseholdAccess.cs), [Health](../../Sailfold.Lens.Health/Services/AccessService.cs), [Finance](../../Sailfold.Lens.Finance/Services/AccessService.cs), [call recordings](../../Sailfold.Data/CallRecordingService.cs), [commitments](../../Sailfold.Lens.Coordination/CommitmentService.cs), [mailboxes](../../Sailfold.Lens.Mail/MailboxService.cs), [smart home reads](../../Sailfold.Lens.SmartHome/Services/SmartHomeQueries.cs), [pet care links](../../Sailfold.Gateway/PetCareShareEndpoint.cs), [admin explorer](../web-app.md)
+- **Source of truth:** [per-person access](../adr/0006-access-is-per-person.md), [health disconnection](../../Sailfold.Lens.Health/Services/HealthConnectionDisconnectService.cs), [shared rules](../../Sailfold.Data/HouseholdAccess.cs), [Health](../../Sailfold.Lens.Health/Services/AccessService.cs), [Finance](../../Sailfold.Lens.Finance/Services/AccessService.cs), [call recordings](../../Sailfold.Data/CallRecordingService.cs), [commitments](../../Sailfold.Lens.Coordination/CommitmentService.cs), [mailboxes](../../Sailfold.Lens.Mail/MailboxService.cs), [smart home reads](../../Sailfold.Lens.SmartHome/Services/SmartHomeQueries.cs), [pet care links](../../Sailfold.Gateway/PetCareShareEndpoint.cs), [admin explorer](../web-app.md)
 
 ```mermaid
 flowchart TD
@@ -19,6 +19,9 @@ flowchart TD
     Guardian["Active guardian"]
     Grantee["Holder of an active grant for that area. Sensitive health records and credit report data need a grant that includes them"]
     Records[("That person's records")]
+    Disconnect["Disconnect a health system connection"]
+    Self --> Disconnect
+    Guardian --> Disconnect
     Self --> Records
     Guardian --> Records
     Grantee -->|"read"| Records
@@ -52,4 +55,4 @@ flowchart TD
   Admin["Named administrator, only if the database explorer is set up"] -.->|"read only, every member's records, logged"| Records
 ```
 
-Being on the member list decides which tools an account may call. It does not change who owns a record or who may see it, and living in the same household grants no access to another person's health or finance records. The subject or their guardian creates a grant. Refusals and reads of another person's records are written to the access log.
+Being on the member list decides which tools an account may call. It does not change who owns a record or who may see it, and living in the same household grants no access to another person's health or finance records. The subject or their guardian creates a grant, and only they can disconnect a health system connection: a share never allows it. Refusals and reads of another person's records are written to the access log.

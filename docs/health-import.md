@@ -32,12 +32,20 @@ After updating, run the published Health Lens once with `--reflag-sensitive` to 
 The administrator first [configures the system](configuration.md#opt-in-to-a-health-system). Then:
 
 1. Ask for `list_connectable_health_systems`. The provider must already exist.
-2. Ask to connect the record. The assistant calls `start_health_connection` and returns a one-use link (about 10 minutes). The patient or guardian who asked opens it in a browser [signed in to the web app](web-app.md) as themself, checks whose record it names and signs in to the portal. Opened any other way it connects nothing. A connection keeps its patient: signing in a different one later changes nothing.
+2. Ask to connect the record. The assistant calls `start_health_connection` and returns a one-use link (about 10 minutes). The patient or guardian who asked opens it in a browser [signed in to the web app](web-app.md) as themself, checks whose record it names and signs in to the portal. Opened any other way it connects nothing. A connection keeps its patient: signing in a different one later changes nothing until the connection is disconnected.
 3. Check status with `list_health_providers` or `--health-status`; failures are in the Gateway log.
 
 On the host, the same can be done with the published Health Lens: `--health-connect --health-base <FHIR address> --person "Name" --provider "Name"`, adding `--health-secret-id` for a confidential client. When the address matches a configured system, its client id, public-client setting, secret and trusted authorization host apply as they do from chat. `--health-sync-all` refreshes every connection, and `scripts\sync-health-connections.ps1 -Register` schedules it daily. Some systems retire a refresh token on each use and limit unused sign-ins, so a connection that cannot refresh is marked needs-reconnect until the person signs in again. Test with synthetic sandboxes only; do not connect a sandbox as household data.
 
 Access depends on each health system enabling patient apps. A vendor's public capability does not show that a particular tenant works.
+
+## Disconnect a health system
+
+The person, or their active guardian, can remove one connection that is wrong or stuck with `disconnect_health_connection` (never someone holding only a share). Call it first without `confirm` to see the effect and get a `previewCode`; the phone and web apps use `prepare_sailfold_action` with the `connectionId` from `list_health_providers`, then `confirm_sailfold_action`.
+
+Disconnecting destroys the saved sign-in, removes the connection and cancels pending sign-in links for it. It is refused while a sync runs. If the sign-in cannot be destroyed, the connection shows `disconnecting` and is no longer synced; repeat the call to finish. Imported records, documents, reminders, the provider and the history stay, and only `delete_health_data` removes records. Sailfold does not revoke access at the health system, so also remove it in the patient portal. A new connection afterwards may name any patient.
+
+As with other previews, a `previewCode` shows that a preview was made, not that a person approved it.
 
 ## Host commands
 
