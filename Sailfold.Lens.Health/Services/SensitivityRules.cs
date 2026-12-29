@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -33,6 +34,11 @@ public static partial class SensitivityRules
         "Z8481", // family history of carrying a genetic disease
         "Z975", "Z985", // contraceptive device in place and sterilization status
         "B9735", // HIV 2 as the cause of another disease
+        // Conditions caused by alcohol, and alcohol poisoning.
+        "E244", "G312", "G621", "G721", "I426", "K292", "K70", "K852", "K860", "Q860", "T510",
+        "T40", "T436", // narcotics, hallucinogens and stimulants: poisoning, adverse effect and underdosing
+        "P043", "P044", "P961", // newborn affected by maternal alcohol or drug use
+        "Z640", "Z641", "Z875", // unwanted pregnancy, multiparity and history of pregnancy complications
     ];
 
     // ICD-9-CM diagnosis prefixes, compared without the dot.
@@ -50,6 +56,9 @@ public static partial class SensitivityRules
         "E95", "V6284", // suicide, self-inflicted injury and suicidal ideation
         "V11", "V170", "V184", // personal and family history of mental disorders
         "V6542", "7903", "7960", // substance use counselling, alcohol and toxicology findings
+        "3575", "4255", "5353", "5710", "5711", "5712", "5713", "9800", // alcohol-caused conditions and poisoning
+        "9650", "9696", "9697", // narcotic, hallucinogen and stimulant poisoning
+        "76071", "76072", "76073", "76075", "7795", // newborn affected by maternal alcohol or drug use
     ];
 
     // FHIR names ICD-9-CM diagnoses and procedures with one system; the OID table has only the diagnosis OID.
@@ -63,15 +72,49 @@ public static partial class SensitivityRules
         "66590003", "7200002", "75544000", "191816009",
         "77386006", "72892002", "17369002", "8619003",
         "86406008", "15628003", "76272004", "105629000",
+        "231504006", "5602001", "66214007",
     ];
 
-    // LOINC: pregnancy (hCG), HIV, chlamydia, gonorrhoea, syphilis screening and depression or anxiety scores.
+    // LOINC: pregnancy (hCG), HIV, chlamydia, gonorrhoea, syphilis screening, depression or anxiety scores, genetic
+    // reports and urine cocaine.
     private static readonly HashSet<string> LoincCodes =
     [
         "2106-3", "2118-8", "19080-1", "21198-7",
         "56888-1", "75622-1", "20447-9", "31201-7",
         "43304-5", "43305-2", "20507-0",
         "44249-1", "44261-6", "55757-9", "69737-5", "70274-6",
+        "81247-9", "21636-6", "3397-7", "5221-7",
+    ];
+
+    // CPT ranges, by number only (the descriptions are licensed): psychiatry, molecular pathology and genomic
+    // sequencing, and maternity care and delivery.
+    private static readonly (int First, int Last)[] CptRanges = [(90785, 90899), (81105, 81479), (59000, 59899)];
+
+    // RxNorm concepts for medicines that treat substance use disorders, so an order that carries only the code is
+    // recognised. Listed from NLM RxNav; concepts added or retired since are not here.
+    private static readonly HashSet<string> RxNormCodes =
+    [
+        // buprenorphine: ingredient, brand, product and pack concepts
+        "1819", "203840", "203841", "205533", "238129", "246474", "250426", "351264", "351265", "351266",
+        "351267", "352364", "352990", "904870", "904871", "904874", "904876", "904878", "904880", "904882",
+        "1010600", "1010603", "1010604", "1010606", "1307056", "1307058", "1307061", "1307063", "1431076", "1431077",
+        "1431083", "1431102", "1431104", "1432969", "1432971", "1542390", "1542391", "1542396", "1542997", "1542999",
+        "1544851", "1544853", "1544854", "1544856", "1594650", "1594651", "1594655", "1597568", "1597570", "1597573",
+        "1597575", "1655032", "1666338", "1666385", "1716057", "1716058", "1716063", "1716065", "1716067", "1716069",
+        "1716071", "1716073", "1716075", "1716077", "1716079", "1716081", "1716083", "1716086", "1716090", "1864412",
+        "1864414", "1996184", "1996185", "1996189", "1996192", "1996193", "2599846", "2599847", "2599851", "2639021",
+        "2639023", "2639027", "2639029", "2639030", "2639031", "2639032", "2639033", "2639034", "2639036", "2639039",
+        "2639041", "2639042", "2639043", "2639044", "2747481", "2747482",
+        // methadone: ingredient, brand, product and pack concepts
+        "6813", "152751", "202370", "218337", "670009", "864706", "864708", "864714", "864718", "864720",
+        "864761", "864769", "864826", "864978", "864980", "864984", "991147", "991149", "1990745",
+        // naltrexone: ingredient, brand, product and pack concepts
+        "7243", "105069", "152092", "636556", "637213", "637216", "866331", "1483744", "1483746", "1483774",
+        "1483780", "1551467", "1551468", "1551469", "1551474", "1806700",
+        // disulfiram: ingredient, brand, product and pack concepts
+        "3554", "151358", "197623", "197624", "199731", "210716",
+        // acamprosate: ingredient, brand, product and pack concepts
+        "82819", "152761", "835726",
     ];
 
     // HL7 confidentiality (restricted, very restricted) and sensitivity codes used in meta.security and securityLabel.
@@ -157,12 +200,17 @@ public static partial class SensitivityRules
         }
         if (system.Contains("snomed", StringComparison.OrdinalIgnoreCase))
             return SnomedCodes.Contains(code);
+        if (system.Contains("rxnorm", StringComparison.OrdinalIgnoreCase))
+            return RxNormCodes.Contains(code);
+        if (system.Contains("cpt", StringComparison.OrdinalIgnoreCase))
+            return int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                && CptRanges.Any(r => number >= r.First && number <= r.Last);
         return system.Contains("loinc", StringComparison.OrdinalIgnoreCase) && LoincCodes.Contains(code);
     }
 
     /// <summary>
     /// Says whether a FHIR resource is sensitive, reading every coding and text of its concepts and categories, its
-    /// components, its contained resources, the entries of a list and its security labels.
+    /// components, its evidence, its contained resources, the entries of a list and its security labels.
     /// </summary>
     /// <param name="type">FHIR resource type.</param>
     /// <param name="resource">The root of the FHIR resource.</param>
@@ -182,7 +230,8 @@ public static partial class SensitivityRules
             .Concat(Items(resource, "contained"))
             .SelectMany(part => ConceptProperties.SelectMany(name => Items(part, name)))
             .Concat(Items(resource, "diagnosis").SelectMany(d => Items(d, "diagnosisCodeableConcept")))
-            .Concat(Items(resource, "item").SelectMany(i => Items(i, "productOrService")));
+            .Concat(Items(resource, "item").SelectMany(i => Items(i, "productOrService")))
+            .Concat(Items(resource, "evidence").SelectMany(e => Items(e, "code")));
         var values = new List<(string? System, string? Code, string? Display)>();
         foreach (var concept in concepts)
         {
@@ -201,6 +250,7 @@ public static partial class SensitivityRules
         foreach (
             var reference in Items(resource, "medicationReference")
                 .Concat(Items(resource, "reasonReference"))
+                .Concat(Items(resource, "evidence").SelectMany(e => Items(e, "detail")))
                 .Concat(ingredients.SelectMany(i => Items(i, "itemReference")))
         )
             values.Add((null, null, Text(reference, "display")));
