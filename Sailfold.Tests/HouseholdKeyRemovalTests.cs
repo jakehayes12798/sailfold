@@ -1,4 +1,5 @@
 using Sailfold.Data;
+using Sailfold.Lens.Bills.Services;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Pets;
@@ -18,7 +19,7 @@ namespace Sailfold.Tests;
 /// </summary>
 public sealed class HouseholdKeyRemovalTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private static readonly string Schemas = $"('{string.Join("', '", DatabaseSchemas.Household)}')";
+    private static readonly string Schemas = $"('{string.Join("', '", DatabaseSchemas.GatewayGranted)}')";
 
     private static readonly string Leftovers = $"""
         SELECT 'column ' || table_schema || '.' || table_name || '.' || column_name
@@ -45,8 +46,10 @@ public sealed class HouseholdKeyRemovalTests(DbFixture fx) : IClassFixture<DbFix
     [DbFact]
     public async Task No_table_carries_a_household_key_or_policy()
     {
-        await using var connection = new NpgsqlConnection(fx.ConnectionString);
-        await connection.OpenAsync();
+        // Bills creates its schema itself, outside the fixture's migrations.
+        await using var source = NpgsqlDataSource.Create(fx.ConnectionString!);
+        await new BillHistory(source).MigrateAsync();
+        await using var connection = await source.OpenConnectionAsync();
 
         Assert.Empty(await Column(connection, Leftovers));
     }
