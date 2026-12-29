@@ -1,10 +1,10 @@
 namespace Sailfold.Lens.Finance.Interfaces;
 
-/// <summary>A sign-in address for Plaid Link, and when it expires.</summary>
-public sealed record LinkTokenResult(string LinkToken, DateTimeOffset Expiration);
+/// <summary>The token that starts a Plaid Link session.</summary>
+public sealed record LinkTokenResult(string LinkToken);
 
 /// <summary>What a one-time public token turned into: a durable access token and the linked institution's item id.</summary>
-public sealed record ExchangeResult(string AccessToken, string ItemId, string? InstitutionName);
+public sealed record ExchangeResult(string AccessToken, string ItemId);
 
 /// <summary>One account under a linked item, as the source reports it right now.</summary>
 public sealed record SourceAccount(

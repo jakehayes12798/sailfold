@@ -7,7 +7,6 @@ namespace Sailfold.Gateway;
 public static class BrandAssets
 {
     public const string ServerName = "Sailfold";
-    public const string Tagline = "A private MCP hub for household records.";
 
     public static byte[] Bytes(string name)
     {

@@ -42,7 +42,7 @@ LANGUAGE sql
 IMMUTABLE
 AS $function$
     SELECT person_name ~ ('^('
-            || 'Acc|Adult|C|Cat|CcdaUnits|Child|ClaimBackfillResolution|ClaimConflictReplay|ClaimJsonEquality|'
+            || 'Acc|Adult|C|Cat|CcdaUnits|Child|ClaimAtomicCorrection|ClaimBackfillResolution|ClaimConflictReplay|ClaimJsonEquality|'
             || 'ClaimLatestSourceAssertion|ClaimReactivation|ClaimSubject|ClaimValidation|Cleanup|Del|Drv|Due|Est|Former|Friend|'
             || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|'
             || 'ReminderAuditGuardian|ReminderAuditOwner|ReminderOwner|ReminderUnknownId|ReminderValidation|'
@@ -51,7 +51,7 @@ AS $function$
             || 'SyntheticHealthUser|SyntheticHistoricalClaimUser|SyntheticHistoricalCorrection|'
             || 'SyntheticHistoricalImmunizationCorrection|SyntheticInactiveFacts|SyntheticReportedChild|'
             || 'Str|Svc|SyntheticSecondGuardian|SyntheticSensitiveCorrectionGrantee|SyntheticSensitiveCorrectionOwner|'
-            || 'SyntheticSensitiveUser|SyntheticStranger|SyntheticImport|SyntheticLab|SyntheticOrder|SyntheticOther|SyntheticOwner|'
+            || 'SyntheticSensitiveUser|SyntheticStranger|SyntheticImport|SyntheticLab|SyntheticOrder|SyntheticOrderConflict|SyntheticOther|SyntheticOwner|'
             || 'SyntheticUnchangedCorrection|Usage|UsageChild|UsageGuardian|UsageHttp|UsageOther|UsageOwner|UsageQuery|'
             || 'UsageRevoked|UsageStranger|Viewer|Vin'
             || ')-[0-9a-f]{8}$')

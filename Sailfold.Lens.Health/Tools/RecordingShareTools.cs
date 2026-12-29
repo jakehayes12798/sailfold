@@ -9,7 +9,7 @@ using ModelContextProtocol.Server;
 namespace Sailfold.Lens.Health.Tools;
 
 /// <summary>Local management of read-only grants for a person's own call recordings.</summary>
-/// <param name="coreFactory">The household-scoped core database factory.</param>
+/// <param name="coreFactory">The core database factory.</param>
 [McpServerToolType]
 public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFactory)
 {

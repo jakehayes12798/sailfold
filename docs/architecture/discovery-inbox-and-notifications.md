@@ -26,8 +26,8 @@ The platform owns the shared Discovery workflow and experience. Each Lens remain
 
 ## 3. Non-goals
 
-- Replacing the Event and Intelligence Engine, its event/observation contracts, correlation pipeline, or derived-insight models (#235).
-- Replacing the Activity Center, device registry, push providers, or generic delivery worker (#255).
+- Replacing the Event and Intelligence Engine, its event/observation contracts, correlation pipeline, or derived-insight models (#58).
+- Replacing the Activity Center, device registry, push providers, or generic delivery worker (#66).
 - Turning every event, reminder, or analytical insight into a Discovery.
 - Defining every Lens's domain schema, provider integration, or business rules.
 - Making consequential external changes automatically. Existing prepare/confirm and action authorization rules continue to apply.
@@ -227,7 +227,7 @@ An OS-level permission denial, unavailable provider, or disabled route must be r
 
 - Evaluate category behavior, recipient eligibility, user preferences, channel state, quiet hours, and rate limits before creating a notification payload.
 - Re-check authorization at send time and when the user opens the destination.
-- Use existing notification transport, idempotency, retry, and failure handling from #235/#255.
+- Use existing notification transport, idempotency, retry, and failure handling from #58/#66.
 - A notification should contain only the minimum safe text and a path/reference to Sailfold. Sensitive financial, health, household, or source content must not appear in lock-screen previews unless a separate explicit and authorized policy permits it.
 - Delivery attempts must be idempotent for a given recipient, Discovery revision, and route. A changed revision may be eligible for a new notification according to preferences and rate limits, except for a dismissed entry, which follows the escalation rule in 6.2.
 - A transient provider failure must not consume the delivery opportunity permanently; retry behavior belongs to the shared delivery infrastructure.
@@ -262,7 +262,7 @@ These actions modify only the recipient's Inbox Entry unless explicitly stated o
 
 The originating Lens provides domain-specific actions, such as confirming ownership of a discovered account, assigning it to a Wallet, marking a transaction as recognized, or reviewing a subscription. The platform renders these actions through a consistent extension point but does not invent their domain semantics.
 
-Actions that create consequential external side effects must use the existing prepare/confirm policy (including #217). A Discovery by itself is not authorization to perform an action.
+Actions that create consequential external side effects must use the existing prepare/confirm policy (including #22). A Discovery by itself is not authorization to perform an action.
 
 ## 11. Retention and history
 
@@ -276,7 +276,7 @@ Actions that create consequential external side effects must use the existing pr
 
 ## 12. Integration boundaries
 
-### #235 — Event and Intelligence Engine
+### #58 — Event and Intelligence Engine
 
 Reuse:
 - Versioned event/observation contracts and stable event identity/revisions.
@@ -289,7 +289,7 @@ Do not:
 - Make the event/insight lifecycle double as Discovery lifecycle or personal Inbox state.
 - Turn every event or insight into a Discovery.
 
-### #255 — Activity Center and mobile push
+### #66 — Activity Center and mobile push
 
 Reuse:
 - Existing Activity Center presentation, device enrollment, provider integration, push delivery, delivery ledger, retries, and deep-link safety where they fit.
@@ -344,7 +344,7 @@ The feature is complete when all applicable criteria are demonstrated:
 - [ ] Dismissed, resolved, and expired history follows documented retention and deletion behavior.
 - [ ] Corrections, source withdrawal, and changed permissions update or invalidate stale Discovery explanations.
 - [ ] Tests cover idempotency, cross-account isolation, grant revocation, shared-source recipients, shared resolution, notification preferences, delivery failures, and partial-source failures.
-- [ ] The implementation reuses #235 and #255 foundations and introduces no parallel event bus, Activity Center, device registry, or push dispatcher.
+- [ ] The implementation reuses #58 and #66 foundations and introduces no parallel event bus, Activity Center, device registry, or push dispatcher.
 
 ## 15. Delivery approach
 
@@ -357,4 +357,4 @@ This specification defines the target behavior, not a mandate to implement every
 5. Passive/proactive/urgent policy evaluation integrated with existing delivery infrastructure.
 6. Retention, correction/revocation propagation, observability, and cross-Lens adoption.
 
-The delivery plan must identify real prerequisites and preserve the boundaries with #235 and #255. Do not create implementation tickets until the requester approves the proposed breakdown and metadata under the repository's Issue intake process.
+The delivery plan must identify real prerequisites and preserve the boundaries with #58 and #66. Do not create implementation tickets until the requester approves the proposed breakdown and metadata under the repository's Issue intake process.

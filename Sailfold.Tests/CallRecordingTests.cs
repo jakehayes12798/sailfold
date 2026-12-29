@@ -461,6 +461,63 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("unknown", none.Recording.ConsentNote);
     }
 
+    /// <summary>A stored file that cannot be removed leaves the recording in place, and the message names the error type, not the host path.</summary>
+    [DbFact]
+    public async Task Delete_that_cannot_remove_the_audio_file_changes_nothing()
+    {
+        var (svc, root) = NewService();
+        var me = fx.NewPerson();
+        using var _ = DbFixture.As(me.Login);
+        var id = (await svc.ImportAsync(Req("me", Stage(root, "a.wav", SyntheticAudio.Wav(1))))).Recording.Id;
+        await using var core = fx.Core();
+        var path = Path.Combine(root, (await core.CallRecordings.SingleAsync(r => r.Id == id)).StoragePath);
+        // A folder where the file was cannot be deleted as a file, on any operating system.
+        File.Delete(path);
+        Directory.CreateDirectory(path);
+
+        var error = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(id));
+
+        Assert.Contains("was not deleted", error.Message);
+        Assert.Contains(error.InnerException!.GetType().Name, error.Message);
+        Assert.Contains("server log", error.Message);
+        Assert.DoesNotContain(root, error.Message);
+        Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
+    }
+
+    /// <summary>A staged original that cannot be removed is reported after the import, without its host path.</summary>
+    [DbFact]
+    public async Task Import_reports_a_pending_original_it_cannot_remove()
+    {
+        var (svc, root) = NewService();
+        var me = fx.NewPerson();
+        var pending = Path.Combine(root, "Pending");
+        var file = Stage(root, "a.wav", SyntheticAudio.Wav(1));
+        // Windows refuses to delete a read-only file; elsewhere the folder's write permission decides.
+        if (OperatingSystem.IsWindows())
+            File.SetAttributes(Path.Combine(pending, file), FileAttributes.ReadOnly);
+        else
+            File.SetUnixFileMode(pending, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            using var _ = DbFixture.As(me.Login);
+            var error = await Assert.ThrowsAsync<ToolException>(() => svc.ImportAsync(Req("me", file)));
+
+            Assert.Contains("was imported", error.Message);
+            Assert.Contains(nameof(UnauthorizedAccessException), error.Message);
+            Assert.Contains("server log", error.Message);
+            Assert.DoesNotContain(root, error.Message);
+            await using var core = fx.Core();
+            Assert.Equal(1, await core.CallRecordings.CountAsync(r => r.SubjectId == me.Id));
+        }
+        finally
+        {
+            if (OperatingSystem.IsWindows())
+                File.SetAttributes(Path.Combine(pending, file), FileAttributes.Normal);
+            else
+                File.SetUnixFileMode(pending, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     /// <summary>Another adult cannot import for, list or delete a person's recordings, and every refusal is logged against that person.</summary>
     [DbFact]
     public async Task Another_adult_cannot_import_list_or_delete_a_persons_recordings()
