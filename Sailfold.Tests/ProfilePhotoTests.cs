@@ -39,6 +39,13 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("not a photo", refused.Message);
         Assert.Equal(added.Attachment.Id, Assert.Single(await store.ListAsync(person.Id, null)).Id);
 
+        var oversized = await Assert.ThrowsAsync<ToolException>(() =>
+            store.AddAsync(Kind, person.Id, "huge.jpg", new byte[AttachmentStore.MaxBytes + 1], null)
+        );
+        Assert.Contains("at most 50 MB", oversized.Message);
+        Assert.Equal(added.Attachment.Id, Assert.Single(await store.ListAsync(person.Id, null)).Id);
+        Assert.NotNull(await store.ReadAsync(added.Attachment.Id));
+
         var replacement = await store.AddAsync(Kind, person.Id, "second.jpg", second, null);
         var current = Assert.Single(await store.ListAsync(person.Id, null));
         Assert.Equal(replacement.Attachment.Id, current.Id);
@@ -58,6 +65,38 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
 
         await store.RemoveAsync(current.Id);
         Assert.Empty(await store.ListAsync(person.Id, null));
+        Assert.Empty(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>A pet's photo is set, replaced, kept after reopening and removed; an oversized replacement changes nothing.</summary>
+    [DbFact]
+    public async Task A_pets_photo_is_replaced_and_persists_after_reopening()
+    {
+        var (store, root) = NewStore();
+        var name = "Pet-" + Guid.NewGuid().ToString("N")[..8];
+        await fx.Get<PetsTools>().AddPet(name, "Cat");
+        await using var pets = fx.Pets();
+        var pet = (await PetLookup.MatchPetsAsync(pets, name)).Single().SubjectId;
+        using var caller = DbFixture.As(fx.NewPerson().Login);
+
+        var added = await store.AddAsync(Kind, pet, "first.jpg", Jpeg(35, 21), null);
+        var replacement = await store.AddAsync(Kind, pet, "second.jpg", Jpeg(37, 23), null);
+        Assert.Equal(replacement.Attachment.Id, Assert.Single(await store.ListAsync(pet, null)).Id);
+        Assert.Null(await store.ReadAsync(added.Attachment.Id));
+
+        var oversized = await Assert.ThrowsAsync<ToolException>(() =>
+            store.AddAsync(Kind, pet, "huge.jpg", new byte[AttachmentStore.MaxBytes + 1], null)
+        );
+        Assert.Contains("at most 50 MB", oversized.Message);
+
+        // Reopened: a new store over the same database and folder.
+        var (reopened, _) = NewStore(root);
+        Assert.Equal(replacement.Attachment.Id, Assert.Single(await reopened.ListAsync(pet, null)).Id);
+        Assert.NotNull(await reopened.ReadAsync(replacement.Attachment.Id));
+        Assert.Single(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
+
+        await reopened.RemoveAsync(replacement.Attachment.Id);
+        Assert.Empty(await store.ListAsync(pet, null));
         Assert.Empty(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
     }
 

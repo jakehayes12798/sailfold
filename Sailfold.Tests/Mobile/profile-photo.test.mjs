@@ -84,6 +84,30 @@ test("a refused replacement keeps the previous photo and says why", async () => 
   });
 });
 
+test("an oversized replacement is explained, never sent, and keeps the previous photo", async () => {
+  const world = server({ stored: [{ id: photoId, kind: "profile", fileName: "old.jpg" }] });
+  const huge = { ...picked, size: photos.maxPhotoBytes + 1 };
+  await withProfile(world, async () => [huge], async (view) => {
+    await view.press("Replace profile photo");
+    await view.press("Save profile photo");
+    assert.ok(view.find("Label").some((label) => label.children === "This photo exceeds the 50 MB upload limit. Choose a smaller copy."));
+    assert.equal(world.uploads.length, 0);
+    assert.equal(view.find("Image").length, 1);
+  });
+});
+
+test("a pet's page shows the profile photo control only with access to its photos", async () => {
+  const Lenses = screen("Lenses", { "./Handoff": { Handoff: "Handoff" } });
+  for (const [tools, expected] of [
+    [["get_pet_record", "list_attachments"], [petId]],
+    [["get_pet_record"], []],
+  ]) {
+    const view = await mount(Lenses, { gateway: { has: (tool) => tools.includes(tool) }, detail: "pet/" + petId, open() {} });
+    assert.deepEqual(view.find("ProfilePhoto").map((control) => control.subjectId), expected);
+    await view.close();
+  }
+});
+
 test("a profile asks the picker for photos only and will not save a video", async () => {
   const world = server();
   const asked = [];

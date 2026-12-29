@@ -310,6 +310,38 @@ test('a refused replacement keeps the previous profile photo, and removal asks f
   await until(() => text().includes('No profile photo'), 'the fallback again');
 });
 
+test('an oversized replacement is explained, never sent, and keeps the previous profile photo', async () => {
+  const gateway = fake({ list: [photo(4, { kind: 'profile' })] });
+  await showProfile(gateway);
+  await until(() => images().length === 1, 'the photo');
+  await choose('huge.jpg', 'image/jpeg', maxBytes + 1);
+  await click('Save profile photo');
+  assert.match(text(), /"huge\.jpg" is larger than the 50 MB limit\. Choose a smaller copy\./);
+  assert.equal(gateway.uploads.length, 0);
+  assert.equal(images()[0].getAttribute('src'), `/api/v1/attachments/${id(4)}/content`);
+});
+
+test('a profile photo list that cannot load shows the fallback and why', async () => {
+  const gateway = fake();
+  gateway.call = async () => {
+    throw new refusal('Synthetic outage.');
+  };
+  await showProfile(gateway);
+  await until(() => text().includes('The profile photo could not load. Synthetic outage.'), 'the failure');
+  assert.match(text(), /Photo unavailable/);
+  assert.doesNotMatch(text(), /No profile photo/);
+  assert.equal(images().length, 0);
+  assert.equal(fileInput(), null);
+});
+
+test('a profile photo whose content cannot load shows the fallback', async () => {
+  await showProfile(fake({ list: [photo(4, { kind: 'profile' })] }));
+  await until(() => images().length === 1, 'the photo');
+  await react.act(async () => void images()[0].dispatchEvent(new window.Event('error')));
+  assert.equal(images().length, 0);
+  assert.match(text(), /This photo cannot be shown here/);
+});
+
 test('a read-only account sees the profile photo and nothing to change it with', async () => {
   const gateway = fake({ list: [photo(4, { kind: 'profile' })], write: false });
   await showProfile(gateway);
