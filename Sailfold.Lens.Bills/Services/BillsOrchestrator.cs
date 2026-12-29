@@ -17,11 +17,11 @@ public class BillsOrchestrator(
 )
 {
     private readonly bool _headless = configuration.GetValue(
-        "GuardianEye:Lens:Bills:Headless",
+        "Sailfold:Lens:Bills:Headless",
         true
     );
     private readonly int _maxConcurrency = Math.Clamp(
-        configuration.GetValue("GuardianEye:Lens:Bills:MaxConcurrency", 2),
+        configuration.GetValue("Sailfold:Lens:Bills:MaxConcurrency", 2),
         1,
         8
     );
@@ -92,7 +92,7 @@ public class BillsOrchestrator(
                 : $"The provider failed during {phase} ({ex.GetType().Name}). Verify portal access or review the provider integration, then retry.";
             logger.LogWarning(
                 "Bill refresh failed for {Source}: {Cause}",
-                source.GetType().Name,
+                source.Name,
                 cause
             );
             return Unavailable(source, cause);
@@ -103,13 +103,13 @@ public class BillsOrchestrator(
     {
         try
         {
-            return await history.ApplyAsync(source.GetType().Name, result);
+            return await history.ApplyAsync(source.HistoryKey, result);
         }
         catch (NpgsqlException ex)
         {
             logger.LogWarning(
                 "Bill history unavailable for {Source} ({ErrorCode}).",
-                source.GetType().Name,
+                source.Name,
                 ex.SqlState ?? ex.GetType().Name
             );
             result.Message +=
@@ -121,7 +121,7 @@ public class BillsOrchestrator(
     private static BillReport Unavailable(IBillSource source, string message) =>
         new()
         {
-            Name = source.GetType().Name,
+            Name = source.Name,
             Success = false,
             Message = message,
         };

@@ -39,8 +39,15 @@ main:has(.explorer) {
   flex-direction: column;
 }
 
+.explorer nav,
+.explorer section {
+  min-width: 0;
+}
+
 .explorer input,
 .explorer select {
+  min-width: 0;
+  min-height: 2rem;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--ge-control);
   border-radius: 8px;
@@ -74,6 +81,7 @@ main:has(.explorer) {
   color: var(--ge-accent);
   text-align: left;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .scroll {

@@ -10,7 +10,6 @@ internal static class PetFactClaims
 {
     internal static async Task AssertAsync(
         CoreDbContext core,
-        Guid householdId,
         Guid petId,
         Guid recordId,
         object value,
@@ -18,20 +17,11 @@ internal static class PetFactClaims
         string? sourceKind = null
     )
     {
-        var kind = value switch
-        {
-            Visit => "visit",
-            Vaccination => "vaccination",
-            Medication => "medication",
-            Condition => "condition",
-            Measurement => "measurement",
-            _ => "profile",
-        };
+        var kind = KindOf(value);
         var factKey = FactKey(value, kind, recordId);
         var claimSourceKind = sourceKind ?? (sourceDocumentId is null ? "user" : "document");
         await FactClaims.AssertAsync(
             core,
-            householdId,
             petId,
             "pets",
             factKey,
@@ -42,6 +32,17 @@ internal static class PetFactClaims
         );
     }
 
+    private static string KindOf(object value) =>
+        value switch
+        {
+            Visit => "visit",
+            Vaccination => "vaccination",
+            Medication => "medication",
+            Condition => "condition",
+            Measurement => "measurement",
+            _ => "profile",
+        };
+
     internal static async Task CorrectAsync(
         CoreDbContext core,
         Guid petId,
@@ -50,7 +51,6 @@ internal static class PetFactClaims
         Guid? sourceDocumentId = null
     )
     {
-        var subject = await core.DataSubjects.FirstAsync(s => s.Id == petId);
         var suffix = $":{recordId:N}";
         var current = await core.FactClaims.FirstOrDefaultAsync(c =>
             c.SubjectId == petId && c.Lens == "pets" && c.IsEffective && c.Source.EndsWith(suffix)
@@ -59,20 +59,11 @@ internal static class PetFactClaims
             ? current.FactKey
             : FactKey(
                 value,
-                value switch
-                {
-                    Visit => "visit",
-                    Vaccination => "vaccination",
-                    Medication => "medication",
-                    Condition => "condition",
-                    Measurement => "measurement",
-                    _ => "profile",
-                },
+                KindOf(value),
                 recordId
             );
         await FactClaims.AssertAsync(
             core,
-            subject.HouseholdId,
             petId,
             "pets",
             factKey,

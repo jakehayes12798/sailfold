@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Import;
@@ -37,7 +38,7 @@ public sealed class VehicleWriteTools(
     private const string RenewalTool = "add_vehicle_renewal";
     private const string CloseTool = "close_vehicle_renewal";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
     private static readonly string[] Units = ["mi", "km"];
     private static readonly string[] Sources = ["manual", "document"];
     private static readonly string[] Confidences = ["exact", "estimated"];
@@ -67,7 +68,7 @@ public sealed class VehicleWriteTools(
         "other",
     ];
 
-    private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+    private DateOnly Today => time.Today();
 
     /// <summary>Adds a vehicle owned by the caller or their child.</summary>
     /// <param name="name">The household's name for it.</param>
@@ -100,7 +101,7 @@ public sealed class VehicleWriteTools(
                 Model = VehicleInput.Text(model, nameof(model), 100),
                 ModelYear = modelYear is null or (>= 1886 and <= 2200)
                     ? modelYear
-                    : throw new ArgumentException("modelYear must be between 1886 and 2200."),
+                    : throw new ArgumentException($"modelYear {modelYear} must be between 1886 and 2200. Correct it, or leave it out."),
                 DistanceUnit = VehicleInput.Choice(distanceUnit, nameof(distanceUnit), Units, "mi"),
             };
             vehicle.NameKey = NameKey.Normalize(vehicle.Name);
@@ -165,7 +166,7 @@ public sealed class VehicleWriteTools(
                 var checkedVin = VehicleInput.Vin(vin);
                 if (!files.EncryptionEnabled)
                     throw new ToolException(
-                        "The VIN was not saved because document encryption is not configured, and VINs are only stored encrypted. Set GuardianEye:Documents:EncryptionKeySecretId on the household PC, restart the gateway and retry."
+                        "The VIN was not saved because document encryption is not configured, and VINs are only stored encrypted. Set Sailfold:Documents:EncryptionKeySecretId on the household PC, restart the gateway and retry."
                     );
                 row.ProtectedVin = files.SealField(checkedVin, row.Id);
             }

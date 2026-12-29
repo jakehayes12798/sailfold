@@ -120,7 +120,7 @@ export function DashboardCard({
       )}
       {answer?.checkedAt && (
         <p className="muted small" role="status">
-          {loading ? 'Refreshing…' : `Checked ${new Date(answer.checkedAt).toLocaleTimeString('en-US')}`}
+          {loading ? 'Refreshing…' : `Checked ${new Date(answer.checkedAt).toLocaleTimeString()}`}
         </p>
       )}
       <div className="actions">

@@ -115,7 +115,6 @@ public partial class _20261209164055_InitialFinance : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(
@@ -123,7 +122,6 @@ public partial class _20261209164055_InitialFinance : Migration
                     column: x => x.HouseholdId,
                     principalSchema: "core",
                     principalTable: "household",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }
@@ -188,7 +186,6 @@ public partial class _20261209164055_InitialFinance : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(
@@ -196,7 +193,6 @@ public partial class _20261209164055_InitialFinance : Migration
                     column: x => x.HouseholdId,
                     principalSchema: "core",
                     principalTable: "household",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(
@@ -250,7 +246,6 @@ public partial class _20261209164055_InitialFinance : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(
@@ -335,7 +330,6 @@ public partial class _20261209164055_InitialFinance : Migration
                     column: x => x.SubjectId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(

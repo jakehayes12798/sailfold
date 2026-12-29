@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handoff } from "../../mobile/src/handoffs.ts";
+import { handoff } from "../../packages/shared/src/handoffs.ts";
 test("capture preserves the one-use fragment without allowing a query string or external URL", () => {
   const origin = "https://gateway.example.test";
   const uploadUrl = origin + "/finance/credit-report/import#state=synthetic";

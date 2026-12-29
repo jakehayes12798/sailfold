@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Core.Auditing;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,33 +38,36 @@ public static class HouseholdAccess
         return new HouseholdCaller(login, account.PersonId, name);
     }
 
-    /// <summary>The signed-in person and their household, for what every member of the household shares.</summary>
+    /// <summary>The signed-in person, for what every member of the household shares.</summary>
     /// <param name="core">The core database context.</param>
     /// <param name="shared">What the caller asked for, named in the refusal, such as <c>connected services</c>.</param>
     /// <param name="ct">A cancellation token.</param>
-    /// <returns>The caller and the household id.</returns>
+    /// <returns>The caller.</returns>
     /// <exception cref="UnauthorizedAccessException">The login is not linked to a person.</exception>
-    public static async Task<(HouseholdCaller Caller, Guid Household)> ResolveMemberAsync(
+    public static async Task<HouseholdCaller> ResolveMemberAsync(
         CoreDbContext core,
         string shared,
         CancellationToken ct = default
     )
     {
         var caller = await ResolveCallerAsync(core);
-        if (caller.PersonId is not { } person)
+        if (caller.PersonId is null)
             throw new UnauthorizedAccessException(
                 $"This login is not linked to a person in the household, so it has no {shared}. Ask the household administrator to link it."
             );
-        var household = await core.DataSubjects.Where(s => s.Id == person).Select(s => s.HouseholdId).FirstAsync(ct);
-        return (caller, household);
+        return caller;
     }
 
     /// <summary>Returns the guardianships that are in effect today.</summary>
     /// <param name="core">The core database context.</param>
+    /// <param name="clock">The clock that decides the household's day; the system clock when null.</param>
     /// <returns>A no-tracking query of active guardianships.</returns>
-    public static IQueryable<Guardianship> ActiveGuardianships(CoreDbContext core)
+    public static IQueryable<Guardianship> ActiveGuardianships(
+        CoreDbContext core,
+        TimeProvider? clock = null
+    )
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = clock.Today();
         return core
             .Guardianships.AsNoTracking()
             .Where(g => g.StartsOn <= today && (g.EndsOn == null || g.EndsOn >= today));
@@ -114,6 +118,29 @@ public static class HouseholdAccess
         return prefixed.Count == 1 ? prefixed[0] : null;
     }
 
+    /// <summary>
+    /// Reads the access log as the person it is about sees it: the rows of every domain about them and the children they are
+    /// an active guardian of, newest first. Rows about anyone else, and rows that name nobody, are left out.
+    /// </summary>
+    /// <param name="core">The core database context to read from.</param>
+    /// <param name="personId">The signed-in person.</param>
+    /// <param name="limit">The most rows to return.</param>
+    /// <returns>The rows.</returns>
+    public static async Task<List<AccessLogEntry>> ReadAccessLogAsync(CoreDbContext core, Guid personId, int limit)
+    {
+        var children = await ActiveGuardianships(core)
+            .Where(g => g.GuardianId == personId)
+            .Select(g => g.ChildId)
+            .ToListAsync();
+        var mine = children.Append(personId).Cast<Guid?>().ToList();
+        return await core
+            .AccessLog.AsNoTracking()
+            .Where(l => mine.Contains(l.SubjectId))
+            .OrderByDescending(l => l.At)
+            .Take(limit)
+            .ToListAsync();
+    }
+
     /// <summary>Appends one row to the access log for a read of someone's data or a refused attempt.</summary>
     /// <param name="core">The core database context to write through.</param>
     /// <param name="caller">The caller.</param>
@@ -149,5 +176,31 @@ public static class HouseholdAccess
             }
         );
         await core.SaveChangesAsync();
+    }
+
+    /// <summary>Adds the append-only history row for a change to a grant. The caller saves it with the change itself.</summary>
+    /// <param name="core">The core database context.</param>
+    /// <param name="grant">The grant that changed.</param>
+    /// <param name="action">What happened, such as <c>created</c> or <c>revoked</c>.</param>
+    /// <param name="actor">The person who made the change, or null when an administrator did it on the host.</param>
+    public static void RecordGrantEvent(CoreDbContext core, AccessGrant grant, string action, Guid? actor)
+    {
+        var id = AuditContext.Current;
+        core.GrantEvents.Add(
+            new GrantEvent
+            {
+                GrantId = grant.Id,
+                Action = action,
+                SubjectId = grant.SubjectId,
+                GranteeId = grant.GranteeId,
+                Domain = grant.Domain,
+                IncludesSensitive = grant.IncludesSensitive,
+                ActorPersonId = actor,
+                Actor = id.Actor,
+                Origin = id.Origin,
+                RequestId = id.RequestId,
+                Note = grant.Note,
+            }
+        );
     }
 }

@@ -96,7 +96,7 @@ export const views: View[] = [
     project: (data) =>
       rows(data).map((row) => ({
         title: field(row.name, "Pet"),
-        detail: parts(row.Species, row.Breed, row.Status),
+        detail: parts(row.species, row.breed, row.status),
         petId: field(row.id) || undefined,
         picture: "No profile photo",
       })),

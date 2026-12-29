@@ -30,7 +30,7 @@ internal sealed record LocalChatReply(
 /// <param name="options">The chat settings.</param>
 internal sealed class LocalChatModel(HttpClient http, LocalChatOptions options)
 {
-    internal const string HttpClientName = "guardianeye-local-chat";
+    internal const string HttpClientName = "sailfold-local-chat";
     internal const int MaxResponseBytes = 1024 * 1024;
 
     /// <summary>

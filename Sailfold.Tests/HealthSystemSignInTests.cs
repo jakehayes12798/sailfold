@@ -1,3 +1,4 @@
+using Sailfold.Gateway;
 using System.Net;
 using System.Text;
 using Sailfold.Core.Tools;
@@ -220,11 +221,13 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         HttpStatusCode status = HttpStatusCode.OK
     ) => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private static HttpResponseMessage Granted() =>
+    private static HttpResponseMessage Granted(string patient = "pat1") =>
         Json(
             "{\"access_token\":\"a-"
                 + Guid.NewGuid().ToString("N")
-                + "\",\"patient\":\"pat1\",\"refresh_token\":\"rt-secret-value\"}"
+                + "\",\"patient\":\""
+                + patient
+                + "\",\"refresh_token\":\"rt-secret-value\"}"
         );
 
     private sealed record Setup(
@@ -272,7 +275,9 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
                 : new(),
         };
         var tokens = new MemoryStore();
-        var server = new Epic(token ?? (_ => Granted()));
+        // Its own patient per setup: the class shares a database, and one portal patient belongs to one person.
+        var patient = "pat-" + Guid.NewGuid().ToString("N");
+        var server = new Epic(token ?? (_ => Granted(patient)));
         var http = new HttpClient(server);
         var store = new HealthSignInStore();
         var reads = new List<string?>();
@@ -280,7 +285,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var connector = new HealthSystemConnector(
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<HealthImporter>(),
-            fx.DocumentRoot,
             tokens
         );
         var web = new HealthSystemSignIn(
@@ -307,7 +311,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Epic-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -328,7 +331,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = parent,
                 ChildId = child,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -336,6 +338,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             }
         );
         await core.SaveChangesAsync();
+    }
+
+    /// <summary>The connect page gives the portal address only to the requester's own session, sent by this site's page.</summary>
+    [DbFact]
+    public async Task The_connect_page_gives_the_portal_address_only_to_the_requesters_own_session()
+    {
+        var people = await SignedInPeople.CreateAsync(fx);
+        var provider = await NewProvider();
+        var s = Make();
+        await using var host = await people.HostAsync(
+            services: services => services.AddSingleton(s.Web),
+            map: app => app.MapHealthConnectPage()
+        );
+        string url;
+        using (DbFixture.As(people.Requester.Login))
+            url = (await s.Web.StartAsync("me", provider.Name, "example-health")).Url;
+
+        await people.AssertOnlyRequesterContinuesAsync(host, "/health-systems/connect", Query(url)["state"], Base + "/auth?");
     }
 
     // --== Starting ==-- //
@@ -351,14 +371,17 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var started = await s.Web.StartAsync("me", provider.Name, "example-health");
 
         Assert.Equal(name, started.Person);
-        Assert.StartsWith(Base + "/auth?", started.Url);
-        var q = Query(started.Url);
+        // The caller gets Sailfold's own page; only that page hands the portal address to the requester's browser.
+        Assert.StartsWith("https://host.example/health-systems/connect?state=", started.Url);
+        var portal = s.Web.Find(Query(started.Url)["state"])!.AuthorizeUrl;
+        Assert.StartsWith(Base + "/auth?", portal);
+        var q = Query(portal);
         Assert.Equal("client-1", q["client_id"]);
         Assert.Equal(Redirect, q["redirect_uri"]);
         Assert.Equal("S256", q["code_challenge_method"]);
         Assert.Contains("offline_access", q["scope"]);
         Assert.Equal(Base, q["aud"]);
-        Assert.DoesNotContain("the-client-secret", started.Url);
+        Assert.DoesNotContain("the-client-secret", portal);
         Assert.False(q.ContainsKey("code_verifier"));
         Assert.Equal(StateLookup.Pending, s.Store.Peek(q["state"]));
         Assert.True(
@@ -402,7 +425,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner,
                     GranteeId = friend,
                     Domain = "health",
@@ -482,7 +504,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var notSetUp = await Assert.ThrowsAsync<ToolException>(() =>
             Make(configured: false).Web.StartAsync("me", provider.Name, "example-health")
         );
-        Assert.Contains("GuardianEye:HealthSystems", notSetUp.Message);
+        Assert.Contains("Sailfold:HealthSystems", notSetUp.Message);
         Assert.Empty(s.Server.TokenRequests);
     }
 
@@ -520,21 +542,20 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var notAvailable = await Assert.ThrowsAsync<ModelContextProtocol.McpException>(() =>
             bare.StartHealthConnection(provider.Name, "example-health")
         );
-        Assert.Contains("GuardianEye:HealthSystems", notAvailable.Message);
+        Assert.Contains("Sailfold:HealthSystems", notAvailable.Message);
     }
 
     [DbFact]
     public async Task A_near_miss_provider_name_lists_close_matches_instead_of_guessing()
     {
         var (_, login, _) = fx.NewPerson();
-        // The close-match list is capped, so the typed name carries this run's tag and outranks leftovers from earlier runs.
+        // The close-match list is capped, so the typed name carries this run's tag and outranks providers added by other tests in this class.
         var tag = Guid.NewGuid().ToString("N")[..8];
         await using (var db = fx.Health())
         {
             db.Providers.Add(
                 new Provider
                 {
-                    HouseholdId = fx.HouseholdId,
                     Name = $"Cedar Grove Community Health {tag}",
                     Kind = "Community health center",
                 }
@@ -617,7 +638,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         using var _ = DbFixture.As(login);
         var started = await s.Web.StartAsync("me", provider.Name, "example-health");
-        var q = Query(started.Url);
+        var q = Query(s.Web.Find(Query(started.Url)["state"])!.AuthorizeUrl);
         return (s, me, provider, q["state"], q["code_challenge"]);
     }
 
@@ -760,7 +781,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             setup.Web.StartAsync("me", provider.Name, "example-health")
         );
 
-        Assert.Contains("GuardianEye:HealthSystems:ClientIdSecretId", error.Message);
+        Assert.Contains("Sailfold:HealthSystems:ClientIdSecretId", error.Message);
         Assert.Contains("BWS item is readable", error.Message);
         Assert.Equal(["synthetic-blank-client-id-item"], setup.SecretReads);
         Assert.Equal(["OAuth client ID for Example Health"], setup.SecretPurposes);
@@ -768,7 +789,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Empty(setup.Server.TokenRequests);
     }
 
-    /// <summary>An unreadable BWS client ID stops sign-in before endpoint discovery or pending-state creation.</summary>
+    /// <summary>An unreadable BWS client ID stops sign-in before endpoint discovery, and the caller sees no host detail.</summary>
     [DbFact]
     public async Task An_unreadable_BWS_client_id_prevents_sign_in_creation()
     {
@@ -779,17 +800,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             defaultClientIdSecretId: "synthetic-unreadable-client-id-item",
             secretReader: _ =>
                 Task.FromException<string?>(
-                    new InvalidOperationException("synthetic vault read failure")
+                    new InvalidOperationException(
+                        @"Could not start bws (no file at C:\synthetic\host\path). stderr: synthetic-stderr-text"
+                    )
                 ),
             publicClient: true
         );
         using var _ = DbFixture.As(login);
 
-        var error = await Assert.ThrowsAsync<ToolException>(() =>
+        var error = await Assert.ThrowsAnyAsync<ToolException>(() =>
             setup.Web.StartAsync("me", provider.Name, "example-health")
         );
 
-        Assert.Equal("synthetic vault read failure", error.Message);
+        Assert.Contains("OAuth client ID for Example Health", error.Message);
+        Assert.Contains("reference", error.Message);
+        Assert.Contains("Next step", error.Message);
+        Assert.DoesNotContain("synthetic-stderr-text", error.Message);
+        Assert.DoesNotContain(@"C:\synthetic", error.Message);
+        Assert.DoesNotContain("synthetic-unreadable-client-id-item", error.Message);
         Assert.Equal(["synthetic-unreadable-client-id-item"], setup.SecretReads);
         Assert.Equal(["OAuth client ID for Example Health"], setup.SecretPurposes);
         Assert.Equal(0, setup.Server.DiscoveryRequests);
@@ -885,6 +913,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     [DbFact]
+    public async Task The_callback_says_why_a_patient_connected_for_another_person_was_refused()
+    {
+        var shared = "pat-" + Guid.NewGuid().ToString("N");
+        var (first, _, _, firstState, _) = await Started(_ => Granted(shared));
+        Assert.Equal(HealthCallbackKind.Connected, (await first.Web.CompleteAsync(firstState, "c", null)).Kind);
+        var (second, person, _, state, _) = await Started(_ => Granted(shared));
+
+        var result = await second.Web.CompleteAsync(state, "c", null);
+
+        Assert.Equal(HealthCallbackKind.Failed, result.Kind);
+        Assert.Contains("another person", result.Message);
+        Assert.DoesNotContain(shared, result.Message);
+        Assert.Empty(second.Tokens.Values);
+        await using var db = fx.Health();
+        Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == person));
+    }
+
+    [DbFact]
     public async Task A_response_with_no_refresh_token_is_reported_without_detail_and_saves_no_connection()
     {
         var (s, person, _, state, _) = await Started(_ =>
@@ -927,6 +973,25 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Empty(s.Server.TokenRequests);
         await using var db = fx.Health();
         Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == child));
+    }
+
+    /// <summary>A browser that is not the requester's finishes nothing, whether it is signed in as someone else or not at all.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_sign_in_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var (s, person, _, state, _) = await Started();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+
+        var result = await s.Web.CompleteAsync(state, "synthetic-code", null, browser);
+
+        Assert.Equal(HealthCallbackKind.Failed, result.Kind);
+        Assert.Contains("not signed in as the person who asked", result.Message);
+        Assert.Empty(s.Server.TokenRequests);
+        Assert.Empty(s.Tokens.Values);
+        await using var db = fx.Health();
+        Assert.False(await db.HealthConnections.AnyAsync(c => c.SubjectId == person));
     }
 
     [DbFact]
@@ -1001,11 +1066,11 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:HealthSystems:Systems:first-clinic:Name"] = "First Clinic",
-                    ["GuardianEye:HealthSystems:Systems:second-clinic:Name"] = "Second Clinic",
-                    ["GuardianEye:HealthSystems:Systems:first-clinic:FhirBase"] =
+                    ["Sailfold:HealthSystems:Systems:first-clinic:Name"] = "First Clinic",
+                    ["Sailfold:HealthSystems:Systems:second-clinic:Name"] = "Second Clinic",
+                    ["Sailfold:HealthSystems:Systems:first-clinic:FhirBase"] =
                         "https://example.org/fhir/R4",
-                    ["GuardianEye:HealthSystems:Systems:second-clinic:FhirBase"] = fhirBase,
+                    ["Sailfold:HealthSystems:Systems:second-clinic:FhirBase"] = fhirBase,
                 }
             )
             .Build();
@@ -1023,7 +1088,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             HealthSystemOptions.From(Config(fhirBase))
         );
 
-        Assert.Contains("GuardianEye:HealthSystems:Systems:second-clinic:FhirBase", ex.Message);
+        Assert.Contains("Sailfold:HealthSystems:Systems:second-clinic:FhirBase", ex.Message);
         Assert.Contains("HTTPS", ex.Message);
     }
 
@@ -1040,7 +1105,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var values = new Dictionary<string, string?>
         {
-            ["GuardianEye:HealthSystems:Systems:bad_slug:FhirBase"] = "https://example.org/r4",
+            ["Sailfold:HealthSystems:Systems:bad_slug:FhirBase"] = "https://example.org/r4",
         };
         var positional = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var slugError = Assert.Throws<InvalidOperationException>(() =>
@@ -1053,7 +1118,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:HealthSystems:Systems:example-clinic:FhirBase"] =
+                    ["Sailfold:HealthSystems:Systems:example-clinic:FhirBase"] =
                         "https://example.org/r4",
                 }
             )
@@ -1071,8 +1136,8 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:Epic:Systems:0:FhirBase"] = "https://example.org/r4",
-                    ["GuardianEye:Epic:Systems:0:Name"] = "Example Clinic",
+                    ["Sailfold:Epic:Systems:0:FhirBase"] = "https://example.org/r4",
+                    ["Sailfold:Epic:Systems:0:Name"] = "Example Clinic",
                 }
             )
             .Build();

@@ -21,10 +21,10 @@ internal static class GatewayMutationPolicy
     internal static FrozenDictionary<string, GatewayMutationKind> Catalog { get; } =
         new Dictionary<string, GatewayMutationKind>(StringComparer.Ordinal)
         {
-            ["rename_mobile_device"] = GatewayMutationKind.Reversible,
-            ["prepare_guardianeye_action"] = GatewayMutationKind.Reversible,
-            ["confirm_guardianeye_action"] = GatewayMutationKind.Reversible,
-            ["deny_guardianeye_action"] = GatewayMutationKind.Reversible,
+            [MobileDevices.RenameTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.PrepareTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.ConfirmTool] = GatewayMutationKind.Reversible,
+            [ConfirmedActionTools.DenyTool] = GatewayMutationKind.Reversible,
             [ActivityTools.MarkReadTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SetPreferencesTool] = GatewayMutationKind.Reversible,
             [ActivityTools.SnoozeTool] = GatewayMutationKind.Reversible,
@@ -85,6 +85,10 @@ internal static class GatewayMutationPolicy
             ["allow_smart_home_entity"] = GatewayMutationKind.SensitiveRecord,
             ["remove_smart_home_entity"] = GatewayMutationKind.DestructiveOrRevocation,
             ["disconnect_home_assistant"] = GatewayMutationKind.DestructiveOrRevocation,
+            // These two only create a link: the change waits for a person to confirm it on a gateway page.
+            ["enable_smart_home_control"] = GatewayMutationKind.Disclosure,
+            ["request_smart_home_action"] = GatewayMutationKind.Reversible,
+            ["disable_smart_home_control"] = GatewayMutationKind.DestructiveOrRevocation,
             ["sync_finance_item"] = GatewayMutationKind.ExternalConnectionOrSync,
             ["start_mailbox_connection"] = GatewayMutationKind.ExternalConnectionOrSync,
             ["disconnect_mailbox"] = GatewayMutationKind.DestructiveOrRevocation,
@@ -94,7 +98,7 @@ internal static class GatewayMutationPolicy
             ["remove_weather_location"] = GatewayMutationKind.DestructiveOrRevocation,
             [PetCareShareTools.CreateTool] = GatewayMutationKind.Disclosure,
             [PetCareShareTools.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
-            ["revoke_mobile_device"] = GatewayMutationKind.DestructiveOrRevocation,
+            [MobileDevices.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
             ["revoke_health_share"] = GatewayMutationKind.DestructiveOrRevocation,
             [ConfirmedActionTools.DisconnectBankAction] =
                 GatewayMutationKind.DestructiveOrRevocation,
@@ -102,19 +106,22 @@ internal static class GatewayMutationPolicy
             ["delete_call_recording"] = GatewayMutationKind.DestructiveOrRevocation,
             ["delete_usage_device"] = GatewayMutationKind.DestructiveOrRevocation,
             [HealthDataDeletionService.ToolName] = GatewayMutationKind.DestructiveOrRevocation,
-            ["change_mobile_monitor"] = GatewayMutationKind.VersionedConsent,
-            ["run_mobile_monitor"] = GatewayMutationKind.VersionedConsent,
+            [MonitorTools.ChangeTool] = GatewayMutationKind.VersionedConsent,
+            [MonitorTools.RunTool] = GatewayMutationKind.VersionedConsent,
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     internal static GatewayMutationKind? Classify(string tool) =>
         Catalog.TryGetValue(tool, out var kind) ? kind : null;
 
     // Smart Home tools are registered only on a host that enables the Lens, so other hosts must not be told about them.
-    private static readonly FrozenSet<string> SmartHomeTools = ToolNames(typeof(SmartHomeTools));
+    private static readonly FrozenSet<string> SmartHomeToolNames = ToolNames(
+        typeof(SmartHomeTools),
+        typeof(SmartHomeControlTools)
+    );
 
-    private static FrozenSet<string> ToolNames(Type tools) =>
+    private static FrozenSet<string> ToolNames(params Type[] tools) =>
         tools
-            .GetMethods()
+            .SelectMany(type => type.GetMethods())
             .Select(method => method.GetCustomAttribute<McpServerToolAttribute>()?.Name)
             .OfType<string>()
             .ToFrozenSet(StringComparer.Ordinal);
@@ -131,14 +138,14 @@ internal static class GatewayMutationPolicy
             A current confirmation is an explicit instruction from the signed-in person in this request for the exact operation, target and effect.
             Ask again if any part is unclear or changes, if the person previously approved a different operation, or if the preparation expires.
             The confirmation policy below guides clients. Legacy writes still enforce their existing server authorization and validation.
-            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_guardianeye_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report or delete_health_data and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name) as target, followed by confirm_guardianeye_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection or delete_health_data without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
+            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_sailfold_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report or delete_health_data and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name) as target, followed by confirm_sailfold_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection or delete_health_data without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
             """
         + "\n"
         + string.Join(
             '\n',
             Enum.GetValues<GatewayMutationKind>()
                 .Select(kind =>
-                    $"{Describe(kind)} Tools: {string.Join(", ", Catalog.Where(pair => pair.Value == kind && (smartHomeEnabled || !SmartHomeTools.Contains(pair.Key))).Select(pair => pair.Key).Order(StringComparer.Ordinal))}."
+                    $"{Describe(kind)} Tools: {string.Join(", ", Catalog.Where(pair => pair.Value == kind && (smartHomeEnabled || !SmartHomeToolNames.Contains(pair.Key))).Select(pair => pair.Key).Order(StringComparer.Ordinal))}."
                 )
         );
 

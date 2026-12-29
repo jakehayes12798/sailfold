@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-  Creates the scratch database 'guardianeye_test' and its test-only role for Sailfold.Tests, and optionally runs
+  Creates the scratch database 'sailfold_test' and its test-only role for Sailfold.Tests, and optionally runs
   the tests, printing each test as it finishes so a long run shows progress.
 
 .DESCRIPTION
   The tests create people, grants and audit rows, and the audit tables are append-only, so they must never run
   against the real database. Each database test class runs in its own database, cloned from a migrated template and
   dropped afterwards, so the classes run in parallel. The role that owns them, '<TestDb>_runner', may create
-  databases but is not a superuser and cannot bypass row-level security. With -Run it gets a random password that is
+  databases but is not a superuser. With -Run it gets a random password that is
   cleared when the run ends; the application's role is never changed. Without -Run the script only creates the role
   and, if it is missing, the scratch database. With -Run it
-  first drops and recreates it, because rows left by earlier runs pile up in one test household, slow the run and make
+  first drops and recreates it, because rows left by earlier runs pile up, slow the run and make
   some tests fail; add -Reuse to keep the contents. A database whose name does not contain 'test' is refused, and
   connections are never forced closed, so a database that another run is using is left alone.
   It asks for the PostgreSQL superuser password once and does not store it. Works in Windows PowerShell 5.1 and 7.
@@ -21,8 +21,8 @@
 [CmdletBinding()]
 param(
     [string]$PostgresAdmin = 'postgres',
-    [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
-    [string]$TestDb = 'guardianeye_test',
+    [string]$PgBin = (& (Join-Path $PSScriptRoot 'postgres-bin.ps1')),
+    [string]$TestDb = 'sailfold_test',
     [switch]$Run,
     [switch]$Reuse
 )
@@ -60,14 +60,14 @@ try {
 } finally { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue }
 
 if ($Run) {
-    $env:GUARDIANEYE_TEST_DB = (Get-SailfoldTestConnection -ConnectionString $cs -TestDb $TestDb -Username $role -Password $password).TestConnectionString
+    $env:SAILFOLD_TEST_DB = (Get-SailfoldTestConnection -ConnectionString $cs -TestDb $TestDb -Username $role -Password $password).TestConnectionString
     try { & dotnet @(Get-SailfoldTestRunArguments (Join-Path $repo 'Sailfold.Tests')) }
     finally {
-        Remove-Item Env:\GUARDIANEYE_TEST_DB -ErrorAction SilentlyContinue
+        Remove-Item Env:\SAILFOLD_TEST_DB -ErrorAction SilentlyContinue
         $env:PGPASSWORD = ConvertTo-SailfoldPlainText $secure
         try { Set-SailfoldTestRolePassword -Role $role -Psql $psql }
         finally { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue }
     }
 } else {
-    Write-SailfoldHost "Run the tests with: .\scripts\create-test-database.ps1 -Run   (plain 'dotnet test' needs GUARDIANEYE_TEST_DB set to a scratch database and a role with CREATEDB)"
+    Write-SailfoldHost "Run the tests with: .\scripts\create-test-database.ps1 -Run   (plain 'dotnet test' needs SAILFOLD_TEST_DB set to a scratch database and a role with CREATEDB)"
 }

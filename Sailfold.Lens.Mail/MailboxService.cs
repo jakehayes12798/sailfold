@@ -42,7 +42,14 @@ public sealed record PendingMailbox(
 /// <param name="Alias">The mailbox name.</param>
 /// <param name="Shared">Whether every adult will be able to read it.</param>
 /// <param name="GoogleUrl">Google's consent address.</param>
-public sealed record MailboxConsent(string PersonName, string Alias, bool Shared, string GoogleUrl);
+/// <param name="PersonId">The person who asked, the only one whose browser may finish the link.</param>
+public sealed record MailboxConsent(
+    string PersonName,
+    string Alias,
+    bool Shared,
+    string GoogleUrl,
+    Guid PersonId = default
+);
 
 /// <summary>
 /// Connected Google mailboxes and who may use them. A personal mailbox is its owner's alone: guardians and health-style shares do
@@ -92,7 +99,7 @@ public sealed partial class MailboxService(
         ];
     }
 
-    /// <summary>Starts connecting a mailbox and returns the address of GuardianEye's own confirmation page.</summary>
+    /// <summary>Starts connecting a mailbox and returns the address of Sailfold's own confirmation page.</summary>
     /// <param name="alias">The name to give the mailbox.</param>
     /// <param name="shared">Whether every adult may read it.</param>
     /// <param name="ct">Cancels the call.</param>
@@ -163,7 +170,8 @@ public sealed partial class MailboxService(
             p.PersonName,
             p.Alias,
             p.Shared,
-            GoogleOAuth.AuthorizeUrl(clientId, options.RedirectUri!, p.State, p.Verifier)
+            GoogleOAuth.AuthorizeUrl(clientId, options.RedirectUri!, p.State, p.Verifier),
+            p.PersonId
         );
     }
 
@@ -171,11 +179,13 @@ public sealed partial class MailboxService(
     /// <param name="state">The returned state.</param>
     /// <param name="code">The authorization code.</param>
     /// <param name="error">Google's error, if the person declined.</param>
+    /// <param name="browserPersonId">The person the returning browser is signed in as; nothing is stored unless they asked for the link.</param>
     /// <returns>Whether it connected, and what to tell the person.</returns>
     public async Task<(bool Connected, string Message)> CompleteAsync(
         string? state,
         string? code,
-        string? error
+        string? error,
+        Guid? browserPersonId
     )
     {
         if (
@@ -186,6 +196,11 @@ public sealed partial class MailboxService(
             return (
                 false,
                 "This link has expired or was already used. Ask your assistant for a new one."
+            );
+        if (browserPersonId != p.PersonId)
+            return (
+                false,
+                "Nothing was connected, because this browser is not signed in as the person who asked for the link. Ask your assistant for a new link, then open it in a browser signed in to your own Sailfold web app."
             );
         if (error is not null || string.IsNullOrEmpty(code))
             return (
@@ -353,7 +368,6 @@ public sealed partial class MailboxService(
         CancellationToken ct
     )
     {
-        var household = await core.Households.Select(h => h.Id).FirstAsync(ct);
         var existing = await core.ConnectedMailboxes.FirstOrDefaultAsync(
             m =>
                 m.Alias == p.Alias
@@ -362,7 +376,7 @@ public sealed partial class MailboxService(
             ct
         );
         var secretId = await secrets.CreateAsync(
-            $"guardianeye-google-mailbox-{Guid.NewGuid():N}",
+            $"sailfold-google-mailbox-{Guid.NewGuid():N}",
             refresh,
             ct
         );
@@ -373,7 +387,6 @@ public sealed partial class MailboxService(
                 core.ConnectedMailboxes.Add(
                     new ConnectedMailbox
                     {
-                        HouseholdId = household,
                         OwnerPersonId = p.PersonId,
                         Alias = p.Alias,
                         IsShared = p.Shared,
@@ -485,7 +498,7 @@ public sealed partial class MailboxService(
     {
         if (!options.IsConfigured)
             throw new ToolException(
-                "Google mailboxes are not set up on this server. Next step: the household administrator must configure GuardianEye:Google (see 'Connect Google mailboxes' in docs/operations.md)."
+                "Google mailboxes are not set up on this server. Next step: the household administrator must configure Sailfold:Google (see 'Connect Google mailboxes' in docs/operations.md)."
             );
     }
 

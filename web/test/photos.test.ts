@@ -12,9 +12,9 @@ const visit = id(2);
 // Synthetic answers in the shapes get_pet_record and list_attachments return.
 const record = {
   profile: { id: pet, name: 'Synthetic Biscuit' },
-  visits: [{ Id: visit, Date: '2030-01-02', Reason: 'Checkup' }],
+  visits: [{ id: visit, date: '2030-01-02', reason: 'Checkup' }],
   vaccinations: [],
-  medications: [{ Id: id(3), Name: 'Sample tablet' }],
+  medications: [{ id: id(3), name: 'Sample tablet' }],
   conditions: [],
   latestMeasurements: [],
 };
@@ -161,7 +161,7 @@ test('a rejected file is explained and never sent', async () => {
 });
 
 test('a failed upload says why, keeps the file and can be retried', async () => {
-  const gateway = fake({ fail: 'Set GuardianEye:Documents:EncryptionKeySecretId and restart.' });
+  const gateway = fake({ fail: 'Set Sailfold:Documents:EncryptionKeySecretId and restart.' });
   await show(gateway);
   await choose('sample.jpg');
   await click('Add photo');
@@ -265,7 +265,7 @@ test('an upload posts the file and its metadata with the CSRF header and reports
   assert.equal(url, '/api/v1/attachments');
   assert.equal(options.method, 'POST');
   assert.equal(options.credentials, 'same-origin');
-  assert.equal(options.headers['GuardianEye-CSRF'], 'synthetic-token');
+  assert.equal(options.headers['Sailfold-CSRF'], 'synthetic-token');
   // The browser writes the multipart boundary itself.
   assert.equal(options.headers['Content-Type'], undefined);
   const form = options.body as FormData;
@@ -341,4 +341,22 @@ test('one record takes photos without asking which record, and lists only its ow
   await click('Add photo');
   await until(() => text().includes('Photo added.'), 'the upload');
   assert.deepEqual(gateway.uploads, [['sample.jpg', { kind: 'health_record', recordId: id(6), caption: undefined }]]);
+});
+
+test('the Household page offers a photo for each visible person, and no controls on someone who only shared', async () => {
+  const gateway = fake({ list: [photo(4, { kind: 'profile' })] });
+  const people = [
+    { id: id(6), name: 'Sample Parent', relationship: 'you', canManage: true },
+    { id: id(7), name: 'Sample Relative', relationship: 'shared with you', canManage: false },
+  ];
+  const call = gateway.call;
+  gateway.call = async (tool, args) => (tool === 'list_health_people' ? ({ people } as never) : call(tool, args));
+  gateway.has = () => true;
+  refusal = (await load('@sailfold/shared/client')).GatewayError;
+  await mount('photos/People.tsx', 'People', { gateway });
+  await until(() => images().length === 2, 'both photos');
+  const section = (name: string) => window.document.querySelector(`section[aria-label="Profile photo of ${name}"]`)!;
+  assert.ok(section('Sample Parent').querySelector('input[type=file]'));
+  assert.equal(section('Sample Relative').querySelector('input[type=file], button'), null);
+  assert.equal(section('Sample Relative').querySelector('img')!.getAttribute('alt'), 'Profile photo of Sample Relative');
 });

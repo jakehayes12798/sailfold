@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
-import { click, load, mount, react, text, tick, type, until, window } from './dom.ts';
+import { test, type TestContext } from 'node:test';
+import { click, load, mount, react, text, tick, type, unmount, until, window } from './dom.ts';
 
 type Call = { tool: string; args?: Record<string, unknown> };
 
@@ -28,9 +28,9 @@ function fakeGateway(services = [] as ReturnType<typeof service>[], fail?: Error
   };
 }
 
-async function openMenu() {
+async function openMenu(newState = 'open') {
   const event = new window.Event('toggle');
-  Object.defineProperty(event, 'newState', { value: 'open' });
+  Object.defineProperty(event, 'newState', { value: newState });
   await react.act(async () => void window.document.getElementById('services')!.dispatchEvent(event));
   await tick();
 }
@@ -57,6 +57,112 @@ test('the menu shows the enabled services, links only web addresses and reads no
   );
   await openMenu();
   assert.equal(gateway.calls.length, 2, 'the list is read again on each opening');
+});
+
+// The reverse proxy: its app list, and a health answer per name. A name with no answer is unreachable.
+function fakeProxy(t: TestContext, answers: Record<string, number | Promise<never>>, listStatus = 200) {
+  const asked: string[] = [];
+  const apps = [
+    { path: '/watch', health: 'watch' },
+    { path: '/read', health: 'read' },
+    { path: '/find', health: 'find' },
+    { port: 10000, health: 'cook' },
+    { path: '/play' },
+  ];
+  const real = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = real));
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    if (url === '/_ge/services.json') return { ok: listStatus === 200, status: listStatus, json: async () => apps };
+    const answer = answers[url.split('/').pop()!];
+    if (answer === undefined) throw new TypeError('unreachable');
+    return { status: await answer };
+  }) as unknown as typeof fetch;
+  return asked;
+}
+
+const origin = 'https://sailfold.example';
+const checked = () => [
+  service('1', 'Watch', `${origin}/watch/`),
+  service('2', 'Read', `${origin}/read`),
+  service('3', 'Find', `${origin}/find`),
+  service('4', 'Cook', `${origin}:10000/g/home`),
+  service('5', 'Play', `${origin}/play`),
+  service('6', 'Elsewhere', 'https://other.example.test/watch'),
+  service('7', 'Below Find', `${origin}/find/to-read/`),
+];
+const marked = () =>
+  [...window.document.querySelectorAll('.service-down')].map((e) => {
+    assert.equal(e.textContent, 'Not responding');
+    return e.parentElement!.querySelector('strong')!.textContent;
+  });
+
+test('a service that errors or cannot be reached is marked, stays a link and is checked only while open', async (t) => {
+  const answers: Record<string, number> = { watch: 204, read: 503, find: 404 };
+  const asked = fakeProxy(t, answers);
+  await mount('ServicesMenu.tsx', 'ServicesMenu', { gateway: fakeGateway(checked()), navigate() {} });
+  assert.deepEqual(asked, []);
+  await openMenu();
+  await until(() => marked().length === 2, 'the marks');
+  assert.deepEqual(marked(), ['Read', 'Cook']);
+  assert.ok(window.document.querySelector('.service-down')!.closest('a[href]'));
+  assert.deepEqual(asked, ['/_ge/services.json', ...['watch', 'read', 'find', 'cook'].map((n) => `/_ge/health/${n}`)]);
+
+  await openMenu('closed');
+  asked.length = 0;
+  answers.read = 204;
+  await react.act(async () => void window.document.dispatchEvent(new window.Event('visibilitychange')));
+  await tick();
+  assert.deepEqual(asked, [], 'nothing is checked while the menu is closed');
+  await openMenu();
+  await until(() => marked().join() === 'Cook', 'the mark to clear');
+});
+
+test('a slow check never delays the list or the other marks', async (t) => {
+  fakeProxy(t, { watch: new Promise<never>(() => {}), read: 502, find: 204, cook: 204 });
+  await mount('ServicesMenu.tsx', 'ServicesMenu', { gateway: fakeGateway(checked()), navigate() {} });
+  await openMenu();
+  await until(() => marked().length === 1, 'the mark');
+  assert.deepEqual(marked(), ['Read']);
+  assert.ok(text().includes('Watch'));
+});
+
+test('a check with no answer in six seconds counts as not responding', async (t) => {
+  const { checkServices } = await load('/src/services/health.ts');
+  const limit = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => limit.signal);
+  const reported: [string, boolean][] = [];
+  const done = checkServices(
+    [`${origin}/watch`],
+    new URL(origin),
+    async (url: string, { signal }: RequestInit) => {
+      if (url === '/_ge/services.json') return { ok: true, status: 200, json: async () => [{ path: '/watch', health: 'watch' }] };
+      return new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)));
+    },
+    (address: string, down: boolean) => reported.push([address, down]),
+  );
+  await tick();
+  assert.deepEqual(reported, []);
+  limit.abort();
+  await done;
+  assert.deepEqual(reported, [[`${origin}/watch`, true]]);
+  assert.deepEqual(timeout.mock.calls[0].arguments, [6000]);
+});
+
+test('without a proxy nothing is checked, and a broken app list is explained', async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {});
+  for (const status of [404, 500]) {
+    const asked = fakeProxy(t, {}, status);
+    await mount('ServicesMenu.tsx', 'ServicesMenu', { gateway: fakeGateway(checked()), navigate() {} });
+    await openMenu();
+    await until(() => asked.length > 0, 'the app list');
+    await tick();
+    assert.deepEqual(asked, ['/_ge/services.json']);
+    assert.deepEqual(marked(), []);
+    await unmount();
+  }
+  assert.equal(warned.mock.callCount(), 1);
+  assert.match(String(warned.mock.calls[0].arguments[0]), /answered 500.*Check that the reverse proxy/);
 });
 
 test('a preset fills the form with a blank address, and saving adds it', async () => {
@@ -153,5 +259,9 @@ test('presets carry no address and use icons the Gateway accepts', async () => {
   const gatewayIcons = readFileSync(new URL('../../Sailfold.Data/ConnectedServiceStore.cs', import.meta.url), 'utf8')
     .split('Icons =')[1]
     .split('];')[0];
-  for (const icon of serviceIcons) if (icon !== 'app') assert.ok(gatewayIcons.includes(`"${icon}"`), icon);
+  // Both lists hold the same icons; the Gateway writes the default, 'app', as a constant.
+  assert.deepEqual(
+    ['app', ...Array.from(gatewayIcons.matchAll(/"([a-z]+)"/g), ([, icon]) => icon)].sort(),
+    [...serviceIcons].sort(),
+  );
 });

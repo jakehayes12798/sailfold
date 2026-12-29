@@ -8,20 +8,20 @@ const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
 // Synthetic rows in the shape list_call_recordings returns.
 const row = (n: number, extra: object = {}) => ({
-  Id: id(n),
-  Subject: 'Sample Person',
-  FileName: `sample-${n}.wav`,
-  ContentType: 'audio/wav',
-  DurationSeconds: 65,
-  Counterparty: `Example Clinic ${n}`,
-  CalledAt: '2030-01-02T12:00:00Z',
-  ImportedAt: '2030-01-03T12:00:00Z',
-  Direction: 'incoming',
-  CapturedHow: 'phone-app',
-  ConsentNote: 'announced',
-  Notes: null,
-  ExpiresOn: null,
-  Expired: false,
+  id: id(n),
+  subject: 'Sample Person',
+  fileName: `sample-${n}.wav`,
+  contentType: 'audio/wav',
+  durationSeconds: 65,
+  counterparty: `Example Clinic ${n}`,
+  calledAt: '2030-01-02T12:00:00Z',
+  importedAt: '2030-01-03T12:00:00Z',
+  direction: 'incoming',
+  capturedHow: 'phone-app',
+  consentNote: 'announced',
+  notes: null,
+  expiresOn: null,
+  expired: false,
   ...extra,
 });
 
@@ -57,7 +57,7 @@ test('rows are read, filtered and queued without inventing anything', () => {
   assert.equal(length(3723), '1:02:03');
   assert.equal(length(null), '');
   const all = recordings({
-    recordings: [row(1), row(2, { Subject: 'Sample Pet', Counterparty: null, DurationSeconds: null, Notes: 'booster' })],
+    recordings: [row(1), row(2, { subject: 'Sample Pet', counterparty: null, durationSeconds: null, notes: 'booster' })],
   });
   assert.equal(all[1].title, 'sample-2.wav');
   assert.deepEqual(all[1].facts.find(([label]) => label === 'Length'), ['Length', 'Not stated by the file']);

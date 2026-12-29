@@ -9,7 +9,7 @@ using ModelContextProtocol.Server;
 namespace Sailfold.Lens.Health.Tools;
 
 /// <summary>Local management of read-only grants for a person's own call recordings.</summary>
-/// <param name="coreFactory">The household-scoped core database factory.</param>
+/// <param name="coreFactory">The core database factory.</param>
 [McpServerToolType]
 public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFactory)
 {
@@ -39,7 +39,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             var owner = await CurrentPersonAsync(core);
             var people = await core
                 .DataSubjects.AsNoTracking()
-                .Where(s => s.HouseholdId == owner.HouseholdId && s.Kind == DataSubjectKind.Person)
+                .Where(s => s.Kind == DataSubjectKind.Person)
                 .ToListAsync();
             var matches = people
                 .Where(p => p.DisplayName.Equals(with.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -61,7 +61,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                 );
             if (
                 !await core.PersonAccounts.AnyAsync(a =>
-                    a.HouseholdId == owner.HouseholdId && a.PersonId == recipient.Id
+                    a.PersonId == recipient.Id
                 )
             )
                 throw new ToolException(
@@ -82,19 +82,19 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             {
                 grant = new AccessGrant
                 {
-                    HouseholdId = owner.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = recipient.Id,
                     Domain = CallRecordingService.Domain,
                     CreatedBy = owner.Id,
                 };
                 core.AccessGrants.Add(grant);
-                AccessService.RecordGrantEvent(core, grant, "created", owner.Id);
+                HouseholdAccess.RecordGrantEvent(core, grant, "created", owner.Id);
                 await core.SaveChangesAsync();
             }
             await transaction.CommitAsync();
             return JsonSerializer.Serialize(
-                new { shareId = grant.Id, recipient = recipient.DisplayName }
+                new { shareId = grant.Id, recipient = recipient.DisplayName },
+                ToolJson.Options
             );
         });
 
@@ -118,8 +118,6 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                 where
                     g.RevokedAt == null
                     && (g.ExpiresAt == null || g.ExpiresAt > now)
-                    && owner.HouseholdId == person.HouseholdId
-                    && recipient.HouseholdId == person.HouseholdId
                 orderby g.CreatedAt descending
                 select new
                 {
@@ -130,7 +128,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                     expiresAt = g.ExpiresAt,
                 }
             ).ToListAsync();
-            return JsonSerializer.Serialize(new { shares });
+            return JsonSerializer.Serialize(new { shares }, ToolJson.Options);
         });
 
     /// <summary>Revokes a recording share created by the caller for their own recordings.</summary>
@@ -161,17 +159,16 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             {
                 grant.RevokedAt = DateTimeOffset.UtcNow;
                 grant.RevokedBy = owner.Id;
-                AccessService.RecordGrantEvent(core, grant, "revoked", owner.Id);
+                HouseholdAccess.RecordGrantEvent(core, grant, "revoked", owner.Id);
                 await core.SaveChangesAsync();
             }
             await transaction.CommitAsync();
-            return JsonSerializer.Serialize(new { revoked = grant.Id, at = grant.RevokedAt });
+            return JsonSerializer.Serialize(new { revoked = grant.Id, at = grant.RevokedAt }, ToolJson.Options);
         });
 
     private static IQueryable<AccessGrant> GrantsFor(CoreDbContext core, DataSubject person) =>
         core.AccessGrants.Where(g =>
             g.Domain == CallRecordingService.Domain
-            && g.HouseholdId == person.HouseholdId
             && (g.SubjectId == person.Id || g.GranteeId == person.Id)
         );
 
@@ -189,6 +186,6 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
     // Serialize grant and revoke writes from the same owner so retries never create duplicate grants or events.
     private static Task LockOwnerAsync(CoreDbContext core, Guid ownerId) =>
         core.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM core.data_subject WHERE \"Id\" = {ownerId} FOR NO KEY UPDATE"
+            $"SELECT 1 FROM core.data_subject WHERE id = {ownerId} FOR NO KEY UPDATE"
         );
 }

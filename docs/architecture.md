@@ -1,6 +1,6 @@
 # Architecture
 
-GuardianEye is a household record keeper: Lenses (one per area of records) behind one Gateway, with a web app, a mobile app and MCP tools. Each household runs its own instance with its own database. See [the decisions](adr/README.md).
+Sailfold is a household record keeper: Lenses (one per area of records) behind one Gateway, with a web app, a mobile app and MCP tools. Each household runs its own instance with its own database. See [the decisions](adr/README.md) and the [focused diagrams](diagrams/README.md): [system context](diagrams/system-context.md), [request lifecycle](diagrams/request-lifecycle.md), [authorization and sharing](diagrams/authorization-and-sharing.md) and [data ingestion](diagrams/data-ingestion-and-provenance.md).
 
 ## Parts
 
@@ -20,7 +20,7 @@ flowchart LR
 |---|---|
 | `Sailfold.Gateway` | The one remote entry point |
 | `Sailfold.Core`, `Sailfold.Data` | Shared configuration, logging, import, documents; shared persistence and access |
-| `Sailfold.Lens.*` | Pets, Health, Finance, Bills (and its history), Mail, Goals, Vehicles, Coordination, Wellness, Weather, SmartHome |
+| `Sailfold.Lens.*` | Pets, Health, Finance, Bills (and its history), Mail, Goals, Vehicles, Coordination, Wellness, Weather, Media, SmartHome |
 | `web`, `mobile`, `packages/shared` | Clients and their shared Gateway client |
 | `Sailfold.Tests` | Tests |
 
@@ -35,13 +35,13 @@ External services, each optional except sign-in: an OIDC provider, Tailscale Fun
 - Tools are allowed per access level (`read` or `write`) and session type, and anything unlisted is denied and hidden from `tools/list`. Each Lens then applies per-person rules before reading a row. Calls and denials are logged without arguments.
 - Rate limits count each caller before the route total; forwarded client addresses are trusted only from loopback; request bodies are bounded.
 - Startup fails closed: non-loopback listeners, a non-HTTPS public URL outside Development, no issuer or an empty user list stop it, and it answers 503 until bound addresses are checked.
-- Anonymous routes are limited to static brand and app assets, health, OAuth and provider callbacks, one-use connection and share pages, and signed webhooks, each rate limited.
+- Some routes need no bearer token. These are rate limited: web sign-in and session routes (which check the session themselves), OAuth and provider callbacks, one-use connection and confirmation pages, credit report import pages, pet care share pages, media viewer pages (which hold no records), Plaid webhooks (signed) and [app webhooks](webhooks.md) (a secret header or a signature). These are not: brand and web app files, the landing page, `/privacy`, `/healthz`, sign-in discovery metadata and, when enabled, the API reference.
 
 The server instructions tell clients to show the exact operation, target and effect and get a current explicit request before a write. Selected destructive actions also require a server-side preview and confirmation; other writes rely on the client.
 
 ## Data
 
-Each household has its own database, with a schema per area and row-level security on household tables. Source files, recordings, photos and videos are stored outside the database, addressed by hash and encrypted when a key is configured ([encryption](document-encryption.md)). Record changes and reads of another person's records are written to append-only logs. The service connects as a limited role that cannot alter the schema.
+Each household has its own database, with a schema per area. Source files, recordings, photos and videos are stored outside the database, addressed by hash and encrypted when a key is configured ([encryption](document-encryption.md)). Record changes and reads of another person's records are written to append-only logs. Old sync runs, webhook events, access log entries and monitor events are removed after a [set period](adr/0024-operational-records-are-pruned.md). The service connects as a limited role that cannot alter the schema.
 
 The install runs the Gateway as a Windows service (or a systemd unit) under a limited account; see [operations](operations.md) and the [quickstart](quickstart.md).
 

@@ -100,11 +100,9 @@ public sealed class ProviderDirectory(
         if (people.Count == 0)
             return new ProviderOverview([], []);
 
-        var householdId = await access.HouseholdIdAsync();
         await using var db = await healthFactory.CreateDbContextAsync();
         var providers = await db
             .Providers.AsNoTracking()
-            .Where(p => p.HouseholdId == householdId)
             .OrderBy(p => p.Name)
             .ToListAsync();
         var byId = providers.ToDictionary(p => p.Id);
@@ -115,6 +113,7 @@ public sealed class ProviderDirectory(
             .OrderBy(c => c.ConnectedAt)
             .ToListAsync();
 
+        // Standard providers are household-wide, so a second member can find one and connect to it.
         // A sensitive provider is known only to someone with full reach on a person it has records for or a connection with.
         var fullReachIds = people.Where(p => p.Reach == Reach.All).Select(p => p.Id).ToList();
         var sensitiveKnown = (

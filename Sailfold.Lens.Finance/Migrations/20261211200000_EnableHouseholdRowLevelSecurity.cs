@@ -11,6 +11,7 @@ public sealed class EnableHouseholdRowLevelSecurity : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
         migrationBuilder.AddColumn<Guid>(
             name: "HouseholdId",
             schema: FinanceDbContext.Schema,

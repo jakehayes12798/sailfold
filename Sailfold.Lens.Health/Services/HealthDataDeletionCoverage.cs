@@ -34,9 +34,9 @@ public sealed record DeletionCoverage(
 /// </summary>
 public static class HealthDataDeletionCoverage
 {
-    private const string Subject = "\"SubjectId\" = @subject";
-    private const string Health = Subject + " AND \"Domain\" = 'health'";
-    private const string HealthLens = Subject + " AND \"Lens\" = 'health'";
+    private const string Subject = "subject_id = @subject";
+    private const string Health = Subject + " AND domain = 'health'";
+    private const string HealthLens = Subject + " AND lens = 'health'";
 
     /// <summary>Gets the treatment of every <c>core</c> and <c>health</c> table.</summary>
     public static IReadOnlyList<DeletionCoverage> Tables { get; } =
@@ -54,7 +54,7 @@ public static class HealthDataDeletionCoverage
             Subject
         ),
         new(
-            "health.health_connection",
+            "health.connection",
             DeletionTreatment.Deleted,
             "Live-feed connections.",
             Subject
@@ -74,7 +74,7 @@ public static class HealthDataDeletionCoverage
             "core.care_reminder",
             DeletionTreatment.Deleted,
             "Health reminders copied from records.",
-            Subject + " AND \"Domain\" = 'health'"
+            Subject + " AND domain = 'health'"
         ),
         new("core.fact_claim", DeletionTreatment.Deleted, "Sourced health claims.", HealthLens),
         new(
@@ -90,17 +90,17 @@ public static class HealthDataDeletionCoverage
             Health
         ),
         new(
-            "core.activity_read_receipt",
+            "notifications.activity_read_receipt",
             DeletionTreatment.Deleted,
             "Removed by cascade with the reminder it refers to."
         ),
         new(
-            "core.activity_snooze",
+            "notifications.activity_snooze",
             DeletionTreatment.Deleted,
             "Removed by cascade with the reminder it refers to."
         ),
         new(
-            "core.push_delivery",
+            "notifications.push_delivery",
             DeletionTreatment.Deleted,
             "Removed by cascade with the reminder it refers to."
         ),
@@ -109,13 +109,13 @@ public static class HealthDataDeletionCoverage
             DeletionTreatment.Blanked,
             "Append-only; keeps who, when and kind.",
             Subject
-                + " AND \"Kind\" <> 'health_data' AND (\"Before\" IS NOT NULL OR \"After\" IS NOT NULL)"
+                + " AND kind <> 'health_data' AND (before IS NOT NULL OR after IS NOT NULL)"
         ),
         new(
             "core.grant_event",
             DeletionTreatment.Blanked,
             "Append-only; the free-text share note is removed.",
-            Health + " AND \"Note\" IS NOT NULL"
+            Health + " AND note IS NOT NULL"
         ),
         new(
             "core.access_log",
@@ -128,9 +128,9 @@ public static class HealthDataDeletionCoverage
             "The record of the deletion itself: who, when and counts."
         ),
         new("core.household", DeletionTreatment.Kept, "The household, not a person."),
-        new("core.host_alert", DeletionTreatment.Kept, "Home server problems, not a person."),
+        new("notifications.host_alert", DeletionTreatment.Kept, "Home server problems, not a person."),
         new(
-            "core.host_alert_delivery",
+            "notifications.host_alert_delivery",
             DeletionTreatment.Kept,
             "Which home server alerts a device got, not health data."
         ),
@@ -146,77 +146,77 @@ public static class HealthDataDeletionCoverage
             "Household relationship, not health data."
         ),
         new(
-            "core.goal",
+            "goals.goal",
             DeletionTreatment.Kept,
             "Personal goals belong to the Goals Lens, not to health records."
         ),
         new(
-            "core.goal_check_in",
+            "goals.check_in",
             DeletionTreatment.Kept,
             "Belongs to a goal."
         ),
         new(
-            "core.goal_pause",
+            "goals.pause",
             DeletionTreatment.Kept,
             "Belongs to a goal."
         ),
         new(
-            "core.goal_share",
+            "goals.share",
             DeletionTreatment.Kept,
             "Belongs to a goal."
         ),
         new(
-            "core.connected_mailbox",
+            "mail.mailbox",
             DeletionTreatment.Kept,
             "Google mailbox connections belong to the Mail Lens, not to health records."
         ),
         new(
-            "core.connected_service",
+            "integrations.connected_service",
             DeletionTreatment.Kept,
             "The household's launcher entries; no health records."
         ),
         new(
-            "core.inbound_webhook",
+            "integrations.inbound_webhook",
             DeletionTreatment.Kept,
             "The household's address for other apps; no health records."
         ),
         new(
-            "core.inbound_event",
+            "integrations.inbound_event",
             DeletionTreatment.Kept,
             "Media, recipe and system events other apps sent; no health records."
         ),
         new(
-            "core.watch_list_entry",
+            "media.watch_list_entry",
             DeletionTreatment.Kept,
             "The household watch list belongs to the Media Lens, not to health records."
         ),
         new(
-            "core.commitment",
+            "commitments.commitment",
             DeletionTreatment.Kept,
             "Household commitments belong to the Coordination Lens, not to health records."
         ),
         new(
-            "core.commitment_event",
+            "commitments.event",
             DeletionTreatment.Kept,
             "Append-only history of commitments; no health records."
         ),
         new(
-            "core.named_location",
+            "weather.location",
             DeletionTreatment.Kept,
             "Weather locations belong to the Weather Lens, not to health records."
         ),
         new(
-            "core.call_recording",
+            "calls.recording",
             DeletionTreatment.Kept,
             "Call recordings are their own access domain with their own delete tool."
         ),
         new(
-            "core.call_recording_transcript",
+            "calls.transcript",
             DeletionTreatment.Kept,
             "Belongs to a call recording."
         ),
         new(
-            "core.call_recording_audit",
+            "calls.audit",
             DeletionTreatment.Kept,
             "Append-only audit of call recordings; no health records."
         ),
@@ -232,23 +232,23 @@ public static class HealthDataDeletionCoverage
             "Append-only audit of attached photos; ids and file hashes, no record content."
         ),
         new(
-            "core.confirmed_action_proposal",
+            "mobile.confirmed_action_proposal",
             DeletionTreatment.Kept,
             "Approval receipts; identifiers and outcomes only."
         ),
-        new("core.mobile_session", DeletionTreatment.Kept, "Phone sign-ins, not health data."),
+        new("mobile.session", DeletionTreatment.Kept, "Phone sign-ins, not health data."),
         new(
-            "core.monitor_event",
+            "mobile.monitor_event",
             DeletionTreatment.Kept,
             "Append-only consent history of the reminder monitor; no health records."
         ),
         new(
-            "core.activity_notification_preference",
+            "notifications.activity_preference",
             DeletionTreatment.Kept,
             "Notification settings, not health data."
         ),
         new(
-            "core.push_registration",
+            "notifications.push_registration",
             DeletionTreatment.Kept,
             "Phone and browser notification enrollment, not health data."
         ),

@@ -1,4 +1,4 @@
-import { object, rows } from '@sailfold/shared/client';
+import { GatewayError, isUuid, object, rows } from '@sailfold/shared/client';
 
 /** The largest photo the Gateway accepts. */
 export const maxBytes = 50 * 1024 * 1024;
@@ -59,14 +59,14 @@ const label = (kind: string, ...values: unknown[]) => [kind, ...values.map(text)
 export function targets(data: unknown, petId: string): Target[] {
   const record = object(data);
   const of = (list: unknown, kind: string, name: (row: Record<string, unknown>) => string) =>
-    rows(list ?? []).flatMap((row) => (text(row.Id) ? [{ kind, recordId: text(row.Id), label: name(row) }] : []));
+    rows(list ?? []).flatMap((row) => (text(row.id) ? [{ kind, recordId: text(row.id), label: name(row) }] : []));
   return [
     { kind: 'pet', recordId: petId, label: `${text(object(record.profile).name) || 'This pet'} (the pet)` },
-    ...of(record.visits, 'visit', (row) => label('Visit', row.Date, row.Reason)),
-    ...of(record.vaccinations, 'vaccination', (row) => label('Vaccination', row.Vaccine, row.AdministeredOn)),
-    ...of(record.medications, 'medication', (row) => label('Medication', row.Name, row.StartedOn)),
-    ...of(record.conditions, 'condition', (row) => label('Condition', row.Name, row.OnsetOn)),
-    ...of(record.latestMeasurements, 'measurement', (row) => label('Measurement', row.Kind, row.ObservedOn)),
+    ...of(record.visits, 'visit', (row) => label('Visit', row.date, row.reason)),
+    ...of(record.vaccinations, 'vaccination', (row) => label('Vaccination', row.vaccine, row.administeredOn)),
+    ...of(record.medications, 'medication', (row) => label('Medication', row.name, row.startedOn)),
+    ...of(record.conditions, 'condition', (row) => label('Condition', row.name, row.onsetOn)),
+    ...of(record.latestMeasurements, 'measurement', (row) => label('Measurement', row.kind, row.observedOn)),
   ];
 }
 
@@ -74,8 +74,8 @@ export function targets(data: unknown, petId: string): Target[] {
 export function photos(data: unknown): Photo[] {
   return rows(data).map((row) => {
     const id = text(row.id);
-    if (!/^[0-9a-f-]{36}$/i.test(id))
-      throw new Error('The Gateway listed a photo without an id. Reload the page; if it repeats, update the Gateway.');
+    if (!isUuid(id))
+      throw new GatewayError('Your home server listed a photo without an id. Reload the page; if it repeats, ask your home server operator to update Sailfold.');
     return {
       id,
       kind: text(row.kind),

@@ -11,17 +11,48 @@ namespace Sailfold.Lens.SmartHome.Services;
 /// <summary>
 /// Serializes everything that changes what may be read or stored (connect, disconnect, allowlist changes and sync), so a sync that
 /// is already running cannot store a reading for an entity or audience the owner has just removed. The gateway is one process.
+/// It also tells the live subscription when any of that changed.
 /// </summary>
 public sealed class SmartHomeGate
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private CancellationTokenSource _changed = new();
+    private int _waiting;
+
+    /// <summary>How many callers are queued for the gate now, so that a test can order them without sleeping.</summary>
+    internal int Waiting => Volatile.Read(ref _waiting);
+
+    /// <summary>
+    /// Cancelled at the next <see cref="NotifyChanged">NotifyChanged</see>. Read it while holding the gate, so that no change is
+    /// missed between loading what to read and watching for changes.
+    /// </summary>
+    public CancellationToken Changed => Volatile.Read(ref _changed).Token;
+
+    /// <summary>Says that the connection or the allowlist changed, so that a live subscription is closed and reopened.</summary>
+    public void NotifyChanged() =>
+        // Asynchronously, so that nothing waiting on the change runs on the thread that still holds the gate.
+        _ = Interlocked.Exchange(ref _changed, new CancellationTokenSource()).CancelAsync();
 
     /// <summary>Waits for the gate.</summary>
     /// <param name="ct">Request cancellation.</param>
     /// <returns>Disposing releases the gate.</returns>
     public async Task<IDisposable> EnterAsync(CancellationToken ct = default)
     {
-        await _gate.WaitAsync(ct);
+        var entry = _gate.WaitAsync(ct);
+        if (!entry.IsCompleted)
+        {
+            Interlocked.Increment(ref _waiting);
+            try
+            {
+                await entry;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _waiting);
+            }
+        }
+        else
+            await entry;
         return new Release(_gate);
     }
 
@@ -29,6 +60,7 @@ public sealed class SmartHomeGate
     {
         private SemaphoreSlim? _gate = gate;
 
+        /// <inheritdoc/>
         public void Dispose() => Interlocked.Exchange(ref _gate, null)?.Release();
     }
 }
@@ -51,7 +83,7 @@ public sealed record SmartHomeCandidate(
 );
 
 /// <summary>
-/// Connecting, disconnecting and choosing entities (ADR-0020). All of it is limited to the configured owner. The access token is
+/// Connecting, disconnecting and choosing entities (ADR-0023). All of it is limited to the configured owner. The access token is
 /// typed into a gateway web page, never into chat, and only its Secrets Manager id is stored in the database.
 /// </summary>
 public sealed class SmartHomeConnections(
@@ -185,6 +217,7 @@ public sealed class SmartHomeConnections(
             }
             using var held = await gate.EnterAsync(ct);
             await SaveAsync(pending.Origin, token, info, pending.Login, ct);
+            gate.NotifyChanged();
             await access.LogAsync(viewer.Caller, null, "connect_home_assistant", "allowed", 0);
             return new(
                 true,
@@ -230,6 +263,7 @@ public sealed class SmartHomeConnections(
         foreach (var connection in connections)
             await DeactivateAsync(db, connection, ct);
         await db.SaveChangesAsync(ct);
+        gate.NotifyChanged();
         var deleted = await DeleteTokensAsync(db, connections, ct);
         await access.LogAsync(viewer.Caller, null, tool, "allowed", 0);
         const string revoke =
@@ -321,7 +355,6 @@ public sealed class SmartHomeConnections(
         {
             entity = new SmartHomeEntity
             {
-                HouseholdId = connection.HouseholdId,
                 ConnectionId = connection.Id,
                 ExternalId = entityId,
                 Domain = DomainOf(entityId),
@@ -329,6 +362,9 @@ public sealed class SmartHomeConnections(
             db.Entities.Add(entity);
         }
         var now = HomeAssistantClient.Microseconds(clock.GetUtcNow());
+        // A new choice of audience turns control off: who may switch the device has to be named again.
+        entity.ControllerIds = [];
+        entity.ControlEnabledAt = null;
         entity.SubjectId = subject;
         entity.Active = true;
         entity.AllowedAt = now;
@@ -337,6 +373,7 @@ public sealed class SmartHomeConnections(
         entity.HistorySyncedThrough = null;
         SmartHomeSync.Apply(entity, state, now);
         await db.SaveChangesAsync(ct);
+        gate.NotifyChanged();
         await access.LogAsync(viewer.Caller, subject, tool, "allowed", 1);
         return $"{entityId} is now read for {(subject is null ? "the whole household" : "that person (and their guardians)")}. History starts from the next change.";
     }
@@ -361,6 +398,7 @@ public sealed class SmartHomeConnections(
             );
         entities.ForEach(Clear);
         await db.SaveChangesAsync(ct);
+        gate.NotifyChanged();
         await access.LogAsync(
             viewer.Caller,
             entities[0].SubjectId,
@@ -394,7 +432,7 @@ public sealed class SmartHomeConnections(
                     : "Home Assistant rejected the saved token. Use start_home_assistant_connection to enter a new one."
             );
         // The approval can be withdrawn after connecting.
-        HomeAssistantAddress.Approve(connection.Origin, options.AllowedOrigins);
+        HomeAssistantAddress.RequireSavedOrigin(connection.Origin, options.AllowedOrigins);
         return (connection, await secrets.ReadAsync(secretId, ct));
     }
 
@@ -412,7 +450,7 @@ public sealed class SmartHomeConnections(
             ct
         );
         var secretId = await secrets.CreateAsync(
-            $"guardianeye-smarthome-{Guid.NewGuid():N}",
+            $"sailfold-smarthome-{Guid.NewGuid():N}",
             token,
             ct
         );
@@ -435,7 +473,6 @@ public sealed class SmartHomeConnections(
                 }
                 live = new SmartHomeConnection
                 {
-                    HouseholdId = await access.HouseholdIdAsync(),
                     Origin = origin,
                 };
                 db.Connections.Add(live);
@@ -460,7 +497,7 @@ public sealed class SmartHomeConnections(
             await TryDeleteSecretAsync(replaced, ct);
     }
 
-    private static async Task DeactivateAsync(
+    private async Task DeactivateAsync(
         SmartHomeDbContext db,
         SmartHomeConnection connection,
         CancellationToken ct
@@ -469,7 +506,7 @@ public sealed class SmartHomeConnections(
         if (connection.Status != SmartHomeConnection.Disconnected)
         {
             connection.Status = SmartHomeConnection.Disconnected;
-            connection.DisconnectedAt = HomeAssistantClient.Microseconds(DateTimeOffset.UtcNow);
+            connection.DisconnectedAt = HomeAssistantClient.Microseconds(clock.GetUtcNow());
             connection.LastError = null;
         }
         var entities = await db
@@ -489,6 +526,8 @@ public sealed class SmartHomeConnections(
             entity.RefreshedAt =
                 null;
         entity.HistorySyncedThrough = null;
+        entity.ControllerIds = [];
+        entity.ControlEnabledAt = null;
     }
 
     private async Task<bool> DeleteTokensAsync(

@@ -6,6 +6,7 @@ using Sailfold.Lens.Finance.Models;
 using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Finance.Tools;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 
 namespace Sailfold.Tests;
@@ -159,7 +160,6 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Finance();
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = person.Id,
             ItemId = "item-" + Uid(),
             AccessTokenSecretId = "secret-" + Uid(),
@@ -194,7 +194,6 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
             .ToList();
         await fx.Get<FinanceIngestor>()
             .RunAsync(
-                item.HouseholdId,
                 item.SubjectId,
                 item.Id,
                 new SyncPage(rows, [], [], "cursor-" + Uid(), false),
@@ -284,6 +283,25 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
                 l.SubjectId == person.Id && l.Kind == "recurring_charge"
             )
         );
+    }
+
+    /// <summary>A cancellation without a date is dated on the household's day.</summary>
+    [DbFact]
+    public async Task A_cancellation_without_a_date_uses_the_households_day()
+    {
+        var (person, item) = await LinkedPerson();
+        await Charges(item, "Example Club", 4);
+        using var _ = DbFixture.As(person.Login);
+        var id = Text(Assert.Single(await List()), "seriesId");
+        // Already 2 March in UTC, still the evening of 1 March five hours west.
+        var tools = ActivatorUtilities.CreateInstance<RecurringTools>(
+            fx.Services!,
+            new HouseholdTestClock("2030-03-02T02:00:00Z", -5)
+        );
+
+        var result = await tools.UpdateAsync(id, "cancel");
+
+        Assert.Contains("\"cancelledOn\":\"2030-03-01\"", result);
     }
 
     /// <summary>A charge after the cancellation date is reported.</summary>
@@ -400,7 +418,6 @@ public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = reader.Id,
                     Domain = "finance",

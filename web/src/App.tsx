@@ -10,6 +10,7 @@ import { Home } from './dashboard/Home.tsx';
 import { Lenses } from './lenses/LensPages.tsx';
 import { Connected } from './connected.tsx';
 import { NotBuilt, type Connection } from './pages.tsx';
+import { People } from './photos/People.tsx';
 import { forgetPush, syncPush } from './push.ts';
 import { recordingsPath, sectionAt, servicesPath } from './routes.ts';
 import { Recordings } from './recordings/Recordings.tsx';
@@ -51,12 +52,18 @@ export function App() {
     const recheck = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
-    const moved = () => setPath(location.pathname);
+    // Back and Forward start the keyboard and a screen reader at the page, as the menu does.
+    const moved = () => {
+      setPath(location.pathname);
+      main.current?.focus({ preventScroll: true });
+    };
     addEventListener('pageshow', recheck);
+    addEventListener('online', recheck);
     addEventListener('popstate', moved);
     document.addEventListener('visibilitychange', recheck);
     return () => {
       removeEventListener('pageshow', recheck);
+      removeEventListener('online', recheck);
       removeEventListener('popstate', moved);
       document.removeEventListener('visibilitychange', recheck);
     };
@@ -94,7 +101,7 @@ export function App() {
     const worker = navigator.serviceWorker;
     if (!worker) return;
     const open = ({ data }: MessageEvent) => {
-      if (data?.type !== 'guardianeye:open' || !String(data.path).startsWith('/dashboard/activity')) return;
+      if (data?.type !== 'sailfold:open' || !String(data.path).startsWith('/dashboard/activity')) return;
       history.pushState(null, '', data.path);
       setPath(location.pathname);
     };
@@ -196,6 +203,10 @@ export function App() {
               )
             }
           </Connected>
+        ) : section?.id === 'household' ? (
+          <Connected connection={connection} onReconnect={() => void reconnect()}>
+            {(gateway) => <People gateway={gateway} />}
+          </Connected>
         ) : (
           <NotBuilt section={section} />
         )}
@@ -214,7 +225,7 @@ export function App() {
         </Note>
       )}
       {session && !session.configured && (
-        <Note>Web sign-in is not set up on this Gateway yet. The household administrator can follow the web app guide.</Note>
+        <Note>Web sign-in is not set up on your home server yet. The household administrator can follow the web app guide.</Note>
       )}
     </Welcome>
   );

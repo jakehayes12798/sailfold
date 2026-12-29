@@ -4,13 +4,13 @@ namespace Sailfold.Tests;
 public class DbFixtureGuardTests
 {
     [Theory]
-    [InlineData("Host=localhost;Database=guardianeye_test;Username=u;Password=p")]
+    [InlineData("Host=localhost;Database=sailfold_test;Username=u;Password=p")]
     [InlineData("Host=localhost;Database=Scratch_TEST_2;Username=u;Password=p")]
     public void A_scratch_database_is_accepted(string connectionString) =>
         DbFixture.EnsureScratchDatabase(connectionString);
 
     [Theory]
-    [InlineData("Host=localhost;Database=guardianeye;Username=u;Password=p", "'guardianeye'")]
+    [InlineData("Host=localhost;Database=sailfold;Username=u;Password=p", "'sailfold'")]
     [InlineData("Host=localhost;Username=u;Password=p", "'(none)'")]
     public void A_database_that_is_not_clearly_scratch_is_refused_with_the_next_step(
         string connectionString,
@@ -22,7 +22,7 @@ public class DbFixtureGuardTests
         );
 
         Assert.Contains(expectedName, error.Message);
-        Assert.Contains("GUARDIANEYE_TEST_DB", error.Message);
+        Assert.Contains("SAILFOLD_TEST_DB", error.Message);
         Assert.Contains("create-test-database.ps1", error.Message);
         Assert.DoesNotContain("Password", error.Message);
     }

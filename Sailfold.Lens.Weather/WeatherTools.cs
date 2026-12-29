@@ -16,7 +16,7 @@ public sealed class WeatherTools(WeatherService weather)
         + "last-updated time and any staleness, keep official alerts distinct from forecasts and your own suggestions, and never treat "
         + "a failed or old alert check as 'no alerts'.";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists locations.</summary>
     /// <returns>JSON.</returns>

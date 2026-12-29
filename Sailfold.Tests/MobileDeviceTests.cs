@@ -8,6 +8,7 @@ using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Health.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 
 namespace Sailfold.Tests;
@@ -65,7 +66,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 PersonId = owner.Id,
                 Login = owner.Login,
-                HouseholdId = fx.HouseholdId,
             }
         );
         await db.SaveChangesAsync();
@@ -120,8 +120,8 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         const string name = "list_activity_events";
         var session = new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        Assert.False(MobileDevices.Available(null, name));
-        Assert.True(MobileDevices.Available(ContextFor(session).HttpContext, name));
+        Assert.False(SessionToolFilter.Available(null, name));
+        Assert.True(SessionToolFilter.Available(ContextFor(session).HttpContext, name));
         Assert.True(GatewayPolicy.Allows("read", name));
         Assert.False(GatewayPolicy.Allows(null, name));
         var unauthenticated = new ActivityTools(
@@ -148,7 +148,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var session = Assert.IsType<MobileSession>(await Check(caller.Login, "activity-read"));
         var pet = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = "Synthetic household pet " + Guid.NewGuid().ToString("N")[..8],
         };
@@ -158,17 +157,17 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             await db.SaveChangesAsync();
         }
         var service = fx.Get<CareReminderService>();
-        var own = await service.EnsureAsync(ActivityReminder(fx.HouseholdId, caller.Id, "health"));
+        var own = await service.EnsureAsync(ActivityReminder(caller.Id, "health"));
         var privateEvent = await service.EnsureAsync(
-            ActivityReminder(fx.HouseholdId, otherMember.Id, "health")
+            ActivityReminder(otherMember.Id, "health")
         );
-        var petEvent = await service.EnsureAsync(ActivityReminder(fx.HouseholdId, pet.Id, "pets"));
+        var petEvent = await service.EnsureAsync(ActivityReminder(pet.Id, "pets"));
         var mismatchedEvent = await service.EnsureAsync(
-            ActivityReminder(fx.HouseholdId, otherMember.Id, "pets")
+            ActivityReminder(otherMember.Id, "pets")
         );
         // Household pet reminders are shared, so the feed can also hold undated rows from other tests.
         var undatedEvent = await service.EnsureAsync(
-            ActivityReminder(fx.HouseholdId, pet.Id, "pets") with
+            ActivityReminder(pet.Id, "pets") with
             {
                 DueOn = null,
             }
@@ -236,7 +235,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "activity-replay"));
         var reminders = fx.Get<CareReminderService>();
-        var source = ActivityReminder(fx.HouseholdId, owner.Id, "health");
+        var source = ActivityReminder(owner.Id, "health");
         var first = await reminders.EnsureAsync(source);
         var tool = new ActivityTools(
             fx.Get<IDbContextFactory<CoreDbContext>>(),
@@ -294,9 +293,8 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("a person entered this due date", manual);
     }
 
-    private static CareDueEvent ActivityReminder(Guid householdId, Guid subjectId, string lens) =>
+    private static CareDueEvent ActivityReminder(Guid subjectId, string lens) =>
         new(
-            householdId,
             subjectId,
             lens,
             $"synthetic-source-{Guid.NewGuid():N}",
@@ -314,10 +312,9 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var one = Assert.IsType<MobileSession>(await Check(first.Login, "read-state"));
         var two = Assert.IsType<MobileSession>(await Check(second.Login, "read-state"));
         var privateEvent = await fx.Get<CareReminderService>()
-            .EnsureAsync(ActivityReminder(fx.HouseholdId, second.Id, "health"));
+            .EnsureAsync(ActivityReminder(second.Id, "health"));
         var pet = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = "Synthetic receipt pet " + Guid.NewGuid().ToString("N")[..8],
         };
@@ -326,7 +323,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             seed.DataSubjects.Add(pet);
             await seed.SaveChangesAsync();
         }
-        var source = ActivityReminder(fx.HouseholdId, pet.Id, "pets");
+        var source = ActivityReminder(pet.Id, "pets");
         var shared = await fx.Get<CareReminderService>().EnsureAsync(source);
         var context = ContextFor(one);
         var tool = new ActivityTools(fx.Get<IDbContextFactory<CoreDbContext>>(), context);
@@ -348,7 +345,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
                 1L,
                 await db
                     .Database.SqlQuery<long>(
-                        $"""SELECT COUNT(*) AS "Value" FROM core.activity_read_receipt WHERE "AccountId"={one.AccountId} AND "EventId"={shared.Id}"""
+                        $"""SELECT COUNT(*) AS "Value" FROM notifications.activity_read_receipt WHERE account_id={one.AccountId} AND event_id={shared.Id}"""
                     )
                     .SingleAsync()
             );
@@ -452,7 +449,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var invalid = await Assert.ThrowsAsync<McpException>(() =>
             actions.Prepare("unknown", default)
         );
-        Assert.Contains("list_guardianeye_actions", invalid.Message);
+        Assert.Contains("list_sailfold_actions", invalid.Message);
         using var preview = JsonDocument.Parse(
             await actions.Prepare("pause_personal_reminder_monitor", default)
         );
@@ -563,7 +560,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var guardianship = new Guardianship
         {
-            HouseholdId = fx.HouseholdId,
             GuardianId = owner.Id,
             ChildId = child.Id,
             StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -577,7 +573,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         CreditReport Report(Guid subject) =>
             new()
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = subject,
                 Bureau = CreditReportBureaus.Equifax,
                 ReportDate = new DateOnly(2025, 1, 15),
@@ -835,7 +830,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var reminders = fx.Get<CareReminderService>();
         Task<CareReminder> Remind(string key) =>
             reminders.EnsureAsync(
-                ActivityReminder(fx.HouseholdId, owner.Id, "health") with
+                ActivityReminder(owner.Id, "health") with
                 {
                     EventKey = key + owner.Id,
                 }
@@ -933,7 +928,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             var foreign = await Assert.ThrowsAsync<McpException>(() =>
                 actions.Deny(firstId, default)
             );
-            Assert.Contains("list_guardianeye_action_history", foreign.Message);
+            Assert.Contains("list_sailfold_action_history", foreign.Message);
             using var theirs = JsonDocument.Parse(await actions.History(default));
             Assert.Empty(theirs.RootElement.EnumerateArray());
         }
@@ -960,7 +955,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var capped = await Assert.ThrowsAsync<McpException>(() =>
             actions.Prepare("pause_personal_reminder_monitor", default)
         );
-        Assert.Contains("deny_guardianeye_action", capped.Message);
+        Assert.Contains("deny_sailfold_action", capped.Message);
         await actions.Deny(pending[0].GetProperty("proposalId").GetGuid(), default);
         await Prepare();
         clock.Now = clock.Now.AddMinutes(5);
@@ -1055,7 +1050,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
                 .ExecuteDeleteAsync();
             var events = await db
                 .Database.SqlQuery<Guid>(
-                    $"""SELECT "Version" AS "Value" FROM core.monitor_event WHERE "AccountId"={session.AccountId}"""
+                    $"""SELECT version AS "Value" FROM mobile.monitor_event WHERE account_id={session.AccountId}"""
                 )
                 .ToListAsync();
             Assert.Contains(stopped, events);
@@ -1065,5 +1060,33 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.DoesNotContain(owner.Name, history);
         http.HttpContext.Features.Set<MobileSession>(null);
         await Assert.ThrowsAsync<McpException>(() => tools.Check(default));
+    }
+
+    /// <summary>A reminder counts as due from the household's day, which can be ahead of the UTC date.</summary>
+    [DbFact]
+    public async Task A_monitor_check_counts_reminders_due_on_the_households_day()
+    {
+        var owner = fx.NewPerson();
+        var session = Assert.IsType<MobileSession>(await Check(owner.Login, "monitor-day"));
+        // Still 28 February in UTC, already 1 March five hours east.
+        var clock = new HouseholdTestClock("2030-02-28T22:00:00Z", 5);
+        var health = ActivatorUtilities.CreateInstance<HealthTools>(fx.Services!, clock);
+        var monitor = new MonitorTools(
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            ContextFor(session),
+            health,
+            clock
+        );
+        using var scope = DbFixture.As(owner.Login);
+        await health.AddSelfReportedHealthFact(
+            """{"resourceType":"ServiceRequest","status":"active","occurrenceDateTime":"2030-03-01","code":{"text":"Synthetic monitored panel"}}"""
+        );
+        using var reminders = JsonDocument.Parse(await health.GetHealthReminders("me"));
+        var id = Assert.Single(reminders.RootElement.EnumerateArray()).GetProperty("id").GetString()!;
+        await health.SetHealthReminderOptIn(id, true, "me");
+        var version = Version(await monitor.Change("daily", Guid.Empty, default));
+        await monitor.Change("approve", version, default);
+
+        Assert.Contains("\"due\":1", await monitor.Check(default));
     }
 }

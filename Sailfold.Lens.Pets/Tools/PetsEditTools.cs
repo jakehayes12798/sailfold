@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
@@ -25,17 +26,6 @@ public partial class PetsTools
 
     private static Guid? Gd(Guid? current, string? v) => v is null ? current : G(v);
 
-    // The edit tools' Log is the same audit write as the create tools' Audit (actor, origin and request id included).
-    private static void Log(
-        PetsDbContext db,
-        string action,
-        string kind,
-        Guid recordId,
-        Guid? petId,
-        object before,
-        object? after
-    ) => Audit(db, action, kind, recordId, petId, before, after);
-
     private async Task CorrectPetFactAsync(
         Guid petId,
         Guid recordId,
@@ -55,8 +45,9 @@ public partial class PetsTools
 
     private static async Task<T> Find<T>(DbSet<T> set, Guid id, string kind)
         where T : class =>
-        await set.FindAsync(id) ?? throw new ToolException($"No {kind} with id {id}.");
+        await set.FindAsync(id) ?? throw new ToolException($"No {kind} with id {id}. Read the pet's records again and use an id of a {kind}.");
 
+    /// <summary>Corrects a visit's recorded fields.</summary>
     [
         McpServerTool(Name = "update_visit"),
         Description(
@@ -76,22 +67,22 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var v = await Find(db.Visits, G(id)!.Value, "visit");
-            var before = Ser(v);
+            var before = JsonSerializer.SerializeToElement(v);
             if (date is not null)
-                v.Date = D(date) ?? throw new ArgumentException("A visit needs a date.");
+                v.Date = D(date) ?? throw new ArgumentException("The visit date is blank. Give it as yyyy-MM-dd, or leave it out to keep the current date.");
             v.Clinic = S(v.Clinic, clinic);
             v.Veterinarian = S(v.Veterinarian, veterinarian);
             v.Reason = S(v.Reason, reason);
             v.Summary = S(v.Summary, summary);
             v.Cost = cost ?? v.Cost;
             v.SourceDocumentId = Gd(v.SourceDocumentId, sourceDocumentId);
-            Log(
+            Audit(
                 db,
                 "update",
                 "visit",
                 v.Id,
                 v.PetId,
-                System.Text.Json.JsonDocument.Parse(before).RootElement,
+                before,
                 v
             );
             await db.SaveChangesAsync();
@@ -99,6 +90,7 @@ public partial class PetsTools
             return Ser(new { updated = v.Id });
         });
 
+    /// <summary>Corrects a vaccination's recorded fields.</summary>
     [
         McpServerTool(Name = "update_vaccination"),
         Description(
@@ -118,29 +110,23 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var v = await Find(db.Vaccinations, G(id)!.Value, "vaccination");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(v)).RootElement;
+            var before = JsonSerializer.SerializeToElement(v);
             if (!string.IsNullOrWhiteSpace(vaccine))
                 v.Vaccine = vaccine;
             if (administeredOn is not null)
                 v.AdministeredOn = D(administeredOn)
-                    ?? throw new ArgumentException("A vaccination needs a date.");
+                    ?? throw new ArgumentException("The vaccination date is blank. Give it as yyyy-MM-dd, or leave it out to keep the current date.");
             v.NextDueOn = Dt(v.NextDueOn, nextDueOn);
             v.LotNumber = S(v.LotNumber, lotNumber);
             v.Manufacturer = S(v.Manufacturer, manufacturer);
             v.VisitId = Gd(v.VisitId, visitId);
             v.SourceDocumentId = Gd(v.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "vaccination", v.Id, v.PetId, before, v);
+            Audit(db, "update", "vaccination", v.Id, v.PetId, before, v);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(v.PetId, v.Id, v, v.SourceDocumentId);
             return Ser(new { updated = v.Id });
         });
 
-    [
-        McpServerTool(Name = "update_medication"),
-        Description(
-            "Corrects a medication by id; also use it to set endedOn when a course finishes and nextDueOn when a review or renewal is due. Pass \"\" to clear a field. Logged in the change log."
-        )
-    ]
     /// <summary>Corrects a medication's recorded fields, including its review or renewal due date.</summary>
     /// <param name="id">The medication identifier.</param>
     /// <param name="name">The medication name.</param>
@@ -153,6 +139,12 @@ public partial class PetsTools
     /// <param name="reason">The recorded reason.</param>
     /// <param name="sourceDocumentId">The source document identifier.</param>
     /// <returns>The updated medication identifier.</returns>
+    [
+        McpServerTool(Name = "update_medication"),
+        Description(
+            "Corrects a medication by id; also use it to set endedOn when a course finishes and nextDueOn when a review or renewal is due. Pass \"\" to clear a field. Logged in the change log."
+        )
+    ]
     public Task<string> UpdateMedication(
         string id,
         string? name = null,
@@ -168,7 +160,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var m = await Find(db.Medications, G(id)!.Value, "medication");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(m)).RootElement;
+            var before = JsonSerializer.SerializeToElement(m);
             if (!string.IsNullOrWhiteSpace(name))
                 m.Name = name;
             m.Dose = S(m.Dose, dose);
@@ -179,12 +171,13 @@ public partial class PetsTools
             m.EndedOn = Dt(m.EndedOn, endedOn);
             m.NextDueOn = Dt(m.NextDueOn, nextDueOn);
             m.SourceDocumentId = Gd(m.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "medication", m.Id, m.PetId, before, m);
+            Audit(db, "update", "medication", m.Id, m.PetId, before, m);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { updated = m.Id });
         });
 
+    /// <summary>Corrects a condition's recorded fields.</summary>
     [
         McpServerTool(Name = "update_condition"),
         Description(
@@ -203,23 +196,22 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var c = await Find(db.Conditions, G(id)!.Value, "condition");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(c)).RootElement;
+            var before = JsonSerializer.SerializeToElement(c);
             if (!string.IsNullOrWhiteSpace(name))
                 c.Name = name;
             if (status is not null)
-                c.Status = status is "Active" or "Chronic" or "Resolved"
-                    ? status
-                    : throw new ArgumentException("status must be Active, Chronic, or Resolved.");
+                c.Status = ConditionStatus(status);
             c.OnsetOn = Dt(c.OnsetOn, onsetOn);
             c.ResolvedOn = Dt(c.ResolvedOn, resolvedOn);
             c.Notes = S(c.Notes, notes);
             c.SourceDocumentId = Gd(c.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "condition", c.Id, c.PetId, before, c);
+            Audit(db, "update", "condition", c.Id, c.PetId, before, c);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(c.PetId, c.Id, c, c.SourceDocumentId);
             return Ser(new { updated = c.Id });
         });
 
+    /// <summary>Corrects a measurement's recorded fields.</summary>
     [
         McpServerTool(Name = "update_measurement"),
         Description(
@@ -240,20 +232,20 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var m = await Find(db.Measurements, G(id)!.Value, "measurement");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(m)).RootElement;
+            var before = JsonSerializer.SerializeToElement(m);
             if (!string.IsNullOrWhiteSpace(kind))
                 m.Kind = kind;
             if (value is not null)
                 m.Value = value.Value;
             if (observedOn is not null)
                 m.ObservedOn = D(observedOn)
-                    ?? throw new ArgumentException("A measurement needs a date.");
+                    ?? throw new ArgumentException("The measurement date is blank. Give it as yyyy-MM-dd, or leave it out to keep the current date.");
             m.Unit = S(m.Unit, unit);
             m.ReferenceRange = S(m.ReferenceRange, referenceRange);
             m.Code = S(m.Code, code);
             m.VisitId = Gd(m.VisitId, visitId);
             m.SourceDocumentId = Gd(m.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "measurement", m.Id, m.PetId, before, m);
+            Audit(db, "update", "measurement", m.Id, m.PetId, before, m);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { updated = m.Id });
@@ -291,7 +283,6 @@ public partial class PetsTools
             db.Add(
                 new AttachmentAuditEntry
                 {
-                    HouseholdId = photo.HouseholdId,
                     AttachmentId = photo.Id,
                     SubjectId = photo.SubjectId,
                     Action = duplicate ? "removed" : "moved",
@@ -304,6 +295,7 @@ public partial class PetsTools
         }
     }
 
+    /// <summary>Deletes one visit, vaccination, medication, condition or measurement, keeping a copy in the change log.</summary>
     [
         McpServerTool(Name = "delete_record", Destructive = true),
         Description(
@@ -363,16 +355,17 @@ public partial class PetsTools
                 }
                 default:
                     throw new ArgumentException(
-                        "kind must be visit, vaccination, medication, condition or measurement."
+                        $"kind '{kind}' must be visit, vaccination, medication, condition or measurement. Retry with one of those."
                     );
             }
-            Log(db, "delete", kind.Trim().ToLower(), rid, petId, entity, null);
+            Audit(db, "delete", kind.Trim().ToLower(), rid, petId, entity, null);
             await KeepPhotosOnPetAsync(db, kind.Trim().ToLower(), rid, petId);
             await db.SaveChangesAsync();
             await StopPetFactAsync(petId, rid);
             return Ser(new { deleted = rid, kind = kind.Trim().ToLower() });
         });
 
+    /// <summary>Returns recent entries of the change log.</summary>
     [
         McpServerTool(Name = "get_change_log", ReadOnly = true),
         Description(

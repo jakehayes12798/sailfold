@@ -117,30 +117,20 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
             3m,
             catRecord
                 .RootElement.GetProperty("latestMeasurements")[0]
-                .GetProperty("Value")
+                .GetProperty("value")
                 .GetDecimal()
         );
         Assert.Equal(
             12m,
             dogRecord
                 .RootElement.GetProperty("latestMeasurements")[0]
-                .GetProperty("Value")
+                .GetProperty("value")
                 .GetDecimal()
         );
         var unknown = await Assert.ThrowsAsync<McpException>(() =>
             Tools.GetPetRecord(petId: Guid.NewGuid())
         );
         Assert.Contains("not found in this household. Use list_pets", unknown.Message);
-
-        await using var otherScope = fx.Pets();
-        await otherScope.Database.OpenConnectionAsync();
-        await otherScope.Database.ExecuteSqlAsync(
-            $"SELECT set_config('guardianeye.household_id', {Guid.NewGuid().ToString()}, false)"
-        );
-        var hidden = await Assert.ThrowsAsync<ToolException>(() =>
-            PetLookup.FindPetByIdAsync(otherScope, ids[cat])
-        );
-        Assert.Contains("not found in this household. Use list_pets", hidden.Message);
     }
 
     /// <summary>Checks that the default reply leaves out lab values and empty fields but keeps correction ids.</summary>
@@ -151,7 +141,7 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         await Tools.AddPet(name, "Cat");
         var summary = new string('a', PetRecordReply.MaxSummaryChars) + " synthetic end of visit text";
         static Guid Id(string json) =>
-            JsonDocument.Parse(json).RootElement.GetProperty("Id").GetGuid();
+            JsonDocument.Parse(json).RootElement.GetProperty("id").GetGuid();
         var visitId = Id(await Tools.RecordVisit(name, "2026-02-10", summary: summary));
         var weightId = Id(
             await Tools.RecordMeasurement(
@@ -174,32 +164,32 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.DoesNotContain("1.375", compactText);
         Assert.DoesNotContain("synthetic end of visit text", compactText);
         Assert.DoesNotContain("null", compactText);
-        Assert.DoesNotContain("\"PetId\"", compactText);
+        Assert.DoesNotContain("pet_id", compactText);
         Assert.Equal("Creatinine", root.GetProperty("labTestsOnRecord")[0].GetString());
         Assert.Contains("full=true", root.GetProperty("moreAvailable").GetString());
         Assert.Contains("get_measurement_history", root.GetProperty("moreAvailable").GetString());
         Assert.False(root.GetProperty("profile").TryGetProperty("aliases", out _));
         Assert.Equal(0, root.GetProperty("medications").GetArrayLength());
         var visit = root.GetProperty("visits")[0];
-        Assert.Equal(visitId, visit.GetProperty("Id").GetGuid());
-        Assert.EndsWith("…", visit.GetProperty("Summary").GetString());
+        Assert.Equal(visitId, visit.GetProperty("id").GetGuid());
+        Assert.EndsWith("…", visit.GetProperty("summary").GetString());
         var weight = Assert.Single(root.GetProperty("latestMeasurements").EnumerateArray());
-        Assert.Equal(weightId, weight.GetProperty("Id").GetGuid());
-        Assert.Equal(4.25m, weight.GetProperty("Value").GetDecimal());
+        Assert.Equal(weightId, weight.GetProperty("id").GetGuid());
+        Assert.Equal(4.25m, weight.GetProperty("value").GetDecimal());
 
         using var full = JsonDocument.Parse(await Tools.GetPetRecord(name, full: true));
         var everything = full.RootElement;
-        Assert.Equal(summary, everything.GetProperty("visits")[0].GetProperty("Summary").GetString());
+        Assert.Equal(summary, everything.GetProperty("visits")[0].GetProperty("summary").GetString());
         Assert.Equal(
             JsonValueKind.Null,
-            everything.GetProperty("visits")[0].GetProperty("Clinic").ValueKind
+            everything.GetProperty("visits")[0].GetProperty("clinic").ValueKind
         );
         var lab = everything
             .GetProperty("latestMeasurements")
             .EnumerateArray()
-            .Single(m => m.GetProperty("Kind").GetString() == "Creatinine");
-        Assert.Equal(labId, lab.GetProperty("Id").GetGuid());
-        Assert.Equal(1.375m, lab.GetProperty("Value").GetDecimal());
+            .Single(m => m.GetProperty("kind").GetString() == "Creatinine");
+        Assert.Equal(labId, lab.GetProperty("id").GetGuid());
+        Assert.Equal(1.375m, lab.GetProperty("value").GetDecimal());
         Assert.False(everything.TryGetProperty("moreAvailable", out _));
     }
 
@@ -229,7 +219,6 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
     {
         var subject = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Pet,
             DisplayName = Unique("CascadePet"),
         };
@@ -289,8 +278,8 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         await File.WriteAllTextAsync(Path.Combine(pending, secondName), content);
 
         var store = fx.Get<DocumentStore>();
-        var first = await store.ImportAsync(fx.HouseholdId, null, "pets", firstName, null);
-        var second = await store.ImportAsync(fx.HouseholdId, null, "pets", secondName, null);
+        var first = await store.ImportAsync(null, "pets", firstName, null);
+        var second = await store.ImportAsync(null, "pets", secondName, null);
 
         Assert.False(first.AlreadyImported);
         Assert.True(second.AlreadyImported);
@@ -299,7 +288,7 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Equal(
             1,
             await db.SourceDocuments.CountAsync(d =>
-                d.HouseholdId == fx.HouseholdId && d.Sha256 == first.Document.Sha256
+                d.Sha256 == first.Document.Sha256
             )
         );
     }

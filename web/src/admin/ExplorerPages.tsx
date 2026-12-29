@@ -19,7 +19,7 @@ export function ExplorerElsewhere({ url }: { url: string }) {
     <>
       <PageHeader title="Data explorer" />
       <Empty title="Not served on this address" action={<ButtonLink href={url}>Open the data explorer</ButtonLink>}>
-        It answers only from the home PC or a tailnet device.
+        It answers only from the home server or a tailnet device.
       </Empty>
     </>
   );

@@ -1,10 +1,10 @@
 namespace Sailfold.Lens.Finance.Interfaces;
 
-/// <summary>A sign-in address for Plaid Link, and when it expires.</summary>
-public sealed record LinkTokenResult(string LinkToken, DateTimeOffset Expiration);
+/// <summary>The token that starts a Plaid Link session.</summary>
+public sealed record LinkTokenResult(string LinkToken);
 
 /// <summary>What a one-time public token turned into: a durable access token and the linked institution's item id.</summary>
-public sealed record ExchangeResult(string AccessToken, string ItemId, string? InstitutionName);
+public sealed record ExchangeResult(string AccessToken, string ItemId);
 
 /// <summary>One account under a linked item, as the source reports it right now.</summary>
 public sealed record SourceAccount(
@@ -80,7 +80,7 @@ public sealed record SyncPage(
 
 /// <summary>
 /// Reads and links bank accounts for one household (ADR-0001: named here as the anticipated Finance Source abstraction,
-/// "shaped around Plaid's REST API and token exchange"). One implementation today (<see cref="PlaidFinanceSource">PlaidFinanceSource</see>);
+/// "shaped around Plaid's REST API and token exchange"). One implementation today (<c>PlaidFinanceSource</c>);
 /// the seam exists for a second aggregator later, same rationale as <c>IBillSource</c>.
 /// </summary>
 public interface IFinanceSource
@@ -111,9 +111,13 @@ public interface IFinanceSource
     /// <summary>Exchanges a one-time public token (from Plaid Link's <c>onSuccess</c>) for a durable access token.</summary>
     Task<ExchangeResult> ExchangePublicTokenAsync(string publicToken, CancellationToken ct);
 
+    /// <summary>Lists the accounts behind an access token.</summary>
+    /// <param name="accessToken">The Item's Plaid access token.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The accounts the provider reports.</returns>
     Task<IReadOnlyList<SourceAccount>> GetAccountsAsync(string accessToken, CancellationToken ct);
 
-    /// <summary>One page of <c>/transactions/sync</c>; call again with <see cref="SyncPage.NextCursor"/> while <see cref="SyncPage.HasMore"/> is true.</summary>
+    /// <summary>One page of <c>/transactions/sync</c>; call again with <see cref="SyncPage.NextCursor">SyncPage.NextCursor</see> while <see cref="SyncPage.HasMore">SyncPage.HasMore</see> is true.</summary>
     Task<SyncPage> SyncTransactionsAsync(string accessToken, string? cursor, CancellationToken ct);
 
     /// <summary>

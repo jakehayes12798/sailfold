@@ -1,5 +1,6 @@
 import { message } from '@sailfold/shared/client';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { formatJson } from './json.ts';
 import { Button, Failed, Loading } from './components.tsx';
 import { chatQuestionLimit, type ChatAnswer, type ChatState, type WebGateway } from './gateway.ts';
 
@@ -43,14 +44,6 @@ function conversationOf(gateway: WebGateway) {
   return found;
 }
 
-const readable = (records: string) => {
-  try {
-    return JSON.stringify(JSON.parse(records), null, 2);
-  } catch {
-    return records;
-  }
-};
-
 function Answer({ answer }: { answer: ChatAnswer }) {
   return (
     <>
@@ -67,7 +60,7 @@ function Answer({ answer }: { answer: ChatAnswer }) {
                 {source.failed ? ' (not read)' : ''}
               </h3>
               <p className="muted small">Asked with {source.arguments}</p>
-              <pre className="chat-records">{readable(source.records)}</pre>
+              <pre className="chat-records">{formatJson(source.records)}</pre>
               {source.truncated && <p className="muted small">Only the start of this result was given to the model.</p>}
             </section>
           ))}
@@ -123,7 +116,7 @@ export function Chat({ gateway }: { gateway: WebGateway }) {
     <section aria-label="Your own questions">
       <h2>Ask in your own words</h2>
       <p className="muted small">
-        A model on your home computer reads records you have access to and cannot change them. It can be wrong, so check the records.
+        A model on your home server reads records you have access to and cannot change them. It can be wrong, so check the records.
         Each question is answered on its own. Email questions search your mail provider, film and show questions search your media
         server, and weather comes from the National Weather Service.
       </p>

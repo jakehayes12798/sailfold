@@ -56,7 +56,7 @@ module.exports = function withAndroidAuth0AppLinks(
     main["meta-data"] ??= [];
     AndroidConfig.Manifest.addMetaDataItemToMainApplication(
       main,
-      "app.guardianeye.AUTH0_ANDROID_APP_LINKS",
+      "app.sailfold.AUTH0_ANDROID_APP_LINKS",
       "true",
     );
     return mod;

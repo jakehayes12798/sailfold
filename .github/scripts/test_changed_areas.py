@@ -4,9 +4,10 @@ import unittest
 
 from changed_areas import areas
 
-EVERYTHING = {"code": True, "dotnet": True}
-JAVASCRIPT = {"code": True, "dotnet": False}
-NOTHING = {"code": False, "dotnet": False}
+EVERYTHING = {"code": True, "dotnet": True, "windows": True}
+LINUX = {"code": True, "dotnet": True, "windows": False}
+JAVASCRIPT = {"code": True, "dotnet": False, "windows": False}
+NOTHING = {"code": False, "dotnet": False, "windows": False}
 
 
 class AreaTests(unittest.TestCase):
@@ -15,10 +16,10 @@ class AreaTests(unittest.TestCase):
         self.assertEqual(NOTHING, areas(paths))
 
     def test_documents_a_test_reads_run_the_builds(self):
-        for path in ("docs/brand/sailfold/tokens.json", "docs/capability-matrix.md",
-                     "docs/standards/http-api-guidelines.md"):
+        for path in ("docs/brand/sailfold/tokens.json", "docs/capability-matrix.md", "docs/database-schema.md",
+                     "docs/database-schema.dbml", "docs/standards/http-api-guidelines.md"):
             with self.subTest(path=path):
-                self.assertEqual(EVERYTHING, areas([path]))
+                self.assertEqual(LINUX, areas([path]))
 
     def test_javascript_changes_skip_the_dotnet_jobs(self):
         for path in ("web/src/app.ts", "mobile/package.json", "packages/shared/src/tokens.ts",
@@ -27,8 +28,13 @@ class AreaTests(unittest.TestCase):
                 self.assertEqual(JAVASCRIPT, areas([path]))
 
     def test_other_code_and_unknown_paths_run_everything(self):
-        for path in ("Sailfold.Gateway/Program.cs", "scripts/sql/gateway-role.sql", "global.json",
-                     ".github/workflows/ci.yml", ".github/scripts/shard_filter.py", "new-folder/file.txt"):
+        for path in ("Sailfold.Gateway/Program.cs", "global.json", ".github/scripts/shard_filter.py",
+                     "new-folder/file.txt"):
+            with self.subTest(path=path):
+                self.assertEqual(LINUX, areas(["README.md", path]))
+
+    def test_script_and_workflow_changes_also_run_the_windows_job(self):
+        for path in ("scripts/set-private-folder-acl.ps1", "scripts/sql/gateway-role.sql", ".github/workflows/ci.yml"):
             with self.subTest(path=path):
                 self.assertEqual(EVERYTHING, areas(["README.md", path]))
 

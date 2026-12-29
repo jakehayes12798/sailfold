@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Core.Text;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
@@ -201,7 +202,6 @@ public sealed class CommitmentService(
 
         var row = new Commitment
         {
-            HouseholdId = await core.Households.Select(h => h.Id).FirstAsync(ct),
             OwnerPersonId = ownerId,
             Title = text,
             TitleKey = key,
@@ -416,7 +416,6 @@ public sealed class CommitmentService(
         core.CommitmentEvents.Add(
             new CommitmentEvent
             {
-                HouseholdId = row.HouseholdId,
                 CommitmentId = row.Id,
                 ActorPersonId = me.Id,
                 Action = action,
@@ -426,7 +425,7 @@ public sealed class CommitmentService(
             }
         );
 
-    private DateOnly Today() => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today() => clock.Today();
 
     private static IQueryable<Commitment> Visible(CoreDbContext core, Me me)
     {

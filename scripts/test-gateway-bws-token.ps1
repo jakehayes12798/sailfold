@@ -21,7 +21,7 @@ function ConvertTo-Secure([string]$Text) { ConvertTo-SecureString $Text -AsPlain
 
 $gatewayToken = 'synthetic-gateway-token-value'
 $hostToken = 'synthetic-host-token-value'
-$envName = 'GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN'
+$envName = 'SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN'
 
 # --== Resolve-GatewayBwsAccessToken ==-- #
 $r = Resolve-GatewayBwsAccessToken -ParameterToken (ConvertTo-Secure "  $gatewayToken  ") -HostToken $hostToken -Required $true
@@ -52,9 +52,9 @@ Assert-Throws { Resolve-GatewayBwsAccessToken -ParameterToken (ConvertTo-Secure 
     -Contains @('Choose one') -Excludes @($gatewayToken, $hostToken)
 
 # --== Assert-NoHostTokenInSettings ==-- #
-$clean = [ordered]@{ GuardianEye = [ordered]@{ Secrets = [ordered]@{ BwsAccessToken = $gatewayToken } } }
+$clean = [ordered]@{ Sailfold = [ordered]@{ Secrets = [ordered]@{ BwsAccessToken = $gatewayToken } } }
 Assert-NoHostTokenInSettings -Settings $clean -HostToken $hostToken
-$leaky = [ordered]@{ GuardianEye = [ordered]@{ Plaid = [ordered]@{ BwsAccessToken = $hostToken } } }
+$leaky = [ordered]@{ Sailfold = [ordered]@{ Plaid = [ordered]@{ BwsAccessToken = $hostToken } } }
 Assert-Throws { Assert-NoHostTokenInSettings -Settings $leaky -HostToken $hostToken } 'a host token anywhere in the settings is refused' -Contains @('Nothing was written', 'BwsAccessToken') -Excludes @($hostToken)
 Assert-NoHostTokenInSettings -Settings $leaky -HostToken $hostToken -AllowHostToken
 Assert-NoHostTokenInSettings -Settings $leaky -HostToken ''
@@ -65,12 +65,39 @@ $tokens = $null; $errors = $null
 [void][Management.Automation.Language.Parser]::ParseInput($installer, [ref]$tokens, [ref]$errors)
 Assert-True ($errors.Count -eq 0) "install-gateway-service.ps1 parses ($($errors | ForEach-Object Message))"
 Assert-True ($installer -match 'New-GatewayServiceSettings[\s\S]*-GatewayBwsAccessToken \$GatewayBwsAccessToken') 'the installer builds its settings with the shared builder'
-$builder = Get-Content -Raw (Join-Path $PSScriptRoot 'gateway-settings.ps1')
-Assert-True ($builder -match 'Resolve-GatewayBwsAccessToken') 'the settings builder resolves the gateway token through the resolver'
-Assert-True ($builder -match 'Assert-NoHostTokenInSettings') 'the settings builder checks the finished settings for the host token'
 Assert-True ($installer -match '\[securestring\]\$GatewayBwsAccessToken' -and $installer -match '\[switch\]\$UseHostBwsToken') 'the installer takes -GatewayBwsAccessToken and -UseHostBwsToken'
-Assert-True ($builder -notmatch "Set-GatewayNestedSetting \`$settings '[^']*BwsAccessToken'") 'the builder does not write a per-feature token key'
-Assert-True ($builder -notmatch 'Set-GatewayNestedSetting \$settings [^\r\n]*\$env:BWS_ACCESS_TOKEN') 'the builder never writes BWS_ACCESS_TOKEN into the settings'
+
+# --== The shared settings builder, run on synthetic settings, writes the gateway's own token and never the host's ==-- #
+. (Join-Path $PSScriptRoot 'gateway-settings.ps1')
+$builderSecrets = @{
+    'Gateway:Authority'              = 'https://id.example.invalid/'
+    'Gateway:Audience'               = 'https://gateway.example.invalid'
+    'Gateway:PublicUrl'              = 'https://gateway.example.invalid'
+    'Gateway:Users:0:Subject'        = 'synthetic|owner'
+    'Sailfold:Google:TokenProjectId' = 'synthetic-project'
+    'Sailfold:Plaid:BwsAccessToken'  = $hostToken
+}
+$builderArguments = @{
+    Secrets        = $builderSecrets
+    Connection     = [pscustomobject]@{ Host = 'localhost'; Port = 5432; Database = 'synthetic' }
+    DbRole         = 'synthetic_role'
+    LogDir         = [IO.Path]::GetTempPath()
+    DocumentRoot   = 'synthetic-documents'
+    AttachmentRoot = 'synthetic-attachments'
+}
+$savedTokens = $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN
+try {
+    $env:BWS_ACCESS_TOKEN = $hostToken
+    Remove-Item Env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN -ErrorAction SilentlyContinue
+    $built = New-GatewayServiceSettings @builderArguments -GatewayBwsAccessToken (ConvertTo-Secure $gatewayToken) 3>$null 6>$null
+    $written = $built.Settings | ConvertTo-Json -Depth 10
+    Assert-True ($built.GatewayToken.Source -eq 'parameter' -and $written.Contains($gatewayToken)) 'the settings builder writes the token the resolver chose'
+    Assert-True (-not $written.Contains($hostToken)) 'the settings builder copies no token from User Secrets or BWS_ACCESS_TOKEN'
+    Assert-Throws { New-GatewayServiceSettings @builderArguments 3>$null 6>$null } 'the settings builder refuses to fall back to the host token' -Contains @('-GatewayBwsAccessToken') -Excludes @($hostToken)
+} finally {
+    $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN = $savedTokens
+}
+
 $republish = Get-Content -Raw (Join-Path $PSScriptRoot 'republish-all.ps1')
 Assert-True ($republish -match 'GatewayBwsAccessToken' -and $republish -match 'UseHostBwsToken') 'republish-all.ps1 forwards the gateway token choice to the installer'
 

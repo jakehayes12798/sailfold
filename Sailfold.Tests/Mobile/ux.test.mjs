@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { back, initial, follow } from "../../mobile/src/navigation.ts";
-import { matchesResult } from "../../mobile/src/query.ts";
-import { connectionAfterBrowser } from "../../mobile/src/handoffs.ts";
+import { matchesResult } from "../../packages/shared/src/query.ts";
+import { connectionAfterBrowser } from "../../packages/shared/src/handoffs.ts";
 
 test("contextual Back reverses the actual task path", () => {
   const finance = follow(initial, "Lenses", "Finance");

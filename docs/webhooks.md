@@ -1,10 +1,10 @@
 # Events from your apps
 
-Your own self-hosted apps can push events to GuardianEye. GuardianEye never connects to them.
+Your own self-hosted apps can push events to Sailfold. Sailfold never connects to them.
 
 ## Set up
 
-In the web app open **Services**, or in the phone app open **Household, Integrations**. Under **Events from your apps**, issue the address and secrets and copy them. They are shown once; only hashes are stored, plus the signing secret encrypted with the [document key](document-encryption.md). Replacing them stops the old ones at once. A host without a document key issues no signing secret, so only the secret header works.
+In the web app open **Services**, or in the phone app open **Household, Connections**. Under **Events from your apps**, issue the address and secrets and copy them. They are shown once; only hashes are stored, plus the signing secret encrypted with the [document key](document-encryption.md). Replacing them stops the old ones at once. A host without a document key issues no signing secret, so only the secret header works.
 
 ## Send an event
 

@@ -25,10 +25,11 @@ import { useCaptureSettings } from "./captureSettings";
 import { Workspace } from "./Workspace";
 import type { Navigation } from "./navigation";
 import { RecordingInbox } from "./RecordingInbox";
+import { recordingShares } from "./recordingShares";
 import { shouldReconnectOnResume } from "./lifecycle";
 import { Action, Label } from "./ui";
 import { pushDevice } from "./push";
-import { disablePush } from "./pushState";
+import { disablePush, retryWithdrawal } from "./pushState";
 import { notificationRoute } from "./notificationRoute";
 import { SigningOut } from "./SigningOut";
 import { Lockup } from "./Mark";
@@ -52,6 +53,44 @@ type AndroidCheckpoint = { member: string; navigation?: Navigation };
 let androidCheckpoint: AndroidCheckpoint | undefined;
 // A tapped notification, kept through sign-in and Activity recreation until a screen opens it.
 let tappedRoute: string | undefined;
+
+// The member whose session this process last held. Shared audio drafts are theirs, not the next person's.
+let draftOwner: string | undefined;
+
+async function discardDrafts() {
+  try {
+    await recordingShares?.clear();
+    // Kept after a failure, so the next member to sign in tries again.
+    draftOwner = undefined;
+    return true;
+  } catch (error) {
+    console.warn("Sailfold recording share diagnostic", { operation: "clear", code: safeErrorCode(error) });
+    return false;
+  }
+}
+
+// Withdrawing the push token needs the network, so a new sign-in waits only this long for it.
+const cleanupWaitMs = 5000;
+
+async function briefly(work: Promise<unknown> | undefined) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise((done) => { timer = setTimeout(done, cleanupWaitMs); })]);
+  clearTimeout(timer);
+}
+
+/** Removes what a rejected or expired session would leave behind: drafts and push delivery. */
+function leaveSession() {
+  return Promise.all([
+    discardDrafts(),
+    // The session is already rejected, so only this phone's push token can be withdrawn.
+    disablePush(undefined, pushDevice, pushFailed("expired")),
+  ]);
+}
+
+function pushFailed(operation: string) {
+  return (error: unknown) =>
+    console.warn("Sailfold push diagnostic", { operation, code: safeErrorCode(error) });
+}
 
 // Step durations only, so a slow sign-out can be traced in the device log.
 async function timed<T>(step: string, work: () => Promise<T>): Promise<T> {
@@ -176,6 +215,8 @@ export default function App() {
   // Set from the moment sign-out starts, so a resume can't reconnect over it.
   const leaving = useRef(false);
   const revocation = useRef<(() => Promise<void>) | undefined>(undefined);
+  // A sign-in waits for this, so late cleanup cannot undo the new session's push registration.
+  const cleanup = useRef<Promise<unknown> | undefined>(undefined);
   const [signOutError, setSignOutError] = useState("");
   if (offline && authenticated.current) needsValidation.current = true;
 
@@ -250,6 +291,23 @@ export default function App() {
       void runRef.current("connect");
   }, [active, offline, privacy]);
 
+  // While signed out: retries a failed withdrawal, and withdraws push for a session that ended
+  // while the app was closed. Shared audio is left for whoever is about to sign in.
+  const signedOutAccount = client;
+  useEffect(() => {
+    if (privacy !== "ready" || offline || authenticated.current) return;
+    let current = true;
+    async function withdrawStale() {
+      await retryWithdrawal(pushDevice, pushFailed("retry"));
+      if (!current || authenticated.current || running.current) return;
+      if (!(await signedOutAccount?.ended?.())) return;
+      if (current && signedOutAccount === client && !authenticated.current && !running.current)
+        await disablePush(undefined, pushDevice, pushFailed("ended"));
+    }
+    cleanup.current = Promise.all([cleanup.current, withdrawStale().catch(pushFailed("ended"))]);
+    return () => { current = false; };
+  }, [privacy, offline, signedOutAccount]);
+
   // Hide household data while keeping the stored session for another unlock attempt.
   function lock(reason: string) {
     authenticated.current = false;
@@ -268,6 +326,7 @@ export default function App() {
     running.current = true;
     try {
       await server.change(input);
+      await discardDrafts();
       if (!mounted.current) return;
       authenticated.current = false;
       needsValidation.current = false;
@@ -331,11 +390,14 @@ export default function App() {
         );
         leavingGateway?.close();
         discard();
+        await discardDrafts();
         await timed("end-session", () => account.logout());
         leaving.current = false;
         if (mounted.current) setStage("signed-out");
         return;
       }
+      if (operation === "login" || operation === "unlock")
+        await briefly(Promise.all([cleanup.current, retryWithdrawal(pushDevice, pushFailed("retry"))]));
       if (operation === "unlock") {
         discard();
         setStage("connecting");
@@ -361,6 +423,15 @@ export default function App() {
       if (reopening.current && reopening.current.member !== member)
         throw new SessionError();
       if (previous.current && previous.current.member !== member) discard();
+      if (draftOwner !== undefined && draftOwner !== member && !(await discardDrafts())) {
+        setNotice(
+          "Sailfold couldn’t remove the audio another member shared to this phone, so it did not open your household. Try connecting again, or close Sailfold completely and sign in again.",
+        );
+        setStage("connection-error");
+        return;
+      }
+      draftOwner ??= member;
+      if (!mounted.current) return;
       const gateway: Gateway =
         current.current ??
         account.gateway((reason) => {
@@ -371,6 +442,7 @@ export default function App() {
           discard();
           setDiagnostic(reason);
           setStage("expired");
+          cleanup.current = leaveSession();
           void account.clear().catch((error) => setDiagnostic(message(error)));
         }, member, (reason) => {
           if (mounted.current && current.current === gateway) lock(reason);
@@ -402,10 +474,12 @@ export default function App() {
         needsValidation.current = false;
         discard();
         setStage("expired");
-        if (shouldClear)
+        if (shouldClear) {
+          cleanup.current = leaveSession();
           void account
             .clear()
             .catch((reason) => setDiagnostic(message(reason)));
+        }
       } else if (authenticated.current) {
         if (error instanceof AccessError) {
           discard();
@@ -448,7 +522,7 @@ export default function App() {
 
   const unlock = useUnlockSettings(client, workspace?.member);
 
-  const { palette, barStyle } = chrome(true, darkAppearance(appearance, useColorScheme()));
+  const { palette, barStyle } = chrome(darkAppearance(appearance, useColorScheme()));
   const busy = stage === "browser" || stage === "connecting";
 
   if (privacy !== "ready")

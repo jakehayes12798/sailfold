@@ -1,4 +1,5 @@
 import type { Gateway } from "./gateway.ts";
+import { safeErrorCode } from "./session.ts";
 
 export type PushPermission = { granted: boolean; canAskAgain: boolean };
 
@@ -11,12 +12,23 @@ export type PushDevice = {
   onTap(listener: (path: unknown) => void): () => void;
   unregister(): Promise<void>;
   openSettings(): Promise<void>;
+  /** A saved note that this phone's token still has to be withdrawn, so that it outlives the app. */
+  withdrawal: { pending(): boolean; mark(pending: boolean): void };
 };
 
 export type PushState = "unsupported" | "on" | "ask" | "blocked";
 
 type Enroller = Pick<Gateway, "call" | "has">;
+type Failed = (error: unknown) => void;
 const tool = "register_push_device";
+const operations = new WeakMap<PushDevice, Promise<unknown>>();
+const withdrawing = new WeakSet<PushDevice>();
+
+function inOrder<T>(device: PushDevice, work: () => Promise<T>): Promise<T> {
+  const next = (operations.get(device) ?? Promise.resolve()).then(work);
+  operations.set(device, next.catch(() => {}));
+  return next;
+}
 
 function register(gateway: Enroller, token?: string) {
   return gateway.call(tool, {
@@ -24,6 +36,40 @@ function register(gateway: Enroller, token?: string) {
     permissionGranted: token !== undefined,
     ...(token === undefined ? {} : { token }),
   });
+}
+
+function noteFailed(error: unknown) {
+  console.warn("Sailfold push diagnostic", { operation: "withdrawal-note", code: safeErrorCode(error) });
+}
+
+function mark(device: PushDevice, pending: boolean, failed: Failed) {
+  try {
+    device.withdrawal.mark(pending);
+  } catch (error) {
+    failed(error);
+  }
+}
+
+// Noted first, so that a failure or a closed app leaves the withdrawal to be retried.
+async function withdraw(device: PushDevice, failed: Failed) {
+  mark(device, true, failed);
+  withdrawing.add(device);
+  try {
+    await device.unregister();
+    mark(device, false, failed);
+  } catch (error) {
+    failed(error);
+  } finally {
+    withdrawing.delete(device);
+  }
+}
+
+/** Finishes a token withdrawal that failed or was interrupted. */
+export async function retryWithdrawal(device: PushDevice | null, failed: Failed) {
+  if (!device) return;
+  await inOrder(device, async () => {
+    if (device.withdrawal.pending()) await withdraw(device, failed);
+  }).catch(failed);
 }
 
 /**
@@ -41,7 +87,10 @@ export async function syncPush(
     await register(gateway);
     return permission.canAskAgain ? "ask" : "blocked";
   }
-  await register(gateway, await device.token());
+  await inOrder(device, async () => {
+    await register(gateway, await device.token());
+    mark(device, false, noteFailed);
+  });
   return "on";
 }
 
@@ -52,7 +101,8 @@ export function followToken(
   failed: (error: unknown) => void,
 ) {
   return device.onToken((token) => {
-    if (gateway.has(tool)) void register(gateway, token).catch(failed);
+    // Enrollment will request the current token after any in-flight withdrawal completes.
+    if (!withdrawing.has(device) && gateway.has(tool)) void register(gateway, token).catch(failed);
   });
 }
 
@@ -68,9 +118,5 @@ export async function disablePush(
   } catch (error) {
     failed(error);
   }
-  try {
-    await device.unregister();
-  } catch (error) {
-    failed(error);
-  }
+  await inOrder(device, () => withdraw(device, failed));
 }

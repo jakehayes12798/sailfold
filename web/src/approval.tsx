@@ -3,10 +3,11 @@ import { approvalStatus } from '@sailfold/shared/activity';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Note } from './components.tsx';
+import { useSend } from './useSend.ts';
 
 /** Whether this member can approve actions here. The browser never falls back to calling an action directly. */
 export function canApprove(gateway: Pick<GatewayClient, 'has'>): boolean {
-  return ['prepare_guardianeye_action', 'confirm_guardianeye_action', 'deny_guardianeye_action'].every((tool) =>
+  return ['prepare_sailfold_action', 'confirm_sailfold_action', 'deny_sailfold_action'].every((tool) =>
     gateway.has(tool),
   );
 }
@@ -41,23 +42,13 @@ export function Approval({
   onSettled?: (outcome?: string) => void;
 }) {
   const [state, setState] = useState<State>({ step: 'idle' });
-  // A ref, not state: two clicks in one frame must still send once.
-  const sending = useRef(false);
+  // Each step shows its own failure, so only the one-send-at-a-time guard is used.
+  const { run: once } = useSend();
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (state.step === 'review' || state.step === 'unknown') panel.current?.focus();
   }, [state.step]);
-
-  async function once(work: () => Promise<void>) {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      await work();
-    } finally {
-      sending.current = false;
-    }
-  }
 
   const prepare = () =>
     once(async () => {
@@ -66,7 +57,7 @@ export function Approval({
         const proposal = await prepareAction(
           gateway,
           { action, ...(target ? { target } : {}) },
-          'The Gateway returned an invalid or expired proposal. Try again.',
+          'Your home server returned an invalid or expired proposal. Try again.',
         );
         setState({ step: 'review', proposal });
       } catch (cause) {
@@ -79,7 +70,7 @@ export function Approval({
     once(async () => {
       setState((before) => (before.step === 'unknown' ? { ...before, busy: true } : { step: 'review', proposal, busy: true }));
       try {
-        const outcome = await confirmAction(gateway, action, proposal, 'The Gateway did not return a receipt for this approval.');
+        const outcome = await confirmAction(gateway, action, proposal, 'Your home server did not return a receipt for this approval.');
         const result = typeof outcome === 'string' ? outcome : '';
         setState({ step: 'done', outcome: result });
         onSettled?.(result);
@@ -93,7 +84,7 @@ export function Approval({
     once(async () => {
       setState({ step: 'review', proposal, busy: true });
       try {
-        await gateway.call('deny_guardianeye_action', { proposalId: proposal.proposalId });
+        await gateway.call('deny_sailfold_action', { proposalId: proposal.proposalId });
         setState({ step: 'done', outcome: 'denied' });
         onSettled?.('denied');
         return;

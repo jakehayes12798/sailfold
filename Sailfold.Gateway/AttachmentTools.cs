@@ -13,10 +13,7 @@ namespace Sailfold.Gateway;
 [McpServerToolType]
 public sealed class AttachmentTools(AttachmentStore store, GatewayOptions options)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-    };
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists attached photos and videos without their content.</summary>
     /// <param name="subjectId">A pet id, for everything attached to the pet, its records and recordings.</param>
@@ -103,7 +100,7 @@ public sealed class AttachmentTools(AttachmentStore store, GatewayOptions option
             )
         );
 
-    /// <summary>Removes a photo or video from GuardianEye.</summary>
+    /// <summary>Removes a photo or video from Sailfold.</summary>
     /// <param name="attachmentId">The id from <c>list_attachments</c>.</param>
     /// <returns>What was removed.</returns>
     [

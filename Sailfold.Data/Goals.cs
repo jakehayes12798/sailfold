@@ -24,8 +24,6 @@ public sealed class Goal
     /// <summary>Gets or sets the goal id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the person whose goal this is.</summary>
     public Guid OwnerPersonId { get; set; }
@@ -73,8 +71,6 @@ public sealed class GoalPause
     /// <summary>Gets or sets the pause id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the paused goal.</summary>
     public Guid GoalId { get; set; }
@@ -95,8 +91,6 @@ public sealed class GoalCheckIn
     /// <summary>Gets or sets the check-in id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the goal it belongs to.</summary>
     public Guid GoalId { get; set; }
@@ -138,8 +132,6 @@ public sealed class GoalShare
     /// <summary>Gets or sets the share id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the household id.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the shared goal.</summary>
     public Guid GoalId { get; set; }
@@ -169,7 +161,7 @@ public static class GoalsModel
     {
         b.Entity<Goal>(e =>
         {
-            e.ToTable("goal", CoreModel.Schema);
+            e.ToTable("goal", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.Property(x => x.Title).IsRequired().HasMaxLength(200);
             e.Property(x => x.TitleKey).IsRequired().HasMaxLength(200);
@@ -180,17 +172,12 @@ public static class GoalsModel
             e.Property(x => x.CreatedBy).IsRequired().HasMaxLength(400);
             e.HasIndex(x => new
                 {
-                    x.HouseholdId,
                     x.OwnerPersonId,
                     x.TitleKey,
                 })
                 .IsUnique()
-                .HasFilter("\"ArchivedOn\" IS NULL");
+                .HasFilter("archived_on IS NULL");
             e.HasIndex(x => x.OwnerPersonId);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.OwnerPersonId)
@@ -198,7 +185,7 @@ public static class GoalsModel
         });
         b.Entity<GoalPause>(e =>
         {
-            e.ToTable("goal_pause", CoreModel.Schema);
+            e.ToTable("pause", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.GoalId);
             e.HasOne<Goal>()
@@ -208,7 +195,7 @@ public static class GoalsModel
         });
         b.Entity<GoalCheckIn>(e =>
         {
-            e.ToTable("goal_check_in", CoreModel.Schema);
+            e.ToTable("check_in", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.Property(x => x.Amount).HasPrecision(18, 4);
             e.Property(x => x.Note).HasMaxLength(1000);
@@ -223,7 +210,7 @@ public static class GoalsModel
                     x.Evidence,
                 })
                 .IsUnique()
-                .HasFilter("\"Evidence\" IS NOT NULL AND NOT \"IsSuperseded\" AND NOT \"IsRemoval\"");
+                .HasFilter("evidence IS NOT NULL AND NOT is_superseded AND NOT is_removal");
             // A check-in is corrected once; a second, concurrent correction of the same row fails.
             e.HasIndex(x => x.SupersedesId).IsUnique();
             e.HasOne<Goal>()
@@ -237,11 +224,11 @@ public static class GoalsModel
         });
         b.Entity<GoalShare>(e =>
         {
-            e.ToTable("goal_share", CoreModel.Schema);
+            e.ToTable("share", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.GoalId, x.GranteePersonId })
                 .IsUnique()
-                .HasFilter("\"RevokedAt\" IS NULL");
+                .HasFilter("revoked_at IS NULL");
             e.HasIndex(x => x.GranteePersonId);
             e.HasOne<Goal>()
                 .WithMany()

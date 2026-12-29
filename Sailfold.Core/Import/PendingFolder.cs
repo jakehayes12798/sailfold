@@ -11,8 +11,17 @@ namespace Sailfold.Core.Import;
 /// </summary>
 public static class PendingFolder
 {
+    /// <summary>The largest file, in bytes, that is accepted from the pending folder.</summary>
     public const long MaxBytes = 50L * 1024 * 1024;
 
+    /// <summary>One file waiting to be imported.</summary>
+    /// <param name="FileName">The file's name without its folder.</param>
+    /// <param name="Extension">The file's extension.</param>
+    /// <param name="ContentType">The media type of the file.</param>
+    /// <param name="Bytes">The file's content.</param>
+    /// <param name="Sha256">The SHA-256 hash of the content, used to recognize duplicates.</param>
+    /// <param name="SourcePath">The full path the file was read from.</param>
+    /// <param name="ProcessedRoot">The folder the file is moved under once imported.</param>
     public sealed record Pending(
         string FileName,
         string Extension,
@@ -99,12 +108,13 @@ public static class PendingFolder
             info.Extension.ToLowerInvariant(),
             contentType,
             bytes,
-            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            Convert.ToHexStringLower(SHA256.HashData(bytes)),
             sourcePath,
             processedRoot
         );
     }
 
+    /// <summary>Moves an imported file out of the pending folder into its processed folder.</summary>
     public static void MoveToProcessed(Pending file)
     {
         var destination = Path.Combine(

@@ -7,7 +7,8 @@ using ModelContextProtocol.Server;
 namespace Sailfold.Lens.SmartHome.Tools;
 
 /// <summary>
-/// Smart home tools. None of them controls a device: this release only reads Home Assistant. No tool accepts or returns the access
+/// Smart home reading and setup tools. None of them controls a device; opt-in control is in
+/// <see cref="SmartHomeControlTools">SmartHomeControlTools</see>. No tool accepts or returns the access
 /// token. Tool descriptions are guidance for the assistant, not a security boundary; the services enforce the rules.
 /// </summary>
 [McpServerToolType]
@@ -18,7 +19,7 @@ public class SmartHomeTools(
     SmartHomeAccess access
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private static string Ser(object o) => JsonSerializer.Serialize(o, Json);
 
@@ -32,7 +33,7 @@ public class SmartHomeTools(
             Destructive = false
         ),
         Description(
-            "Connects the household's Home Assistant (owner only, or replaces its token). Returns a one-use link where the person pastes a Home Assistant long-lived access token. Never ask for, accept or repeat the token in chat. Reading only: nothing can be controlled."
+            "Connects the household's Home Assistant (owner only, or replaces its token). Returns a one-use link where the person pastes a Home Assistant long-lived access token. Never ask for, accept or repeat the token in chat. Connecting turns on reading only; control is a separate opt-in per device."
         )
     ]
     public Task<string> StartConnection(
@@ -159,7 +160,7 @@ public class SmartHomeTools(
     [
         McpServerTool(Name = "get_smart_home_history", ReadOnly = true),
         Description(
-            "Recorded history and numeric trend of one smart home entity. History starts when the entity was shared. Times are UTC. Report only what is returned."
+            "Recorded history and numeric trend of one smart home entity. History starts when the entity was shared. Times are UTC. When TrendTruncated is true, say the trend covers only the newest records, not the whole window. Report only what is returned."
         )
     ]
     public Task<string> History(

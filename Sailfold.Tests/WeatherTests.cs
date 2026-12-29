@@ -187,18 +187,14 @@ public class NwsClientTests
     {
         var installer = File.ReadAllText(
             Path.Combine(
-                AppContext.BaseDirectory,
-                "..",
-                "..",
-                "..",
-                "..",
+                TestRepository.Root(),
                 "scripts",
                 "sql",
                 "gateway-role.sql"
             )
         );
 
-        Assert.Contains("GRANT DELETE ON core.named_location TO __ROLE__;", installer);
+        Assert.Contains("GRANT DELETE ON weather.location TO __ROLE__;", installer);
     }
 }
 
@@ -217,7 +213,7 @@ public class WeatherServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         return (service, nws, clock);
     }
 
-    // Names are unique per test so that shared locations left by other runs do not collide.
+    // Names are unique per test so that shared locations added by other tests in this class do not collide.
     private static string Name() => "l-" + Guid.NewGuid().ToString("N")[..12];
 
     private Guid NewChild(Guid guardian, out string login)
@@ -228,7 +224,6 @@ public class WeatherServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = guardian,
                 ChildId = child.Id,
                 StartsOn = new DateOnly(2020, 1, 1),

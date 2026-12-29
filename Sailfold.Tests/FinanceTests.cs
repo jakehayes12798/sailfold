@@ -1,3 +1,4 @@
+using Sailfold.Core.Configuration;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
@@ -66,8 +67,7 @@ public sealed class FakeFinanceSource : IFinanceSource
         InvestmentLinks.Add(investments);
         return Task.FromResult(
             new LinkTokenResult(
-                "link-sandbox-" + Guid.NewGuid().ToString("N"),
-                DateTimeOffset.UtcNow.AddMinutes(30)
+                "link-sandbox-" + Guid.NewGuid().ToString("N")
             )
         );
     }
@@ -107,8 +107,7 @@ public sealed class FakeFinanceSource : IFinanceSource
         await Task.Delay(ExchangeDelay, ct);
         return new ExchangeResult(
             "access-sandbox-" + Guid.NewGuid().ToString("N"),
-            "item-" + Guid.NewGuid().ToString("N")[..10],
-            null
+            "item-" + Guid.NewGuid().ToString("N")[..10]
         );
     }
 
@@ -176,7 +175,7 @@ public sealed class FakeFinanceSource : IFinanceSource
     }
 }
 
-public sealed class FakeTokenStore : IPlaidTokenStore
+public sealed class FakeTokenStore : ISecretStore
 {
     private readonly ConcurrentDictionary<string, string> _secrets = new();
 
@@ -189,6 +188,12 @@ public sealed class FakeTokenStore : IPlaidTokenStore
 
     public Task<string> ReadAsync(string secretId, CancellationToken ct) =>
         Task.FromResult(_secrets[secretId]);
+
+    public Task WriteAsync(string secretId, string value, CancellationToken ct)
+    {
+        _secrets[secretId] = value;
+        return Task.CompletedTask;
+    }
 
     /// <summary>When set, <c>DeleteAsync</c> throws it (a vault outage).</summary>
     public Exception? DeleteFailure { get; set; }
@@ -279,7 +284,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Finance();
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = person.Id,
             ItemId = Uid("item"),
             AccessTokenSecretId = secretId,
@@ -296,7 +300,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         params SourceAccount[] accounts
     ) =>
         await fx.Get<FinanceIngestor>()
-            .RunAsync(item.HouseholdId, item.SubjectId, item.Id, page, accounts, "test", default);
+            .RunAsync(item.SubjectId, item.Id, page, accounts, "test", default);
 
     /// <summary>Checks spending filters, currency separation, merchant aggregation, and month boundaries.</summary>
     [DbFact]
@@ -398,7 +402,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         string expectedMessage
     )
     {
-        var tools = new FinanceTools(null!, null!);
+        var tools = new FinanceTools(null!, null!, null!, null!, null!);
         var error = await Assert.ThrowsAsync<McpException>(() =>
             tools.GetSpendingSummary(start, end)
         );
@@ -479,7 +483,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         const string key = "account|synthetic-account";
         var first = await FactClaims.AssertAsync(
             core,
-            fx.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -490,7 +493,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         await FactClaims.AssertAsync(
             core,
-            fx.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -501,7 +503,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var returned = await FactClaims.AssertAsync(
             core,
-            fx.HouseholdId,
             person.Id,
             "finance",
             key,
@@ -663,7 +664,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         // The constraint name and value are both generated from one GUID and affect only this test.
         await ExecuteGeneratedSqlAsync(
             db,
-            $"""ALTER TABLE finance.plaid_item ADD CONSTRAINT {rejected} CHECK ("Cursor" <> '{rejected}') NOT VALID"""
+            $"""ALTER TABLE finance.plaid_item ADD CONSTRAINT {rejected} CHECK (cursor <> '{rejected}') NOT VALID"""
         );
         try
         {
@@ -713,7 +714,11 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
 
         await using var db = fx.Finance();
         Assert.Equal(0, await db.Transactions.CountAsync(t => t.SubjectId == person.Id));
-        Assert.Null((await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id)).Cursor);
+        var saved = await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id);
+        Assert.Null(saved.Cursor);
+        // The refusal's own cause is kept, not replaced by the exception type.
+        Assert.Contains("account(s) it did not list", saved.LastError);
+        Assert.DoesNotContain(nameof(ToolException), saved.LastError);
         source.Reset();
     }
 
@@ -773,7 +778,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.All(log, c => Assert.Equal("test", c.Origin));
         // The table is append-only: the trigger refuses an edit.
         await Assert.ThrowsAnyAsync<Exception>(() =>
-            db.Database.ExecuteSqlRawAsync("UPDATE finance.change_log SET \"Actor\" = 'x'")
+            db.Database.ExecuteSqlRawAsync("UPDATE finance.change_log SET actor = 'x'")
         );
     }
 
@@ -1061,7 +1066,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = grantee.Id,
                     Domain = "finance",
@@ -1112,7 +1116,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = healthOnly.Id,
                     Domain = "health",
@@ -1122,7 +1125,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = financeGrantee.Id,
                     Domain = "finance",
@@ -1132,7 +1134,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -1174,7 +1175,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.AccessGrants.AddRange(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = standard.Id,
                     Domain = "finance",
@@ -1182,7 +1182,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = sensitive.Id,
                     Domain = "finance",
@@ -1191,7 +1190,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = healthOnly.Id,
                     Domain = "health",
@@ -1199,7 +1197,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = revoked.Id,
                     Domain = "finance",
@@ -1209,7 +1206,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = target.Id,
                     GranteeId = expired.Id,
                     Domain = "finance",
@@ -1220,7 +1216,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = target.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
@@ -1274,6 +1269,29 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         AssertShares(new Dictionary<Guid, bool> { [revoked.Id] = true }, await Shares(revoked));
         AssertShares(new Dictionary<Guid, bool> { [expired.Id] = true }, await Shares(expired));
         AssertShares(new Dictionary<Guid, bool> { [unrelated.Id] = true }, await Shares(unrelated));
+    }
+
+    /// <summary>A browser that is not the requester's links nothing: no token exchange and no row.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_link_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var person = fx.NewPerson();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+        var plaid = fx.Get<PlaidWebLink>();
+        string url;
+        using (DbFixture.As(person.Login))
+            (url, _, _) = await plaid.StartAsync("me", null);
+        var state = url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..];
+        var exchanges = fx.Get<FakeFinanceSource>().ExchangeCalls;
+
+        var result = await plaid.CompleteAsync(state, "public-sandbox-token", "Test Bank", OfferedOne, browser);
+
+        Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+        Assert.Equal(exchanges, fx.Get<FakeFinanceSource>().ExchangeCalls);
+        await using var db = fx.Finance();
+        Assert.False(await db.PlaidItems.AnyAsync(i => i.SubjectId == person.Id));
     }
 
     [DbFact]
@@ -1466,10 +1484,10 @@ public sealed class PlaidEnvironmentTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:Plaid:ClientId"] = " synthetic-public-client-id ",
-                    ["GuardianEye:Plaid:ClientSecretSecretId"] = "synthetic-secret-id",
-                    ["GuardianEye:Plaid:TokenProjectId"] = "synthetic-project-id",
-                    ["GuardianEye:Plaid:PublicUrl"] = "https://example.test",
+                    ["Sailfold:Plaid:ClientId"] = " synthetic-public-client-id ",
+                    ["Sailfold:Plaid:ClientSecretSecretId"] = "synthetic-secret-id",
+                    ["Sailfold:Plaid:TokenProjectId"] = "synthetic-project-id",
+                    ["Sailfold:Plaid:PublicUrl"] = "https://example.test",
                 }
             )
             .Build();
@@ -1491,8 +1509,8 @@ public sealed class PlaidEnvironmentTests
             PlaidSecrets.ReadClientId(null, null)
         );
 
-        Assert.Contains("GuardianEye:Plaid:ClientId", exception.Message);
-        Assert.Contains("GuardianEye:Plaid:ClientIdSecretId", exception.Message);
+        Assert.Contains("Sailfold:Plaid:ClientId", exception.Message);
+        Assert.Contains("Sailfold:Plaid:ClientIdSecretId", exception.Message);
         Assert.Contains("BWS item id", exception.Message);
     }
 
@@ -1522,7 +1540,7 @@ public sealed class PlaidEnvironmentTests
                 .AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
-                        ["GuardianEye:Plaid:Environment"] = configured,
+                        ["Sailfold:Plaid:Environment"] = configured,
                     }
                 )
                 .Build()
@@ -1540,7 +1558,7 @@ public sealed class PlaidEnvironmentTests
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
-                new Dictionary<string, string?> { ["GuardianEye:Plaid:Environment"] = configured }
+                new Dictionary<string, string?> { ["Sailfold:Plaid:Environment"] = configured }
             )
             .Build();
 
@@ -1548,7 +1566,7 @@ public sealed class PlaidEnvironmentTests
             PlaidLinkOptions.From(configuration)
         );
 
-        Assert.Contains("GuardianEye:Plaid:Environment", exception.Message);
+        Assert.Contains("Sailfold:Plaid:Environment", exception.Message);
         Assert.Contains(configured, exception.Message);
         Assert.Contains("Production", exception.Message);
         Assert.Contains("Sandbox", exception.Message);

@@ -20,9 +20,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
 {
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 
-    private static readonly string Root = Path.GetFullPath(
-        Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-    );
+    private static readonly string Root = TestRepository.Root();
 
     private static readonly string Sql = File.ReadAllText(
         Path.Combine(Root, "scripts", "sql", "cleanup-test-data.sql")
@@ -31,14 +29,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
     private async Task<NpgsqlTransaction> BeginScoped(NpgsqlConnection connection)
     {
         await connection.OpenAsync();
-        var transaction = await connection.BeginTransactionAsync();
-        await Execute(
-            connection,
-            transaction,
-            "SELECT set_config('guardianeye.household_id', @p0, true)",
-            fx.HouseholdId.ToString()
-        );
-        return transaction;
+        return await connection.BeginTransactionAsync();
     }
 
     private static async Task RunCleanup(NpgsqlConnection connection, NpgsqlTransaction transaction)
@@ -57,7 +48,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await Execute(
             connection,
             transaction,
-            "SET LOCAL guardianeye.cleanup_monitor_events = 'on'"
+            "SET LOCAL sailfold.cleanup_monitor_events = 'on'"
         );
 
     /// <summary>Gives a person a mobile session and one reminder monitor event, under their own account unless another is named.</summary>
@@ -72,12 +63,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             WITH session AS (
-                INSERT INTO core.mobile_session ("Id", "HouseholdId", "PersonId", "AccountId", "SessionHash", "Platform", "Label", "LastSeen", "LoginHash")
-                SELECT gen_random_uuid(), "HouseholdId", "PersonId", "Id", gen_random_uuid()::text, 'android', 'Synthetic phone', now(), decode('00', 'hex')
-                FROM core.person_account WHERE "PersonId" = @p0
-                RETURNING "Id", "HouseholdId", "PersonId", "AccountId")
-            INSERT INTO core.monitor_event ("Version", "HouseholdId", "PersonId", "AccountId", "SessionId", "State", "Operation", "IntervalDays", "At")
-            SELECT gen_random_uuid(), "HouseholdId", "PersonId", coalesce(nullif(@p1, '00000000-0000-0000-0000-000000000000'::uuid), "AccountId"), "Id", 'active', 'enable', 1, now() FROM session
+                INSERT INTO mobile.session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
+                SELECT gen_random_uuid(), person_id, id, gen_random_uuid()::text, 'android', 'Synthetic phone', now(), decode('00', 'hex')
+                FROM core.person_account WHERE person_id = @p0
+                RETURNING id, person_id, account_id)
+            INSERT INTO mobile.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
+            SELECT gen_random_uuid(), person_id, coalesce(nullif(@p1, '00000000-0000-0000-0000-000000000000'::uuid), account_id), id, 'active', 'enable', 1, now() FROM session
             """,
             person,
             account ?? Guid.Empty
@@ -113,7 +104,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await using var core = fx.Core();
         var subject = new DataSubject
         {
-            HouseholdId = fx.HouseholdId,
             Kind = DataSubjectKind.Person,
             DisplayName = name,
         };
@@ -122,7 +112,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             core.PersonAccounts.Add(
                 new PersonAccount
                 {
-                    HouseholdId = fx.HouseholdId,
                     Login = login,
                     PersonId = subject.Id,
                 }
@@ -138,7 +127,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         db.Resources.Add(
             new HealthResource
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = subject,
                 ProviderId = provider,
                 ReporterId = reporter,
@@ -157,7 +145,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         db.HealthConnections.Add(
             new HealthConnection
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = subject,
                 ProviderId = provider,
                 FhirBase = fhirBase,
@@ -173,7 +160,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await using var db = fx.Finance();
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = subject,
             ItemId = itemId,
             AccessTokenSecretId = Guid.NewGuid().ToString(),
@@ -183,7 +169,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         db.Accounts.Add(
             new FinanceAccount
             {
-                HouseholdId = fx.HouseholdId,
                 SubjectId = subject,
                 PlaidItemId = item.Id,
                 PlaidAccountId = "synthetic-account-" + Guid.NewGuid().ToString("N"),
@@ -197,7 +182,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
     private async Task<Provider> AddProvider(string name)
     {
         await using var db = fx.Health();
-        var provider = new Provider { HouseholdId = fx.HouseholdId, Name = name };
+        var provider = new Provider { Name = name };
         db.Providers.Add(provider);
         await db.SaveChangesAsync();
         return provider;
@@ -254,7 +239,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         {
             pets.Transaction = transaction;
             pets.CommandText =
-                "SELECT \"DisplayName\" FROM core.data_subject WHERE \"DisplayName\" = ANY(@names)";
+                "SELECT display_name FROM core.data_subject WHERE display_name = ANY(@names)";
             pets.Parameters.AddWithValue("names", new[] { junkPet, realPet, liveCheckPet, lookalikePet });
             await using var reader = await pets.ExecuteReaderAsync();
             while (await reader.ReadAsync())
@@ -267,7 +252,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         {
             providers.Transaction = transaction;
             providers.CommandText =
-                "SELECT \"Name\" FROM health.provider WHERE \"Name\" LIKE @pattern";
+                "SELECT name FROM health.provider WHERE name LIKE @pattern";
             providers.Parameters.AddWithValue("pattern", "%" + tag + "%");
             await using var reader = await providers.ExecuteReaderAsync();
             while (await reader.ReadAsync())
@@ -325,11 +310,11 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await AddConnection(real, shared.Id, "https://fhir.clinic.org/r4");
         await AddBankLink(child.Id, "item-" + Guid.NewGuid().ToString("N")[..10]);
         await AddBankLink(real, "SyntheticRealShapedItem" + tag);
-        // The row-level-security test gives a person a pet profile too; it must not leave them stuck.
+        // A person who also has a pet profile must not be left stuck.
         await using (var pets = fx.Pets())
         {
             await pets.Database.ExecuteSqlInterpolatedAsync(
-                $"""INSERT INTO pets.pet ("SubjectId", "Species", "BirthDateApproximate", "Status") VALUES ({child.Id}, 'cat', false, 'active')"""
+                $"""INSERT INTO pets.pet (subject_id, species, birth_date_approximate, status) VALUES ({child.Id}, 'cat', false, 'active')"""
             );
         }
         await using (var core = fx.Core())
@@ -337,7 +322,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
                     StartsOn = new DateOnly(2020, 1, 1),
@@ -349,12 +333,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await using var connection = new NpgsqlConnection(fx.ConnectionString);
         await using var transaction = await BeginScoped(connection);
         const string realData = """
-            SELECT (SELECT count(*) FROM core.data_subject WHERE "Id" = @p0),
-                   (SELECT count(*) FROM core.person_account WHERE "PersonId" = @p0),
-                   (SELECT count(*) FROM health.resource WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM health.health_connection WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM finance.plaid_item WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM finance.account WHERE "SubjectId" = @p0)
+            SELECT (SELECT count(*) FROM core.data_subject WHERE id = @p0),
+                   (SELECT count(*) FROM core.person_account WHERE person_id = @p0),
+                   (SELECT count(*) FROM health.resource WHERE subject_id = @p0),
+                   (SELECT count(*) FROM health.connection WHERE subject_id = @p0),
+                   (SELECT count(*) FROM finance.plaid_item WHERE subject_id = @p0),
+                   (SELECT count(*) FROM finance.account WHERE subject_id = @p0)
             """;
         var before = await Execute(connection, transaction, realData, real);
         await RunCleanup(connection, transaction);
@@ -363,7 +347,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT count(*) FROM core.data_subject WHERE "Id" IN (@p0, @p1, @p2)
+            SELECT count(*) FROM core.data_subject WHERE id IN (@p0, @p1, @p2)
             """,
             child.Id,
             guardian.Id,
@@ -425,7 +409,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         {
             var commitment = new Commitment
             {
-                HouseholdId = fx.HouseholdId,
                 OwnerPersonId = committed,
                 Title = "Synthetic chore " + tag,
                 TitleKey = "synthetic chore " + tag,
@@ -435,7 +418,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             core.CommitmentEvents.Add(
                 new CommitmentEvent
                 {
-                    HouseholdId = fx.HouseholdId,
                     CommitmentId = commitment.Id,
                     ActorPersonId = committed,
                     Action = "created",
@@ -446,7 +428,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             core.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = real,
                     GranteeId = granting,
                     Domain = "health",
@@ -462,12 +443,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             transaction,
             """
             WITH session AS (
-                INSERT INTO core.mobile_session ("Id", "HouseholdId", "PersonId", "AccountId", "SessionHash", "Platform", "Label", "LastSeen", "LoginHash")
-                SELECT gen_random_uuid(), "HouseholdId", "PersonId", "Id", @p1, 'android', 'Synthetic phone', now(), decode('00', 'hex')
-                FROM core.person_account WHERE "PersonId" = @p0
-                RETURNING "Id", "HouseholdId", "PersonId", "AccountId")
-            INSERT INTO core.monitor_event ("Version", "HouseholdId", "PersonId", "AccountId", "SessionId", "State", "Operation", "IntervalDays", "At")
-            SELECT gen_random_uuid(), "HouseholdId", "PersonId", "AccountId", "Id", 'active', 'enable', 1, now() FROM session
+                INSERT INTO mobile.session (id, person_id, account_id, session_hash, platform, label, last_seen, login_hash)
+                SELECT gen_random_uuid(), person_id, id, @p1, 'android', 'Synthetic phone', now(), decode('00', 'hex')
+                FROM core.person_account WHERE person_id = @p0
+                RETURNING id, person_id, account_id)
+            INSERT INTO mobile.monitor_event (version, person_id, account_id, session_id, state, operation, interval_days, created_at)
+            SELECT gen_random_uuid(), person_id, account_id, id, 'active', 'enable', 1, now() FROM session
             """,
             monitored.Id,
             "synthetic-" + tag
@@ -478,9 +459,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 connection,
                 transaction,
                 """
-                SELECT d."Id", r.outcome, r.reason
-                FROM core.data_subject AS d JOIN cleanup_result AS r ON r.name = d."DisplayName"
-                WHERE d."Id" = ANY(@p0)
+                SELECT d.id, r.outcome, r.reason
+                FROM core.data_subject AS d JOIN cleanup_result AS r ON r.name = d.display_name
+                WHERE d.id = ANY(@p0)
                 """,
                 new[] { signedIn, banked, connected, granting, monitored.Id, committed }
             )
@@ -493,7 +474,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         Assert.Contains("health system connection", results[connected][2]);
         Assert.Contains("sharing grant", results[granting][2]);
         Assert.Contains("append-only", results[monitored.Id][2]);
-        Assert.Contains("commitment_event", results[committed][2]);
+        Assert.Contains("on table \"event\"", results[committed][2]);
     }
 
     /// <summary>
@@ -520,7 +501,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 await Execute(
                     connection,
                     transaction,
-                    "SELECT \"Id\" FROM core.person_account WHERE \"PersonId\" = @p0",
+                    "SELECT id FROM core.person_account WHERE person_id = @p0",
                     real
                 )
             ).Single()[0]
@@ -529,9 +510,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         await AddMonitorEvent(connection, transaction, real);
         await AddMonitorEvent(connection, transaction, signedIn);
         await AddMonitorEvent(connection, transaction, borrowing, realAccount);
-        // Row-level security hides a removed person's log rows, so what is compared is every table's protection.
+        // What is compared is every table's protection.
         const string triggers = """
-            SELECT string_agg(tgrelid::regclass::text || '.' || tgname || '=' || tgenabled::text, ',' ORDER BY 1)
+            SELECT string_agg(tgrelid::regclass::text || '.' || tgname || '=' || tgenabled::text, ',' ORDER BY tgrelid::regclass::text, tgname)
             FROM pg_trigger WHERE NOT tgisinternal
             """;
         var triggersBefore = await Execute(connection, transaction, triggers);
@@ -541,11 +522,11 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p0),
-                   (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p1),
-                   (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p2),
-                   (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p3),
-                   (SELECT count(*) FROM core.data_subject WHERE "Id" = @p0),
+            SELECT (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p0),
+                   (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p1),
+                   (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p2),
+                   (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p3),
+                   (SELECT count(*) FROM core.data_subject WHERE id = @p0),
                    (SELECT total FROM cleanup_count WHERE subject_id = @p0 AND record = 'reminder monitor events')
             """,
             qualifies,
@@ -563,78 +544,56 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
 
     /// <summary>
     /// A committed run removes the history and leaves both triggers enabled, and a second run removes nothing more. It
-    /// runs in its own new household, which row-level security keeps apart from every other test's rows. The app assumes
-    /// one household per database, so the run must leave that household empty and the test deletes it.
+    /// commits, so it runs in a database of its own.
     /// </summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [DbFact]
     public async Task A_committed_run_restores_the_protection_and_a_second_run_removes_nothing()
     {
-        var household = Guid.NewGuid();
-        var person = Guid.NewGuid();
+        using var own = new DbFixture();
+        var person = own.NewPerson("P").Id;
         // The cleanup defines temporary functions, so each run needs its own session, as each psql run has.
-        var sessions = new NpgsqlConnectionStringBuilder(fx.ConnectionString) { Pooling = false };
+        var sessions = new NpgsqlConnectionStringBuilder(own.ConnectionString) { Pooling = false };
         await using var connection = new NpgsqlConnection(sessions.ConnectionString);
         await connection.OpenAsync();
-        try
+        await using (var setup = await connection.BeginTransactionAsync())
         {
-            await using (var setup = await BeginHousehold(connection, household))
-            {
-                // A committed cleanup is only safe where row-level security confines it to this household.
-                var role = await Execute(
-                    connection,
-                    setup,
-                    "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"
-                );
-                Assert.Equal("False", role.Single()[0]);
-                await AddHouseholdPerson(connection, setup, household, person);
-                await setup.CommitAsync();
-            }
-
-            var removed = new List<string>();
-            for (var run = 0; run < 2; run++)
-            {
-                await using var session = new NpgsqlConnection(sessions.ConnectionString);
-                await session.OpenAsync();
-                await using var apply = await BeginHousehold(session, household);
-                await IncludeMonitorHistory(session, apply);
-                await RunCleanup(session, apply);
-                var count = await Execute(
-                    session,
-                    apply,
-                    "SELECT count(*) FROM cleanup_result WHERE outcome = 'removed'"
-                );
-                removed.Add(count.Single()[0]);
-                await apply.CommitAsync();
-            }
-
-            await using var check = await BeginHousehold(connection, household);
-            var left = await Execute(
-                connection,
-                check,
-                """
-                SELECT (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p0),
-                       (SELECT string_agg(tgenabled::text, '') FROM pg_trigger
-                        WHERE tgrelid = 'core.monitor_event'::regclass AND NOT tgisinternal)
-                """,
-                person
-            );
-            await check.RollbackAsync();
-
-            Assert.Equal(["1", "0"], removed);
-            Assert.Equal(["0", "OO"], left.Single());
+            await AddMonitorEvent(connection, setup, person);
+            await setup.CommitAsync();
         }
-        finally
+
+        var removed = new List<string>();
+        for (var run = 0; run < 2; run++)
         {
-            await using var tidy = await BeginHousehold(connection, household);
-            await Execute(
-                connection,
-                tidy,
-                "DELETE FROM core.household WHERE \"Id\" = @p0",
-                household
+            await using var session = new NpgsqlConnection(sessions.ConnectionString);
+            await session.OpenAsync();
+            await using var apply = await session.BeginTransactionAsync();
+            await IncludeMonitorHistory(session, apply);
+            await RunCleanup(session, apply);
+            var count = await Execute(
+                session,
+                apply,
+                "SELECT count(*) FROM cleanup_result WHERE outcome = 'removed'"
             );
-            await tidy.CommitAsync();
+            removed.Add(count.Single()[0]);
+            await apply.CommitAsync();
         }
+
+        await using var check = await connection.BeginTransactionAsync();
+        var left = await Execute(
+            connection,
+            check,
+            """
+            SELECT (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p0),
+                   (SELECT string_agg(tgenabled::text, '') FROM pg_trigger
+                    WHERE tgrelid = 'mobile.monitor_event'::regclass AND NOT tgisinternal)
+            """,
+            person
+        );
+        await check.RollbackAsync();
+
+        Assert.Equal(["1", "0"], removed);
+        Assert.Equal(["0", "OO"], left.Single());
     }
 
     /// <summary>
@@ -660,7 +619,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             CREATE FUNCTION pg_temp.refuse() RETURNS trigger LANGUAGE plpgsql AS
                 $$ BEGIN RAISE EXCEPTION 'synthetic forced failure'; END $$;
             CREATE TRIGGER synthetic_refuse BEFORE DELETE ON core.data_subject
-                FOR EACH ROW WHEN (OLD."Id" = '{failing}') EXECUTE FUNCTION pg_temp.refuse();
+                FOR EACH ROW WHEN (OLD.id = '{failing}') EXECUTE FUNCTION pg_temp.refuse();
             """
         );
         await IncludeMonitorHistory(connection, transaction);
@@ -678,58 +637,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
     }
 
     private const string EventsOf = """
-        SELECT (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p0),
-               (SELECT count(*) FROM core.monitor_event WHERE "PersonId" = @p1)
+        SELECT (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p0),
+               (SELECT count(*) FROM mobile.monitor_event WHERE person_id = @p1)
         """;
-
-    private static async Task<NpgsqlTransaction> BeginHousehold(
-        NpgsqlConnection connection,
-        Guid household
-    )
-    {
-        var transaction = await connection.BeginTransactionAsync();
-        await Execute(
-            connection,
-            transaction,
-            "SELECT set_config('guardianeye.household_id', @p0, true)",
-            household.ToString()
-        );
-        return transaction;
-    }
-
-    /// <summary>Saves a new household with one test person who has a sign-in and one monitor event.</summary>
-    private static async Task AddHouseholdPerson(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        Guid household,
-        Guid person
-    )
-    {
-        await using var core = new CoreDbContext(
-            new DbContextOptionsBuilder<CoreDbContext>().UseNpgsql(connection).Options
-        );
-        await core.Database.UseTransactionAsync(transaction);
-        core.Households.Add(new Household { Id = household, Name = "Synthetic cleanup household" });
-        core.DataSubjects.Add(
-            new DataSubject
-            {
-                Id = person,
-                HouseholdId = household,
-                Kind = DataSubjectKind.Person,
-                DisplayName = "P-" + Tag(),
-            }
-        );
-        core.PersonAccounts.Add(
-            new PersonAccount
-            {
-                HouseholdId = household,
-                Login = "https://test.example/|" + Tag(),
-                PersonId = person,
-            }
-        );
-        await core.SaveChangesAsync();
-        await AddMonitorEvent(connection, transaction, person);
-    }
 
     /// <summary>Update, delete and truncate of the monitor history are all refused.</summary>
     private static async Task AssertProtected(
@@ -741,9 +651,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
         foreach (
             var sql in new[]
             {
-                $"UPDATE core.monitor_event SET \"Operation\" = 'x' WHERE \"PersonId\" = '{person}'",
-                $"DELETE FROM core.monitor_event WHERE \"PersonId\" = '{person}'",
-                "TRUNCATE core.monitor_event",
+                $"UPDATE mobile.monitor_event SET operation = 'x' WHERE person_id = '{person}'",
+                $"DELETE FROM mobile.monitor_event WHERE person_id = '{person}'",
+                "TRUNCATE mobile.monitor_event",
             }
         )
         {
@@ -776,12 +686,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.data_subject WHERE "Id" = @p0),
-                   (SELECT count(*) FROM vehicles.vehicle WHERE "OwnerPersonId" = @p0),
-                   (SELECT count(*) FROM vehicles.odometer_reading WHERE "RecordedByPersonId" = @p0),
-                   (SELECT count(*) FROM core.data_subject WHERE "Id" = @p1),
-                   (SELECT count(*) FROM vehicles.vehicle WHERE "OwnerPersonId" = @p2),
-                   (SELECT count(*) FROM vehicles.odometer_reading WHERE "RecordedByPersonId" = @p1)
+            SELECT (SELECT count(*) FROM core.data_subject WHERE id = @p0),
+                   (SELECT count(*) FROM vehicles.vehicle WHERE owner_person_id = @p0),
+                   (SELECT count(*) FROM vehicles.odometer_reading WHERE recorded_by_person_id = @p0),
+                   (SELECT count(*) FROM core.data_subject WHERE id = @p1),
+                   (SELECT count(*) FROM vehicles.vehicle WHERE owner_person_id = @p2),
+                   (SELECT count(*) FROM vehicles.odometer_reading WHERE recorded_by_person_id = @p1)
             """,
             alone,
             sharing,
@@ -839,7 +749,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 var title = "Synthetic goal " + Tag();
                 var goal = new Goal
                 {
-                    HouseholdId = fx.HouseholdId,
                     OwnerPersonId = person,
                     Title = title,
                     TitleKey = title.ToLowerInvariant(),
@@ -854,7 +763,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                     core.Add(
                         new GoalShare
                         {
-                            HouseholdId = fx.HouseholdId,
                             GoalId = goal.Id,
                             GranteePersonId = grantee,
                             CreatedBy = person,
@@ -865,7 +773,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             var removed = AddGoal(owner, reader);
             var entry = new GoalCheckIn
             {
-                HouseholdId = fx.HouseholdId,
                 GoalId = removed.Id,
                 Date = new DateOnly(2026, 1, 1),
                 Amount = 1,
@@ -876,7 +783,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             core.Add(
                 new GoalCheckIn
                 {
-                    HouseholdId = fx.HouseholdId,
                     GoalId = removed.Id,
                     Date = entry.Date,
                     Amount = 2,
@@ -887,7 +793,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             core.Add(
                 new GoalPause
                 {
-                    HouseholdId = fx.HouseholdId,
                     GoalId = removed.Id,
                     StartsOn = entry.Date,
                 }
@@ -905,9 +810,9 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 connection,
                 transaction,
                 """
-                SELECT d."Id", p.removed, p.reason
-                FROM cleanup_person AS p JOIN core.data_subject AS d ON d."Id" = p.id
-                WHERE d."Id" = ANY(@p0)
+                SELECT d.id, p.removed, p.reason
+                FROM cleanup_person AS p JOIN core.data_subject AS d ON d.id = p.id
+                WHERE d.id = ANY(@p0)
                 """,
                 new[] { sharingOut, sharedWith }
             )
@@ -916,10 +821,10 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM core.data_subject WHERE "Id" IN (@p0, @p1)),
-                   (SELECT count(*) FROM core.goal WHERE "OwnerPersonId" = @p0),
-                   (SELECT count(*) FROM core.goal_share AS s JOIN core.goal AS g ON g."Id" = s."GoalId"
-                    WHERE g."OwnerPersonId" = @p2)
+            SELECT (SELECT count(*) FROM core.data_subject WHERE id IN (@p0, @p1)),
+                   (SELECT count(*) FROM goals.goal WHERE owner_person_id = @p0),
+                   (SELECT count(*) FROM goals.share AS s JOIN goals.goal AS g ON g.id = s.goal_id
+                    WHERE g.owner_person_id = @p2)
             """,
             owner,
             reader,
@@ -953,7 +858,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 new SmartHomeConnection
                 {
                     Id = connectionId,
-                    HouseholdId = fx.HouseholdId,
                     Origin = "http://hub.test.example",
                     Status = SmartHomeConnection.Disconnected,
                     ConnectedBy = "synthetic",
@@ -961,7 +865,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             );
             var run = new SmartHomeSyncRun
             {
-                HouseholdId = fx.HouseholdId,
                 ConnectionId = connectionId,
                 Actor = "synthetic",
                 Outcome = "ok",
@@ -973,7 +876,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                     new SmartHomeEntity
                     {
                         Id = id,
-                        HouseholdId = fx.HouseholdId,
                         ConnectionId = connectionId,
                         ExternalId = "sensor.synthetic_" + id.ToString("N"),
                         SubjectId = audience,
@@ -985,7 +887,6 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                     db.Add(
                         new SmartHomeStateChange
                         {
-                            HouseholdId = fx.HouseholdId,
                             EntityId = id,
                             SubjectId = history[i],
                             State = "1",
@@ -1016,12 +917,12 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             connection,
             transaction,
             """
-            SELECT (SELECT count(*) FROM smarthome.entity WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM smarthome.state_change WHERE "SubjectId" = @p0),
-                   (SELECT count(*) FROM smarthome.state_change WHERE "EntityId" = @p1 AND "SubjectId" IS NULL),
-                   (SELECT count(*) FROM smarthome.entity WHERE "SubjectId" IN (@p2, @p3)),
-                   (SELECT count(*) FROM smarthome.state_change AS c JOIN smarthome.entity AS e ON e."Id" = c."EntityId"
-                    WHERE e."SubjectId" IN (@p2, @p3))
+            SELECT (SELECT count(*) FROM smarthome.entity WHERE subject_id = @p0),
+                   (SELECT count(*) FROM smarthome.state_change WHERE subject_id = @p0),
+                   (SELECT count(*) FROM smarthome.state_change WHERE entity_id = @p1 AND subject_id IS NULL),
+                   (SELECT count(*) FROM smarthome.entity WHERE subject_id IN (@p2, @p3)),
+                   (SELECT count(*) FROM smarthome.state_change AS c JOIN smarthome.entity AS e ON e.id = c.entity_id
+                    WHERE e.subject_id IN (@p2, @p3))
             """,
             owner,
             householdEntity,
@@ -1053,22 +954,23 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             "core.household",
             "health.provider",
             // The launcher entries name no person.
-            "core.connected_service",
+            "integrations.connected_service",
             // The inbound webhook and its events name no person.
-            "core.inbound_webhook",
-            "core.inbound_event",
+            "integrations.inbound_webhook",
+            "integrations.inbound_event",
             "pets.clinic",
             // The household's Home Assistant link and its reads of it; neither names a person.
             "smarthome.connection",
             "smarthome.sync_run",
             // Append-only history, which stays.
+            "smarthome.control_event",
             "core.access_log",
             "core.grant_event",
-            "core.monitor_event",
-            "core.commitment_event",
-            "core.call_recording_audit",
+            "mobile.monitor_event",
+            "commitments.event",
+            "calls.audit",
             // The home server's own state, which belongs to no person.
-            "core.host_alert",
+            "notifications.host_alert",
             "core.attachment_audit",
             "health.change_log",
             "finance.change_log",
@@ -1091,12 +993,13 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
             """
             SELECT schemaname || '.' || tablename
             FROM pg_tables
-            WHERE schemaname IN ('core', 'health', 'finance', 'pets', 'smarthome', 'vehicles', 'wellness') AND tablename <> '__ef_migrations_history'
+            WHERE schemaname = ANY(@p1) AND tablename <> '__ef_migrations_history'
               AND schemaname || '.' || tablename <> ALL(@p0)
               AND schemaname || '.' || tablename NOT IN (SELECT target FROM cleanup_step)
             ORDER BY 1
             """,
-            (object)notPerPerson
+            (object)notPerPerson,
+            DatabaseSchemas.Household.ToArray()
         );
         await transaction.RollbackAsync();
 

@@ -3,17 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "packageManager": "pnpm@11.29.1",
+  "packageManager": "pnpm@12.31.0",
   "exports": {
     "./*": "./src/*.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test ../../Sailfold.Tests/Shared/*.test.mjs",
-    "build": "esbuild check/web-consumer.ts --bundle --platform=browser --format=esm --outfile=dist/web-consumer.js"
+    "test": "node --test ../../Sailfold.Tests/Shared/*.test.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.28.0",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2"
   }
 }

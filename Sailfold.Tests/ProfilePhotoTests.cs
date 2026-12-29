@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Gateway;
+using Sailfold.Lens.Health.Tools;
 using Sailfold.Lens.Pets.Services;
 using Sailfold.Lens.Pets.Tools;
 using Microsoft.EntityFrameworkCore;
@@ -85,11 +87,21 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
 
         using (DbFixture.As(other.Login))
             await SeesNothing();
+        // The person whose photo it is can see each refused attempt in their access history.
+        await using (var core = fx.Core())
+        {
+            var refusals = await core.AccessLog
+                .Where(e => e.SubjectId == owner.Id && e.CallerPersonId == other.Id && e.Outcome == "denied")
+                .Select(e => e.Tool)
+                .ToListAsync();
+            foreach (var tool in new[] { "view_attachment", "add_attachment", "set_attachment_caption", "remove_attachment" })
+                Assert.Contains(tool, refusals);
+        }
         // A sign-in linked to nobody sees no person's photo.
         using (DbFixture.As("https://test.example/|test|unlinked"))
             await SeesNothing();
 
-        var grant = new AccessGrant { HouseholdId = fx.HouseholdId, SubjectId = owner.Id, GranteeId = other.Id, Domain = "health" };
+        var grant = new AccessGrant { SubjectId = owner.Id, GranteeId = other.Id, Domain = "health" };
         await using (var core = fx.Core())
         {
             core.AccessGrants.Add(grant);
@@ -133,7 +145,6 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             core.Guardianships.Add(new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = parent.Id,
                 ChildId = child.Id,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -180,6 +191,49 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             Assert.DoesNotContain("owner.jpg", await tools.ListAsync(person: owner.Name));
             Assert.Contains("full name", (await Assert.ThrowsAsync<ToolException>(() => store.FindPersonAsync("Nobody Synthetic"))).Message);
+        }
+    }
+
+    /// <summary>
+    /// The people the apps offer photos for: ids only for those the caller may see, and change controls only for themself and
+    /// their child, matching who the store lets change the photo.
+    /// </summary>
+    [DbFact]
+    public async Task The_people_list_names_only_visible_people_and_who_may_change_their_photo()
+    {
+        var (store, _) = NewStore();
+        var parent = fx.NewPerson();
+        var child = fx.NewPerson();
+        var sharer = fx.NewPerson();
+        var stranger = fx.NewPerson();
+        await using (var core = fx.Core())
+        {
+            core.Guardianships.Add(new Guardianship
+            {
+                GuardianId = parent.Id,
+                ChildId = child.Id,
+                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            });
+            core.AccessGrants.Add(new AccessGrant { SubjectId = sharer.Id, GranteeId = parent.Id, Domain = "health" });
+            await core.SaveChangesAsync();
+        }
+
+        using var caller = DbFixture.As(parent.Login);
+        using var reply = JsonDocument.Parse(await fx.Get<HealthTools>().ListHealthPeople());
+        var people = reply.RootElement.GetProperty("people").EnumerateArray()
+            .ToDictionary(p => p.GetProperty("id").GetGuid(), p => p.GetProperty("canManage").GetBoolean());
+
+        Assert.True(people[parent.Id]);
+        Assert.True(people[child.Id]);
+        Assert.False(people[sharer.Id]);
+        Assert.False(people.ContainsKey(stranger.Id));
+        foreach (var (id, canManage) in people)
+        {
+            Task Set() => store.AddAsync(Kind, id, "synthetic.jpg", Jpeg(12, 12), null);
+            if (canManage)
+                await Set();
+            else
+                await Assert.ThrowsAsync<ToolException>(Set);
         }
     }
 

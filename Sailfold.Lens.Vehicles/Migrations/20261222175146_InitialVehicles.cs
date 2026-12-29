@@ -12,6 +12,7 @@ public partial class InitialVehicles : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        HouseholdRowLevelSecurity.PrepareHistoricalMigration(migrationBuilder);
         migrationBuilder.EnsureSchema(name: "vehicles");
 
         migrationBuilder.CreateTable(
@@ -66,7 +67,6 @@ public partial class InitialVehicles : Migration
                     column: x => x.OwnerPersonId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }
@@ -290,7 +290,6 @@ public partial class InitialVehicles : Migration
                     column: x => x.PersonId,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(

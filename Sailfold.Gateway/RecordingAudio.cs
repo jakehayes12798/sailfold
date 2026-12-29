@@ -30,7 +30,7 @@ internal static class RecordingAudio
             using var audit = Audit(http);
             var playback = await service.ReadAudioAsync(recordingId, web);
             if (playback is null)
-                return PhoneUpload.Error(
+                return ApiProblem.Result(
                     404,
                     "This recording is missing or you cannot play it. Open the recordings you can access and choose an available item."
                 );
@@ -43,7 +43,7 @@ internal static class RecordingAudio
         }
         catch (ToolException ex)
         {
-            return PhoneUpload.Error(400, ex.Message);
+            return ApiProblem.Result(400, ex.Message);
         }
     }
 

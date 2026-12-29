@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adminClient, columnGroup, followKey, formatJson, matchingTables, recordRequest, type Table } from '../src/admin/api.ts';
+import { adminClient, columnGroup, followKey, matchingTables, recordRequest, type Table } from '../src/admin/api.ts';
+import { formatJson } from '../src/json.ts';
 
 const column = (name: string, type = 'text', extra: Partial<Table['columns'][number]> = {}) => ({
   name,
@@ -53,7 +54,7 @@ test('a record is asked for by its whole key', () => {
 
 test('record columns are grouped and JSON is indented only when whole', () => {
   assert.equal(columnGroup(visit, column('ProposedJson', 'jsonb')), 'Raw payloads');
-  assert.equal(columnGroup(visit, column('IngestedAt')), 'Provenance and timestamps');
+  assert.equal(columnGroup(visit, column('created_at')), 'Provenance and timestamps');
   assert.equal(columnGroup(visit, visit.columns[1]), 'Identifiers and links');
   assert.equal(columnGroup(visit, visit.columns[2]), 'Values');
   assert.equal(formatJson('{"a":1}'), '{\n  "a": 1\n}');
@@ -69,7 +70,7 @@ test('requests carry the CSRF token and keep values out of the address', async (
   await client.find(' 0000 ');
   assert.equal(seen[0][0], '/api/v1/web/admin/find');
   assert.equal(seen[0][1].method, 'POST');
-  assert.equal((seen[0][1].headers as Record<string, string>)['GuardianEye-CSRF'], 'token');
+  assert.equal((seen[0][1].headers as Record<string, string>)['Sailfold-CSRF'], 'token');
   assert.equal(seen[0][1].body, '{"id":"0000"}');
 });
 

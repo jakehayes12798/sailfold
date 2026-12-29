@@ -15,7 +15,7 @@ namespace Sailfold.Lens.SmartHome.Services;
 public sealed record SmartHomeSyncResult(string Outcome, int Added, string Message);
 
 /// <summary>
-/// Reads the allowlisted entities, and only them, by REST polling (ADR-0020). Each run records the current state and fills in the
+/// Reads the allowlisted entities, and only them, by REST polling (ADR-0023). Each run records the current state and fills in the
 /// changes recorded by the hub since the last run, so an outage or restart leaves no gap as long as the hub still has the history.
 /// A record is identified by entity and the hub's last-updated time, so reading it twice stores it once. All times are the hub's,
 /// converted to UTC.
@@ -54,7 +54,6 @@ public sealed class SmartHomeSync(
 
         var run = new SmartHomeSyncRun
         {
-            HouseholdId = connection.HouseholdId,
             ConnectionId = connection.Id,
             Actor = AuditContext.Current.Actor,
             StartedAt = Now(),
@@ -70,7 +69,7 @@ public sealed class SmartHomeSync(
         try
         {
             // The approval can be withdrawn after connecting.
-            HomeAssistantAddress.Approve(connection.Origin, options.AllowedOrigins);
+            HomeAssistantAddress.RequireSavedOrigin(connection.Origin, options.AllowedOrigins);
             var token = await secrets.ReadAsync(secretId, ct);
             var info = await client.GetInfoAsync(connection.Origin, token, ct);
             connection.HubVersion = info.Version;
@@ -102,7 +101,10 @@ public sealed class SmartHomeSync(
             when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             if (ex is HomeAssistantException { Failure: HomeAssistantFailure.Unauthorized })
+            {
                 connection.Status = SmartHomeConnection.NeedsReconnect;
+                gate.NotifyChanged();
+            }
             if (ex is ToolException or ArgumentException or InvalidOperationException)
                 errors.Add(ex.Message);
             else
@@ -248,7 +250,18 @@ public sealed class SmartHomeSync(
         }
     }
 
-    private async Task StoreAsync(
+    /// <summary>
+    /// Stores the states of one entity that are newer than its audience and not stored yet, and saves the context. Polling and
+    /// the live subscription both come through here, so a change seen by both is stored once.
+    /// </summary>
+    /// <param name="db">The context tracking <paramref name="entity">entity</paramref> and <paramref name="run">run</paramref>.</param>
+    /// <param name="entity">The allowlisted entity.</param>
+    /// <param name="run">The run the new records belong to.</param>
+    /// <param name="states">The states read.</param>
+    /// <param name="historyReadThrough">How far the hub's history was read, or null when these states are not from its history.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>A task that completes when saved.</returns>
+    internal async Task StoreAsync(
         SmartHomeDbContext db,
         SmartHomeEntity entity,
         SmartHomeSyncRun run,
@@ -277,7 +290,6 @@ public sealed class SmartHomeSync(
                 db.States.Add(
                     new SmartHomeStateChange
                     {
-                        HouseholdId = entity.HouseholdId,
                         EntityId = entity.Id,
                         SubjectId = entity.SubjectId,
                         State = state.State,

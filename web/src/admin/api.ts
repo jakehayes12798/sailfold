@@ -1,5 +1,4 @@
-import { problemText } from '@sailfold/shared/client';
-import { csrfHeader } from '../session.ts';
+import { webJson } from '../webJson.ts';
 
 export type Column = { name: string; type: string; nullable: boolean; primaryKey: boolean; visible: boolean; queryable: boolean };
 export type ForeignKey = { name: string; table: string; columns: string[]; target: string; targetColumns: string[] };
@@ -36,23 +35,10 @@ export type Match = { table: string; column: string };
 
 type Fetch = typeof fetch;
 
-/** Calls the explorer. A refusal carries the Gateway's own explanation, which is shown as it is. */
+/** Calls the explorer. A refusal carries the Gateway's own explanation. */
 export function adminClient(csrfToken: string, send: Fetch = fetch) {
-  async function call<T>(path: string, body?: unknown): Promise<T> {
-    const response = await send(`/api/v1/web/admin/${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
-      cache: 'no-store',
-      credentials: 'same-origin',
-      redirect: 'error',
-      headers: { [csrfHeader]: csrfToken, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (response.ok) return (await response.json()) as T;
-    if (response.status === 401) throw new Error('Your sign-in has ended. Sign in again on the website, then reload this page.');
-    if (response.status === 429) throw new Error("The explorer reached the Gateway's rate limit. Wait one minute and try again.");
-    const told = problemText(await response.json().catch(() => null));
-    throw new Error(told || `The explorer request failed with status ${response.status}. Check the Gateway log.`);
-  }
+  const call = <T>(path: string, body?: unknown) =>
+    webJson<T>(`/api/v1/web/admin/${path}`, { what: 'The explorer request', csrfToken, body, send });
   return {
     tables: async () => (await call<{ tables: Table[] }>('tables')).tables,
     rows: (request: RowsRequest) => call<Rows>('rows', request),
@@ -93,18 +79,9 @@ export type Group = 'Identifiers and links' | 'Values' | 'Provenance and timesta
 /** Sorts a record's columns into the groups the record view shows apart. */
 export function columnGroup(table: Table, column: Column): Group {
   if (column.type === 'jsonb' || column.type === 'json' || column.type === 'bytea') return 'Raw payloads';
-  if (/^(Source|Origin|RequestId|Actor|IngestRun|MappingVer|ContentHash)|(At|By)$|^LastSync/.test(column.name))
+  if (/^(source|origin|request_id|actor|ingest_run|mapping_ver|content_hash)|_(at|by)$|^last_sync/.test(column.name))
     return 'Provenance and timestamps';
   if (column.primaryKey || table.foreignKeys.some((k) => k.columns.includes(column.name)) || column.type === 'uuid')
     return 'Identifiers and links';
   return 'Values';
-}
-
-/** Indents a JSON value for reading. A value that is not whole JSON, such as a shortened one, is returned unchanged. */
-export function formatJson(value: string): string {
-  try {
-    return JSON.stringify(JSON.parse(value), null, 2);
-  } catch {
-    return value;
-  }
 }

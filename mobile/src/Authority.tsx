@@ -9,9 +9,9 @@ import {
   signal,
   success,
   type Decision,
-} from "./monitor";
+} from "@sailfold/shared/monitor";
 import { message, type Gateway } from "./gateway";
-import { loadQuery, type Snapshot } from "./query";
+import { loadQuery, type Snapshot } from "@sailfold/shared/query";
 import { Label, Card, Action, DecisionModal, Waiting } from "./ui";
 import { Results } from "./Results";
 import { useOpenUntilDismissed, useScreenSession } from "./workspaceState";
@@ -35,8 +35,8 @@ export function Authority({ gateway }: Props) {
 
   if (!gateway.has("get_mobile_authority")) return null;
   const writable = gateway.has("change_mobile_monitor");
-  const supportsPauseReview = gateway.has("prepare_guardianeye_action") &&
-    gateway.has("confirm_guardianeye_action");
+  const supportsPauseReview = gateway.has("prepare_sailfold_action") &&
+    gateway.has("confirm_sailfold_action");
 
   async function reviewPause() {
     if (!supportsPauseReview || !screen.ready || running.current) return;

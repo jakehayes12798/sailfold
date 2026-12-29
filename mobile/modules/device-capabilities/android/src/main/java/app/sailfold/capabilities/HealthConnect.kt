@@ -96,6 +96,7 @@ internal object HealthConnect {
     val available = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     val granted = available && permission(kind) in HealthConnectClient.getOrCreate(context)
       .permissionController.getGrantedPermissions()
+    AppUsage.device(context).migrate(member)
     return mapOf(
       "available" to available,
       "granted" to granted,
@@ -107,7 +108,7 @@ internal object HealthConnect {
     val client = HealthConnectClient.getOrCreate(context)
     requireAccess(client, kind)
     val checkpoints = checkpoints(context, kind)
-    val checkpoint = checkpoints.open(member)
+    val checkpoint = openOwnedCheckpoint(AppUsage.device(context), checkpoints, member)
     val window = checkpoints.window(checkpoint)
     val items = when (kind) {
       HealthKind.STEPS -> stepItems(window) { from, through ->

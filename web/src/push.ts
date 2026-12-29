@@ -1,6 +1,6 @@
 import { preferenceArguments, readPreferences } from '@sailfold/shared/activity';
-import { problemText, type GatewayClient } from '@sailfold/shared/client';
-import { csrfHeader } from './session.ts';
+import { GatewayError, type GatewayClient } from '@sailfold/shared/client';
+import { webJson } from './webJson.ts';
 
 /** Where browser notifications stand for this member in this browser. */
 export type PushState = 'install' | 'unsupported' | 'unavailable' | 'blocked' | 'off' | 'on';
@@ -52,23 +52,8 @@ export const browser: PushBrowser = {
 
 type Server = { csrfToken: string; send?: typeof fetch };
 
-async function call<T>({ csrfToken, send = fetch }: Server, path: string, body?: object): Promise<T> {
-  const response = await send(path, {
-    method: body ? 'POST' : 'GET',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: { [csrfHeader]: csrfToken, ...(body && { 'Content-Type': 'application/json' }) },
-    body: body && JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const told = problemText(await response.json().catch(() => null));
-    throw new Error(
-      told ||
-        `The Gateway answered ${response.status} to ${path}. ${response.status === 429 ? 'Wait one minute and try again.' : 'Reload the page; if it repeats, check the Gateway log.'}`,
-    );
-  }
-  return (await response.json()) as T;
-}
+const call = <T>({ csrfToken, send }: Server, path: string, body?: object) =>
+  webJson<T>(path, { what: 'The browser notification request', csrfToken, body, send });
 
 const save = (server: Server, subscription: Subscription, enable: boolean) =>
   call<{ enrolled: boolean }>(server, '/api/v1/web/push/subscription', {
@@ -119,7 +104,12 @@ export async function turnOn(server: Server, device: PushBrowser = browser): Pro
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await device.subscribe(key);
+  subscription ??= await device.subscribe(key).catch((cause: unknown) => {
+    const name = cause instanceof Error ? cause.name : 'unknown cause';
+    throw new GatewayError(
+      `This browser could not subscribe to notifications (${name}). Check that this site may use notifications and site storage and that the browser's push service is on, then try again.`,
+    );
+  });
   try {
     await save(server, subscription, true);
   } catch (cause) {

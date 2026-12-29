@@ -1,3 +1,4 @@
+using Sailfold.Data;
 using Npgsql;
 
 namespace Sailfold.Gateway.Admin;
@@ -18,6 +19,12 @@ internal sealed record AdminColumn(string Name, string Type, bool Nullable, bool
 
     /// <summary>Whether the column may be searched, filtered and sorted. Hidden and raw payload columns may not, so they cannot be probed.</summary>
     internal bool Queryable => Visible && !IsJson && !IsBinary;
+
+    /// <summary>Whether the value is text, which can carry a credential the explorer redacts.</summary>
+    internal bool IsText =>
+        Type.StartsWith("text", StringComparison.Ordinal)
+        || Type.StartsWith("character", StringComparison.Ordinal)
+        || Type.StartsWith("citext", StringComparison.Ordinal);
 }
 
 /// <summary>A foreign key between two explorable tables.</summary>
@@ -31,32 +38,41 @@ internal sealed record AdminForeignKey(string Name, string Table, string[] Colum
 /// <summary>A table or view the explorer can browse.</summary>
 internal sealed class AdminTable
 {
+    /// <summary>The schema name.</summary>
     public required string Schema { get; init; }
+    /// <summary>The table or view name.</summary>
     public required string Name { get; init; }
+    /// <summary>Whether it is a view.</summary>
     public required bool IsView { get; init; }
+    /// <summary>The columns.</summary>
     public List<AdminColumn> Columns { get; } = [];
+    /// <summary>The foreign keys.</summary>
     public List<AdminForeignKey> ForeignKeys { get; } = [];
+    /// <summary>The index definitions.</summary>
     public List<string> Indexes { get; } = [];
+    /// <summary>The constraint definitions.</summary>
     public List<string> Constraints { get; } = [];
+    /// <summary>The schema-qualified name.</summary>
     public string FullName => $"{Schema}.{Name}";
 
     /// <summary>The table's name quoted for SQL. Only names read from the catalog are ever quoted here.</summary>
     public string Sql => $"{AdminCatalog.Quote(Schema)}.{AdminCatalog.Quote(Name)}";
 
+    /// <summary>Finds a column by name, or null when there is none.</summary>
     public AdminColumn? Column(string name) => Columns.FirstOrDefault(c => c.Name == name);
 }
 
 /// <summary>The tables of the household schemas, read from the PostgreSQL catalog.</summary>
 internal static class AdminCatalog
 {
-    /// <summary>The only schemas the explorer reads. Each holds household tables that row-level security scopes (ADR-0002).</summary>
-    internal static readonly string[] Schemas = ["core", "finance", "health", "pets", "smarthome", "vehicles", "wellness"];
+    /// <summary>The only schemas the explorer reads. Each holds household tables.</summary>
+    internal static readonly string[] Schemas = [.. DatabaseSchemas.Household];
 
     internal static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
     /// <summary>
-    /// Reads the tables this database role may select from. A table without enforced row-level security is left out, so a new
-    /// table can never show another household's rows.
+    /// Reads the tables this database role may select from, and the views that run with the caller's rights. A column that
+    /// AdminColumns.txt does not list is never read.
     /// </summary>
     /// <param name="connection">An open connection.</param>
     /// <param name="ct">Cancels the queries.</param>
@@ -70,7 +86,7 @@ internal static class AdminCatalog
             SELECT n.nspname, c.relname, c.relkind IN ('v', 'm')
             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = ANY(@schemas) AND c.relname <> '__ef_migrations_history'
-              AND (c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relforcerowsecurity
+              AND (c.relkind IN ('r', 'p')
                    OR c.relkind = 'v' AND 'security_invoker=true' = ANY(c.reloptions))
               AND has_table_privilege(c.oid, 'SELECT')
             ORDER BY 1, 2

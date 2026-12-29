@@ -32,7 +32,7 @@ public sealed record SmartHomeStatus(
 /// <param name="Attributes">Unit, device class and similar.</param>
 /// <param name="ChangedAt">Hub time the value last changed (UTC).</param>
 /// <param name="ReportedAt">Hub time the entity last reported (UTC).</param>
-/// <param name="RefreshedAt">When GuardianEye last read it (UTC).</param>
+/// <param name="RefreshedAt">When Sailfold last read it (UTC).</param>
 /// <param name="Stale">True when it has not been read for three sync intervals.</param>
 public sealed record SmartHomeReading(
     string EntityId,
@@ -52,7 +52,7 @@ public sealed record SmartHomeReading(
 /// <param name="Unit">Its unit.</param>
 /// <param name="ChangedAt">Hub time the value last changed (UTC).</param>
 /// <param name="UpdatedAt">Hub time of the record (UTC).</param>
-/// <param name="RecordedAt">When GuardianEye stored it (UTC).</param>
+/// <param name="RecordedAt">When Sailfold stored it (UTC).</param>
 /// <param name="Source">Where it came from.</param>
 public sealed record SmartHomePoint(
     string State,
@@ -84,9 +84,13 @@ public sealed record SmartHomeTrend(
 /// <param name="From">Window start (UTC).</param>
 /// <param name="To">Window end (UTC).</param>
 /// <param name="Total">Records the caller may see in the window.</param>
-/// <param name="Truncated">True when older records were left out of <paramref name="Points">Points</paramref> or the trend.</param>
+/// <param name="Truncated">True when older records were left out of <paramref name="Points">Points</paramref>.</param>
 /// <param name="Trend">Numeric trend, when values are numbers.</param>
 /// <param name="Points">The newest records, oldest first.</param>
+/// <param name="TrendTruncated">
+/// True when the window holds more records than the trend reads, so <paramref name="Trend">Trend</paramref> covers only the
+/// newest ones.
+/// </param>
 public sealed record SmartHomeHistory(
     string EntityId,
     DateTimeOffset From,
@@ -94,7 +98,8 @@ public sealed record SmartHomeHistory(
     int Total,
     bool Truncated,
     SmartHomeTrend? Trend,
-    IReadOnlyList<SmartHomePoint> Points
+    IReadOnlyList<SmartHomePoint> Points,
+    bool TrendTruncated
 );
 
 /// <summary>
@@ -108,7 +113,8 @@ public sealed class SmartHomeQueries(
     TimeProvider clock
 )
 {
-    private const int MaxTrendRows = 20_000;
+    /// <summary>The newest records the trend reads. Settable so that tests need not store this many.</summary>
+    internal int MaxTrendRows { get; set; } = 20_000;
 
     /// <summary>The connection status.</summary>
     /// <returns>The status.</returns>
@@ -279,7 +285,8 @@ public sealed class SmartHomeQueries(
                     r.RecordedAt,
                     "home_assistant"
                 ))
-                .ToList()
+                .ToList(),
+            total > MaxTrendRows
         );
     }
 

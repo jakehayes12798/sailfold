@@ -56,7 +56,6 @@ public sealed class WellnessUsageTests(DbFixture fx) : IClassFixture<DbFixture>
         core.Guardianships.Add(
             new Guardianship
             {
-                HouseholdId = fx.HouseholdId,
                 GuardianId = guardian.Id,
                 ChildId = child,
                 StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),

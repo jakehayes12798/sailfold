@@ -1,6 +1,6 @@
 # Health records: getting data in
 
-Files, portal connections, lab results and lab orders. Records follow [FHIR R4](adr/0013-health-records-follow-fhir-r4.md). Keep provider names, tenant endpoints and registration details in private configuration.
+Files, portal connections, lab results and lab orders. Records follow [FHIR R4](adr/0013-health-records-follow-fhir-r4.md); see [how a file becomes sourced facts](diagrams/data-ingestion-and-provenance.md). Keep provider names, tenant endpoints and registration details in private configuration.
 
 ## Import files
 
@@ -10,19 +10,40 @@ A portal download or a records request to the provider works everywhere and need
 
 ## Providers
 
-`list_health_providers` takes `nameContains`, `kind` and `connectedOnly`. Test-looking entries are hidden unless `includeTestEntries` is set. A near-miss provider name is never guessed; the error lists candidates. `merge_health_providers` and `delete_health_provider` are host only and report their effect until `confirm=true`.
+`list_health_providers` takes `nameContains`, `kind` and `connectedOnly`. Test-looking entries are hidden unless `includeTestEntries` is set. The provider list is shared by the whole household, so another member can find a system and connect to it; being listed does not mean you or anyone you can see has records there. Sensitive providers are listed only to someone who may see their sensitive records. A near-miss provider name is never guessed; the error lists candidates. `merge_health_providers` and `delete_health_provider` are host only and report their effect until `confirm=true`.
+
+## Sensitive records
+
+A share leaves out sensitive records unless it says otherwise ([ADR-0006](adr/0006-access-is-per-person.md)). A record is classed sensitive when any of these apply; [the rules](../Sailfold.Lens.Health/Services/SensitivityRules.cs) hold the exact codes and words.
+
+- Its provider is marked `sensitive`, or it was imported or entered as sensitive.
+- Any coding in it, in any position and including contained resources, is on the ICD-10, SNOMED CT or LOINC lists for mental health, substance use, reproductive health, HIV and sexually transmitted infections, or genetics, or is on the ICD-9-CM diagnosis list for the same categories. A `urn:oid:` system name is read the same as its URL.
+- Its name, category, note type or list entry uses wording for one of those, or it names a listed psychiatric, ADHD, sleep, addiction, HIV or contraceptive medicine.
+- It carries a restricted FHIR `meta.security` or `securityLabel` code.
+
+A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT codes match only as listed, vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
+
+Importing a file as sensitive, or a C-CDA document that is restricted or has a sensitive type or title, covers every entry read from it, including entries already stored. Marking or correcting a record also raises its earlier versions.
+
+After updating, run the published Health Lens once with `--reflag-sensitive` to apply the current rules to records already stored, then once with `--reimport-documents`: a C-CDA document's confidentiality code, type and title are only in the file, so re-flagging alone cannot see them.
 
 ## Connect a health system
 
 The administrator first [configures the system](configuration.md#opt-in-to-a-health-system). Then:
 
 1. Ask for `list_connectable_health_systems`. The provider must already exist.
-2. Ask to connect the record. The assistant calls `start_health_connection` and returns a one-use link (about 10 minutes) that the patient or guardian opens to sign in.
+2. Ask to connect the record. The assistant calls `start_health_connection` and returns a one-use link (about 10 minutes). The patient or guardian who asked opens it in a browser [signed in to the web app](web-app.md) as themself, checks whose record it names and signs in to the portal. Opened any other way it connects nothing. A connection keeps its patient: signing in a different one later changes nothing.
 3. Check status with `list_health_providers` or `--health-status`; failures are in the Gateway log.
 
-On the host, the same can be done with the published Health Lens: `--health-connect --health-base <FHIR address> --person "Name" --provider "Name"`, adding `--health-secret-id` for a confidential client. `--health-sync-all` refreshes every connection, and `scripts\sync-health-connections.ps1 -Register` schedules it daily. Some systems retire a refresh token on each use and limit unused sign-ins, so a connection that cannot refresh is marked needs-reconnect until the person signs in again. Test with synthetic sandboxes only; do not connect a sandbox as household data.
+On the host, the same can be done with the published Health Lens: `--health-connect --health-base <FHIR address> --person "Name" --provider "Name"`, adding `--health-secret-id` for a confidential client. When the address matches a configured system, its client id, public-client setting, secret and trusted authorization host apply as they do from chat. `--health-sync-all` refreshes every connection, and `scripts\sync-health-connections.ps1 -Register` schedules it daily. Some systems retire a refresh token on each use and limit unused sign-ins, so a connection that cannot refresh is marked needs-reconnect until the person signs in again. Test with synthetic sandboxes only; do not connect a sandbox as household data.
 
 Access depends on each health system enabling patient apps. A vendor's public capability does not show that a particular tenant works.
+
+## Host commands
+
+Run the published Health Lens with these on the host. `--reflag-sensitive` applies the current sensitivity rules to stored records and only ever raises them (`--reflag-medications` is its old name). `--reimport-documents` runs stored XML documents through the current mapper again. `--check-health` exits 0 when the Lens can reach its database.
+
+`--health-sync` signs in once and imports your own record. Without `--health-base` it uses Epic's sandbox, which holds made-up patients and needs `--dry-run`. The sandbox reads `Sailfold:HealthSystems:NonProdClientId` and `SandboxClientSecretId`; add `--save-sample <path>` to keep the records as a FHIR bundle.
 
 ## Lab results from a report
 

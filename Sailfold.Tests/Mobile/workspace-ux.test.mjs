@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, mount, mobileModule, screen } from "./screen.mjs";
+import { appModule, act, mount, mobileModule, screen } from "./screen.mjs";
 import { AccessError, GatewayError } from "../../mobile/src/gateway.ts";
 import { chrome } from "../../mobile/src/chrome.ts";
 
@@ -11,63 +11,29 @@ const ui = {
   Action: "Action",
   Field: "Field",
   Label: "Label",
-  usePalette: () => chrome(true, false).palette,
+  usePalette: () => chrome(false).palette,
 };
 const buttons = (view) => view.find("Action").map((action) => action.title);
 const labels = (view) =>
   JSON.stringify(view.find("Label").map((label) => label.children));
 
-function workspaceApp({
-  client,
-  connectListener = () => {},
-  network = () => ({ isConnected: true }),
-  platform = "ios",
-  privacy = async () => "ready",
-}) {
-  return mobileModule("App.tsx", {
-    "react-native": {
-      Platform: { OS: platform },
-      AppState: {
-        currentState: "active",
-        addEventListener: (_, listen) => {
-          connectListener(listen);
-          return { remove: () => connectListener(undefined) };
-        },
+function workspaceApp({ client, connectListener, network, platform, privacy = async () => "ready" }) {
+  return appModule({
+    client,
+    platform,
+    network,
+    onAppState: connectListener,
+    modules: {
+      "./privacy": {
+        enforcePrivacy: privacy,
+        createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
       },
-      useColorScheme: () => "light",
-      ActivityIndicator: "ActivityIndicator",
-      Image: "Image",
-      ScrollView: "ScrollView",
-      StatusBar: "StatusBar",
-      View: "View",
-      Text: "Text",
+      "./preferences": {
+        loadAppearance: async () => "dark",
+        storeAppearance: async () => {},
+      },
     },
-    "expo-network": { useNetworkState: network },
-    "react-native-safe-area-context": {
-      SafeAreaProvider: "Provider",
-      SafeAreaView: "SafeAreaView",
-    },
-    "./protection": { protect() {} },
-    "./privacy": {
-      enforcePrivacy: privacy,
-      createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
-    },
-    "./native": { client },
-    "./Workspace": { Workspace: "Workspace" },
-    "./RecordingInbox": { RecordingInbox: () => null },
-    "./SigningOut": { SigningOut: "SigningOut" },
-    "./captureSettings": {
-      useCaptureSettings: () => ({
-        allowed: false, remembered: false, busy: false, error: "", change: async () => {},
-      }),
-    },
-    "./preferences": {
-      loadAppearance: async () => "dark",
-      storeAppearance: async () => {},
-    },
-    "../assets/icon.png": "icon",
-    "./ui": ui,
-  }).default;
+  });
 }
 test("a browser login followed by a gateway failure retries the same account and preserves the mounted workspace on resume", async () => {
   const first = Promise.withResolvers();
@@ -413,11 +379,6 @@ test("Home reads and saves pins in the correct member and perspective", async ()
   const saved = { personal: "list_finance_accounts", household: "list_pets" };
   const Home = screen("Home", {
     "./Authority": { MonitorSignal: "MonitorSignal" },
-    "./captureSettings": {
-      useCaptureSettings: () => ({
-        allowed: false, remembered: false, busy: false, error: "", change: async () => {},
-      }),
-    },
     "./preferences": {
       loadPin: async (member, household) => {
         assert.equal(member, "fixture-member");

@@ -5,22 +5,22 @@ $ErrorActionPreference = 'Stop'
 
 $legacy = @{
     'Gateway:PublicUrl' = 'https://gateway.example.invalid'
-    'GuardianEye:Epic:RedirectUri' = 'https://gateway.example.invalid/epic/callback'
-    'GuardianEye:Epic:TokenProjectId' = 'synthetic-token-project'
-    'GuardianEye:Epic:Systems:0:Name' = 'First Clinic'
-    'GuardianEye:Epic:Systems:0:FhirBase' = 'https://first.example.invalid/r4'
-    'GuardianEye:Epic:Systems:7:FhirBase' = 'https://second.example.invalid/r4'
-    'GuardianEye:Epic:Systems:7:PublicClient' = 'true'
-    'GuardianEye:Epic:Systems:7:ClientId' = 'synthetic-client-id'
+    'Sailfold:Epic:RedirectUri' = 'https://gateway.example.invalid/epic/callback'
+    'Sailfold:Epic:TokenProjectId' = 'synthetic-token-project'
+    'Sailfold:Epic:Systems:0:Name' = 'First Clinic'
+    'Sailfold:Epic:Systems:0:FhirBase' = 'https://first.example.invalid/r4'
+    'Sailfold:Epic:Systems:7:FhirBase' = 'https://second.example.invalid/r4'
+    'Sailfold:Epic:Systems:7:PublicClient' = 'true'
+    'Sailfold:Epic:Systems:7:ClientId' = 'synthetic-client-id'
 }
 $converted = Convert-HealthSystemSecrets $legacy -ReadName { 'Second Practice' } -ReadSlug { '' }
-if ($converted['GuardianEye:HealthSystems:Systems:second-practice:ClientId'] -ne 'synthetic-client-id' -or
-    $converted['GuardianEye:HealthSystems:Systems:second-practice:Name'] -ne 'Second Practice' -or
-    $converted['GuardianEye:HealthSystems:Systems:second-practice:PublicClient'] -ne 'true' -or
-    $converted['GuardianEye:HealthSystems:Systems:first-clinic:FhirBase'] -ne 'https://first.example.invalid/r4' -or
-    $converted['GuardianEye:HealthSystems:RedirectUri'] -ne 'https://gateway.example.invalid/health-systems/callback' -or
+if ($converted['Sailfold:HealthSystems:Systems:second-practice:ClientId'] -ne 'synthetic-client-id' -or
+    $converted['Sailfold:HealthSystems:Systems:second-practice:Name'] -ne 'Second Practice' -or
+    $converted['Sailfold:HealthSystems:Systems:second-practice:PublicClient'] -ne 'true' -or
+    $converted['Sailfold:HealthSystems:Systems:first-clinic:FhirBase'] -ne 'https://first.example.invalid/r4' -or
+    $converted['Sailfold:HealthSystems:RedirectUri'] -ne 'https://gateway.example.invalid/health-systems/callback' -or
     $converted['Gateway:PublicUrl'] -ne $legacy['Gateway:PublicUrl'] -or
-    ($converted.Keys -like 'GuardianEye:Epic:*')) {
+    ($converted.Keys -like 'Sailfold:Epic:*')) {
     throw 'The conversion did not preserve the gapped provider configuration and move its callback.'
 }
 $again = Convert-HealthSystemSecrets $converted -ReadSlug { throw 'Unexpected prompt on repeat conversion.' }
@@ -38,8 +38,8 @@ try {
     [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $legacy))
     Write-ConvertedHealthSystemSecrets $path $converted
     $saved = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
-    if ($saved['GuardianEye:HealthSystems:Systems:second-practice:ClientId'] -ne 'synthetic-client-id' -or
-        ($saved.Keys -like 'GuardianEye:Epic:*')) {
+    if ($saved['Sailfold:HealthSystems:Systems:second-practice:ClientId'] -ne 'synthetic-client-id' -or
+        ($saved.Keys -like 'Sailfold:Epic:*')) {
         throw 'The converted settings were not written to the private file.'
     }
 } finally {

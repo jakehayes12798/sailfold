@@ -1,3 +1,4 @@
+using Sailfold.Core.Tools;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text.Json.Serialization;
@@ -67,13 +68,13 @@ public sealed class DuplicateBankLinkMatchTests
             .ToList();
 
         Assert.Contains(names, n => n.Wire == "money market");
-        Assert.Empty(
-            names.Where(n =>
+        Assert.DoesNotContain(
+            names,
+            n =>
                 !DuplicateBankLink.IsSameAccount(
                     Saved(subtype: n.Stored),
                     new("Everyday", "0000", "depository", n.Wire)
                 )
-            )
         );
     }
 }
@@ -137,6 +138,82 @@ public sealed class DuplicateBankLinkTests(DbFixture fx) : IClassFixture<DbFixtu
             fx.Get<FakeTokenStore>().Count,
             fx.Get<FakeFinanceSource>().ExchangeCalls
         );
+    }
+
+    /// <summary>A first sync that fails after the connection is saved says the bank is linked and how to sync it.</summary>
+    /// <param name="ours">True when the failure is one of Sailfold's own refusals, whose message is shown.</param>
+    /// <returns>A task that completes with the test.</returns>
+    [DbTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_failed_first_sync_says_the_bank_is_linked(bool ours)
+    {
+        var person = fx.NewPerson();
+        var source = fx.Get<FakeFinanceSource>();
+        source.Reset([FromSource(Checking)]);
+        var plaid = fx.Get<PlaidWebLink>();
+        string url;
+        using (DbFixture.As(person.Login))
+            (url, _, _) = await plaid.StartAsync("me", null);
+        source.SyncFailure = ours
+            ? new ToolException("Synthetic refusal. Try the synthetic next step.")
+            : new InvalidOperationException("synthetic internal detail");
+
+        PlaidCallbackResult result;
+        try
+        {
+            result = await plaid.CompleteAsync(
+                url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..],
+                "public-sandbox-token",
+                "Synthetic Bank",
+                [Checking]
+            );
+        }
+        finally
+        {
+            source.SyncFailure = null;
+        }
+
+        Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+        Assert.Contains("Your bank is linked", result.Message);
+        Assert.Contains("sync_finance_item", result.Message);
+        Assert.Contains(ours ? "Synthetic refusal" : "InvalidOperationException", result.Message);
+        Assert.DoesNotContain("synthetic internal detail", result.Message);
+        Assert.DoesNotContain("Start again", result.Message);
+        await using var db = fx.Finance();
+        Assert.Equal(1, await db.PlaidItems.CountAsync(i => i.SubjectId == person.Id));
+    }
+
+    /// <summary>A refusal of our own before anything is saved shows its message, not only its type.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task Repairing_a_removed_connection_says_it_no_longer_exists()
+    {
+        var person = fx.NewPerson();
+        await Link(person.Login, "Synthetic Bank", Checking);
+        var plaid = fx.Get<PlaidWebLink>();
+        string itemId;
+        await using (var db = fx.Finance())
+            itemId = (await db.PlaidItems.SingleAsync(i => i.SubjectId == person.Id)).ItemId;
+        string url;
+        using (DbFixture.As(person.Login))
+            (url, _, _) = await plaid.StartAsync("me", itemId);
+        await using (var db = fx.Finance())
+            await db
+                .PlaidItems.Where(i => i.ItemId == itemId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ItemId, "removed-" + itemId));
+
+        var result = await plaid.CompleteAsync(
+            url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..],
+            null,
+            "Synthetic Bank",
+            null
+        );
+
+        Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+        Assert.Contains("no longer exists", result.Message);
+        Assert.Contains("Start again", result.Message);
+        Assert.DoesNotContain("ToolException", result.Message);
     }
 
     [DbFact]

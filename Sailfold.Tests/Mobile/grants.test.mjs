@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { grants, revoke } from "../../mobile/src/grants.ts";
+import { grants, revoke } from "../../packages/shared/src/grants.ts";
 const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 test("health shares retain direction, tier and expiration", () => {
   const [sent, received] = grants({
@@ -55,7 +55,7 @@ test("Sharing keeps an uncertain revocation in context and checks server state w
   const calls = [];
   let reject;
   const gateway = {
-    has: (name) => !name.endsWith("_guardianeye_action"),
+    has: (name) => !name.endsWith("_sailfold_action"),
     call: async (...args) => {
       calls.push(args);
       if (args[0] === "list_health_shares")
@@ -136,10 +136,10 @@ const proof = {
 // A registered native session is refused the direct tool, so only prepare and confirm are listed.
 function native(outcome, calls = []) {
   return {
-    has: (name) => name.endsWith("_guardianeye_action"),
+    has: (name) => name.endsWith("_sailfold_action"),
     call: async (name, args) => {
       calls.push([name, args]);
-      if (name === "prepare_guardianeye_action")
+      if (name === "prepare_sailfold_action")
         return { ...proof, action: "revoke_health_share", effect: "Withdraw.", expiresAt: "2999-01-01T00:00:00Z" };
       return { action: "revoke_health_share", id: proof.proposalId, outcome, receiptId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" };
     },
@@ -149,8 +149,8 @@ test("a native session revokes a share through prepare and confirm", async () =>
   const calls = [];
   await revoke(native("applied", calls), id);
   assert.deepEqual(calls, [
-    ["prepare_guardianeye_action", { action: "revoke_health_share", target: id }],
-    ["confirm_guardianeye_action", proof],
+    ["prepare_sailfold_action", { action: "revoke_health_share", target: id }],
+    ["confirm_sailfold_action", proof],
   ]);
   await assert.rejects(revoke(native("resource-changed"), id), /changed/);
   await assert.rejects(revoke(native("expired"), id), /expired/);

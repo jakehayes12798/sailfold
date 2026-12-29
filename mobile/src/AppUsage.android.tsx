@@ -4,7 +4,7 @@ import { Action, Card, Label } from "./ui";
 import { GatewayError, type Gateway } from "./gateway";
 import { safeErrorCode } from "./session";
 import { useScreenSession } from "./workspaceState";
-import { discardQueue } from "./uploadQueue";
+import { discardQueue } from "./durableQueue";
 import { deliverUsage, queuedUsage, syncUsage, usageQueue, type UsageBridge } from "./usageSync";
 
 const bridge = requireOptionalNativeModule<UsageBridge>("SailfoldCapabilities");
@@ -30,8 +30,8 @@ export function AppUsage({ gateway, member }: { gateway: Gateway; member: string
     const code = safeErrorCode(cause);
     console.warn("Sailfold app usage diagnostic", { operation, code });
     if (cause instanceof GatewayError) return cause.message;
-    if (code === "ERR_USAGE_OTHER_ACCOUNT")
-      return "This phone’s app usage already belongs to another Sailfold member, so nothing was collected. Sync only from your own phone.";
+    if (code === "ERR_PHONE_OTHER_ACCOUNT")
+      return "This phone’s health and app usage data belongs to another Sailfold member, so nothing was collected. Sync only from your own phone, or ask that member to release it.";
     return "Sailfold couldn’t " + operation + " (" + code + "). Check Usage Access and device storage, then retry.";
   }
 

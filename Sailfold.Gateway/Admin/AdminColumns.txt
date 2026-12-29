@@ -1,80 +1,81 @@
 # Which columns the admin database explorer may show (ADR-0006). A column not listed here is never read.
 # Format: schema.table Column Column !SecretColumn. A leading ! marks a column classified as secret.
 # A new column fails AdminExplorerTests until it is added here; mark anything that can sign in, unlock or impersonate with !.
-core.access_grant Id HouseholdId SubjectId GranteeId Domain IncludesSensitive Level CreatedAt CreatedBy ExpiresAt RevokedAt RevokedBy Note
-core.access_log Id At CallerPersonId Actor SubjectId Domain Tool Outcome Count Origin RequestId HouseholdId
-core.activity_notification_preference HouseholdId AccountId PersonId CareReminders QuietStart QuietEnd TimeZone DailyLimit
-core.activity_read_receipt HouseholdId AccountId PersonId EventId Revision
-core.activity_snooze HouseholdId AccountId PersonId EventId Until
-core.attachment Id HouseholdId SubjectId Domain RecordKind RecordId FileName ContentType Sha256 SizeBytes StoragePath Caption AddedAt AddedBy
-core.attachment_audit Id At HouseholdId AttachmentId SubjectId Action Sha256 CallerPersonId Actor Origin RequestId
-core.call_recording Id HouseholdId SubjectId FileName ContentType Sha256 SizeBytes DurationSeconds StoragePath Counterparty CalledAt Direction CapturedHow Source ConsentNote Notes ExpiresOn ImportedAt ImportedBy
-core.call_recording_audit Id At HouseholdId RecordingId SubjectId Action Sha256 SizeBytes CallerPersonId Actor Origin RequestId
-core.call_recording_transcript RecordingId Text EngineVersion Model Language GeneratedAt
-core.care_reminder Id HouseholdId SubjectId Domain EventKey ItemKind ItemDisplay DueOn DueDateIsManual OptedIn Status UpdatedAt
-core.commitment Id HouseholdId OwnerPersonId Title TitleKey DueOn Status Visibility SharedWith CreatedAt
-core.commitment_event Id HouseholdId CommitmentId ActorPersonId Action DueOn Visibility At
-core.confirmed_action_proposal Id AccountId PersonId SessionId Action ResourceVersion !Hash !IdempotencyKey PreparedAt ExpiresAt ReceiptId CompletedAt Outcome
-core.connected_mailbox Id HouseholdId OwnerPersonId Alias IsShared !TokenSecretId ConnectedAt
-core.host_alert Id HouseholdId Key Active Body ChangedAt RaisedAt
-core.host_alert_delivery RegistrationId AlertId Revision HouseholdId PersonId SentAt
-core.watch_list_entry Id HouseholdId Title TitleKey Kind Year AddedByPersonId AddedAt
-core.data_subject Id HouseholdId Kind DisplayName CreatedAt
-core.fact_claim Id HouseholdId SubjectId Lens FactKey Value SourceKind ClaimType ClaimStatus Source AssertedAt ActorSubjectId SourceDocumentId IsEffective SupersedesId
-core.fact_conflict Id HouseholdId SubjectId Lens FactKey ExistingClaimId IncomingClaimId OpenedAt ResolvedAt Resolution ResolvedClaimId ResolvedBy
-core.goal Id HouseholdId OwnerPersonId Title TitleKey Target Unit Period Weekdays TimeZone StartsOn EndsOn ArchivedOn CreatedAt CreatedBy
-core.goal_check_in Id HouseholdId GoalId Date Amount Note Evidence RecordedAt RecordedBy SupersedesId IsSuperseded IsRemoval
-core.goal_pause Id HouseholdId GoalId StartsOn EndsOn
-core.goal_share Id HouseholdId GoalId GranteePersonId CreatedAt CreatedBy RevokedAt RevokedBy
-core.grant_event Id At GrantId Action SubjectId GranteeId Domain IncludesSensitive ActorPersonId Actor Origin RequestId Note
-core.guardianship Id HouseholdId GuardianId ChildId StartsOn EndsOn CreatedAt
-core.household Id Name CreatedAt
-core.mobile_session Id HouseholdId PersonId AccountId !SessionHash Platform Label LastSeen RevokedAt !LoginHash
-core.monitor_event Sequence Version HouseholdId PersonId AccountId SessionId State Operation IntervalDays At LastCheck
-core.connected_service Id HouseholdId Name NameKey Subtitle Url IconKey SortOrder IsEnabled
-core.inbound_event Id HouseholdId DeliveryId Type Title Detail Url OccurredAt ReceivedAt
-core.inbound_webhook Id HouseholdId !TokenHash !SecretHash !SealedSigningKey IssuedAt
-core.named_location Id HouseholdId OwnerPersonId Name Latitude Longitude IsShared CreatedAt
-core.person_account Id HouseholdId Login PersonId CreatedAt
-core.push_delivery RegistrationId EventId Revision HouseholdId PersonId SentAt
-core.push_registration Id HouseholdId PersonId AccountId SessionId Provider !Token PermissionGranted UpdatedAt !P256dh !Auth WebSessionId SignedInAt
-core.source_document Id HouseholdId SubjectId Domain FileName ContentType Sha256 SizeBytes StoragePath ImportedAt Notes
-finance.account Id HouseholdId SubjectId PlaidItemId PlaidAccountId Name OfficialName Mask Type Subtype CurrentBalance AvailableBalance IsoCurrencyCode UpdatedAt
-finance.change_log Id At Action Kind RecordId SubjectId Before After Actor Origin RequestId HouseholdId
-finance.credit_report Id HouseholdId SubjectId Bureau ReportDate PageCount ImportedAt ContentHash ExtractedPages StructuredSections LiabilitiesIndexed SourcePdfSha256
-finance.finance_transaction Id HouseholdId SubjectId FinanceAccountId PlaidTransactionId Version IsCurrent Amount IsoCurrencyCode Date AuthorizedDate MerchantName Name CategoryPrimary CategoryDetailed Pending IngestRunId IngestedAt SupersededAt
-finance.ingest_run Id HouseholdId SubjectId PlaidItemId StartedAt FinishedAt Outcome Added Modified Removed Warnings Actor
-finance.investment_holding Id HouseholdId SubjectId FinanceAccountId PlaidSecurityId Name Ticker SecurityType Quantity Price PriceAsOf MarketValue IsoCurrencyCode UpdatedAt RemovedAt
-finance.liability Id HouseholdId SubjectId
-finance.liability_observation Id HouseholdId SubjectId CreditReportId SourcePosition LiabilityId CreditorKey Values
-finance.plaid_item Id HouseholdId SubjectId ItemId !AccessTokenSecretId InstitutionName Status !Cursor ConnectedAt LastSyncedAt LastError Investments
-finance.recurring_decision Id HouseholdId SubjectId SeriesId Status DisplayName Cadence CancelledOn MergedIntoSeriesId UpdatedAt
-health.change_log Id At Action Kind RecordId SubjectId Before After Actor Origin RequestId HouseholdId
-health.data_deletion Id HouseholdId SubjectId RequestedBy At CompletedAt Counts Pending
-health.health_connection Id HouseholdId SubjectId ProviderId FhirBase PatientFhirId !RefreshTokenSecretId Status ConnectedAt LastSyncedAt LastError !ClientSecretId ClientId PublicClient TrustedAuthorizationHost
-health.ingest_run Id HouseholdId SubjectId ProviderId SourceDocumentId StartedAt FinishedAt Outcome Added Updated Skipped Unsupported Warnings MapperVersion Actor
-health.provider Id HouseholdId Name Kind DefaultSensitivity Notes CreatedAt
-health.resource Id HouseholdId SubjectId ResourceType FhirId Version IsCurrent Resource EffectiveAt CodeSystem Code Display Sensitivity ProviderId SourceDocumentId IngestRunId SourceRecordId ContentHash MappingVersion IngestedAt SupersededAt SourceKind SourceType ReporterId AssertedAt ClaimStatus FactClaimId
-pets.care_share Id HouseholdId CreatedBy PetIds !CredentialHash CreatedAt ExpiresAt RevokedAt
-pets.change_log Id At Action Kind RecordId PetId Before After Actor Origin RequestId HouseholdId
-pets.clinic Id HouseholdId Name NameKey PortalAddress PortalKind CreatedAt UpdatedAt
-pets.condition Id PetId Name Status OnsetOn ResolvedOn Notes SourceDocumentId
-pets.extraction_candidate Id PetId SourceDocumentId Kind CandidateKey Page Sequence Excerpt ProposedJson ReviewedJson FlagsJson Status RecordId MatchedRecordId ExtractedAt DecidedAt DecidedBy DecisionNote
-pets.measurement Id PetId Kind Value Unit ObservedOn ReferenceRange Code VisitId SourceDocumentId
-pets.medication Id PetId Name Dose Route Frequency StartedOn EndedOn Reason SourceDocumentId NextDueOn
-pets.pet SubjectId Species SpeciesCode Breed BreedCode ReproductiveStatus Sex Color BirthDate BirthDateApproximate AcquiredOn Status StatusDate Microchip Notes
-pets.pet_alias Id PetId Alias AliasKey
-pets.vaccination Id PetId Vaccine AdministeredOn NextDueOn LotNumber Manufacturer VisitId SourceDocumentId
-pets.visit Id PetId Date Clinic Veterinarian Reason Summary Cost SourceDocumentId
-smarthome.connection Id HouseholdId Origin !TokenSecretId Status HubTimeZone HubVersion ConnectedBy ConnectedAt DisconnectedAt LastSyncAt LastSuccessAt LastError
-smarthome.entity Id HouseholdId ConnectionId ExternalId SubjectId Active Name Domain State Attributes SourceChangedAt SourceUpdatedAt SourceReportedAt RefreshedAt Missing BaselineUpdatedAt HistorySyncedThrough AllowedAt
-smarthome.state_change Id HouseholdId EntityId SubjectId State Attributes SourceChangedAt SourceUpdatedAt RecordedAt SyncRunId
-smarthome.sync_run Id HouseholdId ConnectionId Actor StartedAt FinishedAt Outcome Added Error
-vehicles.odometer_reading Id ReadOn Value Confidence CorrectsId CorrectionReason SupersededAt HouseholdId VehicleId Source RecordedAt RecordedByPersonId
-vehicles.renewal Id Kind DueOn Note ClosedAt ClosedAs HouseholdId VehicleId Source RecordedAt RecordedByPersonId
-vehicles.service_record Id Category Description DescriptionKey PerformedOn Odometer Cost Currency Vendor NextDueOn NextDueOdometer NextDueBasis VoidedAt VoidReason HouseholdId VehicleId Source RecordedAt RecordedByPersonId
-vehicles.vehicle Id HouseholdId OwnerPersonId Name NameKey Make Model ModelYear DistanceUnit !ProtectedVin CreatedAt
-vehicles.vehicle_driver VehicleId PersonId HouseholdId
-wellness.usage_app DeviceId Date Package HouseholdId SubjectId Seconds Label Category
-wellness.usage_day DeviceId Date HouseholdId SubjectId StartsAt EndsAt TimeZone Complete TotalSeconds CollectedAt
-wellness.usage_device Id HouseholdId SubjectId Label Access TimeZone LastCollectedAt LastSyncedAt RemovedAt
+core.access_grant id subject_id grantee_id domain includes_sensitive level created_at created_by expires_at revoked_at revoked_by note updated_at
+core.access_log id created_at caller_person_id actor subject_id domain tool outcome count origin request_id
+notifications.activity_preference account_id person_id care_reminders quiet_start quiet_end time_zone daily_limit created_at updated_at
+notifications.activity_read_receipt account_id person_id event_id revision created_at updated_at
+notifications.activity_snooze account_id person_id event_id until created_at updated_at
+core.attachment id subject_id domain record_kind record_id file_name content_type sha256 size_bytes storage_path caption created_at added_by updated_at
+core.attachment_audit id created_at attachment_id subject_id action sha256 caller_person_id actor origin request_id
+calls.recording id subject_id file_name content_type sha256 size_bytes duration_seconds storage_path counterparty called_at direction captured_how source consent_note notes expires_on created_at imported_by updated_at
+calls.audit id created_at recording_id subject_id action sha256 size_bytes caller_person_id actor origin request_id
+calls.transcript recording_id text engine_version model language generated_at created_at updated_at
+core.care_reminder id subject_id domain event_key item_kind item_display due_on due_date_is_manual opted_in status updated_at created_at
+commitments.commitment id owner_person_id title title_key due_on status visibility shared_with created_at updated_at
+commitments.event id commitment_id actor_person_id action due_on visibility created_at
+mobile.confirmed_action_proposal id account_id person_id session_id action resource_version !hash !idempotency_key created_at expires_at receipt_id completed_at outcome updated_at
+mail.mailbox id owner_person_id alias is_shared !token_secret_id connected_at created_at updated_at
+notifications.host_alert id key active body changed_at raised_at created_at updated_at
+notifications.host_alert_delivery registration_id alert_id revision person_id sent_at created_at updated_at
+media.watch_list_entry id title title_key kind year added_by_person_id created_at updated_at
+core.data_subject id kind display_name created_at updated_at
+core.fact_claim id subject_id lens fact_key value source_kind claim_type claim_status source asserted_at actor_subject_id source_document_id is_effective supersedes_id created_at updated_at
+core.fact_conflict id subject_id lens fact_key existing_claim_id incoming_claim_id created_at resolved_at resolution resolved_claim_id resolved_by updated_at
+goals.goal id owner_person_id title title_key target unit period weekdays time_zone starts_on ends_on archived_on created_at created_by updated_at
+goals.check_in id goal_id date amount note evidence created_at recorded_by supersedes_id is_superseded is_removal updated_at
+goals.pause id goal_id starts_on ends_on created_at updated_at
+goals.share id goal_id grantee_person_id created_at created_by revoked_at revoked_by updated_at
+core.grant_event id created_at grant_id action subject_id grantee_id domain includes_sensitive actor_person_id actor origin request_id note
+core.guardianship id guardian_id child_id starts_on ends_on created_at updated_at
+core.household id name created_at updated_at
+mobile.session id person_id account_id !session_hash platform label last_seen revoked_at !login_hash created_at updated_at
+mobile.monitor_event sequence version person_id account_id session_id state operation interval_days created_at last_check
+integrations.connected_service id name name_key subtitle url icon_key sort_order is_enabled created_at updated_at
+integrations.inbound_event id delivery_id type title detail url occurred_at created_at updated_at
+integrations.inbound_webhook id !token_hash !secret_hash !sealed_signing_key issued_at created_at updated_at
+weather.location id owner_person_id name latitude longitude is_shared created_at updated_at
+core.person_account id login person_id created_at updated_at
+notifications.push_delivery registration_id event_id revision person_id sent_at created_at updated_at
+notifications.push_registration id person_id account_id session_id provider !token permission_granted updated_at !p256dh !auth web_session_id signed_in_at created_at
+core.source_document id subject_id domain file_name content_type sha256 size_bytes storage_path created_at notes updated_at
+finance.account id subject_id plaid_item_id plaid_account_id name official_name mask type subtype current_balance available_balance iso_currency_code updated_at created_at
+finance.change_log id created_at action kind record_id subject_id before after actor origin request_id
+finance.credit_report id subject_id bureau report_date page_count created_at content_hash extracted_pages structured_sections liabilities_indexed source_pdf_sha256 updated_at
+finance.transaction id subject_id finance_account_id plaid_transaction_id version is_current amount iso_currency_code date authorized_date merchant_name name category_primary category_detailed pending ingest_run_id created_at superseded_at updated_at
+finance.ingest_run id subject_id plaid_item_id started_at finished_at outcome added modified removed warnings actor created_at updated_at
+finance.investment_holding id subject_id finance_account_id plaid_security_id name ticker security_type quantity price price_as_of market_value iso_currency_code updated_at removed_at created_at
+finance.liability id subject_id created_at updated_at
+finance.liability_observation id subject_id credit_report_id source_position liability_id creditor_key values created_at updated_at
+finance.plaid_item id subject_id item_id !access_token_secret_id institution_name status !cursor connected_at last_synced_at last_error investments created_at updated_at
+finance.recurring_decision id subject_id series_id status display_name cadence cancelled_on merged_into_series_id updated_at created_at
+health.change_log id created_at action kind record_id subject_id before after actor origin request_id
+health.data_deletion id subject_id requested_by created_at completed_at counts pending updated_at
+health.connection id subject_id provider_id fhir_base patient_fhir_id !refresh_token_secret_id status connected_at last_synced_at last_error !client_secret_id client_id public_client trusted_authorization_host created_at updated_at
+health.ingest_run id subject_id provider_id source_document_id started_at finished_at outcome added updated skipped unsupported warnings mapper_version actor created_at updated_at
+health.provider id name kind default_sensitivity notes created_at updated_at
+health.resource id subject_id resource_type fhir_id version is_current resource effective_at code_system code display sensitivity provider_id source_document_id ingest_run_id source_record_id content_hash mapping_version created_at superseded_at source_kind source_type reporter_id asserted_at claim_status fact_claim_id updated_at
+pets.care_share id created_by pet_ids !credential_hash created_at expires_at revoked_at updated_at
+pets.change_log id created_at action kind record_id pet_id before after actor origin request_id
+pets.clinic id name name_key portal_address portal_kind created_at updated_at
+pets.condition id pet_id name status onset_on resolved_on notes source_document_id created_at updated_at
+pets.extraction_candidate id pet_id source_document_id kind candidate_key page sequence excerpt proposed_json reviewed_json flags_json status record_id matched_record_id created_at decided_at decided_by decision_note updated_at
+pets.measurement id pet_id kind value unit observed_on reference_range code visit_id source_document_id created_at updated_at
+pets.medication id pet_id name dose route frequency started_on ended_on reason source_document_id next_due_on created_at updated_at
+pets.pet subject_id species species_code breed breed_code reproductive_status sex color birth_date birth_date_approximate acquired_on status status_date microchip notes created_at updated_at
+pets.pet_alias id pet_id alias alias_key created_at updated_at
+pets.vaccination id pet_id vaccine administered_on next_due_on lot_number manufacturer visit_id source_document_id created_at updated_at
+pets.visit id pet_id date clinic veterinarian reason summary cost source_document_id created_at updated_at
+smarthome.connection id origin !token_secret_id status hub_time_zone hub_version connected_by connected_at disconnected_at last_sync_at last_success_at last_error created_at updated_at
+smarthome.control_event id request_id person_id external_id action outcome detail created_at updated_at
+smarthome.entity id connection_id external_id subject_id active name domain state attributes source_changed_at source_updated_at source_reported_at refreshed_at missing baseline_updated_at history_synced_through allowed_at controller_ids control_enabled_at created_at updated_at
+smarthome.state_change id entity_id subject_id state attributes source_changed_at source_updated_at created_at sync_run_id updated_at
+smarthome.sync_run id connection_id actor started_at finished_at outcome added error created_at updated_at
+vehicles.odometer_reading id read_on value confidence corrects_id correction_reason superseded_at vehicle_id source created_at recorded_by_person_id updated_at
+vehicles.renewal id kind due_on note closed_at closed_as vehicle_id source created_at recorded_by_person_id updated_at
+vehicles.service_record id category description description_key performed_on odometer cost currency vendor next_due_on next_due_odometer next_due_basis voided_at void_reason vehicle_id source created_at recorded_by_person_id updated_at
+vehicles.vehicle id owner_person_id name name_key make model model_year distance_unit !protected_vin created_at updated_at
+vehicles.vehicle_driver vehicle_id person_id created_at updated_at
+wellness.usage_app device_id date package subject_id seconds label category created_at updated_at
+wellness.usage_day device_id date subject_id starts_at ends_at time_zone complete total_seconds collected_at created_at updated_at
+wellness.usage_device id subject_id label access time_zone last_collected_at last_synced_at removed_at created_at updated_at

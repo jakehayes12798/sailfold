@@ -71,6 +71,9 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Contains(log, l => l.Tool == "view_attachment" && l.Outcome == "denied");
         Assert.Contains(log, l => l.Tool == "view_attachment" && l.Outcome == "allowed");
         Assert.Contains(log, l => l.Tool == "list_attachments" && l.Outcome == "allowed");
+        // Refused changes too, whether the record was hidden from the caller or only shared for viewing.
+        foreach (var tool in new[] { "add_attachment", "set_attachment_caption", "remove_attachment" })
+            Assert.Contains(log, l => l.Tool == tool && l.Outcome == "denied");
     }
 
     /// <summary>A guardian manages a child's record photos.</summary>
@@ -85,7 +88,6 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)),
@@ -210,7 +212,6 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         Grant(owner.Id, recordingReader.Id, CallRecordingService.Domain, sensitive: false);
         var recording = new CallRecording
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = owner.Id,
             StoragePath = "recordings/synthetic-" + Guid.NewGuid().ToString("N"),
             Sha256 = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
@@ -313,7 +314,6 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         await using var health = fx.Health();
         var record = new HealthResource
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = subject,
             ResourceType = "Condition",
             FhirId = previous?.FhirId ?? "synthetic-" + Guid.NewGuid().ToString("N"),
@@ -331,7 +331,6 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         using var core = fx.Core();
         var grant = new AccessGrant
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = subject,
             GranteeId = grantee,
             Domain = domain,

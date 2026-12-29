@@ -1,3 +1,4 @@
+using System.Text;
 using Sailfold.Lens.Health.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,26 @@ public sealed record HealthImportSummary(
     IReadOnlyList<string> Warnings
 );
 
+/// <summary>The portal signed in a different patient from the one the connection was made for.</summary>
+public sealed class HealthPatientMismatchException : InvalidOperationException
+{
+    /// <summary>Creates the refusal with its fixed message, which names no patient.</summary>
+    public HealthPatientMismatchException()
+        : base(
+            "Nothing was changed, because the health system signed in a different patient from the one this connection was made for. Start again and choose the same patient at the portal. A saved connection cannot be removed on its own. If the health system has given this patient a new record number, the household administrator can register the system again under a different provider name (add_health_provider) and connect that one. If the first connection was made for the wrong patient, delete_health_data removes all of that person's health data, including what was imported through it."
+        ) { }
+}
+
+/// <summary>A sign-in returned a patient whose record is already connected for someone else, so nothing was stored.</summary>
+public sealed class HealthPatientInUseException : InvalidOperationException
+{
+    /// <summary>Creates the refusal with its fixed message, which names no patient and no person.</summary>
+    public HealthPatientInUseException()
+        : base(
+            "Nothing was connected, because the patient record the health system signed in is already connected for another person. Start again and sign in to the portal record of the person being connected. If the earlier connection was made for the wrong person, delete_health_data removes all of that person's health data, including what was imported through it."
+        ) { }
+}
+
 /// <summary>The outcome of refreshing one connection.</summary>
 public sealed record SmartFhirSyncResult(
     Guid ConnectionId,
@@ -22,40 +43,35 @@ public sealed record SmartFhirSyncResult(
 );
 
 /// <summary>
-/// Keeps a person's patient-portal record current without a sign-in: <see cref="ConnectAsync"/> signs in once and saves the refresh token,
-/// and <see cref="SyncAllAsync"/> later trades each saved token for a fresh access token and imports what changed. The server may rotate
+/// Keeps a person's patient-portal record current without a sign-in: <see cref="ConnectAsync">ConnectAsync</see> signs in once and saves the refresh token,
+/// and <see cref="SyncAllAsync">SyncAllAsync</see> later trades each saved token for a fresh access token and imports what changed. The server may rotate
 /// the refresh token on every use, so the new one is saved before anything is fetched; losing it would force a new sign-in.
 /// </summary>
 public sealed class HealthSystemConnector(
     IDbContextFactory<HealthDbContext> healthFactory,
     HealthImporter importer,
-    string documentRoot,
     IRefreshTokenStore store
 )
 {
+    /// <summary>The longest error message, in characters, saved on a connection.</summary>
     public const int MaxErrorLength = 1000;
 
-    /// <summary>Writes the fetched record (and any C-CDA documents) to the Pending folder and imports it, as one person's data from one provider.</summary>
+    /// <summary>
+    /// Imports the fetched record (and any C-CDA documents) as one person's data from one provider. Each file is staged in the
+    /// Pending folder only while it imports, so a failed import leaves no plaintext copy there; the next sync fetches it again.
+    /// </summary>
     public async Task<HealthImportSummary> ImportAsync(
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         SmartFhirFetch fetched
     )
     {
         var stamp = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
-        var pending = Path.Combine(documentRoot, "Pending");
-        var name = $"health-portal-{stamp}.json";
-        await File.WriteAllTextAsync(
-            Path.Combine(pending, name),
-            SmartFhirSync.ToBundle(fetched.Resources)
-        );
-        var result = await importer.ImportAsync(
-            householdId,
+        var result = await importer.StageAndImportAsync(
             subjectId,
             provider,
-            "standard",
-            name,
+            $"health-portal-{stamp}.json",
+            Encoding.UTF8.GetBytes(SmartFhirSync.ToBundle(fetched.Resources)),
             "Patient portal FHIR sync",
             "portal"
         );
@@ -66,14 +82,11 @@ public sealed class HealthSystemConnector(
         var documents = fetched.Documents ?? [];
         foreach (var d in documents)
         {
-            var docName = $"health-portal-doc-{d.Id}-{stamp}.xml";
-            await File.WriteAllBytesAsync(Path.Combine(pending, docName), d.Bytes);
-            var dr = await importer.ImportAsync(
-                householdId,
+            var dr = await importer.StageAndImportAsync(
                 subjectId,
                 provider,
-                "standard",
-                docName,
+                $"health-portal-doc-{d.Id}-{stamp}.xml",
+                d.Bytes,
                 "Patient portal FHIR sync (C-CDA document)",
                 "portal"
             );
@@ -89,6 +102,16 @@ public sealed class HealthSystemConnector(
     /// <param name="clientId">OAuth client id to store for this connection and reuse on refresh.</param>
     /// <param name="publicClient">Whether this system uses a public PKCE client that must not send a secret.</param>
     /// <param name="trustedAuthorizationHost">Optional separate HTTPS authorization host explicitly trusted for this FHIR system.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="clientSecret">The client secret, or null when there is none.</param>
+    /// <param name="port">The local port that receives the sign-in redirect.</param>
+    /// <param name="say">Shows a message to the person signing in.</param>
+    /// <param name="subjectId">The person whose record is connected.</param>
+    /// <param name="provider">The provider the record comes from.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="redirectUri">The redirect address, when not the local default.</param>
+    /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
     public async Task<HealthImportSummary> ConnectAsync(
         HttpClient http,
         string fhirBase,
@@ -96,7 +119,6 @@ public sealed class HealthSystemConnector(
         string? clientSecret,
         int port,
         Action<string> say,
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         CancellationToken ct,
@@ -115,13 +137,13 @@ public sealed class HealthSystemConnector(
             ct,
             offlineAccess: true,
             publicClient ? null : clientSecret,
-            redirectUri
+            redirectUri,
+            trustedAuthorizationHost
         );
         return await CompleteConnectionAsync(
             http,
             fhirBase,
             tokens,
-            householdId,
             subjectId,
             provider,
             ct,
@@ -136,11 +158,17 @@ public sealed class HealthSystemConnector(
     /// <param name="clientId">OAuth client id used for this connection and subsequent refreshes.</param>
     /// <param name="publicClient">Whether this connection uses public PKCE and has no client secret.</param>
     /// <param name="trustedAuthorizationHost">Optional separate HTTPS authorization host explicitly trusted for this FHIR system.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="tokens">The tokens the sign-in returned.</param>
+    /// <param name="subjectId">The person whose record is connected.</param>
+    /// <param name="provider">The provider the record comes from.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
     public async Task<HealthImportSummary> CompleteConnectionAsync(
         HttpClient http,
         string fhirBase,
         SmartFhirSync.SmartTokens tokens,
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         CancellationToken ct,
@@ -161,6 +189,18 @@ public sealed class HealthSystemConnector(
         Guid connectionId;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
         {
+            // One portal patient belongs to one person. Patient ids are unique only within a health system, and this runs before the token is saved.
+            var address = fhirBase.ToLowerInvariant();
+            if (
+                await db.HealthConnections.AnyAsync(
+                    c =>
+                        c.SubjectId != subjectId
+                        && c.PatientFhirId == patient
+                        && c.FhirBase.ToLower() == address,
+                    ct
+                )
+            )
+                throw new HealthPatientInUseException();
             var existing = await db.HealthConnections.FirstOrDefaultAsync(
                 c => c.SubjectId == subjectId && c.ProviderId == provider.Id,
                 ct
@@ -177,7 +217,6 @@ public sealed class HealthSystemConnector(
                     new HealthConnection
                     {
                         Id = id,
-                        HouseholdId = householdId,
                         SubjectId = subjectId,
                         ProviderId = provider.Id,
                         FhirBase = fhirBase,
@@ -193,6 +232,9 @@ public sealed class HealthSystemConnector(
             }
             else
             {
+                // Checked before the token is saved, so a refused sign-in leaves the connection as it was.
+                if (!string.Equals(existing.PatientFhirId, patient, StringComparison.Ordinal))
+                    throw new HealthPatientMismatchException();
                 await store.WriteAsync(existing.RefreshTokenSecretId, refresh, ct);
                 existing.FhirBase = fhirBase;
                 existing.PatientFhirId = patient;
@@ -241,7 +283,7 @@ public sealed class HealthSystemConnector(
                 why + " The connection is saved; run --health-sync-all to try again."
             );
         }
-        var summary = await ImportAsync(householdId, subjectId, provider, fetched);
+        var summary = await ImportAsync(subjectId, provider, fetched);
         await Record(
             fetched.Notes.Count > 0 ? "Partial sync: " + Summarize(fetched.Notes) : null,
             synced: true
@@ -337,13 +379,19 @@ public sealed class HealthSystemConnector(
             var clientSecret =
                 conn.PublicClient ? null
                 : secretFor is null ? defaultSecret
-                : await secretFor(conn.ClientSecretId is { Length: > 0 } own ? own : null, ct);
+                : await SecretCalls.RunAsync(
+                    $"OAuth client secret for {providerName}",
+                    () => secretFor(conn.ClientSecretId is { Length: > 0 } own ? own : null, ct)
+                );
             var connectionClientId = conn.ClientId ?? clientId;
             if (string.IsNullOrWhiteSpace(connectionClientId))
                 throw new InvalidOperationException(
-                    $"No OAuth client id is configured for {providerName}; set it on the connection's health system or configure the default GuardianEye:HealthSystems:ClientId."
+                    $"No OAuth client id is configured for {providerName}; set it on the connection's health system or configure the default Sailfold:HealthSystems:ClientId."
                 );
-            var saved = await store.ReadAsync(conn.RefreshTokenSecretId, ct);
+            var saved = await SecretCalls.RunAsync(
+                $"saved sign-in for {providerName}",
+                () => store.ReadAsync(conn.RefreshTokenSecretId, ct)
+            );
             var tokens = await SmartFhirSync.RefreshAsync(
                 http,
                 smart.TokenEndpoint,
@@ -352,17 +400,28 @@ public sealed class HealthSystemConnector(
                 saved,
                 ct
             );
+            if (tokens.Patient is { } signedIn && !string.Equals(signedIn, conn.PatientFhirId, StringComparison.Ordinal))
+                throw new SmartFhirSync.HealthReconnectRequiredException(
+                    new HealthPatientMismatchException().Message
+                );
             if (tokens.Refresh is { } next && next != saved)
             {
                 try
                 {
-                    await store.WriteAsync(conn.RefreshTokenSecretId, next, ct);
+                    await SecretCalls.RunAsync(
+                        $"new sign-in for {providerName}",
+                        async () =>
+                        {
+                            await store.WriteAsync(conn.RefreshTokenSecretId, next, ct);
+                            return true;
+                        }
+                    );
                 }
                 catch (Exception ex)
                 {
                     // Some servers retire the old token when rotating it, so a token that cannot be saved means signing in again.
                     throw new SmartFhirSync.HealthReconnectRequiredException(
-                        $"The new sign-in could not be saved ({ex.Message}); connect again."
+                        $"The new sign-in could not be saved, so connect again. {(ex is SecretsUnavailableException ? ex.Message : "The save was cancelled.")}"
                     );
                 }
             }
@@ -382,7 +441,7 @@ public sealed class HealthSystemConnector(
                     "Nothing could be read from the connected health system: "
                         + Summarize(fetched.Notes)
                 );
-            var summary = await ImportAsync(conn.HouseholdId, conn.SubjectId, provider, fetched);
+            var summary = await ImportAsync(conn.SubjectId, provider, fetched);
             var partial =
                 fetched.Notes.Count > 0 ? "Partial sync: " + Summarize(fetched.Notes) : null;
             await Record(HealthConnection.Active, partial, synced: true);
@@ -407,7 +466,8 @@ public sealed class HealthSystemConnector(
                 person,
                 providerName,
                 false,
-                ex.Message + " Run --health-connect again."
+                ex.Message
+                    + " Sign in to the portal again: call start_health_connection, or run --health-connect on the host."
             );
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

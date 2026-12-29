@@ -6,23 +6,20 @@ namespace Sailfold.Data;
 public static class CareReminderVisibility
 {
     /// <summary>Builds a query of the reminders one account may see; apply it before reading any label.</summary>
-    /// <param name="db">The household-scoped Core context.</param>
+    /// <param name="db">The Core context.</param>
     /// <param name="account">The linked account that would receive the event.</param>
     /// <returns>Own Health reminders and household Pets reminders, re-checking the account link in SQL.</returns>
     public static IQueryable<CareReminder> VisibleTo(CoreDbContext db, PersonAccount account) =>
         db
             .CareReminders.AsNoTracking()
             .Where(reminder =>
-                reminder.HouseholdId == account.HouseholdId
-                && db.PersonAccounts.Any(a =>
+                db.PersonAccounts.Any(a =>
                     a.Id == account.Id
                     && a.PersonId == account.PersonId
                     && a.Login == account.Login
-                    && a.HouseholdId == reminder.HouseholdId
                 )
                 && db.DataSubjects.Any(subject =>
                     subject.Id == reminder.SubjectId
-                    && subject.HouseholdId == reminder.HouseholdId
                     && (
                         (
                             reminder.Domain == "health"

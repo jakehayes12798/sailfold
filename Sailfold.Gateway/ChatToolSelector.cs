@@ -14,7 +14,7 @@ namespace Sailfold.Gateway;
 /// <c>scripts/chat-eval/selection.py</c>.
 /// <para>
 /// "Read" means a read tool of the gateway, not a tool without any effect. Mail and weather reads send the search or place to
-/// that provider, and the reminder reads refresh stored reminder rows. A chat that runs the chosen tools has to allow for both.
+/// that provider, and the reminder reads refresh stored reminder rows for a caller who may change them. A chat that runs the chosen tools has to allow for both.
 /// </para>
 /// </remarks>
 internal static partial class ChatToolSelector
@@ -125,7 +125,7 @@ internal static partial class ChatToolSelector
         new(
             ["smart home", "home assistant", "thermostat", "light", "lights", "lamp", "door", "garage", "lock", "locked", "unlocked", "sensor", "switch", "plug", "camera", "motion", "humidity", "basement", "furnace", "leak", "left on", "turned on", "turned off", "inside"],
             ["get_smart_home_states"],
-            ["get_smart_home_status", "get_smart_home_history", "list_home_assistant_entities"]
+            ["get_smart_home_status", "get_smart_home_history", "get_smart_home_control", "list_home_assistant_entities"]
         ),
         // Call recordings
         new(
@@ -139,16 +139,16 @@ internal static partial class ChatToolSelector
             [],
             ["list_attachments", "get_attachment"]
         ),
-        // What happened across GuardianEye
+        // What happened across Sailfold
         new(
             ["activity", "happened", "happening", "recently", "lately", "today", "yesterday", "timeline", "history", "notification", "notifications", "alert", "alerts", "new since", "catch me up", "changed"],
             ["list_timeline_events"],
-            ["list_activity_events", "get_activity_notification_preferences", "list_guardianeye_action_history", "get_weather_alerts"]
+            ["list_activity_events", "get_activity_notification_preferences", "list_sailfold_action_history", "get_weather_alerts"]
         ),
         new(
             ["approval", "approve", "approved", "denied", "pending", "confirm", "confirmed", "action", "actions", "monitor", "permission", "consent"],
             [],
-            ["list_guardianeye_actions", "list_guardianeye_action_history", "get_mobile_authority"]
+            ["list_sailfold_actions", "list_sailfold_action_history", "get_mobile_authority"]
         ),
         // The launcher of the household's other apps
         new(
@@ -164,15 +164,15 @@ internal static partial class ChatToolSelector
         ),
         // The home server
         new(
-            ["storage", "disk", "drive space", "free space", "server", "backup", "drive health"],
-            ["get_storage_status"],
+            ["storage", "disk", "drive space", "free space", "server", "backup", "drive health", "damaged file", "missing file", "file check"],
+            ["get_storage_status", "get_file_check"],
             []
         ),
-        // About GuardianEye and the person asking
+        // About Sailfold and the person asking
         new(
-            ["guardianeye", "guardian eye", "version", "build", "update", "my name", "who am i", "signed in", "logged in"],
+            ["sailfold", "version", "build", "update", "my name", "who am i", "signed in", "logged in"],
             [],
-            ["get_guardianeye_version", "get_my_first_name", "list_mobile_devices", "get_push_device_status"]
+            ["get_sailfold_version", "get_my_first_name", "list_mobile_devices", "get_push_device_status"]
         ),
     ];
 

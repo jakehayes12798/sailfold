@@ -50,6 +50,15 @@ public sealed class ProfilePhotoTargets(IDbContextFactory<CoreDbContext> coreFac
     }
 
     /// <inheritdoc />
+    public async Task<AttachmentTarget?> DescribeForAccessLogAsync(string kind, Guid recordId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        return await KindOfAsync(core, recordId) == DataSubjectKind.Person
+            ? new AttachmentTarget(Kind, Kind, recordId, recordId)
+            : null;
+    }
+
+    /// <inheritdoc />
     public async Task<bool> CanChangeAsync(AttachmentTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -64,12 +73,8 @@ public sealed class ProfilePhotoTargets(IDbContextFactory<CoreDbContext> coreFac
     // Null for an id that is not a person or pet of this household.
     private static async Task<DataSubjectKind?> KindOfAsync(CoreDbContext core, Guid subjectId)
     {
-        var household = await core
-            .Households.OrderBy(h => h.CreatedAt)
-            .Select(h => h.Id)
-            .FirstOrDefaultAsync();
         return await core
-            .DataSubjects.Where(s => s.Id == subjectId && s.HouseholdId == household)
+            .DataSubjects.Where(s => s.Id == subjectId)
             .Select(s => (DataSubjectKind?)s.Kind)
             .FirstOrDefaultAsync();
     }

@@ -3,7 +3,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Sailfold.Data;
 
-/// <summary>Applies PostgreSQL row-level policies that scope rows to the current household database.</summary>
+/// <summary>
+/// Legacy: the household row-level policies that older migrations create. Used only by historical migrations until they are
+/// rebaselined (Issue #195); new code must not call it. The policies are removed again by
+/// <see cref="HouseholdKeyRemoval">HouseholdKeyRemoval</see>, and none is created once the household ID columns are gone.
+/// </summary>
 public static partial class HouseholdRowLevelSecurity
 {
     private const string PolicyName = "guardianeye_household_isolation";
@@ -51,7 +55,39 @@ public static partial class HouseholdRowLevelSecurity
         return $"EXISTS (SELECT 1 FROM pets.pet AS scoped_pet JOIN core.data_subject AS scoped_subject ON scoped_subject.\"Id\" = scoped_pet.\"SubjectId\" WHERE scoped_pet.\"SubjectId\" = \"{petIdColumn}\" AND scoped_subject.\"HouseholdId\" = core.current_household_id())";
     }
 
-    /// <summary>Enables and forces row-level security for each table and policy predicate.</summary>
+    /// <summary>
+    /// Readies a historical migration that needs the household session setting: creates <c>core.current_household_id()</c> if the
+    /// removal migration has already dropped it, and sets the setting from the one household row, so that old column defaults
+    /// resolve and old data statements still see rows behind forced row-level security. The app no longer sets it on connect.
+    /// </summary>
+    /// <param name="migrationBuilder">The EF migration builder.</param>
+    public static void PrepareHistoricalMigration(MigrationBuilder migrationBuilder) =>
+        migrationBuilder.Sql(
+            """
+            CREATE OR REPLACE FUNCTION core.current_household_id()
+            RETURNS uuid
+            LANGUAGE sql
+            STABLE
+            AS $function$
+                SELECT CASE
+                    WHEN current_setting('guardianeye.household_id', true) ~
+                        '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                    THEN current_setting('guardianeye.household_id', true)::uuid
+                    ELSE NULL::uuid
+                END
+            $function$;
+            SELECT set_config('guardianeye.household_id', '', false);
+            SELECT set_config('guardianeye.household_id',
+                -- The core migrations may already have renamed "Id" to id, so the column is read by either name.
+                COALESCE((SELECT COALESCE(to_jsonb(h)->>'id', to_jsonb(h)->>'Id') FROM core.household h ORDER BY 1 LIMIT 1), ''), false);
+            """
+        );
+
+    /// <summary>
+    /// Enables and forces row-level security for each table and policy predicate. Does nothing when
+    /// <c>core.data_subject</c> no longer has a household ID, which is the case when a lens's older migrations run on a new
+    /// database after the core migrations.
+    /// </summary>
     /// <param name="migrationBuilder">The EF migration builder.</param>
     /// <param name="schema">The schema containing the tables.</param>
     /// <param name="tablePredicates">Table names paired with trusted SQL predicates.</param>
@@ -68,11 +104,18 @@ public static partial class HouseholdRowLevelSecurity
             ValidateIdentifier(table);
             migrationBuilder.Sql(
                 $"""
-                ALTER TABLE "{schema}"."{table}" ENABLE ROW LEVEL SECURITY;
-                ALTER TABLE "{schema}"."{table}" FORCE ROW LEVEL SECURITY;
-                CREATE POLICY {PolicyName} ON "{schema}"."{table}"
-                    USING ({predicate})
-                    WITH CHECK ({predicate});
+                DO $legacy$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'core' AND table_name = 'data_subject' AND column_name = 'HouseholdId') THEN
+                        ALTER TABLE "{schema}"."{table}" ENABLE ROW LEVEL SECURITY;
+                        ALTER TABLE "{schema}"."{table}" FORCE ROW LEVEL SECURITY;
+                        CREATE POLICY {PolicyName} ON "{schema}"."{table}"
+                            USING ({predicate})
+                            WITH CHECK ({predicate});
+                    END IF;
+                END
+                $legacy$;
                 """
             );
         }

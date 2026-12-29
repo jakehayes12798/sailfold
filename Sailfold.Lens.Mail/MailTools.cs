@@ -21,7 +21,7 @@ public sealed class MailTools(MailboxService mailboxes)
     )]
     public Task<string> ListMailboxes() =>
         ToolErrors.RunAsync("list_mailboxes", async () =>
-            JsonSerializer.Serialize(await mailboxes.ListAsync())
+            JsonSerializer.Serialize(await mailboxes.ListAsync(), ToolJson.Options)
         );
 
     /// <summary>Returns a link that connects a mailbox.</summary>
@@ -30,13 +30,13 @@ public sealed class MailTools(MailboxService mailboxes)
     /// <returns>JSON with the link.</returns>
     [McpServerTool(Name = "start_mailbox_connection", ReadOnly = false)]
     [Description(
-        "Returns a one-use link that connects a Google mailbox, read-only. Ask the person for a short name (not the email address) and whether it is personal (only theirs) or shared with every adult. They open the link and sign in to Google themselves."
+        "Returns a one-use link that connects a Google mailbox, read-only. Ask the person for a short name (not the email address) and whether it is personal (only theirs) or shared with every adult. The person who asked opens the link in a browser signed in to the Sailfold web app as themself and signs in to Google there."
     )]
     public Task<string> StartMailboxConnection(string account, bool shared = false) =>
         ToolErrors.RunAsync("start_mailbox_connection", async () =>
         {
             var (url, expires) = await mailboxes.StartAsync(account, shared);
-            return JsonSerializer.Serialize(new { url, expiresAt = expires });
+            return JsonSerializer.Serialize(new { url, expiresAt = expires }, ToolJson.Options);
         });
 
     /// <summary>Searches one mailbox.</summary>
@@ -87,7 +87,8 @@ public sealed class MailTools(MailboxService mailboxes)
                     nextStep = revoked
                         ? null
                         : "Google did not confirm the revocation. Remove Sailfold under the Google account's third-party connections.",
-                }
+                },
+                ToolJson.Options
             );
         });
 }

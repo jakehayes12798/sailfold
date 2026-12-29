@@ -7,22 +7,22 @@ public final class SailfoldPreferencesModule: Module {
     Name("SailfoldCapabilities")
 
     AsyncFunction("getCaptureAllowed") { (member: String) -> Bool in
-      UserDefaults.standard.bool(forKey: "guardianeye.capture." + self.memberKey(member))
+      UserDefaults.standard.bool(forKey: "sailfold.capture." + self.memberKey(member))
     }
 
     AsyncFunction("setCaptureAllowed") { (member: String, allowed: Bool) in
-      UserDefaults.standard.set(allowed, forKey: "guardianeye.capture." + self.memberKey(member))
+      UserDefaults.standard.set(allowed, forKey: "sailfold.capture." + self.memberKey(member))
     }
 
     AsyncFunction("getAppearance") { () -> String? in
-      UserDefaults.standard.string(forKey: "guardianeye.appearance")
+      UserDefaults.standard.string(forKey: "sailfold.appearance")
     }
 
     AsyncFunction("setAppearance") { (value: String) in
       guard ["system", "light", "dark"].contains(value) else {
         throw AppearanceError.invalidChoice
       }
-      UserDefaults.standard.set(value, forKey: "guardianeye.appearance")
+      UserDefaults.standard.set(value, forKey: "sailfold.appearance")
     }
 
     AsyncFunction("getHomePin") { (member: String, household: Bool) -> String? in
@@ -44,7 +44,7 @@ public final class SailfoldPreferencesModule: Module {
   }
 
   private func pinKey(_ member: String, household: Bool) -> String {
-    "guardianeye.dashboard.\(memberKey(member)).\(household)"
+    "sailfold.dashboard.\(memberKey(member)).\(household)"
   }
 
   private func memberKey(_ member: String) -> String {

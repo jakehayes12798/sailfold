@@ -281,17 +281,17 @@ public sealed class GatewaySecretsAccessVerification(
 )
 {
     private const string TokenProjectKeys =
-        "GuardianEye:Plaid:TokenProjectId, GuardianEye:HealthSystems:TokenProjectId, GuardianEye:Google:TokenProjectId and GuardianEye:SmartHome:TokenProjectId";
+        "Sailfold:Plaid:TokenProjectId, Sailfold:HealthSystems:TokenProjectId, Sailfold:Google:TokenProjectId and Sailfold:SmartHome:TokenProjectId";
 
     /// <summary>The ids of every project the gateway keeps secrets in, from its Plaid, health portal, Google and smart home settings.</summary>
     /// <param name="configuration">The gateway's configuration.</param>
     public static IReadOnlyList<string> GatewayProjectIds(IConfiguration configuration) =>
         new[]
         {
-            configuration["GuardianEye:Plaid:TokenProjectId"],
-            configuration["GuardianEye:HealthSystems:TokenProjectId"],
-            configuration["GuardianEye:Google:TokenProjectId"],
-            configuration["GuardianEye:SmartHome:TokenProjectId"],
+            configuration["Sailfold:Plaid:TokenProjectId"],
+            configuration["Sailfold:HealthSystems:TokenProjectId"],
+            configuration["Sailfold:Google:TokenProjectId"],
+            configuration["Sailfold:SmartHome:TokenProjectId"],
         }
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id!.Trim())
@@ -307,17 +307,17 @@ public sealed class GatewaySecretsAccessVerification(
     public static IReadOnlyList<GatewaySecretReference> References(IConfiguration configuration)
     {
         var references = new List<GatewaySecretReference>();
-        Add("Document encryption key", "GuardianEye:Documents:EncryptionKeySecretId");
+        Add("Document encryption key", "Sailfold:Documents:EncryptionKeySecretId");
         Add("Web app client secret", "Gateway:Web:ClientSecretSecretId");
-        Add("Plaid client id", "GuardianEye:Plaid:ClientIdSecretId");
-        Add("Plaid client secret", "GuardianEye:Plaid:ClientSecretSecretId");
-        Add("Google client id", "GuardianEye:Google:ClientIdSecretId");
-        Add("Google client secret", "GuardianEye:Google:ClientSecretId");
-        Add("Health portal default client id", "GuardianEye:HealthSystems:ClientIdSecretId");
-        Add("Health portal default client secret", "GuardianEye:HealthSystems:ClientSecretId");
+        Add("Plaid client id", "Sailfold:Plaid:ClientIdSecretId");
+        Add("Plaid client secret", "Sailfold:Plaid:ClientSecretSecretId");
+        Add("Google client id", "Sailfold:Google:ClientIdSecretId");
+        Add("Google client secret", "Sailfold:Google:ClientSecretId");
+        Add("Health portal default client id", "Sailfold:HealthSystems:ClientIdSecretId");
+        Add("Health portal default client secret", "Sailfold:HealthSystems:ClientSecretId");
         foreach (
             var system in configuration
-                .GetSection("GuardianEye:HealthSystems:Systems")
+                .GetSection("Sailfold:HealthSystems:Systems")
                 .GetChildren()
         )
         {
@@ -349,7 +349,7 @@ public sealed class GatewaySecretsAccessVerification(
                 new(
                     "Gateway token",
                     false,
-                    $"No gateway machine-account token is configured ({BwsAccessToken.SharedConfigKey}). Re-run scripts/install-gateway-service.ps1 with -GatewayBwsAccessToken, then run this check with GUARDIANEYE_GATEWAY_CONFIG pointing at the installed settings file."
+                    $"No gateway machine-account token is configured ({BwsAccessToken.SharedConfigKey}). Re-run scripts/install-gateway-service.ps1 with -GatewayBwsAccessToken, then run this check with SAILFOLD_GATEWAY_CONFIG pointing at the installed settings file."
                 )
             );
             return checks;
@@ -573,7 +573,7 @@ public sealed class GatewaySecretsAccessVerification(
                 + (
                     cleanup.Passed
                         ? "The throwaway secret was deleted again. "
-                        : "A throwaway secret named like 'guardianeye-verify-...' may remain there; delete it. "
+                        : "A throwaway secret named like 'sailfold-verify-...' may remain there; delete it. "
                 )
                 + "Remove the gateway machine account's access to that project in Secrets Manager."
         );
@@ -591,7 +591,7 @@ public sealed class GatewaySecretsAccessVerification(
             return new(
                 name,
                 false,
-                "The throwaway secret was created but Secrets Manager did not return its id, so it could not be deleted. Delete the secret named 'guardianeye-verify-...' in Secrets Manager by hand."
+                "The throwaway secret was created but Secrets Manager did not return its id, so it could not be deleted. Delete the secret named 'sailfold-verify-...' in Secrets Manager by hand."
             );
         var deleted = await probe.DeleteSecretAsync(id, cancellationToken);
         return deleted.Succeeded
@@ -599,13 +599,13 @@ public sealed class GatewaySecretsAccessVerification(
             : new(
                 name,
                 false,
-                $"The throwaway secret was created but could not be deleted. {deleted.Detail} Delete the secret named 'guardianeye-verify-...' in Secrets Manager by hand."
+                $"The throwaway secret was created but could not be deleted. {deleted.Detail} Delete the secret named 'sailfold-verify-...' in Secrets Manager by hand."
             );
     }
 
     private static string VerifyName() =>
-        "guardianeye-verify-"
-        + Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+        "sailfold-verify-"
+        + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
 
     private static bool SameId(string? left, string? right) =>
         !string.IsNullOrWhiteSpace(left)

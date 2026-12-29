@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Tools;
@@ -6,6 +7,7 @@ using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
+using static Sailfold.Lens.Health.Services.HealthReminderSources;
 
 namespace Sailfold.Lens.Health.Tools;
 
@@ -26,7 +28,7 @@ public partial class HealthTools
     [
         McpServerTool(Name = "get_lab_orders", ReadOnly = true),
         Description(
-            "Lists laboratory and other test orders (FHIR ServiceRequest) for a person the caller may access: what was ordered, by whom, where, preparation such as fasting, status and history, linked results, and whether a local follow-up is due. Orders are separate from results. To record an order from a paper requisition, use add_self_reported_health_fact with a ServiceRequest. Use followUpReminderId with set_health_reminder_due_date's reminder tools (opt in, complete, dismiss)."
+            "Lists laboratory and other test orders (FHIR ServiceRequest) for a person the caller may access: what was ordered, by whom, where, preparation such as fasting, status and history, linked results, and whether a local follow-up is due. Orders are separate from results. To record an order from a paper requisition, use add_self_reported_health_fact with a ServiceRequest. Use followUpReminderId with set_health_reminder_due_date, set_health_reminder_opt_in, complete_health_reminder or dismiss_health_reminder. followUpReminderId is null when no follow-up is needed, and also until the reminder is stored, which a caller who may only read can see; the gateway stores it within an hour."
         )
     ]
     public Task<string> GetLabOrders(
@@ -62,9 +64,9 @@ public partial class HealthTools
             var providers = await db
                 .Providers.AsNoTracking()
                 .ToDictionaryAsync(p => p.Id, p => p.Name);
-            var householdId = await access.HouseholdIdAsync();
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = clock.Today();
             var current = rows.Where(r => r.IsCurrent).ToList();
+            var mayStore = await MayStoreRemindersAsync(caller, subject);
             var orders = new List<object>();
             foreach (
                 var order in current
@@ -80,9 +82,12 @@ public partial class HealthTools
                 var details = LabOrders.Details(document.RootElement);
                 CareReminder? reminder = null;
                 if (open && linked.Count == 0)
-                    reminder = await ReminderStore.EnsureAsync(
-                        ToDueEvent(order, ExplicitDueDate(order.Resource), householdId)
-                    );
+                    reminder = (
+                        await ReminderStore.ReadForSourcesAsync(
+                            [ToDueEvent(order, ExplicitDueDate(order.Resource))],
+                            mayStore
+                        )
+                    )[0];
                 var deadline = reminder?.DueOn ?? details.PerformBy ?? details.ExpiresOn;
                 var needsFollowUp =
                     reminder is { Status: CareReminder.Active }
@@ -125,7 +130,7 @@ public partial class HealthTools
                             type = r.ResourceType,
                             test = r.Display,
                         }),
-                        followUpReminderId = reminder?.Id,
+                        followUpReminderId = reminder is null ? null : StoredId(reminder),
                         followUp = reminder?.Status,
                         needsFollowUp,
                         provider = order.ProviderId is { } p

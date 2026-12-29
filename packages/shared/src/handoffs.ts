@@ -159,29 +159,6 @@ export function portalProvider(data: unknown, title: string): string {
   return id;
 }
 
-function portalLink(
-  url: URL,
-  origin: string,
-  portal: HealthPortal | undefined,
-) {
-  if (!portal || url.hash) return false;
-  const parameters = url.searchParams;
-  const single = (name: string) =>
-    parameters.getAll(name).length === 1 ? parameters.get(name) : null;
-  const state = single("state");
-  const challenge = single("code_challenge");
-  return (
-    single("aud") === portal.fhirBase &&
-    single("redirect_uri") === origin + "/health-systems/callback" &&
-    single("response_type") === "code" &&
-    single("code_challenge_method") === "S256" &&
-    typeof state === "string" &&
-    /^[A-Za-z0-9_-]{16,128}$/.test(state) &&
-    typeof challenge === "string" &&
-    /^[A-Za-z0-9_-]{43}$/.test(challenge)
-  );
-}
-
 export function handoff(
   data: unknown,
   origin: string,
@@ -207,10 +184,13 @@ export function handoff(
       !url.username &&
       !url.password &&
       expires > Date.now() &&
+      url.origin === origin &&
       (kind === "portal"
-        ? portalLink(url, origin, portal)
-        : url.origin === origin &&
-          (bank
+        ? portal !== undefined &&
+          url.pathname === "/health-systems/connect" &&
+          /^\?state=[A-Za-z0-9_-]{16,128}$/.test(url.search) &&
+          !url.hash
+        : (bank
             ? url.pathname === "/plaid/link" &&
               /^\?state=[a-zA-Z0-9_-]+$/.test(url.search) &&
               !url.hash
@@ -221,6 +201,6 @@ export function handoff(
       return url.href;
   } catch {}
   throw new GatewayError(
-    "The gateway link is invalid or expired. Check the public gateway address and request a new link.",
+    "The home server link is invalid or expired. Check the public server address and request a new link.",
   );
 }

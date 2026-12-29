@@ -15,7 +15,7 @@ namespace Sailfold.Tests;
 public sealed class FcmPushProviderTests
 {
     private const string Project = "synthetic-push-project";
-    private const string Prefix = "GuardianEye:MobilePush:Fcm:";
+    private const string Prefix = "Sailfold:MobilePush:Fcm:";
     private const string SyntheticAccessToken = "synthetic-oauth-value";
     private static readonly PushMessage Message = new(
         "fcm",

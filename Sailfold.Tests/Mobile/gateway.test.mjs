@@ -64,7 +64,7 @@ test("tool failures distinguish validation and access and never echo private det
         { type: "text", text },
         {
           type: "text",
-          text: "GuardianEye reference 0123456789abcdef0123456789abcdef",
+          text: "Sailfold reference 0123456789abcdef0123456789abcdef",
         },
       ],
     });
@@ -101,7 +101,7 @@ test("SSE ignores unrelated notifications, rejects mismatched ids and hides malf
   for (const text of ["private", '{"jsonrpc":"2.0","id":2,"result":1}'])
     assert.throws(
       () => responseResult(text, "application/json", 1),
-      /gateway version/,
+      /server version/,
     );
 });
 for (const [status, error] of [

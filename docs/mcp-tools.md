@@ -4,9 +4,13 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 
 - **Remote** tools are served by the gateway over HTTPS. A read account sees only read tools; a write account also sees write tools. A native mobile token, and any other token when `Gateway:EnforceConnectorScopes` is on, also needs `guardianeye:read` for read tools and `guardianeye:write` for write tools ([setup](configuration.md#require-oauth-scopes-from-connectors)). The rules are `GatewayPolicy` in `Sailfold.Gateway/GatewayOptions.cs`, and the registered types are listed in `Sailfold.Gateway/GatewayToolSurface.cs`.
 - **Mobile sessions only** tools are hidden from other remote clients, such as AI connectors.
-- **Phone and web app sessions only** tools are offered to a member signed in to a GuardianEye app and hidden from AI connectors. For the reminder monitor (`get_mobile_authority`, `change_mobile_monitor`, `run_mobile_monitor`) the reason is consent the assistant must not give itself ([parity decision](adr/0007-web-mobile-and-mcp-parity.md)).
+- **Phone and web app sessions only** tools are offered to a member signed in to a Sailfold app and hidden from AI connectors. For the reminder monitor (`get_mobile_authority`, `change_mobile_monitor`, `run_mobile_monitor`) the reason is consent the assistant must not give itself ([parity decision](adr/0007-web-mobile-and-mcp-parity.md)).
 - **Host only** tools are served over stdio on the household PC and are never remote. The Pets and Health stdio servers also serve their Lens's remote tools.
-- `get_guardianeye_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Bills (stored history only), and Smart Home when enabled.
+- `get_sailfold_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Media, Bills (stored history only), and Smart Home when enabled.
+
+Every tool that replies with JSON writes it compactly, with camelCase property names.
+
+**Breaking change for older clients.** `list_pets`, `get_pet_record`, the other Pets tools, the bill tools, call recordings, commitments and mailboxes used to reply with PascalCase names such as `Id`, `Species` and `FetchedAt`. They now reply with `id`, `species` and `fetchedAt`, and the old names are not sent. Update the web app and the mobile app together with the server: an installed client built before this change shows these fields as missing until it is updated. A script that reads these replies must read the new names.
 
 ## Gateway
 
@@ -15,33 +19,34 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 | `add_connected_service` | Remote, write accounts | Adds one app to the household's launcher, at the end. |
 | `ask_hosted_about_pet` | Remote, read and write accounts, mobile sessions only, when hosted pet Ask is configured | Answer one selected-pet question with the configured external AI provider. |
 | `change_mobile_monitor` | Remote, write accounts, phone and web app sessions only | Prepare a daily or weekly reminder check, approve or deny that pending version, pause, revoke, or emergency-stop all foreground monitors on your own login. |
-| `confirm_guardianeye_action` | Remote, write accounts, phone and web app sessions only | Confirm the exact prepared proposal only after the member explicitly approves its displayed effect. |
+| `confirm_sailfold_action` | Remote, write accounts, phone and web app sessions only | Confirm the exact prepared proposal only after the member explicitly approves its displayed effect. |
 | `create_pet_care_share` | Remote, write accounts, pet care share owner only | Create a private, read-only care link for selected pets. |
-| `deny_guardianeye_action` | Remote, write accounts, phone and web app sessions only | Deny a prepared proposal. |
-| `disconnect_bank_connection` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `disconnect_bank_connection`, then `confirm_guardianeye_action`) | Disconnects one linked bank and keeps its saved history. Without `confirm=true` it only returns the effect and a `previewCode`; disconnecting needs `confirm=true` and that code. |
-| `disconnect_mailbox` | Remote, write accounts | Disconnects a mailbox: revokes GuardianEye's Google sign-in and deletes the stored token. |
+| `deny_sailfold_action` | Remote, write accounts, phone and web app sessions only | Deny a prepared proposal. |
+| `disconnect_bank_connection` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `disconnect_bank_connection`, then `confirm_sailfold_action`) | Disconnects one linked bank and keeps its saved history. Without `confirm=true` it only returns the effect and a `previewCode`; disconnecting needs `confirm=true` and that code. |
+| `disconnect_mailbox` | Remote, write accounts | Disconnects a mailbox: revokes Sailfold's Google sign-in and deletes the stored token. |
 | `get_activity_notification_preferences` | Remote, read and write accounts, phone and web app sessions only | Read your own care reminder notification choices and quiet hours. |
 | `get_attachment` | Remote, read and write accounts | Returns ONE attached photo's details, link and image, or a video's details and link only. The image is a re-encoded copy without the embedded location. |
 | `get_email_message` | Remote, read and write accounts | Reads one message, as plain text, from a connected mailbox. |
 | `get_storage_status` | Remote, read and write accounts, home server administrators only | Administrators only. |
+| `get_file_check` | Remote, read and write accounts, home server administrators only | Administrators only. Reads the last daily check; it does not start one. |
 | `get_my_first_name` | Remote, read and write accounts | Get the signed-in person's own first name, for greeting them. |
-| `get_guardianeye_version` | Remote, read and write accounts | Reports which build of GuardianEye is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. |
+| `get_sailfold_version` | Remote, read and write accounts | Reports which build of Sailfold is running: the gateway and each enabled Lens (pets, health, finance, mail, goals, bills, vehicles, coordination, wellness, weather, media, and smart home when enabled), as release versions like v2026.12.08, with a suffix when it is newer than that release. |
 | `get_mobile_authority` | Remote, read and write accounts, phone and web app sessions only | Show your personal reminder monitor, pending consent and action history. |
 | `get_push_device_status` | Remote, read and write accounts, mobile sessions only | Read whether this phone session is enrolled for push and whether notification permission is on. |
 | `get_webhook_setup` | Remote, read and write accounts | Says how another app sends events to the household: whether an address is issued, the address shape, header names, accepted types and sample payloads. |
 | `list_activity_events` | Remote, read and write accounts, phone and web app sessions only | List recent care reminder activity for your own Health Lens and your household's Pets Lens in the signed-in phone or web app. |
 | `list_attachments` | Remote, read and write accounts | Lists the photos and videos attached to a pet, a pet record, a health record or a call recording, and the profile photo of a pet or person: file name, media type, caption, what each is attached to and a link to view or play it. |
-| `list_connected_services` | Remote, read and write accounts | Lists the other apps the household opens from GuardianEye's launcher, in launcher order: id, name, subtitle, address (null when none is entered), icon and whether it is enabled. |
-| `list_guardianeye_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, denied, expired or resource-changed) and whose authority was used. |
-| `list_guardianeye_actions` | Remote, read and write accounts, phone and web app sessions only | List supported actions and their approval rules. |
+| `list_connected_services` | Remote, read and write accounts | Lists the other apps the household opens from Sailfold's launcher, in launcher order: id, name, subtitle, address (null when none is entered), icon and whether it is enabled. |
+| `list_sailfold_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, denied, expired, resource-changed, disconnect-pending or cleanup-pending) and whose authority was used. |
+| `list_sailfold_actions` | Remote, read and write accounts, phone and web app sessions only | List supported actions and their approval rules. |
 | `list_mailboxes` | Remote, read and write accounts | Lists the connected Google mailboxes you may search: your own, and shared ones if you are an adult. |
 | `list_mobile_devices` | Remote, read and write accounts, mobile sessions only | List the current member's active mobile sessions and last contact times. |
 | `list_timeline_events` | Remote, read and write accounts | Use this for 'what happened, when and to whom' questions that span Lenses, such as what happened around an appointment (set from and to). |
 | `list_webhook_events` | Remote, read and write accounts | Lists the newest events the household's own apps sent in: media added or watched, recipes planned and system alerts. |
 | `mark_activity_event_read` | Remote, write accounts, phone and web app sessions only | Mark an event as read for your own account. |
-| `prepare_guardianeye_action` | Remote, write accounts, phone and web app sessions only | Prepare a supported action for review. |
+| `prepare_sailfold_action` | Remote, write accounts, phone and web app sessions only | Prepare a supported action for review. |
 | `register_push_device` | Remote, write accounts, mobile sessions only | Enroll this phone session for push notifications. |
-| `remove_attachment` | Remote, write accounts | Removes one attached photo or video and GuardianEye's copy of it. |
+| `remove_attachment` | Remote, write accounts | Removes one attached photo or video and Sailfold's copy of it. |
 | `rename_mobile_device` | Remote, write accounts, mobile sessions only | Rename a mobile session identified by list_mobile_devices. |
 | `reorder_connected_services` | Remote, write accounts | Sets the order of the household's launcher. |
 | `revoke_mobile_device` | Remote, write accounts, mobile sessions only | Disconnect one of your active mobile sessions. |
@@ -51,13 +56,15 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 | `set_activity_notification_preferences` | Remote, write accounts, phone and web app sessions only | Save your own care reminder notification choices; quiet hours are two distinct local minutes of day or both null. dailyLimit caps notifications per 24 hours (1 to 100, 0 for no limit, omit to keep the saved value). |
 | `set_attachment_caption` | Remote, write accounts | Sets or clears the caption of one attached photo or video (at most 500 characters). |
 | `snooze_activity_event` | Remote, write accounts, phone and web app sessions only | Snooze one activity event's notifications for your own account for 1 to 720 hours, or send 0 to end the snooze. |
-| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. |
+| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. The person who asked opens it while signed in to the web app. |
 | `update_connected_service` | Remote, write accounts | Changes one app in the household's launcher, or disables or enables it. |
-| `verify_guardianeye_setup` | Remote, write accounts | Reports pass or fail and next steps for the GuardianEye installation, without including credentials or household records. |
+| `verify_sailfold_setup` | Remote, write accounts | Reports pass or fail and next steps for the Sailfold installation, without including credentials or household records. |
 
 Adding an attached photo or video (`POST /api/v1/attachments` and `/api/v1/attachments/videos`, [media decision](adr/0012-attached-media-is-picked-and-copied.md)) has no tool and is open to phone and web app sessions only: the file is on the member's device, where they pick it, and an assistant would have to carry it through the conversation to upload it. Playing a video has no tool either: assistants get its details and a link, never its content.
 
 Changing the server address the Android app connects to has no tool: it is a setting stored on the phone itself. An MCP client is repointed by adding its connector again.
+
+Releasing a phone's health and app usage owner (**Release this phone** in the Android app) has no tool: the claim is stored on the phone itself.
 
 The web app's local chat (`/api/v1/web/chat`) has no tool: an assistant connected over MCP already asks questions with the read tools, so a tool would only duplicate it.
 
@@ -113,13 +120,13 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `complete_health_reminder` | Remote, write accounts | Marks a Health Lens reminder completed without changing the imported health record. |
 | `correct_self_reported_health_fact` | Remote, write accounts | Corrects a self-reported health record by id from get_health_record or search_health_records. |
 | `delete_call_recording` | Remote, write accounts | Permanently deletes one call recording: its encrypted audio file, metadata and any derived transcript. |
-| `delete_health_data` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `delete_health_data`, then `confirm_guardianeye_action`) | Permanently deletes everything the Health Lens stores about one person (the caller, or their ward). Without `confirm=true` it only returns counts, what is kept and a `previewCode`; deleting needs `confirm=true` and that code. |
+| `delete_health_data` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `delete_health_data`, then `confirm_sailfold_action`) | Permanently deletes everything the Health Lens stores about one person (the caller, or their ward). Without `confirm=true` it only returns counts, what is kept and a `previewCode`; deleting needs `confirm=true` and that code. |
 | `delete_health_provider` | Host only (Health stdio server) | Removes a provider that has no records, sync history or connections, such as a leftover test entry. provider is an exact name or id. |
 | `dismiss_health_reminder` | Remote, write accounts | Dismisses a Health Lens reminder without changing the imported health record. |
 | `get_call_recording_transcript` | Host only (Health stdio server) | Read a machine-generated call transcript only when the user explicitly requests its text. |
 | `get_conflicts` | Remote, read and write accounts | Lists unresolved health fact disagreements, showing both claim values, their source kinds, sources and assertion times. person is a name or 'me'. |
-| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. |
-| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first. |
+| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions), 'allergies' or 'vaccinations' (immunizations). |
+| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's data (and their children's) in every area, including refused attempts, newest first. Each row names its domain. The name keeps `health` for existing clients. |
 | `get_health_record` | Remote, read and write accounts | Returns one health record in full (the FHIR resource as the source sent it, plus where it came from) by id from search_health_records. |
 | `get_health_reminders` | Remote, read and write accounts | Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. |
 | `get_lab_orders` | Remote, read and write accounts | Lists laboratory and other test orders with preparation, status history, linked results and local follow-up state. |
@@ -136,14 +143,14 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `merge_health_providers` | Host only (Health stdio server) | Folds a duplicate or leftover provider (from) into the one to keep (into): its records, sync history and connections move to the kept provider and the duplicate is removed. from and into are exact names or ids (see list_health_providers with includeTestEntries to find leftovers). |
 | `resolve_conflict` | Remote, write accounts | Resolves an open health conflict by choosing one claimId returned by get_conflicts, or by supplying newValueJson as a FHIR R4 resource. |
 | `revoke_call_recording_share` | Host only (Health stdio server) | Revokes read access granted to another person for your own recordings. |
-| `revoke_health_share` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `revoke_health_share`, then `confirm_guardianeye_action`) | Withdraws a share by id (from list_health_shares). |
+| `revoke_health_share` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `revoke_health_share`, then `confirm_sailfold_action`) | Withdraws a share by id (from list_health_shares). |
 | `search_call_recording_transcripts` | Host only (Health stdio server) | Search literal words or phrases in the generated text of recordings the caller may read. |
 | `search_health_records` | Remote, read and write accounts | Use this for any question about a person's health: conditions, medications, allergies, immunizations, lab results and vitals, visits, procedures. person is a name or 'me' (default). |
-| `set_health_reminder_due_date` | Remote, write accounts | Sets a date for a vaccine or medication reminder when the source record has no explicit due date. |
+| `set_health_reminder_due_date` | Remote, write accounts | Sets a date for a vaccine, medication or lab-order reminder when the source record has no explicit due date. |
 | `set_health_reminder_opt_in` | Remote, write accounts | Opts in or out of a scheduled Health Lens reminder. |
 | `share_call_recordings` | Host only (Health stdio server) | Gives another adult in the household read access to your own call recordings. |
 | `share_health_data` | Host only (Health stdio server) | Lets another person see a person's health records. |
-| `start_health_connection` | Remote, write accounts | Use this to connect a person's patient-portal health record so it refreshes on its own. person is a name or 'me'; provider is a provider already known to GuardianEye, given by its exact name or its id from list_health_providers (a near-miss name is not guessed: the error lists close matches to confirm with the person); systemSlug is that system's slug, taken from list_connectable_health_systems (it must be one the server is set up for; its display name also works). |
+| `start_health_connection` | Remote, write accounts | Use this to connect a person's patient-portal health record so it refreshes on its own. person is a name or 'me'; provider is a provider already known to Sailfold, given by its exact name or its id from list_health_providers (a near-miss name is not guessed: the error lists close matches to confirm with the person); systemSlug is that system's slug, taken from list_connectable_health_systems (it must be one the server is set up for; its display name also works). |
 | `stop_self_reported_health_fact` | Remote, write accounts | Stops a current self-reported health record by id from get_health_record or search_health_records. |
 | `transcribe_call_recording` | Host only (Health stdio server) | Run local-only speech-to-text on an authorized call recording. |
 
@@ -151,7 +158,7 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 
 | Tool | Availability | Purpose |
 | --- | --- | --- |
-| `delete_credit_report` | Remote, write accounts, not from phone or web app sessions (those use `prepare_guardianeye_action` with action `delete_credit_report`, then `confirm_guardianeye_action`) | Use this to permanently delete one imported credit report and all of its extracted text (reportId comes from list_credit_reports; person is a name or 'me'). |
+| `delete_credit_report` | Remote, write accounts, not from phone or web app sessions (those use `prepare_sailfold_action` with action `delete_credit_report`, then `confirm_sailfold_action`) | Use this to permanently delete one imported credit report and all of its extracted text (reportId comes from list_credit_reports; person is a name or 'me'). |
 | `get_account_balances` | Remote, read and write accounts | Use this for how much is in a person's accounts (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person). |
 | `get_credit_report_data` | Remote, read and write accounts | Use this to retrieve one page of a person's reviewed credit-report text and its best-effort structured section fields (person is a name or 'me'; reportId comes from list_credit_reports; page is 1-based). |
 | `get_liability_history` | Remote, read and write accounts | Show one liability's dated history using a liability ID from list_liabilities. |
@@ -237,19 +244,31 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `list_weather_locations` | Remote, read and write accounts | Lists the named weather locations you may use: your own and the household's shared ones. |
 | `remove_weather_location` | Remote, write accounts | Removes a saved weather location by name: your own, or a shared one if you are an adult. |
 
+## Media Lens
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| `add_to_watch_list` | Remote, write accounts | Adds a movie or show to the household's shared watch list. |
+| `list_watch_list` | Remote, read and write accounts | Lists the household's shared watch list, oldest first. |
+| `remove_from_watch_list` | Remote, write accounts | Removes one entry from the household's shared watch list, using its id from list_watch_list. |
+
 ## Smart Home Lens
 
-Registered only when a Home Assistant address is approved ([setup](smart-home.md)). Nothing here controls a device.
+Registered only when a Home Assistant address is approved ([setup](smart-home.md)). Control is off until the owner turns it on per light or plug, and no tool switches anything: a person confirms on a gateway page ([ADR-0023](adr/0023-smart-home-control-is-opt-in-per-device.md)). That confirmation is deliberately not a tool.
 
 | Tool | Availability | Purpose |
 | --- | --- | --- |
 | `allow_smart_home_entity` | Remote, write accounts, Smart Home owner only | Owner only. Starts reading one Home Assistant entity and sets who may see it. |
-| `disconnect_home_assistant` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading Home Assistant and deletes GuardianEye's copy of the token. |
+| `disconnect_home_assistant` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading Home Assistant and deletes Sailfold's copy of the token. |
+| `disable_smart_home_control` | Remote, write accounts | Turns control of one device off for everyone at once. For the owner or someone who may switch it. |
+| `enable_smart_home_control` | Remote, write accounts, Smart Home owner only | Owner only. Returns a link to confirm who may switch one light or plug. |
+| `get_smart_home_control` | Remote, read and write accounts | Which lights and plugs you may switch, and the recent control log. |
 | `get_smart_home_history` | Remote, read and write accounts | Recorded history and numeric trend of one smart home entity. |
 | `get_smart_home_states` | Remote, read and write accounts | Current readings of the household's selected smart home entities that you may see: temperature, humidity, doors, leak sensors, energy, lights and so on. |
 | `get_smart_home_status` | Remote, read and write accounts | Reports whether Home Assistant is connected, when it was last read successfully and why not. |
-| `list_home_assistant_entities` | Remote, Smart Home owner only | Owner only. Lists the Home Assistant entities that could be shared with GuardianEye, without their values. |
+| `list_home_assistant_entities` | Remote, Smart Home owner only | Owner only. Lists the Home Assistant entities that could be shared with Sailfold, without their values. |
 | `remove_smart_home_entity` | Remote, write accounts, Smart Home owner only | Owner only. Stops reading one entity. |
+| `request_smart_home_action` | Remote, write accounts, people named for the device | Returns a link to confirm turning a light or plug on or off. It switches nothing itself. |
 | `start_home_assistant_connection` | Remote, write accounts, Smart Home owner only | Connects the household's Home Assistant (owner only, or replaces its token). |
 | `sync_smart_home` | Remote, write accounts, Smart Home owner only | Owner only. Reads the allowlisted entities now instead of waiting for the next automatic read. |
 

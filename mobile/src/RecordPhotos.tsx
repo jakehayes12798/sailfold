@@ -3,14 +3,14 @@ import { Image, View } from "react-native";
 import { message, type Gateway } from "./gateway";
 import { photoPicker } from "./photoPicker";
 import {
+  cause,
   dataUri,
   isVideo,
   maxCaption,
-  maxPhotoBytes,
-  maxVideoBytes,
   photoForm,
   photoList,
   photoReceipt,
+  tooLarge,
   uploadMetadata,
   videoReceipt,
   type Photo,
@@ -23,10 +23,6 @@ import { useScreenSession } from "./workspaceState";
 export type PhotoTarget = { kind: string; recordId: string; title: string };
 
 type Pending = PickedPhoto & { key: number; caption: string; error: string };
-
-// Errors from the picker are not gateway errors, and their text names what Android refused.
-const cause = (reason: unknown) =>
-  reason instanceof Error && reason.message ? reason.message : message(reason);
 
 /**
  * Attaches, shows, captions and removes the photos and videos of one pet, pet record, health record or call recording. Picked items stay listed until
@@ -45,6 +41,8 @@ export function RecordPhotos({
   const alive = useRef(true);
   const busy = useRef(false);
   const keys = useRef(0);
+  // Moves on each session change, so a picture still loading from before it is not shown.
+  const session = useRef(0);
   const [working, setWorking] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [photos, setPhotos] = useState<Photo[]>();
@@ -69,9 +67,11 @@ export function RecordPhotos({
     [],
   );
 
-  // A locked or changed session stops a video, which would otherwise keep its old sign-in.
+  // Leaving the screen or a changed session drops what was loaded, as access may have changed since.
   useEffect(() => {
-    setShown((before) => (before?.video ? undefined : before));
+    session.current++;
+    setPhotos(undefined);
+    setShown(undefined);
   }, [ready, revision]);
 
   useEffect(() => {
@@ -86,7 +86,10 @@ export function RecordPhotos({
           setPhotos(photoList(data).filter((photo) => photo.kind !== "profile"));
       })
       .catch((reason) => {
-        if (current) setListError(message(reason));
+        if (!current) return;
+        setPhotos(undefined);
+        setShown(undefined);
+        setListError(message(reason));
       });
     return () => {
       current = false;
@@ -144,12 +147,8 @@ export function RecordPhotos({
         change(item.key, { error: "" });
         try {
           const video = isVideo(item.type);
-          if (item.size !== null && item.size > (video ? maxVideoBytes : maxPhotoBytes))
-            throw new Error(
-              video
-                ? "This video exceeds the 500 MB upload limit. Trim it or choose a smaller copy."
-                : "This photo exceeds the 50 MB upload limit. Choose a smaller copy.",
-            );
+          const refusal = tooLarge(item);
+          if (refusal) throw new Error(refusal);
           // A video is streamed from the phone; a photo is small enough to read first.
           const receipt = video
             ? videoReceipt(
@@ -191,10 +190,11 @@ export function RecordPhotos({
   const view = ({ id, video }: Photo) =>
     run(async () => {
       setShown(undefined);
+      const started = session.current;
       const next = video
         ? { id, video: await gateway.attachmentVideo(id) }
         : { id, uri: dataUri(await gateway.photoContent(id)) };
-      if (alive.current) setShown(next);
+      if (alive.current && session.current === started) setShown(next);
     });
 
   // Reloads after a write even when it failed, because a timed-out write may still have happened.

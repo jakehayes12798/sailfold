@@ -7,7 +7,7 @@ This baseline was consolidated once, when the public repository started.
 | ADR | Decision |
 |---|---|
 | 0001 | [One gateway serves every client, with domain Lenses in its process](0001-one-gateway-with-in-process-lenses.md) |
-| 0002 | [Each household has its own database](0002-one-database-per-household.md) |
+| 0002 | [Each household has its own database](0002-one-database-per-household.md) (household key and row-level security superseded by 0025) |
 | 0003 | [Households host GuardianEye themselves](0003-self-hosted-by-the-household.md) |
 | 0004 | [Secrets live in Bitwarden Secrets Manager and only the host reads them](0004-secrets-stay-on-the-host.md) |
 | 0005 | [Every person signs in individually with OpenID Connect](0005-oidc-sign-in.md) |
@@ -25,6 +25,12 @@ This baseline was consolidated once, when the public repository started.
 | 0017 | [Liabilities are read from credit reports the person has reviewed](0017-liabilities-from-reviewed-credit-reports.md) |
 | 0018 | [Call recordings are transcribed only on the household host](0018-transcribe-calls-locally.md) |
 | 0019 | [Mailboxes are read through the gateway, read-only, using Google's Gmail MCP server](0019-mailboxes-through-the-gateway.md) |
-| 0020 | [GuardianEye only reads the smart home](0020-smart-home-is-read-only-by-default.md) |
+| 0020 | [GuardianEye only reads the smart home](0020-smart-home-is-read-only-by-default.md) (superseded by 0023) |
 | 0021 | [Commitments, app usage and vehicles have explicit owners, and membership grants no access](0021-household-lenses.md) |
 | 0022 | [Canonical discoveries have recipient-specific inbox entries (proposed, not built)](0022-canonical-discoveries-and-recipient-inbox-entries.md) |
+| 0023 | [Smart home control is opt-in per device and confirmed on a gateway page](0023-smart-home-control-is-opt-in-per-device.md) |
+| 0024 | [Old operational records are removed after a set period](0024-operational-records-are-pruned.md) |
+| 0025 | [A database holds one household, so records carry no household key](0025-one-database-needs-no-household-key.md) |
+| 0026 | [A sign-in or upload link is finished in the requester's web session](0026-finish-sign-in-links-in-the-requesters-web-session.md) |
+| 0027 | [Sailfold prefers simplicity and removes obsolete complexity](0027-prefer-simplicity-and-remove-obsolete-complexity.md) |
+| 0028 | [Diagrams are first-class, maintained engineering documentation](0028-diagrams-are-first-class-engineering-documentation.md) |

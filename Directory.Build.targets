@@ -1,5 +1,15 @@
 <Project>
   <!--
+    Compiles every project with runtime-native async (Runtime Async V2, .NET 11), so a debugger, profiler or stack dump sees an
+    async method's own frames instead of compiler-generated state-machine frames. Exception stack traces are the same either way.
+    To opt one project out, set <UseRuntimeAsync>false</UseRuntimeAsync> in that project file.
+    This is here and not in Directory.Build.props, which MSBuild reads before the project file, so that the opt-out is seen.
+    Appends to Features so a project that sets its own compiler features keeps them.
+  -->
+  <PropertyGroup Condition="'$(UseRuntimeAsync)' != 'false'">
+    <Features>$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+  <!--
     Stamps every assembly with the git version it was built from, so a running service can say which build it is.
     `git describe` gives the newest release tag (vYYYY.MM.DD) when HEAD is on it, or tag-N-gSHA after it (plus -dirty for
     uncommitted changes). With no tag it is just the short SHA; with no git at all the SDK default (1.0.0) stays.

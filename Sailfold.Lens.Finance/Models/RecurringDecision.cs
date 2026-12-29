@@ -18,8 +18,6 @@ public class RecurringDecision
     /// <summary>Row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person whose charges these are.</summary>
     public Guid SubjectId { get; set; }

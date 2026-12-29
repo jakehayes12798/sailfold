@@ -77,7 +77,7 @@ export function readPreferences(data: unknown): Preferences {
   const value = object(data);
   if (typeof value.careReminders !== "boolean" || typeof value.timeZone !== "string")
     throw new GatewayError(
-      "The Gateway returned unsupported activity settings. Reload, or ask your home server operator to check the Gateway version.",
+      "Your home server returned unsupported activity settings. Reload, or ask your home server operator to check the server version.",
     );
   return {
     careReminders: value.careReminders,
@@ -149,7 +149,7 @@ export function approvalStatus(status: unknown): [ApprovalState, string] {
   return statuses[field(status)] ?? ["failed", "Unknown outcome. Check the record before trying again"];
 }
 
-/** The rows of `list_guardianeye_action_history`, newest first as the Gateway sends them. */
+/** The rows of `list_sailfold_action_history`, newest first as the Gateway sends them. */
 export function approvals(data: unknown): Approval[] {
   return rows(data).map((row) => {
     const [state, label] = approvalStatus(row.status);

@@ -30,7 +30,6 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var provider = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = Uid("Provider"),
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -44,7 +43,6 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             $"{{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{{\"resource\":{obs}}}]}}";
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", fhirId + ".json"), bundle);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             provider,
             "standard",
@@ -72,7 +70,7 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             $"{{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{{\"resource\":{observation}}}]}}";
         var file = fhirId + ".json";
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", file), bundle);
-        await Importer.ImportAsync(fx.HouseholdId, owner.Id, provider, "sensitive", file, null);
+        await Importer.ImportAsync(owner.Id, provider, "sensitive", file, null);
         await using var db = fx.Health();
         return await db
             .Resources.AsNoTracking()
@@ -166,7 +164,7 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             }
         );
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", file), bundle);
-        await Importer.ImportAsync(fx.HouseholdId, owner.Id, provider, "standard", file, null);
+        await Importer.ImportAsync(owner.Id, provider, "standard", file, null);
 
         using (DbFixture.As(owner.Login))
         {
@@ -239,8 +237,9 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
                 Tools.ImportHealthFile(file, provider.Name, owner.Name)
             );
             // Sharing someone else's records with a third person is refused, and no grant is created.
-            await Assert.ThrowsAnyAsync<Exception>(() =>
-                Tools.ShareHealthData(accomplice.Name, owner.Name)
+            await RefusedAsync(
+                "Only a person, or their guardian, can share",
+                () => Tools.ShareHealthData(accomplice.Name, owner.Name)
             );
         }
 
@@ -248,6 +247,10 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.False(await core.AccessGrants.AnyAsync(g => g.SubjectId == owner.Id));
         Assert.Equal(runsBefore, await db.IngestRuns.CountAsync(r => r.SubjectId == owner.Id));
     }
+
+    // A server fault also reaches the caller as an exception, so a refusal is recognised by what it says.
+    private static async Task RefusedAsync(string expected, Func<Task<string>> call) =>
+        Assert.Contains(expected, (await Assert.ThrowsAsync<McpException>(call)).Message);
 
     [DbFact]
     public async Task A_grant_is_one_way_and_a_third_member_cannot_revoke_it_or_see_it()
@@ -275,7 +278,7 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
         using (DbFixture.As(stranger.Login))
         {
             Assert.DoesNotContain(shareId, await Tools.ListHealthShares());
-            await Assert.ThrowsAnyAsync<Exception>(() => Tools.RevokeHealthShare(shareId));
+            await RefusedAsync("You cannot change that share.", () => Tools.RevokeHealthShare(shareId));
         }
 
         // The refused revoke changed nothing: the friend still has access.
@@ -443,11 +446,9 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
             using var people = JsonDocument.Parse(await Tools.ListHealthPeople());
             Assert.False(people.RootElement.GetProperty("linkedToPerson").GetBoolean());
             Assert.Equal(0, people.RootElement.GetProperty("people").GetArrayLength());
-            await Assert.ThrowsAnyAsync<Exception>(() => Tools.SearchHealthRecords(owner.Name));
-            await Assert.ThrowsAnyAsync<Exception>(() =>
-                Tools.GetHealthRecord(observationId.ToString())
-            );
-            await Assert.ThrowsAsync<McpException>(() => Tools.ListHealthShares());
+            await RefusedAsync("do not have access", () => Tools.SearchHealthRecords(owner.Name));
+            await RefusedAsync("that you may see", () => Tools.GetHealthRecord(observationId.ToString()));
+            await RefusedAsync("not linked to a person", () => Tools.ListHealthShares());
         }
     }
 }

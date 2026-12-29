@@ -110,7 +110,6 @@ public class CrossDomainQuestionTests(DbFixture fx) : IClassFixture<DbFixture>
         var secretId = await fx.Get<FakeTokenStore>().CreateAsync("t", "access-token", default);
         var item = new PlaidItem
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = s.Owner.Id,
             ItemId = "item-" + tag,
             AccessTokenSecretId = secretId,
@@ -139,7 +138,6 @@ public class CrossDomainQuestionTests(DbFixture fx) : IClassFixture<DbFixture>
             );
         await fx.Get<FinanceIngestor>()
             .RunAsync(
-                item.HouseholdId,
                 item.SubjectId,
                 item.Id,
                 new SyncPage(
@@ -224,7 +222,7 @@ public class CrossDomainQuestionTests(DbFixture fx) : IClassFixture<DbFixture>
         var file = "cross-domain-" + tag + ".json";
         File.WriteAllText(Path.Combine(fx.DocumentRoot, "Pending", file), bundle);
         await fx.Get<HealthImporter>()
-            .ImportAsync(fx.HouseholdId, s.Owner.Id, provider, "standard", file, null);
+            .ImportAsync(s.Owner.Id, provider, "standard", file, null);
     }
 
     /// <summary>Runs a tool and returns what the caller would read: the result, or the refusal message.</summary>
@@ -396,7 +394,6 @@ public class CrossDomainQuestionTests(DbFixture fx) : IClassFixture<DbFixture>
         var s = await Arrange();
         var grant = new AccessGrant
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = s.Owner.Id,
             GranteeId = s.Other.Id,
             Domain = "finance",

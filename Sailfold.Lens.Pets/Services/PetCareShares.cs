@@ -1,9 +1,13 @@
+using System.Buffers.Text;
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text;
+using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Pets.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Sailfold.Lens.Pets.Services;
 
@@ -56,10 +60,12 @@ public sealed record PetCareSummary(DateTimeOffset ExpiresAt, List<SharedPetCare
 /// <param name="petsFactory">The Pets Lens context factory.</param>
 /// <param name="coreFactory">The core context factory for resolving the signed-in owner.</param>
 /// <param name="clock">The clock used to enforce share lifetime.</param>
+/// <param name="logger">The operator log, which records refusals that match no share.</param>
 public sealed class PetCareShares(
     IDbContextFactory<PetsDbContext> petsFactory,
     IDbContextFactory<CoreDbContext> coreFactory,
-    TimeProvider clock
+    TimeProvider clock,
+    ILogger<PetCareShares>? logger = null
 )
 {
     private const string AuditKind = "care_share";
@@ -102,8 +108,7 @@ public sealed class PetCareShares(
                 );
             }
             if (
-                pet.Subject?.HouseholdId != owner.HouseholdId
-                || pet.Subject.Kind != DataSubjectKind.Pet
+                pet.Subject?.Kind != DataSubjectKind.Pet
             )
                 throw new ToolException(
                     $"Pet selection {index + 1} is outside your household. Select only pets in list_pets and retry."
@@ -111,15 +116,10 @@ public sealed class PetCareShares(
             ids.Add(pet.SubjectId);
         }
 
-        var credential = Convert
-            .ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        var credential = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var now = clock.GetUtcNow();
         var share = new PetCareShare
         {
-            HouseholdId = owner.HouseholdId,
             CreatedBy = owner.Id,
             PetIds = ids.ToArray(),
             CredentialHash = Hash(credential),
@@ -149,7 +149,7 @@ public sealed class PetCareShares(
         var owner = await RequireOwnerAsync(ownerLogin);
         await using var db = await petsFactory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var query = db.CareShares.Where(s => s.Id == shareId && s.HouseholdId == owner.HouseholdId);
+        var query = db.CareShares.Where(s => s.Id == shareId);
         var now = clock.GetUtcNow();
         var changed = await query
             .Where(s => s.RevokedAt == null)
@@ -175,7 +175,7 @@ public sealed class PetCareShares(
     {
         await using var db = await petsFactory.CreateDbContextAsync(ct);
         var now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = clock.DateOf(now);
         var digest =
             credential is { Length: 43 }
             && credential.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
@@ -197,8 +197,7 @@ public sealed class PetCareShares(
                 s.ExpiresAt,
                 Pets = db
                     .Pets.Where(p =>
-                        s.PetIds.Contains(p.SubjectId) && p.Subject!.HouseholdId == s.HouseholdId
-                    )
+                        s.PetIds.Contains(p.SubjectId))
                     .OrderBy(p => p.Subject!.DisplayName)
                     .Select(p => new SharedPetCare(
                         p.Subject!.DisplayName,
@@ -228,17 +227,52 @@ public sealed class PetCareShares(
                     .ToList(),
             })
             .SingleOrDefaultAsync(ct);
-        PetAudit.Add(
-            db,
-            result is null ? "denied" : "read",
-            AuditKind,
-            result?.Id ?? Guid.Empty,
-            null,
-            new { },
-            new { PetCount = result?.Pets.Count ?? 0 }
-        );
+        if (result is null)
+        {
+            await RecordRefusalAsync(db, digest, ct);
+            return null;
+        }
+        PetAudit.Add(db, "read", AuditKind, result.Id, null, new { }, new { PetCount = result.Pets.Count });
         await db.SaveChangesAsync(ct);
-        return result is null ? null : new PetCareSummary(result.ExpiresAt, result.Pets);
+        return new PetCareSummary(result.ExpiresAt, result.Pets);
+    }
+
+    // The route is anonymous, so what it adds to the append-only change log is bounded: a refusal is recorded there only for a
+    // share that exists (expired or revoked), at most once an hour. Anything else goes to the operator log.
+    private async Task RecordRefusalAsync(PetsDbContext db, string? digest, CancellationToken ct)
+    {
+        var shareId =
+            digest == null
+                ? null
+                : await db
+                    .CareShares.Where(s => s.CredentialHash == digest)
+                    .Select(s => (Guid?)s.Id)
+                    .SingleOrDefaultAsync(ct);
+        if (shareId is not { } id)
+        {
+            logger?.LogWarning(
+                "Refused a pet care link that matches no share (request {RequestId}). No action is needed unless the owner expected this link to work; then create a new share.",
+                AuditContext.Current.RequestId
+            );
+            return;
+        }
+        var since = DateTimeOffset.UtcNow.AddHours(-1);
+        if (
+            await db.ChangeLog.AnyAsync(
+                x => x.Kind == AuditKind && x.Action == "denied" && x.RecordId == id && x.At > since,
+                ct
+            )
+        )
+        {
+            logger?.LogWarning(
+                "Refused ended pet care share {ShareId} again within an hour (request {RequestId}); the change log already records it.",
+                id,
+                AuditContext.Current.RequestId
+            );
+            return;
+        }
+        PetAudit.Add(db, "denied", AuditKind, id, null, new { }, new { PetCount = 0 });
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<DataSubject> RequireOwnerAsync(string? ownerLogin)

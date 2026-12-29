@@ -13,10 +13,14 @@ namespace Sailfold.Lens.Health.Services;
 /// <summary>One FHIR R4 resource produced from a C-CDA entry. Sensitive is a hint from the content (ICD-10 chapter F, mental status).</summary>
 public sealed record CcdaResource(string Type, string Json, bool Sensitive);
 
+/// <summary>What converting one C-CDA document produced.</summary>
+/// <param name="Resources">The converted resources.</param>
+/// <param name="SkippedEntries">How many entries were not converted.</param>
+/// <param name="SensitiveDocument">Whether the document as a whole is treated as sensitive.</param>
 public sealed record CcdaResult(
     IReadOnlyList<CcdaResource> Resources,
     int SkippedEntries,
-    IReadOnlyList<string> Warnings
+    bool SensitiveDocument
 );
 
 /// <summary>
@@ -48,7 +52,7 @@ public static class CcdaConverter
         RegexOptions.NonBacktracking
     );
 
-    private static readonly Dictionary<string, string> Systems = new()
+    internal static readonly Dictionary<string, string> Systems = new()
     {
         ["2.16.840.1.113883.6.1"] = "http://loinc.org",
         ["2.16.840.1.113883.6.96"] = "http://snomed.info/sct",
@@ -78,6 +82,9 @@ public static class CcdaConverter
         }
     }
 
+    /// <summary>Whether the bytes are an XML document with a C-CDA ClinicalDocument root.</summary>
+    /// <param name="xml">The file's content.</param>
+    /// <returns>False for anything else, including malformed XML.</returns>
     public static bool IsClinicalDocument(byte[] xml)
     {
         try
@@ -100,10 +107,12 @@ public static class CcdaConverter
         return XDocument.Load(reader);
     }
 
+    /// <summary>Converts a C-CDA document into FHIR R4 resources.</summary>
+    /// <param name="xml">The document's content.</param>
+    /// <returns>The converted resources and what was skipped.</returns>
     public static CcdaResult Convert(byte[] xml)
     {
         var doc = Load(xml);
-        var warnings = new List<string>();
         if (doc.Root?.Name != H + "ClinicalDocument")
             throw new ToolException(
                 "The file is XML but not a C-CDA ClinicalDocument, so nothing was imported. Export the record as a C-CDA or FHIR file from the health system's portal and retry."
@@ -180,8 +189,18 @@ public static class CcdaConverter
             )
                 ctx.AddSnapshot(doc, code, ctx.SectionRefs.Distinct().ToList());
         }
-        return new CcdaResult(ctx.Out, ctx.Skipped, warnings);
+        return new CcdaResult(ctx.Out, ctx.Skipped, IsSensitiveDocument(doc.Root));
     }
+
+    // A note kept only as narrative has no coded entry, so the document's own type, title and confidentiality count.
+    private static bool IsSensitiveDocument(XElement root) =>
+        (string?)root.Element(H + "confidentialityCode")?.Attribute("code") is "R" or "V"
+        || SensitivityRules.IsSensitiveCoding(
+            null,
+            null,
+            (string?)root.Element(H + "code")?.Attribute("displayName")
+        )
+        || SensitivityRules.IsSensitiveCoding(null, null, root.Element(H + "title")?.Value);
 
     // --== Sections ==-- //
 
@@ -782,6 +801,7 @@ public static class CcdaConverter
 
     private sealed class Obj : Dictionary<string, object?>
     {
+        /// <summary>Sets a property when the value is not null.</summary>
         public void Set(string key, object? value)
         {
             if (value is not null)
@@ -792,9 +812,12 @@ public static class CcdaConverter
     private sealed class Ctx
     {
         private readonly Dictionary<string, XElement> _byId = new();
+        /// <summary>The resources produced so far.</summary>
         public readonly List<CcdaResource> Out = [];
+        /// <summary>How many entries were skipped.</summary>
         public int Skipped;
 
+        /// <summary>Indexes the document's elements by id.</summary>
         public Ctx(XDocument doc)
         {
             foreach (var e in doc.Descendants())
@@ -802,11 +825,13 @@ public static class CcdaConverter
                     _byId.TryAdd(id, e);
         }
 
+        /// <summary>References to stored entries of the current section that can be listed as current.</summary>
         public readonly List<string> SectionRefs = [];
 
         /// <summary>Whether the section stored an entry that must not be listed as current.</summary>
         public bool SectionHasWithdrawn;
 
+        /// <summary>Adds a converted resource.</summary>
         public void Add(string type, Obj o, bool sensitive, bool withdrawn = false)
         {
             Out.Add(new CcdaResource(type, JsonSerializer.Serialize(o), sensitive));
@@ -820,6 +845,7 @@ public static class CcdaConverter
                 SectionRefs.Add($"{type}/{s}");
         }
 
+        /// <summary>Adds a dated snapshot list of a section's entries.</summary>
         public void AddSnapshot(XDocument doc, string section, List<string> refs)
         {
             var root = doc.Root!;
@@ -848,10 +874,7 @@ public static class CcdaConverter
             {
                 ["resourceType"] = "List",
                 ["id"] =
-                    "c-"
-                    + System
-                        .Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(basis)))
-                        .ToLowerInvariant()[..24],
+                    HashId(basis),
                 ["status"] = "current",
                 ["mode"] = "snapshot",
                 ["title"] = title + " listed in a document",
@@ -871,6 +894,9 @@ public static class CcdaConverter
             Out.Add(new CcdaResource("List", JsonSerializer.Serialize(o), false));
         }
 
+        private static string HashId(string basis) =>
+            "c-" + System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(basis)))[..24];
+
         /// <summary>Stable id from the entry's own identifier; falls back to a hash of the given content.</summary>
         public string Id(XElement entry, string fallback)
         {
@@ -878,10 +904,7 @@ public static class CcdaConverter
             var basis = id is not null
                 ? $"{(string?)id.Attribute("root")}|{(string?)id.Attribute("extension")}"
                 : "content|" + entry.Name.LocalName + "|" + fallback;
-            return "c-"
-                + System
-                    .Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(basis)))
-                    .ToLowerInvariant()[..24];
+            return HashId(basis);
         }
 
         /// <summary>Text of a narrative reference (#id) or inline text/value, whitespace-normalized.</summary>
@@ -951,11 +974,12 @@ public static class CcdaConverter
                 )
                 .ToList();
             var sensitive = codings.Any(c =>
-                FhirFields.LooksSensitive(
+                SensitivityRules.IsSensitiveCoding(
                     c.GetValueOrDefault("system") as string,
-                    c.GetValueOrDefault("code") as string
+                    c.GetValueOrDefault("code") as string,
+                    c.GetValueOrDefault("display") as string
                 )
-            );
+            ) || SensitivityRules.IsSensitiveCoding(null, null, text);
             var json = new Obj();
             if (codings.Count > 0)
                 json["coding"] = codings;

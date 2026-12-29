@@ -21,8 +21,8 @@ public sealed record ConnectedServiceDetails(Guid Id, string Name, string? Subti
 public sealed record ConnectedServiceAdded(ConnectedServiceDetails Service, bool AlreadyListed);
 
 /// <summary>
-/// The household's launcher entries. Every member linked to a person sees and changes the same list; row-level security and the
-/// household filter here keep another household's entries out.
+/// The household's launcher entries. Every member linked to a person sees and changes the same list; each household has its own database, so
+/// there is nothing else to filter.
 /// </summary>
 /// <param name="coreFactory">The core database.</param>
 public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreFactory)
@@ -57,8 +57,8 @@ public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreF
     public async Task<IReadOnlyList<ConnectedServiceDetails>> ListAsync(CancellationToken ct = default)
     {
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (_, household) = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
-        return (await OrderedAsync(core, household, ct)).Select(Details).ToList();
+        await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
+        return (await OrderedAsync(core, ct)).Select(Details).ToList();
     }
 
     /// <summary>Adds a service at the end of the list. Adding one that is already there changes nothing.</summary>
@@ -84,8 +84,8 @@ public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreF
         var iconKey = Icon(icon);
 
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (caller, household) = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
-        var rows = await OrderedAsync(core, household, ct);
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
+        var rows = await OrderedAsync(core, ct);
         if (rows.FirstOrDefault(s => s.NameKey == key) is { } listed)
         {
             if (address is not null && address != listed.Url)
@@ -101,7 +101,6 @@ public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreF
 
         var service = new ConnectedService
         {
-            HouseholdId = household,
             Name = text,
             NameKey = key,
             Subtitle = described,
@@ -143,13 +142,13 @@ public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreF
         var iconKey = icon is null ? null : Icon(icon);
 
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (caller, household) = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
         var service =
-            await core.ConnectedServices.FirstOrDefaultAsync(s => s.Id == serviceId && s.HouseholdId == household, ct)
+            await core.ConnectedServices.FirstOrDefaultAsync(s => s.Id == serviceId, ct)
             ?? throw Missing(serviceId);
         if (renamed is { } value)
         {
-            if (await core.ConnectedServices.AnyAsync(s => s.HouseholdId == household && s.Id != serviceId && s.NameKey == value.Key, ct))
+            if (await core.ConnectedServices.AnyAsync(s => s.Id != serviceId && s.NameKey == value.Key, ct))
                 throw new ToolException(
                     $"Another connected service is already named '{value.Text}'. Choose a different name, or change that service instead."
                 );
@@ -184,8 +183,8 @@ public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreF
             throw new ToolException("The new order names a connected service twice. Send each id from list_connected_services once.");
 
         await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (caller, household) = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
-        var rows = await OrderedAsync(core, household, ct);
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "connected services", ct);
+        var rows = await OrderedAsync(core, ct);
         var byId = rows.ToDictionary(s => s.Id);
         foreach (var unknown in order.Where(i => !byId.ContainsKey(i)))
             throw Missing(unknown);
@@ -244,8 +243,8 @@ public sealed class ConnectedServiceStore(IDbContextFactory<CoreDbContext> coreF
     private static ToolException Missing(Guid id) =>
         new($"The household has no connected service with id {id}. Use an id from list_connected_services.");
 
-    private static Task<List<ConnectedService>> OrderedAsync(CoreDbContext core, Guid household, CancellationToken ct) =>
-        core.ConnectedServices.Where(s => s.HouseholdId == household).OrderBy(s => s.SortOrder).ThenBy(s => s.NameKey).ToListAsync(ct);
+    private static Task<List<ConnectedService>> OrderedAsync(CoreDbContext core, CancellationToken ct) =>
+        core.ConnectedServices.OrderBy(s => s.SortOrder).ThenBy(s => s.NameKey).ToListAsync(ct);
 
     // Two members can save the same name at once; the unique index decides, and the loser is told what happened.
     private static async Task SaveAsync(CoreDbContext core, string name, CancellationToken ct)

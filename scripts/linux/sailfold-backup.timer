@@ -1,0 +1,11 @@
+# Template filled in by scripts/linux/install-backup-timer.ps1. Re-run that script instead of editing the installed copy.
+[Unit]
+Description=Daily Sailfold backup
+
+[Timer]
+OnCalendar=*-*-* __TIME__:00
+# A run missed while the host was off starts at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

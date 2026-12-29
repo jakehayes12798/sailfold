@@ -18,6 +18,7 @@ public sealed partial class DocumentFiles
 {
     private const int SegmentSize = 64 * 1024;
     private const int SaltSize = 32;
+    // Compatibility: the header of stored videos and backups, which keeps the old product name; do not rename it.
     private static ReadOnlySpan<byte> SegmentedMagic => "GuardianEyeSegmented\x01"u8;
     private static int SegmentedHeader => SegmentedMagic.Length + SaltSize + sizeof(long) + TagSize;
 
@@ -102,7 +103,7 @@ public sealed partial class DocumentFiles
             await output.WriteAsync(header, token);
             output.Flush(flushToDisk: true);
             finished = true;
-            return new SegmentedFile(Convert.ToHexString(hash).ToLowerInvariant(), length);
+            return new SegmentedFile(Convert.ToHexStringLower(hash), length);
         }
         finally
         {

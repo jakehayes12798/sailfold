@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Sailfold.Gateway;
 
 /// <summary>
-/// Uploads and serves attached photos and videos for GuardianEye's own apps: a phone session or a web app session. An AI connector's token is
+/// Uploads and serves attached photos and videos for Sailfold's own apps: a phone session or a web app session. An AI connector's token is
 /// refused here; an assistant receives a photo only through the <c>get_attachment</c> tool, one at a time, and never a video.
 /// </summary>
 internal static class AttachmentEndpoint
@@ -322,12 +322,12 @@ internal static class AttachmentEndpoint
     private static IResult VideoTooLarge() =>
         Error(
             413,
-            "The video exceeds the 500 MB upload limit. Trim it or choose a smaller copy and upload it again."
+            $"The video exceeds the {AttachmentStore.MaxVideoBytes / 1024 / 1024} MB upload limit. Trim it or choose a smaller copy and upload it again."
         );
 
     private static IResult TooLarge() =>
         Error(
             413,
-            "The photo exceeds the 50 MB upload limit. Choose a smaller copy and upload it again."
+            $"The photo exceeds the {AttachmentStore.MaxBytes / 1024 / 1024} MB upload limit. Choose a smaller copy and upload it again."
         );
 }

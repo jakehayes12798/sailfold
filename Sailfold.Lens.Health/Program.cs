@@ -11,25 +11,30 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 
-const string LogPath = "C:/Dev/logs/guardianeye-health.log";
-const string DocumentRootKey = "GuardianEye:Documents:Root";
+const string LogPath = "C:/Dev/logs/sailfold-health.log";
 
 // Administrative commands (run on the PC; they are not MCP tools):
 //   --migrate                                   apply core and health migrations, create the import folders
-//   --reflag-medications                        raise existing psychiatric/ADHD/sleep medication records to sensitive
+//   --check-health                              exit 0 when the Lens can reach its database, 1 otherwise
+//   --reflag-sensitive                          apply the current sensitivity rules to stored records (only ever raises);
+//                                               --reflag-medications is the old name for the same command
 //   --reimport-documents                        re-run stored XML documents through the current mapper
 //   --health-sync [--health-base <url>] [--dry-run] [--probe-refresh] [--person "Name" --provider "Name"]
 //                                               sign in to a health system (SMART, PKCE) and import your own record;
 //                                               the default endpoint is Epic's sandbox, which only allows --dry-run
+//                                               (--save-sample <path> then saves the sandbox records as a FHIR bundle)
 //   --health-connect --health-base <url> --person "Name" --provider "Name" [--health-secret-id <Secrets Manager id of this health system's client secret>]
 //                                               sign in once on this PC and save a refresh token (Secrets Manager) so the record can be refreshed
 //                                               (a person can also connect from chat with the start_health_connection tool, served by the gateway)
 //   --health-sync-all                             refresh every connected record with no sign-in (run this on a schedule; exits 1 if any fails)
 //   --health-status                               list connections: last synced, and which need a new sign-in
 //   --add-person "Name"                         add a person
-//   --rename-person "Old name" --to "New name"  change how GuardianEye names a person (records follow the person, not the name)
+//   --rename-person "Old name" --to "New name"  change how Sailfold names a person (records follow the person, not the name)
 //   --link-account "<login>" --person "Name"    link a login (issuer|sub, or "local") to a person
 //   --add-guardian "Guardian" --child "Name"    record an active guardianship starting today
+//   --onboard-member "Name" --login "<login>" [--link-existing-person]
+//                                               add a person and their login together; refuses a name already in use unless confirmed
+//   --remove-member "Name"                      remove a person's login links and revoke shares to and from them (records stay)
 static string? Arg(string[] a, string name)
 {
     var i = Array.IndexOf(a, name);
@@ -42,7 +47,7 @@ static string? ReadVaultSecret(string? secretId, string what) =>
 
 var migrate = args.Contains("--migrate");
 var checkHealth = args.Contains("--check-health");
-var reflag = args.Contains("--reflag-medications");
+var reflag = args.Contains("--reflag-sensitive") || args.Contains("--reflag-medications");
 var reimport = args.Contains("--reimport-documents");
 var healthSync = args.Contains("--health-sync");
 var healthConnect = args.Contains("--health-connect");
@@ -59,7 +64,9 @@ var admin =
     || args.Contains("--add-person")
     || args.Contains("--rename-person")
     || args.Contains("--link-account")
-    || args.Contains("--add-guardian");
+    || args.Contains("--add-guardian")
+    || args.Contains("--onboard-member")
+    || args.Contains("--remove-member");
 
 // stdout is the MCP transport in server mode, so the console sink is only safe for administrative commands.
 SerilogSetup.Configure(includeConsoleSink: admin && !checkHealth, path: LogPath);
@@ -75,7 +82,7 @@ try
         builder.Configuration,
         "Sailfold.Lens.Health"
     );
-    var documentRoot = builder.Configuration[DocumentRootKey] ?? "C:/Dev/guardianeye-documents";
+    var documentRoot = DocumentFiles.RootFrom(builder.Configuration);
     builder.Services.AddHealthLens(
         connectionString,
         documentRoot,
@@ -176,22 +183,17 @@ try
                 await new Sailfold.Lens.Health.Services.HealthSyncGate().TryEnterAsync(
                     TimeSpan.Zero
                 ) ?? throw new InvalidOperationException("Another health sync is already running.");
-            var clientId = builder.Configuration["GuardianEye:HealthSystems:ClientId"] ?? "";
-            if (healthConnect && string.IsNullOrWhiteSpace(clientId))
-                throw new InvalidOperationException(
-                    "Missing 'GuardianEye:HealthSystems:ClientId' in user secrets for --health-connect."
-                );
-            var defaultSecretId = builder.Configuration["GuardianEye:HealthSystems:ClientSecretId"];
-            var projectId = builder.Configuration["GuardianEye:HealthSystems:TokenProjectId"]
+            var clientId = builder.Configuration["Sailfold:HealthSystems:ClientId"] ?? "";
+            var defaultSecretId = builder.Configuration["Sailfold:HealthSystems:ClientSecretId"];
+            var projectId = builder.Configuration["Sailfold:HealthSystems:TokenProjectId"]
                 ?? throw new InvalidOperationException(
-                    "Missing 'GuardianEye:HealthSystems:TokenProjectId' (the Secrets Manager project that holds refresh tokens)."
+                    "Missing 'Sailfold:HealthSystems:TokenProjectId' (the Secrets Manager project that holds refresh tokens)."
                 );
             var connector = new Sailfold.Lens.Health.Services.HealthSystemConnector(
                 host.Services.GetRequiredService<
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >(),
                 host.Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>(),
-                documentRoot,
                 new Sailfold.Lens.Health.Services.BwsRefreshTokenStore(projectId)
             );
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
@@ -248,30 +250,33 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >()
                 .CreateDbContextAsync();
-            var householdId = await core.Households.Select(h => h.Id).FirstAsync();
             var provider = await Sailfold.Lens.Health.Services.ProviderLookup.RequireAsync(
                 health,
-                householdId,
                 providerName
             );
             var secretId = Arg(args, "--health-secret-id");
-            var clientSecret = ReadVaultSecret(
-                secretId ?? defaultSecretId,
-                "health portal client secret"
-            );
+            var profile = await Sailfold
+                .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
+                .ResolveHostProfileAsync(
+                    fhirBase,
+                    secretId,
+                    (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
+                    CancellationToken.None
+                );
             var summary = await connector.ConnectAsync(
                 http,
                 fhirBase,
-                clientId,
-                clientSecret,
+                profile.ClientId,
+                profile.ClientSecret,
                 8765,
                 Console.WriteLine,
-                householdId,
                 who.Id,
                 provider,
                 CancellationToken.None,
-                builder.Configuration["GuardianEye:HealthSystems:RedirectUri"],
-                secretId
+                builder.Configuration["Sailfold:HealthSystems:RedirectUri"],
+                profile.ClientSecretId,
+                profile.PublicClient,
+                profile.TrustedAuthorizationHost
             );
             foreach (var w in summary.Warnings)
                 Console.WriteLine("Warning: " + w);
@@ -293,23 +298,29 @@ try
                 throw new InvalidOperationException(
                     "The Epic sandbox holds made-up patients. Use --dry-run with it; nothing from it may be stored in a real person's record."
                 );
-            var clientId = builder.Configuration[
-                isSandbox
-                    ? "GuardianEye:HealthSystems:NonProdClientId"
-                    : "GuardianEye:HealthSystems:ClientId"
-            ]
-                ?? throw new InvalidOperationException(
-                    $"Missing 'GuardianEye:HealthSystems:{(isSandbox ? "NonProdClientId" : "ClientId")}' in user secrets."
-                );
             // A confidential client's secret lives in Bitwarden Secrets Manager; the config holds only the secret's id.
-            var clientSecret = ReadVaultSecret(
-                builder.Configuration[
-                    isSandbox
-                        ? "GuardianEye:HealthSystems:SandboxClientSecretId"
-                        : "GuardianEye:HealthSystems:ClientSecretId"
-                ],
-                "health portal client secret"
-            );
+            var profile = isSandbox
+                ? new Sailfold.Lens.Health.Services.HealthClientProfile(
+                    builder.Configuration["Sailfold:HealthSystems:NonProdClientId"]
+                        ?? throw new InvalidOperationException(
+                            "Missing 'Sailfold:HealthSystems:NonProdClientId' in user secrets."
+                        ),
+                    ReadVaultSecret(
+                        builder.Configuration["Sailfold:HealthSystems:SandboxClientSecretId"],
+                        "health portal client secret"
+                    ),
+                    null,
+                    false,
+                    null
+                )
+                : await Sailfold
+                    .Lens.Health.Services.HealthSystemOptions.From(builder.Configuration)
+                    .ResolveHostProfileAsync(
+                        fhirBase,
+                        null,
+                        (id, what, _) => Task.FromResult(ReadVaultSecret(id, what)),
+                        CancellationToken.None
+                    );
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             {
                 Timeout = TimeSpan.FromSeconds(60),
@@ -322,12 +333,13 @@ try
             var fetched = await Sailfold.Lens.Health.Services.SmartFhirSync.RunAsync(
                 http,
                 fhirBase,
-                clientId,
+                profile.ClientId,
                 8765,
                 Console.WriteLine,
                 CancellationToken.None,
                 probe,
-                clientSecret
+                profile.ClientSecret,
+                profile.TrustedAuthorizationHost
             );
             foreach (var note in fetched.Notes)
                 Console.WriteLine("Note: " + note);
@@ -378,10 +390,8 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >()
                 .CreateDbContextAsync();
-            var hh = await core.Households.Select(h => h.Id).FirstAsync();
             var provider = await Sailfold.Lens.Health.Services.ProviderLookup.RequireAsync(
                 health,
-                hh,
                 providerName
             );
             var oneOff = new Sailfold.Lens.Health.Services.HealthSystemConnector(
@@ -389,10 +399,9 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >(),
                 host.Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>(),
-                documentRoot,
                 new Sailfold.Lens.Health.Services.BwsRefreshTokenStore("")
             );
-            var imported = await oneOff.ImportAsync(hh, who.Id, provider, fetched);
+            var imported = await oneOff.ImportAsync(who.Id, provider, fetched);
             foreach (var w in imported.Warnings)
                 Console.WriteLine("Warning: " + w);
             var (added, updated, skipped) = (imported.Added, imported.Updated, imported.Skipped);
@@ -417,8 +426,8 @@ try
         {
             var n = await host
                 .Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>()
-                .ReflagMedicationsAsync();
-            Console.WriteLine($"{n} medication records moved to the sensitive tier.");
+                .ReflagSensitiveAsync();
+            Console.WriteLine($"{n} records moved to the sensitive tier.");
             return;
         }
 
@@ -452,6 +461,23 @@ try
                     ?? throw new ArgumentException("--person \"Name\" is required.")
             );
             Console.WriteLine($"Linked a login to '{person.DisplayName}'.");
+        }
+        else if (Arg(args, "--onboard-member") is { } memberName)
+        {
+            var member = await people.OnboardMemberAsync(
+                Arg(args, "--login")
+                    ?? throw new ArgumentException("--login \"<issuer|sub>\" is required."),
+                memberName,
+                args.Contains("--link-existing-person")
+            );
+            Console.WriteLine($"'{member.DisplayName}' is in the household with that login.");
+        }
+        else if (Arg(args, "--remove-member") is { } leaving)
+        {
+            var (logins, grants, goalShares) = await people.RemoveMemberAsync(leaving);
+            Console.WriteLine(
+                $"Removed {logins} login link(s) and revoked {grants} access grant(s) and {goalShares} goal share(s). Records were kept."
+            );
         }
         else if (Arg(args, "--add-guardian") is { } guardianName)
         {

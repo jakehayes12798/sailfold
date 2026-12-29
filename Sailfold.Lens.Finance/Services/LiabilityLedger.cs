@@ -17,7 +17,7 @@ public sealed class LiabilityLedger(ILiabilitySource<CreditReport> source)
         CancellationToken ct = default
     )
     {
-        var key = $"guardianeye:finance:liabilities:{subjectId}";
+        var key = $"sailfold:finance:liabilities:{subjectId}";
         return db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
             ct
@@ -87,7 +87,6 @@ public sealed class LiabilityLedger(ILiabilitySource<CreditReport> source)
                     (values, index) =>
                         new LiabilityObservation
                         {
-                            HouseholdId = report.HouseholdId,
                             SubjectId = report.SubjectId,
                             CreditReportId = report.Id,
                             SourcePosition = index,
@@ -155,7 +154,6 @@ public sealed class LiabilityLedger(ILiabilitySource<CreditReport> source)
     {
         var liability = new Liability
         {
-            HouseholdId = observation.HouseholdId,
             SubjectId = observation.SubjectId,
         };
         db.Liabilities.Add(liability);

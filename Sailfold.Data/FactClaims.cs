@@ -9,7 +9,6 @@ public static class FactClaims
     /// <summary>Records a sourced fact. Replays of the same source value are no-ops; disagreements remain visible.</summary>
     public static async Task<(FactClaim Claim, FactConflict? Conflict)> AssertAsync(
         CoreDbContext db,
-        Guid householdId,
         Guid subjectId,
         string lens,
         string factKey,
@@ -25,25 +24,25 @@ public static class FactClaims
     {
         ArgumentNullException.ThrowIfNull(db);
         if (string.IsNullOrWhiteSpace(lens) || lens.Length > 50)
-            throw new ArgumentException("Lens must contain 1 to 50 characters.", nameof(lens));
+            throw new ArgumentException("Lens must contain 1 to 50 characters. Pass the name of the lens that asserts the fact.", nameof(lens));
         if (string.IsNullOrWhiteSpace(factKey) || factKey.Length > 500)
             throw new ArgumentException(
-                "Fact key must contain 1 to 500 characters.",
+                "Fact key must contain 1 to 500 characters. Pass a shorter or non-blank key.",
                 nameof(factKey)
             );
         if (string.IsNullOrWhiteSpace(source) || source.Length > 500)
             throw new ArgumentException(
-                "Claim source must contain 1 to 500 characters.",
+                "Claim source must contain 1 to 500 characters. Pass a shorter or non-blank source name.",
                 nameof(source)
             );
         if (sourceKind is not ("portal" or "document" or "user"))
             throw new ArgumentException(
-                "Source kind must be portal, document, or user.",
+                $"Source kind '{sourceKind}' must be portal, document, or user. Pass one of those three.",
                 nameof(sourceKind)
             );
         if (claimType is not ("fact" or "correction" or "self_reported"))
             throw new ArgumentException(
-                "Claim type must be fact, correction, or self_reported.",
+                $"Claim type '{claimType}' must be fact, correction, or self_reported. Pass one of those three.",
                 nameof(claimType)
             );
         try
@@ -61,12 +60,12 @@ public static class FactClaims
 
         if (
             !await db.DataSubjects.AnyAsync(
-                s => s.Id == subjectId && s.HouseholdId == householdId,
+                s => s.Id == subjectId,
                 cancellationToken
             )
         )
             throw new ArgumentException(
-                $"Subject '{subjectId}' does not belong to household '{householdId}'; select the subject from this household.",
+                $"Subject '{subjectId}' is not a person or pet in this household; select an existing subject.",
                 nameof(subjectId)
             );
         if (
@@ -74,19 +73,17 @@ public static class FactClaims
             && !await db.SourceDocuments.AnyAsync(
                 d =>
                     d.Id == documentId
-                    && d.HouseholdId == householdId
                     && (d.SubjectId == null || d.SubjectId == subjectId),
                 cancellationToken
             )
         )
             throw new ArgumentException(
-                $"Source document '{documentId}' is not linked to this household and subject; select a document for the same person.",
+                $"Source document '{documentId}' is not linked to this subject; select a document for the same person.",
                 nameof(sourceDocumentId)
             );
         var replayCandidates = await db
             .FactClaims.Where(c =>
-                c.HouseholdId == householdId
-                && c.SubjectId == subjectId
+                c.SubjectId == subjectId
                 && c.Lens == lens
                 && c.FactKey == factKey
                 && c.Source == source
@@ -104,8 +101,7 @@ public static class FactClaims
             return (replay, null);
         var competingReplayCandidates = await db
             .FactClaims.Where(c =>
-                c.HouseholdId == householdId
-                && c.SubjectId == subjectId
+                c.SubjectId == subjectId
                 && c.Lens == lens
                 && c.FactKey == factKey
                 && c.Source == source
@@ -113,8 +109,7 @@ public static class FactClaims
                 && !c.IsEffective
                 && db.FactConflicts.Any(f => f.IncomingClaimId == c.Id && f.ResolvedAt == null)
                 && !db.FactClaims.Any(later =>
-                    later.HouseholdId == c.HouseholdId
-                    && later.SubjectId == c.SubjectId
+                    later.SubjectId == c.SubjectId
                     && later.Lens == c.Lens
                     && later.FactKey == c.FactKey
                     && later.Source == c.Source
@@ -136,8 +131,7 @@ public static class FactClaims
         }
         var current = await db.FactClaims.FirstOrDefaultAsync(
             c =>
-                c.HouseholdId == householdId
-                && c.SubjectId == subjectId
+                c.SubjectId == subjectId
                 && c.Lens == lens
                 && c.FactKey == factKey
                 && c.IsEffective,
@@ -157,7 +151,6 @@ public static class FactClaims
             && assertionTime >= current.AssertedAt;
         var incoming = new FactClaim
         {
-            HouseholdId = householdId,
             SubjectId = subjectId,
             Lens = lens,
             FactKey = factKey,
@@ -188,7 +181,6 @@ public static class FactClaims
             {
                 conflict = new FactConflict
                 {
-                    HouseholdId = householdId,
                     SubjectId = subjectId,
                     Lens = lens,
                     FactKey = factKey,
@@ -355,7 +347,6 @@ public static class FactClaims
         current.IsEffective = false;
         var stopped = new FactClaim
         {
-            HouseholdId = current.HouseholdId,
             SubjectId = current.SubjectId,
             Lens = current.Lens,
             FactKey = current.FactKey,
@@ -452,7 +443,18 @@ public static class FactClaims
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>Resolves a conflict by recording a new household correction as the effective claim.</summary>
+    /// <summary>
+    /// Resolves a conflict by recording a new household correction as the effective claim. The claim, its access log entry and
+    /// the closed conflict are saved together or not at all; a transaction the caller already opened on <paramref name="db"/> is joined.
+    /// </summary>
+    /// <param name="db">The core database context holding the conflict.</param>
+    /// <param name="conflictId">The open conflict to resolve.</param>
+    /// <param name="jsonValue">The corrected value as JSON.</param>
+    /// <param name="actorId">The person recording the correction.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The new effective claim.</returns>
+    /// <exception cref="InvalidOperationException">No open conflict has that id.</exception>
+    /// <exception cref="ArgumentException">The corrected value is not valid for a claim.</exception>
     public static async Task<FactClaim> ResolveWithCorrectionAsync(
         CoreDbContext db,
         Guid conflictId,
@@ -469,9 +471,11 @@ public static class FactClaims
                 $"Open conflict '{conflictId}' was not found; list open conflicts and retry."
             );
         var source = $"user-correction:{actorId}:{conflict.Id}:{Guid.NewGuid():N}";
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var asserted = await AssertAsync(
             db,
-            conflict.HouseholdId,
             conflict.SubjectId,
             conflict.Lens,
             conflict.FactKey,
@@ -491,6 +495,8 @@ public static class FactClaims
         conflict.ResolvedClaimId = effective.Id;
         conflict.Resolution = "new-value";
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
         return effective;
     }
 
@@ -500,7 +506,6 @@ public static class FactClaims
     /// text changes, as when two providers are merged and the old one stops existing.
     /// </summary>
     /// <param name="db">The core context; the caller owns its transaction.</param>
-    /// <param name="householdId">The household that owns the claims.</param>
     /// <param name="lens">The Lens that owns the facts.</param>
     /// <param name="oldPrefix">The current start of the claim source identities to move.</param>
     /// <param name="newPrefix">The start the identities should have afterwards.</param>
@@ -509,7 +514,6 @@ public static class FactClaims
     /// <returns>How many claims had a source under the old prefix.</returns>
     public static async Task<int> RekeySourcesAsync(
         CoreDbContext db,
-        Guid householdId,
         string lens,
         string oldPrefix,
         string newPrefix,
@@ -524,7 +528,7 @@ public static class FactClaims
                 nameof(oldPrefix)
             );
         var moving = db.FactClaims.Where(c =>
-            c.HouseholdId == householdId && c.Lens == lens && c.Source.StartsWith(oldPrefix)
+            c.Lens == lens && c.Source.StartsWith(oldPrefix)
         );
         var matching = await moving.CountAsync(cancellationToken);
         if (apply && matching > 0)

@@ -9,11 +9,10 @@ namespace Sailfold.Gateway;
 /// <summary>Calls the explicitly configured HTTPS Chat Completions provider with bounded text.</summary>
 public sealed class HostedPetModel
 {
-    internal const string HttpClientName = "guardianeye-hosted-pet-ask";
+    internal const string HttpClientName = "sailfold-hosted-pet-ask";
     internal const int MaxResponseBytes = 64 * 1024;
     internal const int MaxAnswerChars = 4000;
-    private const string SettingsPath = "GuardianEye:HostedPetAsk";
-    private const string ResolvedKey = "HostedPetAsk:ResolvedKey";
+    private const string SettingsPath = "Sailfold:HostedPetAsk";
     private readonly HttpClient http;
     private readonly Uri endpoint;
     private readonly string model;
@@ -76,10 +75,7 @@ public sealed class HostedPetModel
 
         string? ReadFromVault(string id)
         {
-            BwsAccessToken.Apply(configuration);
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(id, ResolvedKey)])
-                .Build()[ResolvedKey];
+            return SecretsManagerConfigurationExtensions.ReadSecret(id, configuration);
         }
     }
 

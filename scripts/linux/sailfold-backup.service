@@ -1,0 +1,14 @@
+# Template filled in by scripts/linux/install-backup-timer.ps1. Re-run that script instead of editing the installed copy.
+[Unit]
+Description=Sailfold database dump and encrypted off-site copy
+Wants=network-online.target postgresql.service
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=__USER__
+# Holds BWS_ACCESS_TOKEN and Sailfold__Database__BackupConnectionStringSecretId. Readable by root only.
+EnvironmentFile=__ENV_FILE__
+ExecStart=__PWSH__ -NoProfile -NonInteractive -File __SCRIPT__ -Remote __REMOTE__ -LocalDir __LOCAL_DIR__ -DocumentRoot __DOCUMENT_ROOT__ -AttachmentRoot __ATTACHMENT_ROOT__ -LogDir __LOG_DIR__ -PgBin __PG_BIN__
+UMask=0077
+TimeoutStartSec=2h

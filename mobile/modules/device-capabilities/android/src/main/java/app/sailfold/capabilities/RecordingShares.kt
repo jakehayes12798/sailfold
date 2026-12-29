@@ -9,14 +9,11 @@ import android.os.Process
 import android.provider.OpenableColumns
 import androidx.core.content.IntentCompat
 import java.lang.ref.WeakReference
-import java.util.UUID
 
 /** Holds only temporary Android Sharesheet references. No audio is copied, sent, or persisted. */
 internal class RecordingShares {
-  private data class Share(val id: String, val uri: Uri?)
-  private val shares = mutableListOf<Share>()
+  private val drafts = ShareDrafts<Uri>()
   private var latestIntent = WeakReference<Intent>(null)
-  private var full = false
 
   @Synchronized
   fun receive(intent: Intent?): Boolean {
@@ -28,42 +25,23 @@ internal class RecordingShares {
     } catch (_: RuntimeException) {
       null
     }
-    val accepted = uri?.takeIf {
-      intent.type?.startsWith("audio/", ignoreCase = true) == true &&
-        it.scheme == ContentResolver.SCHEME_CONTENT &&
-        !it.authority.isNullOrBlank()
-    }
-    if (accepted != null && shares.any { it.uri == accepted }) return false
-    if (shares.size >= 5) {
-      full = true
-      return true
-    }
-    shares.add(Share(UUID.randomUUID().toString(), accepted))
-    return true
+    return drafts.add(uri?.takeIf { ShareDrafts.accepts(intent.type, it.scheme, it.authority) })
   }
 
-  @Synchronized
-  fun discard(id: String) {
-    if (shares.removeAll { it.id == id }) full = false
-  }
+  fun discard(id: String) = drafts.discard(id)
 
   fun snapshot(context: Context): Map<String, Any> {
-    val (pending, capacityReached) = synchronized(this) { shares.toList() to full }
+    val (pending, capacityReached) = drafts.snapshot()
     return mapOf(
-      "drafts" to pending.map { share ->
-        val state = when {
-          share.uri == null -> "invalid"
-          canRead(context, share.uri) -> "ready"
-          else -> "unavailable"
-        }
-        mapOf("id" to share.id, "state" to state)
+      "drafts" to pending.map { draft ->
+        mapOf("id" to draft.id, "state" to ShareDrafts.state(draft.uri) { canRead(context, it) })
       },
       "full" to capacityReached
     )
   }
 
   fun uploadSource(context: Context, id: String): Map<String, String> {
-    val uri = synchronized(this) { shares.firstOrNull { it.id == id }?.uri }
+    val uri = drafts.uri(id)
     check(uri != null && canRead(context, uri)) {
       "Android could not open this audio share. Share the recording again from Phone."
     }
@@ -71,7 +49,7 @@ internal class RecordingShares {
     val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
       ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
     val type = resolver.getType(uri)
-    check(!name.isNullOrBlank() && name.length <= 200 && name.none { it.isISOControl() || it == '/' || it == '\\' }) {
+    check(name != null && ShareDrafts.isUsableName(name)) {
       "The audio share has no usable file name. Share the original recording again from Phone."
     }
     return mapOf("uri" to uri.toString(), "name" to name, "type" to (type ?: "application/octet-stream"))

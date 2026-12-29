@@ -13,7 +13,7 @@ public static class LabOrders
     /// <summary>The FHIR resource type that holds an order.</summary>
     public const string ResourceType = "ServiceRequest";
 
-    /// <summary>Last URL segment of the GuardianEye extension that carries an order's expiry date.</summary>
+    /// <summary>Last URL segment of the Sailfold extension that carries an order's expiry date.</summary>
     public const string ExpiryExtension = "order-expires";
 
     /// <summary>Whether the order still waits on something: not stopped, completed, revoked or entered in error.</summary>

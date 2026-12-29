@@ -79,7 +79,7 @@ Assert-SetupError {
 } '*did not pass its verification*Check the synthetic prerequisite*'
 Assert-Setup ($script:applied.Count -eq 1) 'The wizard ran a later step after prerequisite verification failed.'
 
-$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('guardianeye-setup-' + [guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('sailfold-setup-' + [guid]::NewGuid().ToString('N'))
 $configFile = Join-Path $testRoot 'gateway.settings.json'
 $configuredSettings = @{
     'Gateway:Authority' = 'https://id.example.invalid/'
@@ -120,21 +120,12 @@ try {
 
 $script:writes.Clear()
 Set-SetupLensDocumentRoot 'synthetic-pets-project' 'C:\Synthetic\documents'
-Assert-Setup ($script:settings['GuardianEye:Documents:Root'] -eq 'C:\Synthetic\documents') 'The selected document root was not saved for a local Lens.'
+Assert-Setup ($script:settings['Sailfold:Documents:Root'] -eq 'C:\Synthetic\documents') 'The selected document root was not saved for a local Lens.'
 Assert-Setup ($script:writes.Count -eq 1) 'The selected Lens document root was not written exactly once.'
 $script:writes.Clear()
 Set-SetupLensDocumentRoot 'synthetic-pets-project' 'C:\Synthetic\documents'
 Assert-Setup ($script:writes.Count -eq 0) 'Rerunning setup rewrote an unchanged Lens document root.'
 Set-SetupLensDocumentRoot 'synthetic-health-project' 'C:\Synthetic\new-documents'
-Assert-Setup ($script:settings['GuardianEye:Documents:Root'] -eq 'C:\Synthetic\new-documents') 'A changed document root was not saved for a local Lens.'
-$script:writes.Clear()
-Set-SetupLensDocumentRoot 'synthetic-pets-project' 'C:\Synthetic\documents'
-Assert-Setup ($script:settings['GuardianEye:Documents:Root'] -eq 'C:\Synthetic\documents') 'The selected document root was not saved for a local Lens.'
-Assert-Setup ($script:writes.Count -eq 1) 'The selected Lens document root was not written exactly once.'
-$script:writes.Clear()
-Set-SetupLensDocumentRoot 'synthetic-pets-project' 'C:\Synthetic\documents'
-Assert-Setup ($script:writes.Count -eq 0) 'Rerunning setup rewrote an unchanged Lens document root.'
-Set-SetupLensDocumentRoot 'synthetic-health-project' 'C:\Synthetic\new-documents'
-Assert-Setup ($script:settings['GuardianEye:Documents:Root'] -eq 'C:\Synthetic\new-documents') 'A changed document root was not saved for a local Lens.'
+Assert-Setup ($script:settings['Sailfold:Documents:Root'] -eq 'C:\Synthetic\new-documents') 'A changed document root was not saved for a local Lens.'
 $global:LASTEXITCODE = 0
 Write-Host 'Setup wizard tests passed.'

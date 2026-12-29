@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Sailfold.Lens.Health;
 
+/// <summary>Registers the Health Lens's services.</summary>
 public static class HealthServiceCollectionExtensions
 {
     /// <summary>Registers the database contexts, access service and importer the Health tools need.</summary>
@@ -66,13 +67,14 @@ public static class HealthServiceCollectionExtensions
             documentRoot,
             documentFiles ?? new DocumentFiles(),
             sp.GetService<ILocalRecordingTranscriber>(),
-            attachments
+            attachments,
+            sp.GetService<TimeProvider>()
         ));
         return services;
     }
 
     /// <summary>
-    /// Registers connecting an Epic record from chat (ADR-0014). Only the gateway calls this: it serves the /health-systems/callback route the
+    /// Registers connecting a SMART on FHIR health record from chat (ADR-0014). Only the gateway calls this: it serves the /health-systems/callback route the
     /// sign-in returns to, so a process without that route must not offer the tool. Needs <c>bws</c> and <c>BWS_ACCESS_TOKEN</c>.
     /// </summary>
     public static IServiceCollection AddHealthSystemSignIn(
@@ -87,11 +89,9 @@ public static class HealthServiceCollectionExtensions
         var options = HealthSystemOptions.From(config);
         services.AddSingleton(options);
         services.AddSingleton<HealthSignInStore>();
-        services.AddSingleton<HealthSyncGate>();
         services.AddSingleton(sp => new HealthSystemConnector(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<HealthImporter>(),
-            documentRoot,
             new BwsRefreshTokenStore(options.TokenProjectId ?? "")
         ));
         services.AddSingleton(sp => new HealthSystemSignIn(

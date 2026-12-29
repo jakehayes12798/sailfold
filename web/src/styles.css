@@ -226,6 +226,11 @@ main:focus {
   min-width: 12rem;
 }
 
+/* An address or secret has no spaces to wrap at. */
+.row-text code {
+  overflow-wrap: anywhere;
+}
+
 .tile {
   display: grid;
   place-items: center;
@@ -273,34 +278,6 @@ main:focus {
 
 /* The accent ring does not reach 3:1 on the feature color. */
 .feature :focus-visible {
-  outline-color: var(--ge-on-feature);
-}
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 88px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 8px 16px;
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-feature);
-  color: var(--ge-on-feature);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
-  transform: translateX(-50%);
-}
-
-.toast .button {
-  border-color: transparent;
-  background: transparent;
-  color: var(--ge-on-feature);
-  text-decoration: underline;
-}
-
-.toast :focus-visible {
   outline-color: var(--ge-on-feature);
 }
 
@@ -430,6 +407,11 @@ a.service:hover {
   background: var(--ge-accent-soft);
 }
 
+.service-down {
+  color: var(--ge-danger);
+  font-weight: 600;
+}
+
 .service .service-icon,
 .service .mark {
   flex: none;
@@ -466,6 +448,30 @@ a.service:hover {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* The initial is drawn, not written, so the button's text is just the name its label already holds. */
+.tile[data-initial]::before {
+  content: attr(data-initial);
+}
+
+/* A long name is cut off here; the button's label and the menu hold it whole. */
+.account-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A link on a line of its own is a target, not part of a sentence. */
+p.small > a:only-child {
+  display: inline-block;
+  min-height: 1.5rem;
+}
+
+.row h2 {
+  font-size: 1.125rem;
+  line-height: 1.33;
 }
 
 .account-menu {
@@ -556,6 +562,20 @@ a.service:hover {
   min-width: 0;
 }
 
+/* Tablets and narrow windows: the menu takes a row of its own under the lockup and the account. */
+@media (min-width: 601px) and (max-width: 1100px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .topbar .nav {
+    order: 3;
+    justify-content: center;
+    width: 100%;
+  }
+}
+
 @media (max-width: 800px) {
   .account-name {
     display: none;
@@ -563,6 +583,11 @@ a.service:hover {
 }
 
 @media (max-width: 600px) {
+  /* The menu is fixed over the bottom of the page, so focus scrolls a control clear of it. */
+  html:has(.nav) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
   h1 {
     font-size: 1.75rem;
   }
@@ -690,7 +715,9 @@ a.service:hover {
   margin-top: 12px;
 }
 
-.field input {
+.field input,
+.field select {
+  min-width: 0;
   min-height: 2.75rem;
   padding: 8px 14px;
   border: 1px solid var(--ge-control);
@@ -734,6 +761,26 @@ form > .button {
   }
 }
 
+
+/* High-contrast themes drop fills, so a pressed choice and the switch knob take system colors. */
+@media (forced-colors: active) {
+  .button[aria-pressed='true'],
+  .switch input:checked {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .switch input::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .switch input:checked::before {
+    background: HighlightText;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {

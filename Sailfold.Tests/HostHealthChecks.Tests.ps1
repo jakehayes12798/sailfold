@@ -77,7 +77,7 @@ try {
     Assert-Check $results 'Storage path 2' Failed '*configured path is missing*'
     Assert-Check $results 'Public Gateway' OK
     $event = $monitorTestEvents[0]
-    if ($event.EventId -ne 4601 -or $event.Source -ne 'GuardianEyeHealth' -or $event.LogName -ne 'Application' -or
+    if ($event.EventId -ne 4601 -or $event.Source -ne 'SailfoldHealth' -or $event.LogName -ne 'Application' -or
         $event.Message -notlike '*Pets Lens*' -or $event.Message -like '*private fixture value*') {
         throw 'The alert did not contain the expected redacted failure summary.'
     }
@@ -99,7 +99,8 @@ try {
     $backupLog = Join-Path $dir 'backup.log'
     foreach ($case in @(
             @{ Lines = @(('{0:u} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
-            @{ Lines = @(('[backup-guardianeye.ps1:1] {0:u} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
+            @{ Lines = @(('{0:yyyy-MM-dd HH:mm:ss} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
+            @{ Lines = @(('[backup-sailfold.ps1:1] {0:u} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
             @{ Lines = @(('{0:u} Off-site OK: synthetic' -f (Get-Date).AddDays(-3)), ('{0:u} FAILED: synthetic' -f (Get-Date))); Status = 'Failed'; Detail = '*more than 36 hours ago*' },
             @{ Lines = @(('{0:u} FAILED: synthetic' -f (Get-Date))); Status = 'Failed'; Detail = '*no successful off-site backup*' })) {
         [IO.File]::WriteAllLines($backupLog, [string[]]$case.Lines)

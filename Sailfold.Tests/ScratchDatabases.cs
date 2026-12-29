@@ -24,7 +24,7 @@ internal static partial class ScratchDatabases
     private static partial Regex ScratchName();
 
     /// <summary>The name of one database of a run. The scratch name is cut so the result fits PostgreSQL's 63 characters.</summary>
-    /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratch">The database named by SAILFOLD_TEST_DB.</param>
     /// <param name="runId">Eight hexadecimal characters that identify the test process.</param>
     /// <param name="suffix"><c>t</c> for the template, otherwise the clone's number.</param>
     /// <returns>A name that still contains "test" whenever <paramref name="scratch"/> does within its first 40 characters.</returns>
@@ -33,7 +33,7 @@ internal static partial class ScratchDatabases
 
     /// <summary>The run id in <paramref name="database"/> if this class made it for <paramref name="scratch"/>, otherwise null.</summary>
     /// <param name="database">A database name found on the server.</param>
-    /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratch">The database named by SAILFOLD_TEST_DB.</param>
     /// <returns>The run id, or null for any database that must be left alone.</returns>
     internal static string? RunOf(string database, string scratch)
     {
@@ -46,7 +46,7 @@ internal static partial class ScratchDatabases
     private static string Stem(string scratch) => scratch.Length > 40 ? scratch[..40] : scratch;
 
     /// <summary>Creates a migrated, empty database for one test class.</summary>
-    /// <param name="scratchConnectionString">The connection string named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratchConnectionString">The connection string named by SAILFOLD_TEST_DB.</param>
     /// <param name="migrate">Applies every migration to the database at the given connection string.</param>
     /// <returns>A connection string for the new database.</returns>
     /// <exception cref="InvalidOperationException">The role cannot create databases.</exception>
@@ -81,12 +81,36 @@ internal static partial class ScratchDatabases
         }
     }
 
+    /// <summary>Creates a database with no tables, for a test that applies migrations itself. Drop it with <see cref="Drop">Drop</see>.</summary>
+    /// <param name="scratchConnectionString">The connection string named by SAILFOLD_TEST_DB.</param>
+    /// <returns>A connection string for the new database.</returns>
+    /// <exception cref="InvalidOperationException">The role cannot create databases.</exception>
+    public static string CreateEmpty(string scratchConnectionString)
+    {
+        var scratch = new NpgsqlConnectionStringBuilder(scratchConnectionString).Database!;
+        lock (Gate)
+        {
+            try
+            {
+                if (_runLock is null)
+                    TakeRunLock(scratchConnectionString, scratch);
+                var name = Name(scratch, RunId, (++_clones).ToString());
+                Execute($"CREATE DATABASE {Quote(name)}");
+                return For(scratchConnectionString, name);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+            {
+                throw new InvalidOperationException(CannotCreate(scratch, ex.MessageText), ex);
+            }
+        }
+    }
+
     /// <summary>What to tell someone whose test role may not create databases.</summary>
-    /// <param name="scratch">The database named by GUARDIANEYE_TEST_DB.</param>
+    /// <param name="scratch">The database named by SAILFOLD_TEST_DB.</param>
     /// <param name="cause">PostgreSQL's message.</param>
     /// <returns>The error message.</returns>
     internal static string CannotCreate(string scratch, string cause) =>
-        $"Could not create a database for a test class from '{scratch}': {cause}. Each database test class gets its own database, so the role in {DbFactAttribute.Variable} needs CREATEDB (and neither SUPERUSER nor BYPASSRLS). Next step: run scripts/create-test-database.ps1 -Run, which sets up such a role, or point {DbFactAttribute.Variable} at one. Never add CREATEDB to the application's role.";
+        $"Could not create a database for a test class from '{scratch}': {cause}. Each database test class gets its own database, so the role in {DbFactAttribute.Variable} needs CREATEDB (and not SUPERUSER). Next step: run scripts/create-test-database.ps1 -Run, which sets up such a role, or point {DbFactAttribute.Variable} at one. Never add CREATEDB to the application's role.";
 
     /// <summary>Drops a database made by <see cref="Create">Create</see>.</summary>
     /// <param name="connectionString">The connection string <see cref="Create">Create</see> returned.</param>
@@ -96,8 +120,17 @@ internal static partial class ScratchDatabases
         ClearPool(connectionString);
         lock (Gate)
         {
-            // FORCE only ends sessions on this run's own clone, such as a pool a test opened with other settings.
-            Execute($"DROP DATABASE IF EXISTS {Quote(database)} WITH (FORCE)");
+            try
+            {
+                // A plain drop stops an autovacuum worker by itself. FORCE cannot: a role that is not a superuser may not
+                // terminate one, and the whole statement fails.
+                Execute($"DROP DATABASE IF EXISTS {Quote(database)}");
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ObjectInUse)
+            {
+                // FORCE only ends sessions on this run's own clone, such as a pool a test opened with other settings.
+                Execute($"DROP DATABASE IF EXISTS {Quote(database)} WITH (FORCE)");
+            }
         }
     }
 

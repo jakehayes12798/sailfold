@@ -6,14 +6,21 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Sailfold.Lens.Finance;
 
+/// <summary>The Finance Lens's tables in the <c>finance</c> schema, with read mappings of the shared tables they refer to.</summary>
 public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbContext(options)
 {
+    /// <summary>The database schema that holds the Finance tables.</summary>
     public const string Schema = "finance";
 
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Linked Plaid Items.</summary>
     public DbSet<PlaidItem> PlaidItems => Set<PlaidItem>();
+    /// <summary>Bank and investment accounts.</summary>
     public DbSet<FinanceAccount> Accounts => Set<FinanceAccount>();
+    /// <summary>Transaction versions.</summary>
     public DbSet<FinanceTransaction> Transactions => Set<FinanceTransaction>();
 
     /// <summary>Positions from the latest successful investment holdings snapshots.</summary>
@@ -31,17 +38,20 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
     /// <summary>A person's decisions about recurring charges.</summary>
     public DbSet<RecurringDecision> RecurringDecisions => Set<RecurringDecision>();
 
+    /// <summary>Transaction sync runs.</summary>
     public DbSet<IngestRun> IngestRuns => Set<IngestRun>();
+    /// <summary>The history of changes to Finance records.</summary>
     public DbSet<FinanceChangeLogEntry> ChangeLog => Set<FinanceChangeLogEntry>();
 
     internal async Task<PlaidItem?> LockPlaidItemAsync(Guid itemId, CancellationToken ct)
     {
         var rows = await PlaidItems
-            .FromSql($"""SELECT * FROM finance.plaid_item WHERE "Id" = {itemId} FOR UPDATE""")
+            .FromSql($"""SELECT * FROM finance.plaid_item WHERE id = {itemId} FOR UPDATE""")
             .ToListAsync(ct);
         return rows.SingleOrDefault();
     }
 
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables belong to CoreDbContext's migrations; mapped here only for references.
@@ -60,10 +70,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
                 .HasDefaultValue(PlaidItem.Active);
             e.Property(x => x.Cursor).HasMaxLength(2000);
             e.Property(x => x.LastError).HasMaxLength(1000);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -84,10 +90,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.Property(x => x.CurrentBalance).HasColumnType("numeric(18,2)");
             e.Property(x => x.AvailableBalance).HasColumnType("numeric(18,2)");
             e.Property(x => x.IsoCurrencyCode).HasMaxLength(10);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -111,10 +113,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.Property(x => x.Price).HasColumnType("numeric(28,10)");
             e.Property(x => x.MarketValue).HasColumnType("numeric(18,2)");
             e.Property(x => x.IsoCurrencyCode).HasMaxLength(10);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -128,7 +126,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
 
         b.Entity<FinanceTransaction>(e =>
         {
-            e.ToTable("finance_transaction", Schema);
+            e.ToTable("transaction", Schema);
             e.HasKey(x => x.Id);
             e.Property(x => x.PlaidTransactionId).IsRequired().HasMaxLength(100);
             e.Property(x => x.Amount).IsRequired().HasColumnType("numeric(18,2)");
@@ -164,7 +162,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.HasAlternateKey(x => new
             {
                 x.Id,
-                x.HouseholdId,
                 x.SubjectId,
             });
             e.HasKey(x => x.Id);
@@ -173,10 +170,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.Property(x => x.SourcePdfSha256).HasMaxLength(64);
             e.Property(x => x.ExtractedPages).IsRequired().HasColumnType("jsonb");
             e.Property(x => x.StructuredSections).IsRequired().HasColumnType("jsonb");
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -192,13 +185,8 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.HasAlternateKey(x => new
             {
                 x.Id,
-                x.HouseholdId,
                 x.SubjectId,
             });
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -225,13 +213,11 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
                 .HasForeignKey(x => new
                 {
                     x.CreditReportId,
-                    x.HouseholdId,
                     x.SubjectId,
                 })
                 .HasPrincipalKey(x => new
                 {
                     x.Id,
-                    x.HouseholdId,
                     x.SubjectId,
                 })
                 .OnDelete(DeleteBehavior.Cascade);
@@ -240,13 +226,11 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
                 .HasForeignKey(x => new
                 {
                     x.LiabilityId,
-                    x.HouseholdId,
                     x.SubjectId,
                 })
                 .HasPrincipalKey(x => new
                 {
                     x.Id,
-                    x.HouseholdId,
                     x.SubjectId,
                 })
                 .OnDelete(DeleteBehavior.Restrict);
@@ -264,10 +248,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.Property(x => x.DisplayName).HasMaxLength(100);
             e.Property(x => x.Cadence).HasMaxLength(20);
             e.Property(x => x.MergedIntoSeriesId).HasMaxLength(32);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -297,9 +277,6 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
         {
             e.ToTable("change_log", Schema);
             e.HasKey(x => x.Id);
-            e.Property(x => x.HouseholdId)
-                .ValueGeneratedOnAdd()
-                .HasDefaultValueSql("core.current_household_id()");
             e.Property(x => x.Action).IsRequired().HasMaxLength(20);
             e.Property(x => x.Kind).IsRequired().HasMaxLength(50);
             e.Property(x => x.Before).HasColumnType("jsonb");
@@ -309,11 +286,14 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
             e.Property(x => x.RequestId).IsRequired().HasMaxLength(100);
             e.HasIndex(x => x.At);
         });
+        DatabaseNaming.Apply(b);
     }
 }
 
+/// <summary>Builds a <see cref="FinanceDbContext">FinanceDbContext</see> for the EF Core command-line tools.</summary>
 public class FinanceDesignTimeFactory : IDesignTimeDbContextFactory<FinanceDbContext>
 {
+    /// <inheritdoc/>
     public FinanceDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<FinanceDbContext>().UseSailfoldPostgres(

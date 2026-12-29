@@ -17,7 +17,7 @@ using ModelContextProtocol;
 namespace Sailfold.Tests;
 
 /// <summary>The Smart Home Lens end to end against a fake hub and the scratch database, with synthetic people and devices.</summary>
-public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAsyncLifetime
+public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAsyncLifetime
 {
     private sealed class MemorySecrets : ISecretStore
     {
@@ -66,7 +66,7 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
     /// <summary>Unique per test, because the scratch household keeps history between tests.</summary>
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (fx.ConnectionString is null)
             return;
@@ -76,17 +76,22 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:SmartHome:AllowedOrigins:0"] = _hub.Origin,
-                    ["GuardianEye:SmartHome:Owner"] = _owner.Login,
-                    ["GuardianEye:SmartHome:TokenProjectId"] = "synthetic-project",
+                    ["Sailfold:SmartHome:AllowedOrigins:0"] = _hub.Origin,
+                    ["Sailfold:SmartHome:Owner"] = _owner.Login,
+                    ["Sailfold:SmartHome:TokenProjectId"] = "synthetic-project",
                     ["Gateway:PublicUrl"] = "https://gateway.test.example",
                 }
             )
             .Build();
         var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(_clock);
         services.AddSmartHomeLens(fx.ConnectionString, config);
         services.AddSingleton<ISecretStore>(_secrets);
+        services.AddSingleton(_ => FakeHomeAssistant.Client());
+        services.AddSingleton(_ => FakeHomeAssistant.ControlClient());
+        services.AddSingleton(_ => FakeHomeAssistant.LiveClient());
         services.AddSingleton<SmartHomeTools>();
+        services.AddSingleton<SmartHomeControlTools>();
         _services = services.BuildServiceProvider();
         // One hub per household: end whatever an earlier test left connected.
         await using var db = Db();
@@ -97,7 +102,7 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
         await db.Entities.ExecuteUpdateAsync(s => s.SetProperty(e => e.Active, false));
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_services is not null)
             await _services.DisposeAsync();
@@ -163,12 +168,35 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
                 """
                 SELECT to_jsonb(t)::text AS "Value" FROM smarthome.connection t
                 UNION ALL SELECT to_jsonb(t)::text FROM smarthome.sync_run t
-                UNION ALL SELECT to_jsonb(t)::text FROM core.access_log t WHERE "Domain" = 'smarthome'
+                UNION ALL SELECT to_jsonb(t)::text FROM core.access_log t WHERE domain = 'smarthome'
                 """
             )
             .ToListAsync();
         Assert.NotEmpty(rows);
         Assert.DoesNotContain(rows, r => r.Contains(FakeHomeAssistant.Token));
+    }
+
+    /// <summary>Sync and browsing send the hub nothing for a saved http connection, and say to connect again.</summary>
+    [DbFact]
+    public async Task A_connection_saved_over_http_sends_nothing_and_says_to_connect_again()
+    {
+        await ConnectAsync();
+        await using (var db = Db())
+            await db
+                .Connections.Where(c => c.Status != SmartHomeConnection.Disconnected)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Origin, "http://homeassistant.local:8123"));
+        _hub.Requests.Clear();
+
+        var sync = await SyncAsync();
+        using var _ = DbFixture.As(_owner.Login);
+        var browse = await Assert.ThrowsAsync<ArgumentException>(() =>
+            Get<SmartHomeConnections>().CandidatesAsync(null)
+        );
+
+        Assert.Equal("failed", sync.Outcome);
+        foreach (var message in new[] { sync.Message, browse.Message })
+            Assert.Contains("connect again with start_home_assistant_connection", message);
+        Assert.Empty(_hub.Requests);
     }
 
     [DbFact]
@@ -206,7 +234,7 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
         );
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => connections.DisconnectAsync());
         var tool = await Assert.ThrowsAsync<McpException>(() => Get<SmartHomeTools>().Sync());
-        Assert.Contains("GuardianEye:SmartHome:Owner", tool.Message);
+        Assert.Contains("Sailfold:SmartHome:Owner", tool.Message);
     }
 
     [DbFact]
@@ -282,6 +310,10 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
             (2, 19, 21, 20),
             (history.Trend!.Count, history.Trend.Min, history.Trend.Max, history.Trend.Mean)
         );
+        Assert.False(history.TrendTruncated);
+        Get<SmartHomeQueries>().MaxTrendRows = 1;
+        var capped = await HistoryAsync(_owner.Login, entity);
+        Assert.Equal((true, 1, 2), (capped.TrendTruncated, capped.Trend!.Count, capped.Total));
         var reading = Assert.Single(await CurrentAsync(_owner.Login));
         Assert.Equal(("21", "ok", false), (reading.State, reading.Condition, reading.Stale));
         Assert.Contains(_hub.Requests, r =>
@@ -510,7 +542,6 @@ public sealed class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixture>, IAs
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = new DateOnly(2020, 1, 1),

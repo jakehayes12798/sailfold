@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sailfold.Core.Text;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Gateway;
@@ -150,42 +151,51 @@ public sealed class ConnectedServiceTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Equal(["Gamma", "Alpha", "Beta"], await Names());
     }
 
-    /// <summary>Another household's entry is not listed, changed or reordered, and a login outside this household gets nothing.</summary>
+    /// <summary>A full list refuses another service by saying so, and still answers for one already listed.</summary>
     [DbFact]
-    public async Task Another_household_is_neither_read_nor_changed()
+    public async Task A_full_list_refuses_another_service()
     {
         var person = await EmptyListAsync();
-        // Sorts after every random household id, so sessions keep choosing the fixture's household.
-        var otherHousehold = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
-        var theirs = new ConnectedService { HouseholdId = otherHousehold, Name = "Theirs", NameKey = "theirs", Url = Address };
-        var outsider = "https://test.example/|test|outsider";
-        await using var other = fx.Core();
-        await other.Database.OpenConnectionAsync();
-        await other.Database.ExecuteSqlAsync($"SELECT set_config('guardianeye.household_id', {otherHousehold.ToString()}, false)");
-        var subject = new DataSubject { HouseholdId = otherHousehold, Kind = DataSubjectKind.Person, DisplayName = "Synthetic outsider" };
-        other.Households.Add(new Household { Id = otherHousehold, Name = "Synthetic other household" });
-        other.DataSubjects.Add(subject);
-        other.PersonAccounts.Add(new PersonAccount { HouseholdId = otherHousehold, Login = outsider, PersonId = subject.Id });
-        other.ConnectedServices.Add(theirs);
-        await other.SaveChangesAsync();
-
-        using (DbFixture.As(person.Login))
+        using var scope = DbFixture.As(person.Login);
+        await using (var core = fx.Core())
         {
-            Assert.Empty(await Store.ListAsync());
-            var update = await Assert.ThrowsAsync<ToolException>(() => Store.UpdateAsync(theirs.Id.ToString(), url: "https://changed.example.test/"));
-            Assert.Contains("no connected service with id", update.Message);
-            await Assert.ThrowsAsync<ToolException>(() => Store.ReorderAsync([theirs.Id.ToString()]));
-            // The same name is free here: the other household's entry is not a duplicate.
-            Assert.False((await Store.AddAsync("Theirs")).AlreadyListed);
+            core.ConnectedServices.AddRange(
+                Enumerable.Range(1, ConnectedServiceStore.MaxServices - 1).Select(i => new ConnectedService
+                {
+                    Name = $"Service {i}",
+                    NameKey = NameKey.Normalize($"Service {i}"),
+                    IconKey = ConnectedServiceStore.DefaultIcon,
+                    SortOrder = i,
+                }));
+            await core.SaveChangesAsync();
         }
-        using (DbFixture.As(outsider))
-        {
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store.ListAsync());
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Store.AddAsync("Intruder"));
-        }
+        Assert.False((await Store.AddAsync("Last one that fits")).AlreadyListed);
 
-        var kept = await other.ConnectedServices.AsNoTracking().SingleAsync(s => s.HouseholdId == otherHousehold);
-        Assert.Equal((Address, 0), (kept.Url, kept.SortOrder));
+        var refused = await Assert.ThrowsAsync<ToolException>(() => Store.AddAsync("One too many"));
+
+        Assert.Contains($"{ConnectedServiceStore.MaxServices} connected services, the most it can keep", refused.Message);
+        Assert.Contains("update_connected_service", refused.Message);
+        Assert.True((await Store.AddAsync("Service 1")).AlreadyListed);
+        Assert.Equal(ConnectedServiceStore.MaxServices, (await Store.ListAsync()).Count);
+    }
+
+    /// <summary>When another save takes the name between the check and the write, the loser is told and adds nothing.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_name_saved_at_the_same_time_is_refused(bool renaming)
+    {
+        var person = await EmptyListAsync();
+        using var scope = DbFixture.As(person.Login);
+        var existing = renaming ? (await Store.AddAsync("Photos")).Service.Id.ToString() : null;
+        var racing = new ConnectedServiceStore(fx.CoreAfter(() => Store.AddAsync("Recipes")));
+
+        var refused = await Assert.ThrowsAsync<ToolException>(
+            () => renaming ? racing.UpdateAsync(existing, name: "Recipes") : racing.AddAsync("Recipes"));
+
+        Assert.Contains("saved a connected service named 'Recipes' at the same time", refused.Message);
+        Assert.Contains("list_connected_services", refused.Message);
+        Assert.Equal(renaming ? ["Photos", "Recipes"] : new[] { "Recipes" }, (await Store.ListAsync()).Select(s => s.Name));
     }
 
     /// <summary>The tools answer with the shape the apps read, and pass a refusal's words to the caller.</summary>

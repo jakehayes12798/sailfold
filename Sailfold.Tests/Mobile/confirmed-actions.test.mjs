@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confirmPause, preparePause } from "../../mobile/src/monitor.ts";
+import { confirmPause, preparePause } from "../../packages/shared/src/monitor.ts";
 
 const proposalId = "12345678-0000-4000-8000-000000000001";
 const idempotencyKey = "12345678-0000-4000-8000-000000000002";
@@ -17,15 +17,15 @@ test("pause preparation and confirmation use one bound proof", async () => {
   const gateway = {
     async call(tool, args) {
       calls.push([tool, args]);
-      return tool === "prepare_guardianeye_action" ? proposal
+      return tool === "prepare_sailfold_action" ? proposal
         : { action, id: proposalId, receiptId, outcome: "applied" };
     },
   };
   const review = await preparePause(gateway);
   assert.equal(review.effect, proposal.effect);
-  assert.deepEqual(calls, [["prepare_guardianeye_action", { action }]]);
+  assert.deepEqual(calls, [["prepare_sailfold_action", { action }]]);
   assert.equal((await confirmPause(gateway, review)).applied, true);
-  assert.deepEqual(calls[1], ["confirm_guardianeye_action", { proposalId, idempotencyKey, hash }]);
+  assert.deepEqual(calls[1], ["confirm_sailfold_action", { proposalId, idempotencyKey, hash }]);
 });
 
 test("an expired proposal or mismatched receipt cannot confirm a pause", async () => {

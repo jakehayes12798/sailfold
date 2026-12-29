@@ -4,6 +4,8 @@ import {
   AccessError,
   GatewayClient,
   GatewayError,
+  message,
+  responseResult,
   SessionError,
 } from "../../packages/shared/src/client.ts";
 
@@ -128,4 +130,28 @@ test("a listed tool is still authorized by the Gateway on each call", async () =
     assert.match(error.message, /list pets\. Access denied/);
     return true;
   });
+});
+
+test("an MCP error reply names its code and time, and never repeats its text", () => {
+  const reply = JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32601, message: "synthetic private text" } });
+  assert.throws(
+    () => responseResult(reply, "application/json", 1),
+    (error) =>
+      error instanceof GatewayError &&
+      /error -32601 at \d{4}-\d{2}-\d{2}T[\d:.]+Z\).*Gateway log/.test(error.message) &&
+      !error.message.includes("synthetic private text"),
+  );
+});
+
+test("a replaced failure is logged by class name only", () => {
+  const warn = console.warn;
+  const logged = [];
+  console.warn = (...args) => logged.push(args);
+  try {
+    assert.match(message(new TypeError("synthetic private text")), /could not finish the request/);
+    assert.equal(message(new GatewayError("Synthetic cause.")), "Synthetic cause.");
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(logged, [["Sailfold request diagnostic", { name: "TypeError" }]]);
 });

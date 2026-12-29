@@ -76,10 +76,10 @@ public sealed class GatewayMutationPolicyTests
                 );
         });
         Assert.Contains(declared, tool =>
-            tool.Tool!.Name == "verify_guardianeye_setup" && tool.Tool.ReadOnly == true
+            tool.Tool!.Name == "verify_sailfold_setup" && tool.Tool.ReadOnly == true
         );
-        Assert.False(GatewayPolicy.Allows("read", "verify_guardianeye_setup"));
-        Assert.Null(GatewayMutationPolicy.Classify("verify_guardianeye_setup"));
+        Assert.False(GatewayPolicy.Allows("read", "verify_sailfold_setup"));
+        Assert.Null(GatewayMutationPolicy.Classify("verify_sailfold_setup"));
     }
 
     /// <summary>Registered tools that are deliberately never remote. See the reasons on <see cref="GatewayPolicy">GatewayPolicy</see>.</summary>
@@ -137,7 +137,7 @@ public sealed class GatewayMutationPolicyTests
                     tool.ReadOnly
                     && GatewayPolicy.Allows("write", tool.Name!)
                     && !GatewayPolicy.Allows("read", tool.Name!)
-                    && tool.Name != "verify_guardianeye_setup"
+                    && tool.Name != "verify_sailfold_setup"
                 )
                 .Select(tool => tool.Name)
         );
@@ -157,9 +157,9 @@ public sealed class GatewayMutationPolicyTests
         Assert.NotEmpty(names);
         Assert.All(names, name =>
         {
-            Assert.False(MobileDevices.Available(null, name), name);
-            Assert.False(MobileDevices.Available(new DefaultHttpContext(), name), name);
-            Assert.True(MobileDevices.Available(native, name), name);
+            Assert.False(SessionToolFilter.Available(null, name), name);
+            Assert.False(SessionToolFilter.Available(new DefaultHttpContext(), name), name);
+            Assert.True(SessionToolFilter.Available(native, name), name);
         });
     }
 
@@ -195,7 +195,7 @@ public sealed class GatewayMutationPolicyTests
         var named = GatewayMutationPolicy
             .Instructions.Split(". ")
             .Where(sentence =>
-                sentence.Contains("prepare_guardianeye_action", StringComparison.Ordinal)
+                sentence.Contains("prepare_sailfold_action", StringComparison.Ordinal)
             )
             .SelectMany(sentence => Regex.Matches(sentence, @"\btarget\w*"))
             .Select(match => match.Value)
@@ -216,6 +216,8 @@ public sealed class GatewayMutationPolicyTests
     [InlineData("create_pet_care_share", "Disclosure")]
     [InlineData("resolve_conflict", "DestructiveOrRevocation")]
     [InlineData("revoke_health_share", "DestructiveOrRevocation")]
+    [InlineData("enable_smart_home_control", "Disclosure")]
+    [InlineData("disable_smart_home_control", "DestructiveOrRevocation")]
     [InlineData("disconnect_bank_connection", "DestructiveOrRevocation")]
     [InlineData("run_mobile_monitor", "VersionedConsent")]
     public void Representative_writes_are_classified(string tool, string expected) =>

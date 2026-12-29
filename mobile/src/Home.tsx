@@ -1,7 +1,7 @@
 import { MonitorSignal } from "./Authority";
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { dashboard, people, pinnedFirst } from "./dashboard";
+import { dashboard, people, pinnedFirst } from "@sailfold/shared/dashboard";
 import { Results } from "./Results";
 import { feature, urgentTool, withoutUrgent } from "@sailfold/shared/attention";
 import { FeatureCard } from "./FeatureCard";

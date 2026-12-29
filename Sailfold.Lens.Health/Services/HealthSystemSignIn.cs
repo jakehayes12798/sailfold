@@ -35,8 +35,22 @@ public sealed class HealthSystemDefinition
     public string? TrustedAuthorizationHost { get; set; }
 }
 
+/// <summary>The OAuth client settings one sign-in uses.</summary>
+/// <param name="ClientId">The OAuth client id.</param>
+/// <param name="ClientSecret">The client secret, or null for a public client or when none is configured.</param>
+/// <param name="ClientSecretId">The secret item id to keep with the connection; null means the configured default.</param>
+/// <param name="PublicClient">True for a PKCE client without a secret.</param>
+/// <param name="TrustedAuthorizationHost">A separate sign-in host allowed for this system, if any.</param>
+public sealed record HealthClientProfile(
+    string ClientId,
+    string? ClientSecret,
+    string? ClientSecretId,
+    bool PublicClient,
+    string? TrustedAuthorizationHost
+);
+
 /// <summary>
-/// Settings for connecting from chat, read from <c>GuardianEye:HealthSystems</c>. Only health systems listed in <see cref="Systems">Systems</see> can be
+/// Settings for connecting from chat, read from <c>Sailfold:HealthSystems</c>. Only health systems listed in <see cref="Systems">Systems</see> can be
 /// connected. Confidential-client secrets are only sent to that system's token endpoint; the assistant never chooses where they go.
 /// </summary>
 public sealed class HealthSystemOptions
@@ -66,7 +80,7 @@ public sealed class HealthSystemOptions
     /// <summary>Loads and validates the private health system definitions.</summary>
     public static HealthSystemOptions From(IConfiguration config)
     {
-        const string section = "GuardianEye:HealthSystems";
+        const string section = "Sailfold:HealthSystems";
         var options = new HealthSystemOptions();
         config.GetSection(section).Bind(options);
         var endpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -114,6 +128,99 @@ public sealed class HealthSystemOptions
         && Uri.TryCreate(RedirectUri, UriKind.Absolute, out var u)
         && u.Scheme == Uri.UriSchemeHttps;
 
+    /// <summary>The OAuth client id for a configured system: its own secret reference or value first, then the household default.</summary>
+    /// <param name="slug">The system's configuration key.</param>
+    /// <param name="system">The system definition.</param>
+    /// <param name="readSecret">Reads a Secrets Manager item, given its id and what it is for.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The client id.</returns>
+    /// <exception cref="InvalidOperationException">The secret cannot be read, or no client id is configured.</exception>
+    public async Task<string> ResolveClientIdAsync(
+        string slug,
+        HealthSystemDefinition system,
+        Func<string?, string, CancellationToken, Task<string?>> readSecret,
+        CancellationToken ct
+    )
+    {
+        var purpose = $"OAuth client ID for {system.Name}";
+        string? clientId;
+        string setting;
+        if (!string.IsNullOrWhiteSpace(system.ClientIdSecretId))
+        {
+            clientId = await readSecret(system.ClientIdSecretId, purpose, ct);
+            setting = $"Sailfold:HealthSystems:Systems:{slug}:ClientIdSecretId";
+        }
+        else if (!string.IsNullOrWhiteSpace(system.ClientId))
+        {
+            clientId = system.ClientId;
+            setting = $"Sailfold:HealthSystems:Systems:{slug}:ClientId";
+        }
+        else if (!string.IsNullOrWhiteSpace(ClientIdSecretId))
+        {
+            clientId = await readSecret(ClientIdSecretId, purpose, ct);
+            setting = "Sailfold:HealthSystems:ClientIdSecretId";
+        }
+        else
+        {
+            clientId = ClientId;
+            setting = "Sailfold:HealthSystems:ClientId";
+        }
+        return string.IsNullOrWhiteSpace(clientId)
+            ? throw new InvalidOperationException(
+                $"No OAuth client id is configured for {system.Name}. Next step: the household administrator must set {setting} to a valid value and confirm its BWS item is readable."
+            )
+            : clientId;
+    }
+
+    /// <summary>
+    /// The OAuth client profile for a sign-in started on the host: the configured system with this FHIR address supplies the same
+    /// client id, public-client setting, secret and trusted authorization host as chat does. An address that is not configured
+    /// uses the shared settings.
+    /// </summary>
+    /// <param name="fhirBase">The FHIR address given on the command line.</param>
+    /// <param name="secretIdOverride">A client secret item id given on the command line, which wins over configuration.</param>
+    /// <param name="readSecret">Reads a Secrets Manager item, given its id and what it is for.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The profile.</returns>
+    /// <exception cref="InvalidOperationException">No client id is configured, or a secret cannot be read.</exception>
+    public async Task<HealthClientProfile> ResolveHostProfileAsync(
+        string fhirBase,
+        string? secretIdOverride,
+        Func<string?, string, CancellationToken, Task<string?>> readSecret,
+        CancellationToken ct
+    )
+    {
+        var wanted = fhirBase.Trim().TrimEnd('/');
+        var match = Systems.FirstOrDefault(s =>
+            s.Value.FhirBase.TrimEnd('/').Equals(wanted, StringComparison.OrdinalIgnoreCase)
+        );
+        string clientId;
+        var system = match.Value;
+        if (system is not null)
+            clientId = await ResolveClientIdAsync(match.Key, system, readSecret, ct);
+        else
+        {
+            var shared = !string.IsNullOrWhiteSpace(ClientIdSecretId)
+                ? await readSecret(ClientIdSecretId, "OAuth client ID", ct)
+                : ClientId;
+            clientId = string.IsNullOrWhiteSpace(shared)
+                ? throw new InvalidOperationException(
+                    "No OAuth client id is configured for this FHIR address. Set Sailfold:HealthSystems:ClientId, or add the system under Sailfold:HealthSystems:Systems with this address."
+                )
+                : shared;
+        }
+        if (system?.PublicClient == true)
+            return new(clientId, null, null, true, system.TrustedAuthorizationHost);
+        var own = !string.IsNullOrWhiteSpace(secretIdOverride) ? secretIdOverride
+            : !string.IsNullOrWhiteSpace(system?.ClientSecretId) ? system.ClientSecretId
+            : null;
+        var effective = own ?? ClientSecretId;
+        var secret = string.IsNullOrWhiteSpace(effective)
+            ? null
+            : await readSecret(effective, "health portal client secret", ct);
+        return new(clientId, secret, own, false, system?.TrustedAuthorizationHost);
+    }
+
     /// <summary>Lists configured slugs, names and FHIR addresses without exposing credentials.</summary>
     public IReadOnlyList<(string Slug, string Name, string FhirBase)> ConnectableSystems() =>
         [
@@ -137,23 +244,37 @@ public sealed record PendingHealthSignIn(
     bool PublicClient,
     string? TrustedAuthorizationHost,
     DateTimeOffset ExpiresAt
-);
+)
+{
+    /// <summary>The display name of the person whose record is connected.</summary>
+    public string PersonName { get; init; } = "";
+
+    /// <summary>The provider's name.</summary>
+    public string ProviderName { get; init; } = "";
+
+    /// <summary>The portal's sign-in address, given only to the requester's browser.</summary>
+    public string AuthorizeUrl { get; init; } = "";
+}
 
 /// <summary>What became of a state value that came back from the portal.</summary>
 public enum StateLookup
 {
+    /// <summary>No sign-in matches the value.</summary>
     Unknown,
+    /// <summary>The sign-in expired or was already used.</summary>
     Expired,
+    /// <summary>The sign-in is waiting to be finished.</summary>
     Pending,
 }
 
 /// <summary>
 /// Sign-ins waiting for the portal, held in memory (lost on a restart, which only means asking for a new link). A state is good for
-/// one use: <see cref="Take"/> removes it, so a second return with the same value finds nothing. Spent and expired values are
+/// one use: <see cref="Take">Take</see> removes it, so a second return with the same value finds nothing. Spent and expired values are
 /// remembered for a while so the person sees "expired or already used" instead of being sent on to the local sign-in.
 /// </summary>
 public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity = 50)
 {
+    /// <summary>How long a started sign-in stays usable.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan Remembered = TimeSpan.FromHours(1);
 
@@ -205,6 +326,24 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
         return entry;
     }
 
+    /// <summary>Records what the Gateway's own page shows for a pending sign-in.</summary>
+    /// <param name="pending">The sign-in returned by <c>Add</c>.</param>
+    /// <param name="personName">Whose record it connects.</param>
+    /// <param name="providerName">The provider.</param>
+    /// <param name="authorizeUrl">The portal's sign-in address.</param>
+    public void Present(PendingHealthSignIn pending, string personName, string providerName, string authorizeUrl) =>
+        _pending.TryUpdate(
+            pending.State,
+            pending with { PersonName = personName, ProviderName = providerName, AuthorizeUrl = authorizeUrl },
+            pending
+        );
+
+    /// <summary>A live sign-in, without consuming it.</summary>
+    /// <param name="state">The one-use state.</param>
+    /// <returns>The sign-in, or <see langword="null"/> when it is unknown, used or expired.</returns>
+    public PendingHealthSignIn? Find(string? state) =>
+        Peek(state) == StateLookup.Pending && _pending.TryGetValue(state!, out var pending) ? pending : null;
+
     /// <summary>Whether a value is a live sign-in, one that was used or timed out, or not ours. Does not consume it.</summary>
     public StateLookup Peek(string? state)
     {
@@ -246,8 +385,11 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
 /// The same machine-wide lock <c>--health-connect</c> and <c>--health-sync-all</c> take, because two runs at once would race on a
 /// rotating refresh token. A Windows mutex belongs to one thread, so a dedicated thread holds it until released.
 /// </summary>
-public class HealthSyncGate(string name = "Global\\GuardianEye.SmartFhirSync")
+public class HealthSyncGate(string name = "Global\\Sailfold.SmartFhirSync")
 {
+    /// <summary>Takes the machine-wide sync lock.</summary>
+    /// <param name="wait">How long to wait for it.</param>
+    /// <returns>A handle that releases the lock when disposed, or null when it was not free in time.</returns>
     public virtual async Task<IDisposable?> TryEnterAsync(TimeSpan wait)
     {
         var entered = new TaskCompletionSource<bool>(
@@ -325,21 +467,28 @@ public class HealthSyncGate(string name = "Global\\GuardianEye.SmartFhirSync")
     }
 }
 
-/// <summary>What the callback did, in terms the gateway turns into a page. <see cref="NotOurs"/> means the state is not a server-side sign-in (the local <c>--health-connect</c> listener's), so the caller forwards it as before.</summary>
+/// <summary>What the callback did, in terms the gateway turns into a page. <see cref="NotOurs">NotOurs</see> means the state is not a server-side sign-in (the local <c>--health-connect</c> listener's), so the caller forwards it as before.</summary>
 public enum HealthCallbackKind
 {
+    /// <summary>The return does not belong to a sign-in started here.</summary>
     NotOurs,
+    /// <summary>The record was connected.</summary>
     Connected,
+    /// <summary>The sign-in was no longer valid.</summary>
     Expired,
+    /// <summary>Connecting failed.</summary>
     Failed,
 }
 
+/// <summary>The outcome of a finished sign-in.</summary>
+/// <param name="Kind">What happened.</param>
+/// <param name="Message">The text to show.</param>
 public sealed record HealthCallbackResult(HealthCallbackKind Kind, string Message);
 
 /// <summary>
-/// Connecting a person's health record from chat. <see cref="StartAsync"/> (a tool call) checks the caller may connect that person
-/// and returns the health system's sign-in address; <see cref="CompleteAsync"/> (the gateway's /health-systems/callback) consumes the state,
-/// exchanges the code with the client secret from Secrets Manager and runs <see cref="HealthSystemConnector.CompleteConnectionAsync"/>.
+/// Connecting a person's health record from chat. <see cref="StartAsync">StartAsync</see> (a tool call) checks the caller may connect that person
+/// and returns the health system's sign-in address; <see cref="CompleteAsync">CompleteAsync</see> (the gateway's /health-systems/callback) consumes the state,
+/// exchanges the code with the client secret from Secrets Manager and runs <see cref="HealthSystemConnector.CompleteConnectionAsync">HealthSystemConnector.CompleteConnectionAsync</see>.
 /// The assistant never sees a code, token or secret (ADR-0014).
 /// </summary>
 public sealed class HealthSystemSignIn(
@@ -354,8 +503,10 @@ public sealed class HealthSystemSignIn(
     HealthSyncGate gate
 )
 {
+    /// <summary>How long finishing a connection may take.</summary>
     public static readonly TimeSpan CompletionLimit = TimeSpan.FromMinutes(10);
 
+    /// <summary>Whether connecting from chat is set up.</summary>
     public bool IsConfigured => options.IsConfigured;
 
     /// <summary>Lists health systems available for a new sign-in.</summary>
@@ -396,22 +547,6 @@ public sealed class HealthSystemSignIn(
         );
     }
 
-    private async Task<string?> ReadClientIdAsync(
-        string secretId,
-        string purpose,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            return await readSecret(secretId, purpose, ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw new ToolException(ex.Message, ex);
-        }
-    }
-
     /// <summary>Starts a sign-in for a person the caller may connect (themself or a child they are an active guardian of) and returns the address to open.</summary>
     public async Task<(
         string Url,
@@ -427,7 +562,7 @@ public sealed class HealthSystemSignIn(
     {
         if (!options.IsConfigured)
             throw new ToolException(
-                "Connecting a health record from chat is not set up on this server. Next step: the household administrator must configure GuardianEye:HealthSystems (see 'Opt in to a health system' in docs/operations.md)."
+                "Connecting a health record from chat is not set up on this server. Next step: the household administrator must configure Sailfold:HealthSystems (see 'Opt in to a health system' in docs/operations.md)."
             );
         var (resolvedSlug, system) = ResolveSystem(systemSlug);
         systemSlug = resolvedSlug;
@@ -446,47 +581,26 @@ public sealed class HealthSystemSignIn(
                 );
             }
 
-        var householdId = await access.HouseholdIdAsync();
         Provider provider;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
-            provider = await ProviderLookup.RequireAsync(db, householdId, providerName, ct);
+            provider = await ProviderLookup.RequireAsync(db, providerName, ct);
 
         var origin = system.FhirBase.TrimEnd('/');
-        string? clientId;
-        string setting;
-        if (!string.IsNullOrWhiteSpace(system.ClientIdSecretId))
+        string clientId;
+        try
         {
-            clientId = await ReadClientIdAsync(
-                system.ClientIdSecretId,
-                $"OAuth client ID for {system.Name}",
+            clientId = await options.ResolveClientIdAsync(
+                systemSlug,
+                system,
+                (id, what, token) => SecretCalls.RunAsync(what, () => readSecret(id, what, token)),
                 ct
             );
-            setting = $"GuardianEye:HealthSystems:Systems:{systemSlug}:ClientIdSecretId";
         }
-        else if (!string.IsNullOrWhiteSpace(system.ClientId))
+        catch (InvalidOperationException ex)
         {
-            clientId = system.ClientId;
-            setting = $"GuardianEye:HealthSystems:Systems:{systemSlug}:ClientId";
-        }
-        else if (!string.IsNullOrWhiteSpace(options.ClientIdSecretId))
-        {
-            clientId = await ReadClientIdAsync(
-                options.ClientIdSecretId,
-                $"OAuth client ID for {system.Name}",
-                ct
-            );
-            setting = "GuardianEye:HealthSystems:ClientIdSecretId";
-        }
-        else
-        {
-            clientId = options.ClientId;
-            setting = "GuardianEye:HealthSystems:ClientId";
+            throw new ToolException(ex.Message, ex);
         }
 
-        if (string.IsNullOrWhiteSpace(clientId))
-            throw new ToolException(
-                $"No OAuth client id is configured for {system.Name}. Next step: the household administrator must set {setting} to a valid value and confirm its BWS item is readable."
-            );
         if (origin.Contains("fhir.epic.com", StringComparison.OrdinalIgnoreCase))
             throw new ToolException(
                 $"{system.Name} points at Epic's sandbox, which holds made-up patients and cannot be connected to a real person. Next step: choose a production health system from list_connectable_health_systems."
@@ -544,9 +658,17 @@ public sealed class HealthSystemSignIn(
             offlineAccess: true,
             supportedScopes: smart.ScopesSupported
         );
+        store.Present(pending, subject.Name, provider.Name, url);
         await access.LogAsync(caller, subject.Id, "start_health_connection", "allowed", 0);
-        return (url, subject.Name, provider.Name, pending.ExpiresAt);
+        // The caller gets Sailfold's own page, never the portal address: that page requires the requester's web session.
+        var page = new Uri(options.RedirectUri!).GetLeftPart(UriPartial.Authority);
+        return ($"{page}/health-systems/connect?state={pending.State}", subject.Name, provider.Name, pending.ExpiresAt);
     }
+
+    /// <summary>The pending sign-in behind a link, for the Gateway's page. Does not consume it.</summary>
+    /// <param name="state">The state from the link.</param>
+    /// <returns>The sign-in, or <see langword="null"/> when it is unknown, used or expired.</returns>
+    public PendingHealthSignIn? Find(string? state) => store.Find(state);
 
     /// <summary>
     /// Finishes a sign-in the portal has returned. Never throws for a bad or unknown state and never puts a token, code or secret in the
@@ -555,7 +677,8 @@ public sealed class HealthSystemSignIn(
     public async Task<HealthCallbackResult> CompleteAsync(
         string? state,
         string? code,
-        string? error
+        string? error,
+        Guid? browserPersonId
     )
     {
         var seen = store.Peek(state);
@@ -567,6 +690,16 @@ public sealed class HealthSystemSignIn(
                 HealthCallbackKind.Expired,
                 "This sign-in link has expired or was already used. Ask your assistant for a new one."
             );
+        if (browserPersonId != pending.CallerPersonId)
+        {
+            Log.Warning(
+                "Health portal sign-in returned to a browser that is not signed in as the person who asked, so nothing was stored"
+            );
+            return new HealthCallbackResult(
+                HealthCallbackKind.Failed,
+                "Nothing was connected, because this browser is not signed in as the person who asked for the link. Ask your assistant for a new link, then open it in a browser signed in to your own Sailfold web app."
+            );
+        }
         if (error is not null || string.IsNullOrEmpty(code))
         {
             Log.Warning(
@@ -584,7 +717,6 @@ public sealed class HealthSystemSignIn(
         var ct = limit.Token;
         SmartFhirSync.SmartTokens tokens;
         Provider provider;
-        Guid householdId;
         try
         {
             // The person or guardian must still be allowed to connect this person now, not only when the link was made.
@@ -600,7 +732,6 @@ public sealed class HealthSystemSignIn(
                         HealthCallbackKind.Failed,
                         "That sign-in is no longer allowed. Ask your assistant to start again."
                     );
-            householdId = await access.HouseholdIdAsync();
             await using (var db = await healthFactory.CreateDbContextAsync(ct))
                 provider = await db
                     .Providers.AsNoTracking()
@@ -666,7 +797,6 @@ public sealed class HealthSystemSignIn(
                 http,
                 pending.FhirBase,
                 tokens,
-                householdId,
                 pending.SubjectId,
                 provider,
                 ct,
@@ -679,6 +809,11 @@ public sealed class HealthSystemSignIn(
                 HealthCallbackKind.Connected,
                 "Signed in. Your record is connected. You can close this tab."
             );
+        }
+        catch (Exception ex) when (ex is HealthPatientMismatchException or HealthPatientInUseException)
+        {
+            Log.Warning("Health portal sign-in was refused: {Reason}", ex.Message);
+            return new HealthCallbackResult(HealthCallbackKind.Failed, ex.Message);
         }
         catch (Exception ex)
         {

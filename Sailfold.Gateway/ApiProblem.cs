@@ -11,20 +11,35 @@ namespace Sailfold.Gateway;
 /// </summary>
 internal static class ProblemCodes
 {
+    /// <summary>A value in the request is invalid.</summary>
     public const string ValidationFailed = "validation_failed";
+    /// <summary>The request must use HTTPS.</summary>
     public const string HttpsRequired = "https_required";
+    /// <summary>The caller is not signed in.</summary>
     public const string AuthenticationRequired = "authentication_required";
+    /// <summary>The caller may not do this.</summary>
     public const string AccessDenied = "access_denied";
+    /// <summary>The cross-site request check failed.</summary>
     public const string CsrfRejected = "csrf_rejected";
+    /// <summary>The resource does not exist.</summary>
     public const string NotFound = "not_found";
+    /// <summary>The HTTP method is not supported here.</summary>
     public const string MethodNotAllowed = "method_not_allowed";
+    /// <summary>The request conflicts with the current state.</summary>
     public const string Conflict = "conflict";
+    /// <summary>The request body is too large.</summary>
     public const string PayloadTooLarge = "payload_too_large";
+    /// <summary>The request's media type is not supported.</summary>
     public const string UnsupportedMediaType = "unsupported_media_type";
+    /// <summary>Too many requests were made.</summary>
     public const string RateLimited = "rate_limited";
+    /// <summary>The request was rejected for a reason no other code covers.</summary>
     public const string RequestRejected = "request_rejected";
+    /// <summary>The server failed unexpectedly.</summary>
     public const string InternalError = "internal_error";
+    /// <summary>The feature is not set up.</summary>
     public const string NotConfigured = "not_configured";
+    /// <summary>A service the request needs is unavailable.</summary>
     public const string ServiceUnavailable = "service_unavailable";
 
     /// <summary>Every code with its problem type's URI slug and title.</summary>
@@ -71,7 +86,7 @@ internal static class ProblemCodes
         };
 }
 
-/// <summary>An RFC 9457 Problem Details body with GuardianEye's extensions.</summary>
+/// <summary>An RFC 9457 Problem Details body with Sailfold's extensions.</summary>
 /// <param name="Type">The stable problem type URI.</param>
 /// <param name="Title">The problem type's summary.</param>
 /// <param name="Status">The HTTP status.</param>
@@ -98,12 +113,12 @@ internal sealed record ProblemBody(
 internal static class ApiProblem
 {
     /// <summary>The response header carrying the correlation identifier, on every JSON API response.</summary>
-    internal const string CorrelationHeader = "GuardianEye-Correlation-Id";
+    internal const string CorrelationHeader = "Sailfold-Correlation-Id";
 
     /// <summary>The content type of an error reply.</summary>
     internal const string ContentType = "application/problem+json";
 
-    private const string CorrelationItem = "GuardianEye.CorrelationId";
+    private const string CorrelationItem = "Sailfold.CorrelationId";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -214,7 +229,7 @@ internal static class ApiProblem
         code ??= ProblemCodes.For(status);
         var (slug, title) = ProblemCodes.All[code];
         return new(
-            "urn:guardianeye:problem:" + slug,
+            "urn:sailfold:problem:" + slug,
             title,
             status,
             detail,
@@ -249,7 +264,7 @@ internal static class ApiProblem
         {
             Instance = context.GetEndpoint() is RouteEndpoint
                 ? context.Request.PathBase.Add(context.Request.Path).ToUriComponent()
-                : "urn:guardianeye:request:" + id,
+                : "urn:sailfold:request:" + id,
             CorrelationId = id,
         };
         context.Response.StatusCode = body.Status;

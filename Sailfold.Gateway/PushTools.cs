@@ -14,7 +14,7 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
     internal const string RegisterTool = "register_push_device";
     internal const string StatusTool = "get_push_device_status";
     private const int MaximumTokenLength = 4096;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private sealed record Enrollment(bool Enrolled, string? Provider, bool PermissionGranted);
 
@@ -40,7 +40,7 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
     ) => ToolErrors.RunAsync(RegisterTool, async () =>
         {
             var session = MobileSession.Require(http.HttpContext);
-            if (provider != "fcm")
+            if (provider != PushDispatcher.Fcm)
                 throw new ToolException(
                     "Only the fcm provider is supported for push enrollment now. Send provider fcm from the Android app; iOS enrollment is not available yet."
                 );
@@ -62,12 +62,12 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
             await using var db = await factory.CreateDbContextAsync(ct);
             var stored = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.push_registration ("Id","HouseholdId","PersonId","AccountId","SessionId","Provider","Token","PermissionGranted","UpdatedAt")
-                SELECT {Guid.NewGuid()},s."HouseholdId",s."PersonId",s."AccountId",s."Id",{provider},{token},{permissionGranted},now()
-                FROM core.mobile_session s
-                WHERE s."Id"={session.Id} AND s."AccountId"={session.AccountId} AND s."PersonId"={session.PersonId} AND s."RevokedAt" IS NULL
-                ON CONFLICT ("SessionId") DO UPDATE SET "Provider"=EXCLUDED."Provider","Token"=EXCLUDED."Token",
-                    "PermissionGranted"=EXCLUDED."PermissionGranted","UpdatedAt"=now()
+                INSERT INTO notifications.push_registration (id,person_id,account_id,session_id,provider,token,permission_granted,updated_at)
+                SELECT {Guid.NewGuid()},s.person_id,s.account_id,s.id,{provider},{token},{permissionGranted},now()
+                FROM mobile.session s
+                WHERE s.id={session.Id} AND s.account_id={session.AccountId} AND s.person_id={session.PersonId} AND s.revoked_at IS NULL
+                ON CONFLICT (session_id) DO UPDATE SET provider=EXCLUDED.provider,token=EXCLUDED.token,
+                    permission_granted=EXCLUDED.permission_granted,updated_at=now()
                 """,
                 ct
             );
@@ -79,8 +79,8 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
                 // A phone shared by two logins must notify only the session that holds the token now.
                 await db.Database.ExecuteSqlAsync(
                     $"""
-                    DELETE FROM core.push_registration
-                    WHERE "Provider"={provider} AND "Token"={token} AND "SessionId"<>{session.Id}
+                    DELETE FROM notifications.push_registration
+                    WHERE provider={provider} AND token={token} AND session_id<>{session.Id}
                     """,
                     ct
                 );
@@ -104,8 +104,8 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
             var status = await db
                 .Database.SqlQuery<Status>(
                     $"""
-                    SELECT "Provider","PermissionGranted","UpdatedAt" FROM core.push_registration
-                    WHERE "SessionId"={session.Id} AND "AccountId"={session.AccountId} AND "PersonId"={session.PersonId}
+                    SELECT provider AS "Provider",permission_granted AS "PermissionGranted",updated_at AS "UpdatedAt" FROM notifications.push_registration
+                    WHERE session_id={session.Id} AND account_id={session.AccountId} AND person_id={session.PersonId}
                     """
                 )
                 .SingleOrDefaultAsync(ct);

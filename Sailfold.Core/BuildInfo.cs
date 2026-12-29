@@ -20,5 +20,6 @@ public static class BuildInfo
         return assembly.GetName().Version?.ToString(3) ?? "unknown";
     }
 
+    /// <summary>The build version stamped on the assembly that declares <typeparamref name="T">T</typeparamref>.</summary>
     public static string VersionOf<T>() => VersionOf(typeof(T).Assembly);
 }

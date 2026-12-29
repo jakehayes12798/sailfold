@@ -9,8 +9,6 @@ public sealed class InboundWebhook
     /// <summary>The row's id, which the encrypted signing key is bound to.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that receives the events. It has at most one inbound webhook.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>SHA-256 of the token in the address.</summary>
     public byte[] TokenHash { get; set; } = [];
@@ -31,8 +29,6 @@ public sealed class InboundEvent
     /// <summary>The event's id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that received it.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The sender's id for this delivery; a repeat of it is ignored.</summary>
     public string DeliveryId { get; set; } = "";

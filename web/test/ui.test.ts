@@ -1,30 +1,9 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import { createElement, type FunctionComponent } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer, type ViteDevServer } from 'vite';
+import { test } from 'node:test';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { sectionAt, sections } from '../src/routes.ts';
 import { followSystemTheme } from '../src/theme.ts';
-
-// Node does not run JSX, so Vite (already a dependency) loads the components.
-let vite: ViteDevServer;
-before(async () => {
-  vite = await createServer({
-    root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
-});
-after(() => vite.close());
-
-const load = <T>(file: string) => vite.ssrLoadModule(`/src/${file}`) as Promise<T>;
-
-async function render<P>(file: string, name: string, props: P): Promise<string> {
-  const module = await load<Record<string, FunctionComponent<any>>>(file);
-  return renderToStaticMarkup(createElement(module[name], props as object));
-}
+import { load, render } from './ssr.ts';
 
 test('menu paths map to their section, and only under /dashboard', () => {
   assert.equal(sectionAt('/')?.id, 'home');
@@ -118,7 +97,7 @@ test('the admin address shows the explorer without the household menu, and keeps
 });
 
 test('an administrator on the public site is sent to the explorer address', async () => {
-  const url = 'https://guardianeye.example.ts.net:8443/dashboard/admin';
+  const url = 'https://sailfold.example.ts.net:8443/dashboard/admin';
   const shell = { name: 'Alex', access: 'read', explorer: url, navigate: () => {}, onSignOut: () => {}, children: null };
   assert.ok((await render('Shell.tsx', 'Shell', shell)).includes(`href="${url}"`));
   assert.ok((await render('admin/ExplorerPages.tsx', 'ExplorerElsewhere', { url })).includes(`href="${url}"`));

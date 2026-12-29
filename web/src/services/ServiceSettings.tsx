@@ -1,4 +1,3 @@
-import { message } from '@sailfold/shared/client';
 import {
   blankService,
   connectedServices,
@@ -13,10 +12,11 @@ import {
   type ServiceIcon,
   type ServiceWrite,
 } from '@sailfold/shared/services';
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button, Empty, Failed, Loading, Note, PageHeader } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
 import { useToolQuery } from '../useToolQuery.ts';
+import { useSend } from '../useSend.ts';
 import { iconFor } from './icons.ts';
 import { AppEventSetup } from './AppEventSetup.tsx';
 
@@ -25,30 +25,18 @@ export function ServiceSettings({ gateway, canWrite }: { gateway: WebGateway; ca
   const [refresh, setRefresh] = useState(0);
   const list = useToolQuery<ConnectedService>(gateway, 'list_connected_services', undefined, connectedServices, refresh);
   const [draft, setDraft] = useState<ServiceDraft>(blankService);
-  const [problem, setProblem] = useState('');
   const [saved, setSaved] = useState('');
-  const [busy, setBusy] = useState(false);
-  // State alone lets a second click in before the first redraw.
-  const sending = useRef(false);
+  const { run, busy, problem } = useSend();
 
-  async function send(write: ServiceWrite) {
-    if (sending.current) return false;
-    sending.current = true;
-    setBusy(true);
-    setProblem('');
-    setSaved('');
-    try {
-      setSaved(serviceWritten(await gateway.call(write.tool, write.args), write));
-      return true;
-    } catch (cause) {
-      setProblem(message(cause));
-      return false;
-    } finally {
-      sending.current = false;
-      setBusy(false);
-      setRefresh((count) => count + 1);
-    }
-  }
+  const send = (write: ServiceWrite) =>
+    run(async () => {
+      setSaved('');
+      try {
+        setSaved(serviceWritten(await gateway.call(write.tool, write.args), write));
+      } finally {
+        setRefresh((count) => count + 1);
+      }
+    });
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -74,7 +62,7 @@ export function ServiceSettings({ gateway, canWrite }: { gateway: WebGateway; ca
               <Glyph size={20} strokeWidth={1.7} aria-hidden="true" focusable="false" />
             </span>
             <div className="row-text">
-              <h3>{service.name}</h3>
+              <h2>{service.name}</h2>
               <p className="muted small">{[service.subtitle, service.url || 'No address yet'].filter(Boolean).join(' · ')}</p>
               {!service.enabled && <p className="small">Hidden from the Services menu</p>}
             </div>

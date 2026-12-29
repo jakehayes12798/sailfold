@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Sailfold.Lens.Bills.Models;
 using Npgsql;
 using NpgsqlTypes;
@@ -7,33 +8,25 @@ namespace Sailfold.Lens.Bills.Services;
 /// <summary>Stores successful local Bills Lens observations in PostgreSQL.</summary>
 public sealed class BillHistory(NpgsqlDataSource database)
 {
-    /// <summary>Installs the Bills schema using the local database owner connection.</summary>
+    /// <summary>Applies the <c>bills</c> migrations, then removes demonstration bills, using the local database owner connection.</summary>
+    /// <param name="cancellationToken">Cancels the migration.</param>
+    /// <returns>A task that completes when the schema is up to date.</returns>
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = await database.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        const string sql = """
-            SELECT pg_advisory_xact_lock(564948891279841443);
-            CREATE SCHEMA IF NOT EXISTS bills;
-            CREATE TABLE IF NOT EXISTS bills.observations (
-                id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                source text NOT NULL,
-                name text NOT NULL,
-                amount numeric NOT NULL,
-                due_date date,
-                payment_url text NOT NULL,
-                first_fetched_at timestamptz NOT NULL,
-                fetched_at timestamptz NOT NULL,
-                UNIQUE NULLS NOT DISTINCT (source, amount, due_date)
-            );
-            CREATE INDEX IF NOT EXISTS ix_bills_observations_fetched
-                ON bills.observations (fetched_at DESC, id DESC);
-            CREATE INDEX IF NOT EXISTS ix_bills_observations_source_fetched
-                ON bills.observations (source, fetched_at DESC, id DESC);
-            """;
-        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        var options = new DbContextOptionsBuilder<BillsDbContext>();
+        BillsDbContext.Configure(options, database);
+        await using var context = new BillsDbContext(options.Options);
+        await context.Database.MigrateAsync(cancellationToken);
+        await RemoveExampleBillsAsync(cancellationToken);
+    }
+
+    /// <summary>Removes the made-up bills that an earlier release's demonstration source stored beside real ones.</summary>
+    private async Task RemoveExampleBillsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand(
+            "DELETE FROM bills.observations WHERE source = 'ExampleBillSource'"
+        );
         await command.ExecuteNonQueryAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>Saves a successful observation or returns the last stored bill alongside a failed refresh status.</summary>
@@ -47,12 +40,12 @@ public sealed class BillHistory(NpgsqlDataSource database)
         {
             const string sql = """
                 INSERT INTO bills.observations
-                    (source, name, amount, due_date, payment_url, first_fetched_at, fetched_at)
+                    (source, name, amount, due_date, payment_url, created_at, updated_at)
                 VALUES (@source, @name, @amount, @due, @url, @at, @at)
                 ON CONFLICT (source, amount, due_date) DO UPDATE
                 SET name = EXCLUDED.name, payment_url = EXCLUDED.payment_url,
-                    fetched_at = EXCLUDED.fetched_at
-                WHERE bills.observations.fetched_at <= EXCLUDED.fetched_at
+                    updated_at = EXCLUDED.updated_at
+                WHERE bills.observations.updated_at <= EXCLUDED.updated_at
                 """;
             await using var command = database.CreateCommand(sql);
             command.Parameters.AddWithValue("source", source);
@@ -92,13 +85,13 @@ public sealed class BillHistory(NpgsqlDataSource database)
             );
 
         const string sql = """
-            SELECT name, amount, due_date, payment_url, fetched_at
+            SELECT name, amount, due_date, payment_url, updated_at
             FROM bills.observations
             """;
         await using var command = database.CreateCommand(
             sql
                 + (source is null ? "" : "\nWHERE source = @source")
-                + "\nORDER BY fetched_at DESC, id DESC LIMIT @limit"
+                + "\nORDER BY updated_at DESC, id DESC LIMIT @limit"
         );
         if (source is not null)
             command.Parameters.AddWithValue("source", source);

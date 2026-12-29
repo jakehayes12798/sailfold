@@ -32,18 +32,17 @@ public sealed class ConfirmedActionTools(
     HealthDataDeletionService? healthData = null
 )
 {
-    private const string ListTool = "list_guardianeye_actions";
-    private const string PrepareTool = "prepare_guardianeye_action";
-    private const string ConfirmTool = "confirm_guardianeye_action";
-    private const string DenyTool = "deny_guardianeye_action";
-    private const string HistoryTool = "list_guardianeye_action_history";
+    internal const string ListTool = "list_sailfold_actions";
+    internal const string PrepareTool = "prepare_sailfold_action";
+    internal const string ConfirmTool = "confirm_sailfold_action";
+    internal const string DenyTool = "deny_sailfold_action";
+    internal const string HistoryTool = "list_sailfold_action_history";
     private const int MaxPending = 3;
     private const int HistoryLimit = 20;
     private const string Pause = "pause_personal_reminder_monitor";
 
     /// <summary>The action name that disconnects a bank connection through prepare and confirm.</summary>
     internal const string DisconnectBankAction = "disconnect_bank_connection";
-    private const string Disconnect = DisconnectBankAction;
     private const string RevokeShare = "revoke_health_share";
     internal const string DeleteReport = "delete_credit_report";
     private const string DeleteHealth = HealthDataDeletionService.ToolName;
@@ -54,7 +53,7 @@ public sealed class ConfirmedActionTools(
     private const string Effect =
         "Pause new foreground reminder checks on all devices signed into this account. Existing history and preferences stay saved.";
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists the actions this signed-in client can prepare.</summary>
     /// <returns>The server-owned action scope and approval rules.</returns>
@@ -82,7 +81,7 @@ public sealed class ConfirmedActionTools(
                         },
                         new
                         {
-                            action = Disconnect,
+                            action = DisconnectBankAction,
                             domain = "finance",
                             resource = "one of the signed-in person's linked bank connections (pass its itemId from list_plaid_connections as target)",
                             scope = "the person's own bank, or a child's bank for an active guardian; a Finance share cannot disconnect",
@@ -142,10 +141,10 @@ public sealed class ConfirmedActionTools(
     public Task<string> Prepare(string action, CancellationToken ct, string? target = null) =>
         ToolErrors.RunAsync(PrepareTool, async () =>
         {
-            if (action is not (Pause or Disconnect or RevokeShare or DeleteReport or DeleteHealth))
+            if (action is not (Pause or DisconnectBankAction or RevokeShare or DeleteReport or DeleteHealth))
                 throw Rejected(
                     "unknown-action",
-                    "The requested action is unavailable. Use list_guardianeye_actions to choose an action."
+                    "The requested action is unavailable. Use list_sailfold_actions to choose an action."
                 );
 
             var caller = MemberSession.Require(http.HttpContext);
@@ -362,7 +361,7 @@ public sealed class ConfirmedActionTools(
                         : null;
                 if (now < proposal.PreparedAt || now >= proposal.ExpiresAt)
                     proposal.Outcome = "expired";
-                else if (proposal.Action == Disconnect && disconnect is not null)
+                else if (proposal.Action == DisconnectBankAction && disconnect is not null)
                 {
                     var result = await disconnect.DisconnectAsync(proposal.ResourceVersion, ct);
                     proposal.Outcome = result.Outcome switch
@@ -399,7 +398,6 @@ public sealed class ConfirmedActionTools(
                     await MonitorTools.AppendAsync(
                         db,
                         caller,
-                        owner.HouseholdId,
                         current with
                         {
                             Version = Guid.NewGuid(),
@@ -426,7 +424,7 @@ public sealed class ConfirmedActionTools(
                     proposal.CompletedAt,
                     message = proposal.Outcome switch
                     {
-                        "applied" when proposal.Action == Disconnect =>
+                        "applied" when proposal.Action == DisconnectBankAction =>
                             "The bank connection is disconnected: provider access is revoked and the saved credential is deleted. Saved accounts and transactions are kept.",
                         "applied" when proposal.Action == RevokeShare =>
                             "The health share is revoked.",
@@ -454,7 +452,7 @@ public sealed class ConfirmedActionTools(
                             "The health share changed or is already revoked. Call list_health_shares before preparing a new proposal.",
                         _ when proposal.Action == DeleteReport =>
                             "The credit report is no longer available or you can no longer manage it. Call list_credit_reports before preparing another deletion.",
-                        _ when proposal.Action == Disconnect =>
+                        _ when proposal.Action == DisconnectBankAction =>
                             "The bank connection changed or was already disconnected. Check list_plaid_connections before preparing a new proposal.",
                         _ =>
                             "The reminder monitor changed. Review its current state before preparing a new proposal.",
@@ -469,7 +467,7 @@ public sealed class ConfirmedActionTools(
     /// <param name="tool">The MCP tool name.</param>
     /// <returns><see langword="false"/> for a phone or web app session calling a tool whose approval the server owns.</returns>
     internal static bool DirectCallAllowed(HttpContext? context, string tool) =>
-        tool is not (RevokeShare or Disconnect or DeleteReport or DeleteHealth)
+        tool is not (RevokeShare or DisconnectBankAction or DeleteReport or DeleteHealth)
         || MemberSession.From(context) is null;
 
     private async Task<string> RevokeAsync(Guid shareId)
@@ -498,7 +496,7 @@ public sealed class ConfirmedActionTools(
             if (proposalId == Guid.Empty)
                 throw Rejected(
                     "invalid-proof",
-                    "Denial requires the proposal ID from Prepare. Review a fresh proposal or use list_guardianeye_action_history."
+                    "Denial requires the proposal ID from Prepare. Review a fresh proposal or use list_sailfold_action_history."
                 );
             var caller = MemberSession.Require(http.HttpContext);
             await using var db = await factory.CreateDbContextAsync(ct);
@@ -515,7 +513,7 @@ public sealed class ConfirmedActionTools(
             if (proposal is null)
                 throw Rejected(
                     "proposal-binding",
-                    "This proposal does not belong to this session. Use list_guardianeye_action_history to find a proposal you prepared."
+                    "This proposal does not belong to this session. Use list_sailfold_action_history to find a proposal you prepared."
                 );
             if (proposal.ReceiptId is null)
             {
@@ -544,7 +542,7 @@ public sealed class ConfirmedActionTools(
     /// <returns>Newest first. Never includes confirmation proofs.</returns>
     [McpServerTool(Name = HistoryTool, ReadOnly = true)]
     [Description(
-        "List recent action proposals with status (pending, applied, denied, expired or resource-changed) and whose authority was used."
+        "List recent action proposals with status (pending, applied, denied, expired, resource-changed, disconnect-pending or cleanup-pending) and whose authority was used."
     )]
     public Task<string> History(CancellationToken ct) =>
         ToolErrors.RunAsync(HistoryTool, async () =>

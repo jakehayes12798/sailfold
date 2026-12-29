@@ -79,7 +79,6 @@ public sealed class MediaService(IDbContextFactory<CoreDbContext> coreFactory, T
 
         var entry = new WatchListEntry
         {
-            HouseholdId = await core.Households.Select(h => h.Id).FirstAsync(ct),
             Title = text,
             TitleKey = key,
             Kind = type,

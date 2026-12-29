@@ -115,7 +115,7 @@ public sealed class HealthDataDeletionService(
     /// <summary>What is kept after a deletion, and why, in plain words.</summary>
     public const string KeptStatement =
         "Kept: the access and change logs (who, when, what kind and how many, with record content removed), so there is a history of who did what. "
-        + "Existing backups are not edited: database backups age out on the normal rotation (by default 14 local copies and 30 days off-site), "
+        + "Existing backups are not edited: database backups age out on the normal rotation (by default 14 local copies and 30 days off-site, plus one monthly off-site copy kept for 12 months), "
         + "but document files and attached photos and videos already copied off-site are not removed automatically and stay there, encrypted, until the household owner deletes them. "
         + "Also kept: the person's name and sign-in, call recordings (delete them with delete_call_recording), goals and habits, weather locations (remove them with remove_weather_location), records about other people, "
         + "anything already sent to an AI service or exported, and the patient portal's own records.";
@@ -145,6 +145,7 @@ public sealed class HealthDataDeletionService(
         List<Attachment> Attached
     )
     {
+        /// <summary>How many records of each kind the deletion covers.</summary>
         public HealthDataCounts Counts =>
             new(
                 Resources.Count,
@@ -161,6 +162,7 @@ public sealed class HealthDataDeletionService(
                 Attached.Count
             );
 
+        /// <summary>A confirmation code derived from the subject and the records to be deleted.</summary>
         public string Code(Guid subject)
         {
             var ids = Resources
@@ -313,15 +315,14 @@ public sealed class HealthDataDeletionService(
             await db.Database.OpenConnectionAsync();
             await using var transaction = await db.Database.BeginTransactionAsync();
             await using var core = await JoinAsync(db, transaction);
-            var household = await core.Households.Select(h => h.Id).FirstAsync();
             // The same lock Health Connect uploads take, then block other writers until this commits.
-            var lockKey = $"guardian-eye:tracker:{household:N}";
+            var lockKey = HealthConnectImporter.TrackerLockKey;
             await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '10s'");
             await db.Database.ExecuteSqlAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))"
             );
             await db.Database.ExecuteSqlRawAsync(
-                "LOCK TABLE health.resource, health.ingest_run, health.health_connection, health.provider, core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant, core.attachment IN SHARE ROW EXCLUSIVE MODE"
+                "LOCK TABLE health.resource, health.ingest_run, health.connection, health.provider, core.source_document, core.care_reminder, core.fact_claim, core.fact_conflict, core.access_grant, core.attachment IN SHARE ROW EXCLUSIVE MODE"
             );
 
             var plan = await PlanAsync(db, core, subjectId);
@@ -365,7 +366,6 @@ public sealed class HealthDataDeletionService(
                 core.AttachmentAudit.Add(
                     new AttachmentAuditEntry
                     {
-                        HouseholdId = attached.HouseholdId,
                         AttachmentId = attached.Id,
                         SubjectId = subjectId,
                         Action = "removed",
@@ -380,7 +380,7 @@ public sealed class HealthDataDeletionService(
             foreach (var grant in plan.Grants)
             {
                 grant.Note = null;
-                AccessService.RecordGrantEvent(core, grant, "deleted", me);
+                HouseholdAccess.RecordGrantEvent(core, grant, "deleted", me);
                 core.AccessGrants.Remove(grant);
             }
             await core.SaveChangesAsync();
@@ -407,7 +407,6 @@ public sealed class HealthDataDeletionService(
                 new HealthDataDeletion
                 {
                     Id = deletion,
-                    HouseholdId = household,
                     SubjectId = subjectId,
                     RequestedBy = me,
                     Counts = summary,
@@ -454,7 +453,7 @@ public sealed class HealthDataDeletionService(
             );
             if (committing)
                 return await ResolveUnknownCommitAsync(deletion, ex);
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"{Intact} The deletion was rolled back. Cause: {cause} Retry; if it keeps failing, give the household administrator the time of the call and ask them to read the server log. A permission error there means scripts/install-gateway-service.ps1 has to be run again.",
                 ex

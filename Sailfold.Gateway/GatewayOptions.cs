@@ -12,7 +12,9 @@ namespace Sailfold.Gateway;
 /// <summary>A household member allowed through the gateway. The subject is issuer-qualified: "{iss}|{sub}".</summary>
 public class GatewayUser
 {
+    /// <summary>The subject claim that identifies the user in a sign-in token.</summary>
     public string Subject { get; set; } = "";
+    /// <summary>The user's display name.</summary>
     public string Name { get; set; } = "";
 
     /// <summary>"read" or "write".</summary>
@@ -64,14 +66,12 @@ public class GatewayHostWatchOptions
 {
     /// <summary>The issuer-qualified logins that may ask for the status and receive alerts. Empty uses Gateway:Admin:Users.</summary>
     public List<string> Administrators { get; set; } = [];
-
-    /// <summary>The status file. Defaults to host-status.json beside the Gateway log.</summary>
-    public string? StatusPath { get; set; }
 }
 
 /// <summary>Gateway settings, read from the "Gateway" configuration section (User Secrets in development).</summary>
 public class GatewayOptions
 {
+    /// <summary>The local address the gateway listens on.</summary>
     public string ListenUrl { get; set; } = "http://127.0.0.1:5180";
 
     /// <summary>The public HTTPS address clients will use (the Funnel URL), used in OAuth discovery metadata.</summary>
@@ -81,10 +81,12 @@ public class GatewayOptions
     public string? Authority { get; set; }
 
     /// <summary>The API identifier tokens must be issued for.</summary>
+    // Compatibility: identity provider APIs and issued tokens carry this identifier, so it keeps the old product name.
     public string Audience { get; set; } = "guardianeye-mcp";
 
     /// <summary>Development only: signs locally minted test tokens. Never set outside Development.</summary>
     public string? DevSigningKey { get; set; }
+    /// <summary>The people allowed to sign in.</summary>
     public List<GatewayUser> Users { get; set; } = [];
 
     /// <summary>
@@ -95,7 +97,7 @@ public class GatewayOptions
     /// </summary>
     public bool EnforceConnectorScopes { get; set; }
 
-    /// <summary>Auth0 native client IDs whose access also requires explicit GuardianEye scopes.</summary>
+    /// <summary>Auth0 native client IDs whose access also requires explicit Sailfold scopes.</summary>
     public string[] MobileClientIds { get; set; } = [];
 
     /// <summary>Signed session identifier stable over token renewals. Set only when issued for all native logins.</summary>
@@ -134,6 +136,8 @@ public class GatewayOptions
     private static IEnumerable<string> ClientsOf(ClaimsPrincipal principal) =>
         principal.FindAll("azp").Concat(principal.FindAll("client_id")).Select(c => c.Value);
 
+    /// <summary>Reads the gateway settings from configuration.</summary>
+    /// <param name="config">The application configuration.</param>
     public static GatewayOptions From(IConfiguration config)
     {
         var o = new GatewayOptions();
@@ -150,25 +154,12 @@ public class GatewayOptions
         );
         if (
             configuredAddresses.Length == 0
-            || configuredAddresses.Any(address =>
-                !Uri.TryCreate(address, UriKind.Absolute, out var uri)
-                || !uri.IsLoopback
-                || uri.Scheme != Uri.UriSchemeHttp
-            )
+            || configuredAddresses.Any(address => !IsLoopbackHttp(address))
         )
             throw new InvalidOperationException(
                 "Every Gateway:ListenUrl address must be loopback; expose it with Tailscale Funnel instead of binding publicly."
             );
-        if (
-            !isDevelopment
-            && (
-                !Uri.TryCreate(PublicUrl, UriKind.Absolute, out var publicUri)
-                || publicUri.Scheme != Uri.UriSchemeHttps
-            )
-        )
-            throw new InvalidOperationException(
-                "Gateway:PublicUrl must be an HTTPS URL outside Development."
-            );
+        RequireHttpsPublicUrl(PublicUrl, isDevelopment);
         if (!string.IsNullOrEmpty(DevSigningKey))
         {
             if (!isDevelopment)
@@ -213,6 +204,18 @@ public class GatewayOptions
                 throw new InvalidOperationException(
                     $"Gateway:HostWatch:Administrators has '{administrator}', which is not the Subject of any Gateway:Users entry. Add the member first, or correct the value."
                 );
+    }
+
+    private static bool IsLoopbackHttp(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp;
+
+    private static void RequireHttpsPublicUrl(string publicUrl, bool isDevelopment)
+    {
+        if (
+            !isDevelopment
+            && (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        )
+            throw new InvalidOperationException("Gateway:PublicUrl must be an HTTPS URL outside Development.");
     }
 
     private void ValidateAdmin(string[] mainAddresses, bool isDevelopment)
@@ -263,34 +266,26 @@ public class GatewayOptions
         var bound = addresses.ToArray();
         if (
             bound.Length == 0
-            || bound.Any(address =>
-                !Uri.TryCreate(address, UriKind.Absolute, out var uri)
-                || !uri.IsLoopback
-                || uri.Scheme != Uri.UriSchemeHttp
-            )
+            || bound.Any(address => !IsLoopbackHttp(address))
         )
             throw new InvalidOperationException(
                 "The gateway bound a non-loopback or non-HTTP address. Only plain HTTP loopback listeners are allowed."
             );
-        if (
-            !isDevelopment
-            && (
-                !Uri.TryCreate(publicUrl, UriKind.Absolute, out var publicUri)
-                || publicUri.Scheme != Uri.UriSchemeHttps
-            )
-        )
-            throw new InvalidOperationException(
-                "Gateway:PublicUrl must be an HTTPS URL outside Development."
-            );
+        RequireHttpsPublicUrl(publicUrl, isDevelopment);
     }
 }
 
 /// <summary>Per-tool rules for the remote surface.</summary>
 public static class GatewayPolicy
 {
+    /// <summary>The authorization policy for a signed-in user on the allow-list.</summary>
     public const string KnownUser = "known-user";
+    /// <summary>The claim that carries the caller's access level.</summary>
     public const string AccessClaim = "ge:access";
+    // Compatibility: the scopes are permissions of the identity provider's API, granted to apps and connectors, so they keep the old name.
+    /// <summary>The token scope that allows reading.</summary>
     public const string ReadScope = "guardianeye:read";
+    /// <summary>The token scope that allows changes.</summary>
     public const string WriteScope = "guardianeye:write";
 
     /// <summary>Claim added when a write-level member's token lacks <see cref="WriteScope">guardianeye:write</see>, so a denial can say why.</summary>
@@ -346,8 +341,10 @@ public static class GatewayPolicy
         "get_smart_home_states",
         "get_smart_home_history",
         "list_home_assistant_entities",
-        "get_guardianeye_version",
+        "get_smart_home_control",
+        "get_sailfold_version",
         HostStatusTools.ToolName,
+        HostStatusTools.FileCheckToolName,
         SignedInPersonTools.ToolName,
         "list_mobile_devices",
         ActivityTools.ListTool,
@@ -358,8 +355,8 @@ public static class GatewayPolicy
         InboundEventTools.SetupTool,
         PushTools.StatusTool,
         "get_mobile_authority",
-        "list_guardianeye_actions",
-        "list_guardianeye_action_history",
+        "list_sailfold_actions",
+        "list_sailfold_action_history",
         "list_call_recordings",
         "list_mailboxes",
         "search_email",
@@ -381,7 +378,7 @@ public static class GatewayPolicy
     // start_credit_report_import only returns a short-lived, single-use upload URL. Credit-report deletion is allowed only for the person or an active guardian.
     // list_call_recordings returns metadata only and delete_call_recording is limited to the person, their active guardians and the household for pets; neither returns or plays audio.
     // get_vehicle_vin is remote and read-level, but the Lens returns a VIN only to the vehicle's owner or their guardian.
-    // The smart home tools only read Home Assistant; connecting and choosing entities are limited to the configured owner, and the token is typed on a gateway page (ADR-0020).
+    // The smart home tools read Home Assistant; connecting and choosing entities are limited to the configured owner, and the token is typed on a gateway page. No tool switches a device: a person confirms on a gateway page (ADR-0023).
     // Goal tools are remote: every goal is private to its owner and their guardians until shared with a named person, and there is no local Goals server.
     // export_pet_fhir is remote by design: it is a read-only view of the same pet records that get_pet_record exposes.
     // list_bill_history reads stored observations only and refuses anyone who is not an adult household member.
@@ -389,14 +386,20 @@ public static class GatewayPolicy
     // the call transcript tools transcribe_call_recording, search_call_recording_transcripts and get_call_recording_transcript (a transcript is the call's content),
     // and every medical-record edit and delete tool. Reminder lifecycle tools only change the separate reminder state. Health tools only ever return what the caller's linked person may see (ADR-0006).
 
+    /// <summary>The access level recorded on the signed-in user.</summary>
+    /// <param name="user">The signed-in user.</param>
+    /// <returns>The access level, or null when the user has none.</returns>
     public static string? AccessOf(ClaimsPrincipal? user) => user?.FindFirst(AccessClaim)?.Value;
 
+    /// <summary>Whether the access level permits calling a tool.</summary>
+    /// <param name="access">The caller's access level.</param>
+    /// <param name="tool">The tool's name.</param>
     public static bool Allows(string? access, string tool) =>
         access switch
         {
             "write" => ReadTools.Contains(tool)
                 || GatewayMutationPolicy.Classify(tool) is not null
-                || tool == "verify_guardianeye_setup",
+                || tool == "verify_sailfold_setup",
             "read" => ReadTools.Contains(tool),
             _ => false,
         };
@@ -415,7 +418,7 @@ public static class GatewayPolicy
         Allows(AccessOf(http?.User), tool)
         && PetCareShareTools.Available(config, http?.User, tool)
         && HostStatusTools.Available(config, http?.User, tool)
-        && MobileDevices.Available(http, tool)
+        && SessionToolFilter.Available(http, tool)
         && ConfirmedActionTools.DirectCallAllowed(http, tool);
 
     /// <summary>The message returned to a caller refused a tool.</summary>
@@ -496,7 +499,7 @@ public class HouseholdAccessClaims(GatewayOptions options) : IClaimsTransformati
             .ToHashSet(StringComparer.Ordinal);
         var canRead = scopes.Contains(GatewayPolicy.ReadScope);
         var canWrite = scopes.Contains(GatewayPolicy.WriteScope);
-        // Mobile and web are GuardianEye's own apps; every other client is an AI connector.
+        // Mobile and web are Sailfold's own apps; every other client is an AI connector.
         var firstParty = options.IsMobile(clone) || options.IsWeb(clone);
         if (!firstParty)
             ReportConnectorScopes(clone, key, canRead, canWrite);
@@ -543,8 +546,12 @@ public class HouseholdAccessClaims(GatewayOptions options) : IClaimsTransformati
 /// <summary>Locally minted tokens for testing the gateway without an identity provider.</summary>
 public static class DevTokens
 {
-    public const string Issuer = "https://dev.guardianeye.local/";
+    /// <summary>The issuer of development tokens.</summary>
+    public const string Issuer = "https://dev.sailfold.local/";
 
+    /// <summary>Creates a signed development token.</summary>
+    /// <param name="options">The gateway settings that hold the signing values.</param>
+    /// <param name="subject">The subject claim to put in the token.</param>
     public static string Mint(GatewayOptions options, string subject)
     {
         if (string.IsNullOrEmpty(options.DevSigningKey) || options.DevSigningKey.Length < 32)

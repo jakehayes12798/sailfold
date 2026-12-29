@@ -102,7 +102,7 @@ function Get-MappingPlan {
     )
 
     $status = if ($ServeStatusJson.Trim()) { $ServeStatusJson | ConvertFrom-Json }
-    $listen = if ($Settings['Gateway:ListenUrl']) { ($Settings['Gateway:ListenUrl'] -split ';')[0] } else { 'http://127.0.0.1:5180' }
+    $listen = Get-SailfoldListenUrl $Settings
     $admin = $Settings['Gateway:Admin:ListenUrl']
     $adminPort = if ($admin) { ([Uri]$admin).Port }
 
@@ -171,11 +171,15 @@ function Get-OutsideChange {
         "Auth0, web application: set the callback URL $New/web/signin-callback and the logout URL $New/ (docs/web-app.md)."
     }
     "MCP clients (Claude and others): remove the connector and add $New/mcp, then sign in."
-    "Android app: under 'Server address' on the sign-in screen, enter $New and sign in. Set GATEWAY_ORIGIN and GATEWAY_AUDIENCE in mobile/.env before the next build."
-    if (& $has 'GuardianEye:Google:') { "Google Cloud: set the OAuth redirect URI to the new GuardianEye:Google:RedirectUri value." }
-    if (& $has 'GuardianEye:HealthSystems:') { "Health systems: change the redirect URI registered with each portal to the new GuardianEye:HealthSystems:RedirectUri value. Some portals need days to approve it." }
-    if (& $has 'GuardianEye:Plaid:') { "Plaid: banks already linked keep the old webhook address, and Sailfold has no step that updates it. Remove and link them again. Update any redirect URI in the Plaid dashboard." }
-    if (& $has 'GuardianEye:WebPush:') { "Web notifications: each member turns them on again in the web app at the new address." }
+    if ($Settings['Gateway:Audience'] -eq "$New/mcp") {
+        "Android app: under 'Server address' on the sign-in screen, enter $New and sign in. Set GATEWAY_ORIGIN and GATEWAY_AUDIENCE in mobile/.env before the next build."
+    } else {
+        "Android app: Gateway:Audience is not tied to the address, so the installed app cannot change its server address. Set GATEWAY_ORIGIN=$New in mobile/.env, then build and install the app again."
+    }
+    if (& $has 'Sailfold:Google:') { "Google Cloud: set the OAuth redirect URI to the new Sailfold:Google:RedirectUri value." }
+    if (& $has 'Sailfold:HealthSystems:') { "Health systems: change the redirect URI registered with each portal to the new Sailfold:HealthSystems:RedirectUri value. Some portals need days to approve it." }
+    if (& $has 'Sailfold:Plaid:') { "Plaid: banks already linked keep the old webhook address, and Sailfold has no step that updates it. Remove and link them again. Update any redirect URI in the Plaid dashboard." }
+    if (& $has 'Sailfold:WebPush:') { "Web notifications: each member turns them on again in the web app at the new address." }
     "Webhook senders: replace the address in every inbound webhook URL (docs/webhooks.md)."
     "Links already sent (pet care shares, attachment links) keep the old address. Create them again."
     "Anything else that names the old address: bookmarks, scheduled health checks (-PublicHealthUrl), other apps' own settings on this machine (their .env files), and domain redirects to $Old."
@@ -188,7 +192,7 @@ function Invoke-SetGatewayAddress {
     $ErrorActionPreference = 'Stop'
     $repo = Split-Path -Parent $PSScriptRoot
     $gateway = Join-Path $repo 'Sailfold.Gateway'
-    if (-not $ConfigDir) { $ConfigDir = if ($IsLinux) { '/etc/guardianeye' } else { 'C:\ProgramData\GuardianEye' } }
+    if (-not $ConfigDir) { $ConfigDir = if ($IsLinux) { '/etc/sailfold' } else { 'C:\ProgramData\Sailfold' } }
 
     $node = Get-TailscaleName
     if (-not $Address) {

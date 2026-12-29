@@ -15,36 +15,36 @@ public sealed class SmartHomeClientTests
     [Theory]
     [InlineData("homeassistant.local:8123")]
     [InlineData("file:///c:/secrets")]
-    [InlineData("http://user:pass@homeassistant.local:8123")]
-    [InlineData("http://homeassistant.local:8123/api")]
-    [InlineData("http://homeassistant.local:8123/?next=x")]
-    [InlineData("http://homeassistant.local:8123/#x")]
+    [InlineData("https://user:pass@homeassistant.local:8123")]
+    [InlineData("https://homeassistant.local:8123/api")]
+    [InlineData("https://homeassistant.local:8123/?next=x")]
+    [InlineData("https://homeassistant.local:8123/#x")]
     public void Addresses_that_are_not_a_plain_origin_are_refused(string value)
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             HomeAssistantAddress.NormalizeOrigin(value)
         );
 
-        Assert.Contains("http://homeassistant.local:8123", ex.Message);
+        Assert.Contains("https://homeassistant.example.ts.net", ex.Message);
     }
 
     [Fact]
     public void Only_an_operator_approved_origin_can_be_chosen()
     {
-        string[] approved = ["http://homeassistant.local:8123"];
+        string[] approved = ["https://homeassistant.local:8123"];
 
         Assert.Equal(approved[0], HomeAssistantAddress.Approve(null, approved));
         Assert.Equal(
             approved[0],
-            HomeAssistantAddress.Approve("HTTP://HomeAssistant.local:8123/", approved)
+            HomeAssistantAddress.Approve("HTTPS://HomeAssistant.local:8123/", approved)
         );
         foreach (
             var other in new[]
             {
-                "http://homeassistant.local",
-                "https://homeassistant.local:8123",
-                "http://192.168.1.1",
-                "http://localhost:5432",
+                "https://homeassistant.local",
+                "https://homeassistant.local:8124",
+                "https://192.168.1.1",
+                "https://localhost:5432",
             }
         )
         {
@@ -52,38 +52,107 @@ public sealed class SmartHomeClientTests
                 HomeAssistantAddress.Approve(other, approved)
             );
             Assert.Contains("not an approved", ex.Message);
-            Assert.Contains("GuardianEye:SmartHome:AllowedOrigins", ex.Message);
+            Assert.Contains("Sailfold:SmartHome:AllowedOrigins", ex.Message);
         }
         Assert.Throws<ArgumentException>(() =>
-            HomeAssistantAddress.Approve(null, ["http://a.test", "http://b.test"])
+            HomeAssistantAddress.Approve(null, ["https://a.test", "https://b.test"])
         );
     }
 
+    /// <summary>A configured or requested http address is refused, at startup too, with how to serve https.</summary>
+    /// <param name="value">The http address.</param>
     [Theory]
-    [InlineData("127.0.0.1", "http", true)]
-    [InlineData("192.168.56.10", "http", true)]
-    [InlineData("10.1.2.3", "http", true)]
-    [InlineData("172.31.0.5", "http", true)]
-    [InlineData("100.100.1.1", "http", true)]
-    [InlineData("::1", "http", true)]
-    [InlineData("fe80::1", "http", true)]
-    [InlineData("fd12:3456::1", "http", true)]
-    [InlineData("203.0.113.7", "http", false)]
-    [InlineData("172.32.0.1", "http", false)]
-    [InlineData("203.0.113.7", "https", true)]
-    [InlineData("2001:db8::1", "http", false)]
-    [InlineData("169.254.169.254", "http", false)]
-    [InlineData("169.254.169.254", "https", false)]
-    [InlineData("::ffff:169.254.169.254", "https", false)]
-    [InlineData("fd00:ec2::254", "http", false)]
-    [InlineData("0.0.0.0", "https", false)]
-    [InlineData("::", "https", false)]
-    [InlineData("224.0.0.1", "https", false)]
-    public void Resolved_addresses_are_checked(string address, string scheme, bool allowed) =>
-        Assert.Equal(allowed, HomeAssistantAddress.IsAllowed(IPAddress.Parse(address), scheme));
+    [InlineData("http://homeassistant.local:8123")]
+    [InlineData("HTTP://192.168.56.10:8123/")]
+    [InlineData("http://127.0.0.1:8123")]
+    public void Plain_http_is_refused_and_the_message_says_how_to_serve_https(string value)
+    {
+        foreach (
+            var refused in new Action[]
+            {
+                () => HomeAssistantAddress.NormalizeOrigin(value),
+                () => HomeAssistantAddress.Approve(value, [value.ToLowerInvariant().TrimEnd('/')]),
+            }
+        )
+        {
+            var ex = Assert.Throws<ArgumentException>(refused);
+            Assert.Contains("only over https", ex.Message);
+            Assert.Contains("tailscale serve", ex.Message);
+            Assert.Contains("Sailfold:SmartHome:AllowedOrigins", ex.Message);
+        }
+        var startup = Assert.Throws<InvalidOperationException>(() =>
+            SmartHomeOptions.From(
+                new ConfigurationBuilder()
+                    .AddInMemoryCollection(
+                        new Dictionary<string, string?> { ["Sailfold:SmartHome:AllowedOrigins:0"] = value }
+                    )
+                    .Build()
+            )
+        );
+        Assert.Contains("tailscale serve", startup.Message);
+    }
+
+    /// <summary>Only an address a hub can have may be contacted.</summary>
+    /// <param name="address">The resolved address.</param>
+    /// <param name="allowed">Whether a connection may be opened.</param>
+    [Theory]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("192.168.56.10", true)]
+    [InlineData("10.1.2.3", true)]
+    [InlineData("100.100.1.1", true)]
+    [InlineData("203.0.113.7", true)]
+    [InlineData("::1", true)]
+    [InlineData("fe80::1", true)]
+    [InlineData("fd12:3456::1", true)]
+    [InlineData("2001:db8::1", true)]
+    [InlineData("169.254.169.254", false)]
+    [InlineData("::ffff:169.254.169.254", false)]
+    [InlineData("fd00:ec2::254", false)]
+    [InlineData("0.0.0.0", false)]
+    [InlineData("::", false)]
+    [InlineData("224.0.0.1", false)]
+    [InlineData("ff02::1", false)]
+    public void Resolved_addresses_are_checked(string address, bool allowed) =>
+        Assert.Equal(allowed, HomeAssistantAddress.IsAllowed(IPAddress.Parse(address)));
+
+    /// <summary>The connection itself refuses http, so the token never leaves the machine.</summary>
+    [Fact]
+    public async Task A_plain_http_request_is_stopped_before_the_token_is_sent()
+    {
+        using var client = new HomeAssistantClient(
+            (_, _) => Task.FromResult(new[] { IPAddress.Loopback })
+        );
+
+        var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
+            client.GetInfoAsync("http://homeassistant.local:8123", FakeHomeAssistant.Token, None)
+        );
+
+        Assert.Equal(HomeAssistantFailure.Refused, ex.Failure);
+        Assert.Contains("only over https", ex.Message);
+        Assert.DoesNotContain(FakeHomeAssistant.Token, ex.ToString());
+    }
+
+    /// <summary>A saved http connection is told to connect again, and a withdrawn https one that it is not approved.</summary>
+    [Fact]
+    public void A_saved_http_connection_is_told_to_connect_again_not_to_change_the_setting()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            HomeAssistantAddress.RequireSavedOrigin("http://homeassistant.local:8123", ["https://hub.example.test"])
+        );
+        Assert.Contains("start_home_assistant_connection", ex.Message);
+        Assert.Contains("new long-lived access token", ex.Message);
+        Assert.Contains("choose the entities again", ex.Message);
+        Assert.Contains("https://hub.example.test", ex.Message);
+        Assert.DoesNotContain("restart the gateway", ex.Message);
+        HomeAssistantAddress.RequireSavedOrigin("https://hub.example.test", ["https://hub.example.test"]);
+        var withdrawn = Assert.Throws<ArgumentException>(() =>
+            HomeAssistantAddress.RequireSavedOrigin("https://old.example.test", ["https://hub.example.test"])
+        );
+        Assert.Contains("not an approved", withdrawn.Message);
+    }
 
     [Theory]
-    [InlineData("203.0.113.7")]
+    [InlineData("224.0.0.1")]
     [InlineData("169.254.169.254")]
     public async Task A_name_that_resolves_somewhere_forbidden_gets_no_request(string resolved)
     {
@@ -92,7 +161,7 @@ public sealed class SmartHomeClientTests
         );
 
         var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            client.GetInfoAsync("http://homeassistant.local:8123", FakeHomeAssistant.Token, None)
+            client.GetInfoAsync("https://homeassistant.local:8123", FakeHomeAssistant.Token, None)
         );
 
         Assert.Equal(HomeAssistantFailure.Refused, ex.Failure);
@@ -106,7 +175,7 @@ public sealed class SmartHomeClientTests
         await using var other = await FakeHomeAssistant.StartAsync();
         await using var hub = await FakeHomeAssistant.StartAsync();
         hub.RedirectTo = other.Origin;
-        using var client = new HomeAssistantClient();
+        using var client = FakeHomeAssistant.Client();
 
         var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
             client.GetInfoAsync(hub.Origin, FakeHomeAssistant.Token, None)
@@ -127,7 +196,7 @@ public sealed class SmartHomeClientTests
     {
         await using var hub = await FakeHomeAssistant.StartAsync();
         hub.Status = status;
-        using var client = new HomeAssistantClient();
+        using var client = FakeHomeAssistant.Client();
 
         var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
             client.GetStatesAsync(hub.Origin, FakeHomeAssistant.Token, None)
@@ -154,7 +223,7 @@ public sealed class SmartHomeClientTests
                 ["access_code"] = "synthetic",
             }
         );
-        using var client = new HomeAssistantClient();
+        using var client = FakeHomeAssistant.Client();
 
         var state = await client.GetStateAsync(
             hub.Origin,
@@ -179,7 +248,7 @@ public sealed class SmartHomeClientTests
     {
         await using var hub = await FakeHomeAssistant.StartAsync();
         hub.Set("sensor.synthetic_naive", "1", "2026-01-10T08:00:00");
-        using var client = new HomeAssistantClient();
+        using var client = FakeHomeAssistant.Client();
 
         var ex = await Assert.ThrowsAsync<HomeAssistantException>(() =>
             client.GetStateAsync(
@@ -201,7 +270,7 @@ public sealed class SmartHomeClientTests
     public async Task A_malformed_entity_id_never_reaches_the_hub(string entityId)
     {
         await using var hub = await FakeHomeAssistant.StartAsync();
-        using var client = new HomeAssistantClient();
+        using var client = FakeHomeAssistant.Client();
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             client.GetStateAsync(hub.Origin, FakeHomeAssistant.Token, entityId, None)
@@ -244,19 +313,19 @@ public sealed class SmartHomeClientTests
                 .Build();
 
         Assert.False(SmartHomeOptions.From(Config()).Enabled);
-        var origin = ("GuardianEye:SmartHome:AllowedOrigins:0", "http://homeassistant.local:8123");
+        var origin = ("Sailfold:SmartHome:AllowedOrigins:0", "https://homeassistant.local:8123");
         var owner = Assert.Throws<InvalidOperationException>(() =>
             SmartHomeOptions.From(Config(origin))
         );
-        Assert.Contains("GuardianEye:SmartHome:Owner", owner.Message);
+        Assert.Contains("Sailfold:SmartHome:Owner", owner.Message);
         var project = Assert.Throws<InvalidOperationException>(() =>
             SmartHomeOptions.From(
-                Config(origin, ("GuardianEye:SmartHome:Owner", "synthetic-login"))
+                Config(origin, ("Sailfold:SmartHome:Owner", "synthetic-login"))
             )
         );
         Assert.Contains("TokenProjectId", project.Message);
         var bad = Assert.Throws<InvalidOperationException>(() =>
-            SmartHomeOptions.From(Config(("GuardianEye:SmartHome:AllowedOrigins:0", "ftp://hub")))
+            SmartHomeOptions.From(Config(("Sailfold:SmartHome:AllowedOrigins:0", "ftp://hub")))
         );
         Assert.Contains("AllowedOrigins", bad.Message);
     }
@@ -301,7 +370,7 @@ public sealed class SmartHomeClientTests
     [Fact]
     public void The_connect_page_encodes_values_and_uses_a_password_field()
     {
-        var html = SmartHomeConnectPage.Form("\"><script>", "http://hub.test");
+        var html = SmartHomeConnectPage.Form("\"><script>", "https://hub.test");
 
         Assert.DoesNotContain("<script>", html);
         Assert.Contains("type=\"password\"", html);

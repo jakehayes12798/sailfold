@@ -16,16 +16,14 @@ public static class ProviderLookup
     private const string AddOnHost =
         "add it with add_health_provider, which works only on the household's host computer (from a remote assistant, ask whoever manages that computer to add it)";
 
-    /// <summary>Finds one provider in a household by id or name.</summary>
+    /// <summary>Finds one provider by id or name.</summary>
     /// <param name="db">The health database.</param>
-    /// <param name="householdId">The household whose providers are searched.</param>
     /// <param name="identifier">A provider id (a GUID) or a provider name.</param>
     /// <param name="ct">Cancels the search.</param>
     /// <returns>The matching provider, not tracked by the context.</returns>
     /// <exception cref="ToolException">Nothing was given, nothing matches, or the name matches more than one provider. The message lists close matches and the next step.</exception>
     public static async Task<Provider> RequireAsync(
         HealthDbContext db,
-        Guid householdId,
         string? identifier,
         CancellationToken ct = default
     )
@@ -39,7 +37,7 @@ public static class ProviderLookup
         if (Guid.TryParse(wanted, out var id))
             return await db
                 .Providers.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.HouseholdId == householdId && p.Id == id, ct)
+                .FirstOrDefaultAsync(p => p.Id == id, ct)
                 ?? throw new ToolException(
                     $"No provider has the id {id}. Use list_health_providers to find the right id or name. If the provider is new, {AddOnHost}."
                 );
@@ -47,7 +45,7 @@ public static class ProviderLookup
         var lower = wanted.ToLowerInvariant();
         var exact = await db
             .Providers.AsNoTracking()
-            .Where(p => p.HouseholdId == householdId && p.Name.ToLower() == lower)
+            .Where(p => p.Name.ToLower() == lower)
             .ToListAsync(ct);
         if (exact.Count == 1)
             return exact[0];
@@ -56,7 +54,6 @@ public static class ProviderLookup
 
         var all = await db
             .Providers.AsNoTracking()
-            .Where(p => p.HouseholdId == householdId)
             .ToListAsync(ct);
         var normalized = ProviderNameMatcher.Normalize(wanted);
         if (normalized.Length > 0)

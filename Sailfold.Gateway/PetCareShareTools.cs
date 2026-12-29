@@ -68,7 +68,8 @@ public sealed class PetCareShareTools(
                         + "/pet-care#"
                         + created.Credential,
                     expiresAt = created.ExpiresAt,
-                }
+                },
+                ToolJson.Options
             );
         });
 
@@ -89,7 +90,7 @@ public sealed class PetCareShareTools(
                     "The pet care share ID must be a GUID. Copy the share ID from the original creation response and retry."
                 );
             var at = await shares.RevokeAsync(options.PetCareShareOwner, id);
-            return JsonSerializer.Serialize(new { revoked = id, at });
+            return JsonSerializer.Serialize(new { revoked = id, at }, ToolJson.Options);
         });
 
     private void RequireOwner(string tool)

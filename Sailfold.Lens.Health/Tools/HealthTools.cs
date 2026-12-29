@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.ComponentModel;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -17,7 +18,7 @@ using Serilog;
 namespace Sailfold.Lens.Health.Tools;
 
 /// <summary>
-/// Health tools. Every call resolves the caller to a person and applies the ADR-0006 rules in <see cref="AccessService"/>:
+/// Health tools. Every call resolves the caller to a person and applies the ADR-0006 rules in <see cref="AccessService">AccessService</see>:
 /// own records, a child's records (active guardian), or records another person has shared. Tool descriptions are
 /// guidance for the assistant, not a security boundary.
 /// </summary>
@@ -30,10 +31,11 @@ public partial class HealthTools(
     ProviderDirectory directory,
     HealthSystemSignIn? healthSignIn = null,
     CareReminderService? reminders = null,
-    HealthDataDeletionService? deletion = null
+    HealthDataDeletionService? deletion = null,
+    TimeProvider? clock = null
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions Json = new(ToolJson.Options)
     {
         WriteIndented = false,
     };
@@ -135,36 +137,143 @@ public partial class HealthTools(
     private static string ClinicalDedupHash(string resourceJson)
     {
         return Convert
-            .ToHexString(
+            .ToHexStringLower(
                 SHA256.HashData(
                     Encoding.UTF8.GetBytes(FactClaims.NormalizeHealthValue(resourceJson))
                 )
+            );
+    }
+
+    /// <summary>Parses a self-reported FHIR resource; every tool that accepts one allows the same resource types.</summary>
+    private static (JsonObject Node, string Type) ParseSelfReportedResource(
+        string json,
+        string argument
+    )
+    {
+        JsonObject node;
+        try
+        {
+            node = JsonNode.Parse(json) as JsonObject
+                ?? throw new ArgumentException($"{argument} must be a FHIR R4 JSON object.");
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException(
+                $"{argument} is not valid JSON ({ex.Message}); provide a FHIR R4 resource as a JSON object.",
+                argument,
+                ex
+            );
+        }
+        var type = node["resourceType"]?.ToString();
+        if (
+            type
+            is not (
+                "MedicationStatement"
+                or "Condition"
+                or "AllergyIntolerance"
+                or "Immunization"
+                or LabOrders.ResourceType
             )
-            .ToLowerInvariant();
+        )
+            throw new ArgumentException(
+                $"{argument} resourceType '{type}' is not supported; use MedicationStatement, Condition, AllergyIntolerance, Immunization, or ServiceRequest."
+            );
+        return (node, type);
+    }
+
+    /// <summary>
+    /// Validates a normalized self-reported resource and builds the version to store, with one classification and one content hash
+    /// for every tool that records what a person said.
+    /// </summary>
+    /// <param name="node">The normalized FHIR resource.</param>
+    /// <param name="type">Its resource type.</param>
+    /// <param name="subjectId">The person the record is about.</param>
+    /// <param name="reporterId">The person reporting it.</param>
+    /// <param name="assertedAt">When it was reported.</param>
+    /// <param name="previous">The version this one replaces, if any.</param>
+    /// <param name="sensitivityFloor">The lowest tier the record may get, such as one a person marked by hand.</param>
+    /// <returns>The new, unsaved version.</returns>
+    /// <exception cref="ArgumentException">The resource is not valid FHIR R4, or an order names no test.</exception>
+    private static HealthResource BuildSelfReportedResource(
+        JsonObject node,
+        string type,
+        Guid subjectId,
+        Guid reporterId,
+        DateTimeOffset assertedAt,
+        HealthResource? previous,
+        string sensitivityFloor
+    )
+    {
+        var raw = node.ToJsonString();
+        var validation = FhirR4.Validate(FhirR4.Parse(raw));
+        if (!validation.Success)
+            throw new ArgumentException(
+                $"FHIR R4 validation rejected the {type} resource with {validation.Errors} errors; correct its required fields and retry."
+            );
+        using var parsed = JsonDocument.Parse(raw);
+        var (system, code, display) = FhirFields.Coding(parsed.RootElement, type);
+        if (type == LabOrders.ResourceType && string.IsNullOrWhiteSpace(display ?? code))
+            throw new ArgumentException(
+                "The ServiceRequest does not say which test was ordered. Add code.text with the test or panel name as written on the order and retry."
+            );
+        return new HealthResource
+        {
+            SubjectId = subjectId,
+            ResourceType = type,
+            FhirId = node["id"]!.GetValue<string>(),
+            Version = (previous?.Version ?? 0) + 1,
+            Resource = raw,
+            EffectiveAt = FhirFields.Effective(parsed.RootElement, type),
+            CodeSystem = system,
+            Code = code,
+            Display = display,
+            Sensitivity = FhirFields.ClassifySensitivity(
+                type,
+                parsed.RootElement,
+                Sensitivity.Max(previous?.Sensitivity ?? Sensitivity.Standard, sensitivityFloor)
+            ),
+            SourceKind = "self_reported",
+            SourceType = "user",
+            ReporterId = reporterId,
+            AssertedAt = assertedAt,
+            ClaimStatus = "current",
+            ContentHash = Convert
+                .ToHexStringLower(
+                    SHA256.HashData(
+                        Encoding.UTF8.GetBytes(FactClaims.CanonicalizeHealthResourceJson(raw))
+                    )
+                ),
+            MappingVersion = "self-reported-fhir-r4-1",
+        };
     }
 
     /// <summary>Adds a self-reported FHIR R4 health fact for the caller or their child.</summary>
     [McpServerTool(Name = "add_self_reported_health_fact")]
     [Description(
-        "Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. For an order use ServiceRequest with code.text (the test or panel), and only what the requisition states: orderDetail (tests in a panel), status, authoredOn, occurrencePeriod, requester.display, performer[].display (laboratory), locationReference[].display (collection site), patientInstruction (fasting and preparation), note (specimen), identifier or requisition with a system, and for expiry an extension whose url is https://guardianeye.local/fhir/StructureDefinition/order-expires with valueDate. Provide the fact as JSON and person as 'me' or the child's name. The server supplies reporter, subject and assertion time. Explain the proposed entry and ask the person to confirm before calling. A disagreement with another source is retained as a conflict."
+        "Adds a self-reported medication, condition, allergy, immunization or laboratory order as a FHIR R4 resource. For an order use ServiceRequest with code.text (the test or panel), and only what the requisition states: orderDetail (tests in a panel), status, authoredOn, occurrencePeriod, requester.display, performer[].display (laboratory), locationReference[].display (collection site), patientInstruction (fasting and preparation), note (specimen), identifier or requisition with a system, and for expiry an extension whose url is https://sailfold.local/fhir/StructureDefinition/order-expires with valueDate. Provide the fact as JSON and person as 'me' or the child's name. The server supplies reporter, subject and assertion time. Explain the proposed entry and ask the person to confirm before calling. A disagreement with another source is retained as a conflict. Set sensitive=true when the person wants the entry kept out of standard shares; mental health, substance use, reproductive and genetic entries are often recognised automatically, but not always."
     )]
-    public Task<string> AddSelfReportedHealthFact(string resourceJson, string? person = null) =>
+    public Task<string> AddSelfReportedHealthFact(
+        string resourceJson,
+        string? person = null,
+        bool sensitive = false
+    ) =>
         ToolErrors.RunAsync("add_self_reported_health_fact", () =>
-            SaveSelfReportAsync(resourceJson, person, null, "add")
+            SaveSelfReportAsync(resourceJson, person, null, "add", sensitive)
         );
 
     /// <summary>Corrects a prior self-reported health fact by retaining a new version and its reporter.</summary>
     [McpServerTool(Name = "correct_self_reported_health_fact")]
     [Description(
-        "Corrects a self-reported health record by id from get_health_record or search_health_records. Supply the replacement FHIR R4 JSON. The previous claim remains in history. Explain the replacement and ask the person to confirm before calling."
+        "Corrects a self-reported health record by id from get_health_record or search_health_records. Supply the replacement FHIR R4 JSON. The previous claim remains in history. Explain the replacement and ask the person to confirm before calling. sensitive=true moves the record to the sensitive tier; it is never lowered here."
     )]
     public Task<string> CorrectSelfReportedHealthFact(
         string recordId,
         string resourceJson,
-        string? person = null
+        string? person = null,
+        bool sensitive = false
     ) =>
         ToolErrors.RunAsync("correct_self_reported_health_fact", () =>
-            SaveSelfReportAsync(resourceJson, person, recordId, "correct")
+            SaveSelfReportAsync(resourceJson, person, recordId, "correct", sensitive)
         );
 
     /// <summary>Stops a self-reported health fact without deleting its history.</summary>
@@ -269,7 +378,8 @@ public partial class HealthTools(
         string resourceJson,
         string? person,
         string? correctRecordId,
-        string action
+        string action,
+        bool sensitive
     )
     {
         if (string.IsNullOrWhiteSpace(resourceJson) || resourceJson.Length > 100_000)
@@ -285,40 +395,21 @@ public partial class HealthTools(
         var subject = await PersonByName(core, person, me);
         if (!await AccessService.CanManageAsync(core, me, subject.Id))
         {
-            await access.LogAsync(caller, subject.Id, "add_self_reported_health_fact", "denied", 0);
+            await access.LogAsync(
+                caller,
+                subject.Id,
+                action == "correct"
+                    ? "correct_self_reported_health_fact"
+                    : "add_self_reported_health_fact",
+                "denied",
+                0
+            );
             throw new UnauthorizedAccessException(
                 "Only the person or an active guardian may report that person's health fact."
             );
         }
         var now = DateTimeOffset.UtcNow;
-        JsonObject node;
-        try
-        {
-            node = JsonNode.Parse(resourceJson)?.AsObject()
-                ?? throw new ArgumentException("resourceJson must be a FHIR R4 JSON object.");
-        }
-        catch (JsonException ex)
-        {
-            throw new ArgumentException(
-                $"resourceJson is not valid JSON ({ex.Message}); provide a FHIR R4 resource as a JSON object.",
-                nameof(resourceJson),
-                ex
-            );
-        }
-        var type = node["resourceType"]?.GetValue<string>();
-        if (
-            type
-            is not (
-                "MedicationStatement"
-                or "Condition"
-                or "AllergyIntolerance"
-                or "Immunization"
-                or LabOrders.ResourceType
-            )
-        )
-            throw new ArgumentException(
-                "resourceJson resourceType must be MedicationStatement, Condition, AllergyIntolerance, Immunization, or ServiceRequest."
-            );
+        var (node, type) = ParseSelfReportedResource(resourceJson, nameof(resourceJson));
         NormalizeSelfReportedResource(node, type!, subject.Id, me, now, "dedup");
         var dedupHash = ClinicalDedupHash(node.ToJsonString());
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -336,6 +427,12 @@ public partial class HealthTools(
                 .ToListAsync();
             previous = candidates.FirstOrDefault(r => ClinicalDedupHash(r.Resource) == dedupHash);
             if (previous is { ClaimStatus: "current", IsCurrent: true })
+            {
+                if (sensitive)
+                {
+                    await HealthImporter.RaiseAllVersionsAsync(db, previous);
+                    await db.SaveChangesAsync();
+                }
                 return Ser(
                     new
                     {
@@ -345,6 +442,7 @@ public partial class HealthTools(
                         assertedAt = previous.AssertedAt,
                     }
                 );
+            }
         }
         if (correctRecordId is not null)
         {
@@ -375,18 +473,28 @@ public partial class HealthTools(
             now,
             previous?.FhirId ?? "sr-" + Guid.NewGuid().ToString("N")
         );
-        var raw = node.ToJsonString();
-        var validation = FhirR4.Validate(FhirR4.Parse(raw));
-        if (!validation.Success)
-            throw new ArgumentException(
-                $"FHIR R4 validation rejected the {type} resource with {validation.Errors} errors; correct its required fields and retry."
-            );
+        var built = BuildSelfReportedResource(
+            node,
+            type,
+            subject.Id,
+            me,
+            now,
+            previous,
+            sensitive ? Sensitivity.Sensitive : Sensitivity.Standard
+        );
+        var raw = built.Resource;
         if (
             action == "correct"
             && previous is not null
             && FactClaims.NormalizeHealthValue(previous.Resource)
                 == FactClaims.NormalizeHealthValue(raw)
         )
+        {
+            if (sensitive)
+            {
+                await HealthImporter.RaiseAllVersionsAsync(db, previous);
+                await db.SaveChangesAsync();
+            }
             return Ser(
                 new
                 {
@@ -400,64 +508,16 @@ public partial class HealthTools(
                     duplicate = true,
                 }
             );
+        }
         if (correctRecordId is not null)
         {
             previous!.IsCurrent = false;
             previous.SupersededAt = now;
         }
-        var hash = Convert
-            .ToHexString(
-                SHA256.HashData(
-                    Encoding.UTF8.GetBytes(FactClaims.CanonicalizeHealthResourceJson(raw))
-                )
-            )
-            .ToLowerInvariant();
-        string? system;
-        string? code;
-        string? display;
-        string sensitivity;
-        using (var parsed = JsonDocument.Parse(raw))
-        {
-            (system, code, display) = FhirFields.Coding(parsed.RootElement, type!);
-            sensitivity = FhirFields.ClassifySensitivity(
-                type!,
-                system,
-                code,
-                display,
-                previous?.Sensitivity ?? Sensitivity.Standard
-            );
-        }
-        if (type == LabOrders.ResourceType && string.IsNullOrWhiteSpace(display ?? code))
-            throw new ArgumentException(
-                "The ServiceRequest does not say which test was ordered. Add code.text with the test or panel name as written on the order and retry."
-            );
-        DateTimeOffset? effectiveAt;
-        using (var parsedResource = JsonDocument.Parse(raw))
-            effectiveAt = FhirFields.Effective(parsedResource.RootElement, type!);
-        var resource =
-            previous is not null && action == "add"
-                ? previous
-                : new HealthResource
-                {
-                    HouseholdId = subject.HouseholdId,
-                    SubjectId = subject.Id,
-                    ResourceType = type!,
-                    FhirId = node["id"]!.GetValue<string>(),
-                    Version = (previous?.Version ?? 0) + 1,
-                    Resource = raw,
-                    EffectiveAt = effectiveAt,
-                    CodeSystem = system,
-                    Code = code,
-                    Display = display,
-                    Sensitivity = sensitivity,
-                    SourceKind = "self_reported",
-                    SourceType = "user",
-                    ReporterId = me,
-                    AssertedAt = now,
-                    ClaimStatus = "current",
-                    ContentHash = hash,
-                    MappingVersion = "self-reported-fhir-r4-1",
-                };
+        var (system, code, display) = (built.CodeSystem, built.Code, built.Display);
+        var effectiveAt = built.EffectiveAt;
+        var sensitivity = built.Sensitivity;
+        var resource = previous is not null && action == "add" ? previous : built;
         var key =
             action == "correct" && previous?.FactClaimId is { } previousClaimId
                 ? await core
@@ -472,9 +532,11 @@ public partial class HealthTools(
                     effectiveAt?.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                         ?? ""
                 );
+        // Versions already stored follow the new one, so a search cannot return them under a standard share.
+        if (sensitivity == Sensitivity.Sensitive && previous is not null)
+            await HealthImporter.RaiseAllVersionsAsync(db, previous);
         var assertion = await FactClaims.AssertAsync(
             core,
-            subject.HouseholdId,
             subject.Id,
             "health",
             key,
@@ -668,44 +730,10 @@ public partial class HealthTools(
                     throw new ArgumentException(
                         "newValueJson must be a FHIR R4 resource under 100,000 characters; shorten it and retry."
                     );
-                JsonObject node;
-                try
-                {
-                    node = JsonNode.Parse(newValueJson)?.AsObject()
-                        ?? throw new ArgumentException(
-                            "newValueJson must be a FHIR R4 JSON object."
-                        );
-                }
-                catch (JsonException ex)
-                {
-                    throw new ArgumentException(
-                        $"newValueJson is not valid JSON ({ex.Message}); provide a FHIR R4 resource object.",
-                        nameof(newValueJson),
-                        ex
-                    );
-                }
-                var type = node["resourceType"]?.GetValue<string>();
-                if (
-                    type
-                    is not (
-                        "MedicationStatement"
-                        or "Condition"
-                        or "AllergyIntolerance"
-                        or "Immunization"
-                    )
-                )
-                    throw new ArgumentException(
-                        "newValueJson resourceType must be MedicationStatement, Condition, AllergyIntolerance, or Immunization."
-                    );
+                var (node, type) = ParseSelfReportedResource(newValueJson, nameof(newValueJson));
                 var now = DateTimeOffset.UtcNow;
                 var fhirId = "sr-" + Guid.NewGuid().ToString("N");
-                NormalizeSelfReportedResource(node, type!, conflict.SubjectId, me, now, fhirId);
-                var raw = node.ToJsonString();
-                var validation = FhirR4.Validate(FhirR4.Parse(raw));
-                if (!validation.Success)
-                    throw new ArgumentException(
-                        $"FHIR R4 validation rejected the {type} value with {validation.Errors} errors; correct its required fields and retry."
-                    );
+                NormalizeSelfReportedResource(node, type, conflict.SubjectId, me, now, fhirId);
                 var previous = await db.Resources.FirstOrDefaultAsync(r =>
                     r.FactClaimId == conflict.ExistingClaimId
                 );
@@ -716,9 +744,24 @@ public partial class HealthTools(
                 if (previous is not null)
                 {
                     fhirId = previous.FhirId;
-                    NormalizeSelfReportedResource(node, type!, conflict.SubjectId, me, now, fhirId);
-                    raw = node.ToJsonString();
+                    NormalizeSelfReportedResource(node, type, conflict.SubjectId, me, now, fhirId);
                 }
+                // A manual mark on either side of the disagreement is kept.
+                var incomingMarked = await db.Resources.AnyAsync(r =>
+                    r.FactClaimId == conflict.IncomingClaimId
+                    && r.Sensitivity == Sensitivity.Sensitive
+                );
+                // Built before the claim is resolved, so a resource that cannot be stored leaves the conflict open.
+                var resource = BuildSelfReportedResource(
+                    node,
+                    type,
+                    conflict.SubjectId,
+                    me,
+                    now,
+                    previous,
+                    incomingMarked ? Sensitivity.Sensitive : Sensitivity.Standard
+                );
+                var raw = resource.Resource;
                 var selected = await FactClaims.ResolveWithCorrectionAsync(
                     core,
                     conflictKey,
@@ -731,50 +774,15 @@ public partial class HealthTools(
                     previous.IsCurrent = false;
                     previous.SupersededAt = now;
                 }
-                (string? system, string? code, string? display) coding;
-                DateTimeOffset? effective;
-                using (var parsed = JsonDocument.Parse(raw))
-                {
-                    coding = FhirFields.Coding(parsed.RootElement, type!);
-                    effective = FhirFields.Effective(parsed.RootElement, type!);
-                }
-                var hash = Convert
-                    .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
-                    .ToLowerInvariant();
-                var resource = new HealthResource
-                {
-                    HouseholdId = conflict.HouseholdId,
-                    SubjectId = conflict.SubjectId,
-                    ResourceType = type!,
-                    FhirId = node["id"]!.GetValue<string>(),
-                    Version = (previous?.Version ?? 0) + 1,
-                    Resource = raw,
-                    EffectiveAt = effective,
-                    CodeSystem = coding.system,
-                    Code = coding.code,
-                    Display = coding.display,
-                    Sensitivity = FhirFields.ClassifySensitivity(
-                        type!,
-                        coding.system,
-                        coding.code,
-                        coding.display,
-                        previous?.Sensitivity ?? Sensitivity.Standard
-                    ),
-                    SourceKind = "self_reported",
-                    SourceType = "user",
-                    ReporterId = me,
-                    AssertedAt = now,
-                    ClaimStatus = "current",
-                    FactClaimId = resolvedClaimId,
-                    ContentHash = hash,
-                    MappingVersion = "self-reported-fhir-r4-1",
-                };
+                resource.FactClaimId = resolvedClaimId;
                 db.Resources.Add(resource);
+                if (resource.Sensitivity == Sensitivity.Sensitive && previous is not null)
+                    await HealthImporter.RaiseAllVersionsAsync(db, previous);
                 db.ChangeLog.Add(
                     new HealthChangeLogEntry
                     {
                         Action = "resolve",
-                        Kind = type!,
+                        Kind = type,
                         RecordId = resource.Id,
                         SubjectId = conflict.SubjectId,
                         Before = previous?.Resource,
@@ -836,6 +844,7 @@ public partial class HealthTools(
             : FhirFields.ParseFhirDate(s)
                 ?? throw new ArgumentException($"'{s}' is not a date. Use yyyy-MM-dd.");
 
+    /// <summary>Lists the people whose health records the caller may see.</summary>
     [
         McpServerTool(Name = "list_health_people", ReadOnly = true),
         Description(
@@ -853,7 +862,9 @@ public partial class HealthTools(
                     linkedToPerson = caller.PersonId is not null,
                     people = people.Select(p => new
                     {
+                        id = p.Id,
                         name = p.Name,
+                        canManage = p.CanManage,
                         relationship = p.Relationship,
                         includesSensitive = p.Reach == Reach.All,
                     }),
@@ -861,10 +872,11 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists the health providers on record.</summary>
     [
         McpServerTool(Name = "list_health_providers", ReadOnly = true),
         Description(
-            "Use this to find out which health systems the household has records from (for example 'which health systems do I have?') and which records refresh on their own: for each connected person and system it gives the status, when it last synced, whether it needs a new sign-in, and any last error with a next step. Each provider has an id that start_health_connection and import_health_file accept in place of its name. Connected providers come first. Machine-made test entries are hidden unless includeTestEntries is true; hiddenTestEntries says how many were left out. Narrow the list with nameContains (ignores case, spacing and punctuation), kind and connectedOnly; page with limit (default 50, at most 200) and offset, and providerTotal says how many match. Report errors and next steps in plain words. When a system needs a new sign-in, or a person has none yet, offer start_health_connection: it returns a link the person opens on any device to sign in to their own patient portal. Only people and systems the signed-in person may see are listed. Never guess; say when nothing is connected."
+            "Use this to find out which health systems the household has records from (for example 'which health systems do I have?') and which records refresh on their own: for each connected person and system it gives the status, when it last synced, whether it needs a new sign-in, and any last error with a next step. Each provider has an id that start_health_connection and import_health_file accept in place of its name. Connected providers come first. Machine-made test entries are hidden unless includeTestEntries is true; hiddenTestEntries says how many were left out. Narrow the list with nameContains (ignores case, spacing and punctuation), kind and connectedOnly; page with limit (default 50, at most 200) and offset, and providerTotal says how many match. Report errors and next steps in plain words. When a system needs a new sign-in, or a person has none yet, offer start_health_connection: it returns a link that only the person who asked for it can use, in a browser signed in to the Sailfold web app as themself, where the record's person signs in to their own patient portal. Connections are listed only for people whose records the signed-in person may see. The provider list itself is shared by the whole household, so another member can find a system and connect to it: a listed provider does not mean the signed-in person or anyone they can see has records there. Providers marked sensitive are listed only to someone who may see their sensitive records. Never guess; say when nothing is connected."
         )
     ]
     public Task<string> ListHealthProviders(
@@ -950,9 +962,7 @@ public partial class HealthTools(
             if (!string.IsNullOrWhiteSpace(text))
             {
                 var pattern =
-                    "%"
-                    + text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")
-                    + "%";
+                    SqlLike.Contains(text.Trim());
                 q = q.Where(r =>
                     EF.Functions.ILike(r.Display ?? "", pattern) || r.Code == text.Trim()
                 );
@@ -978,6 +988,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Returns one health record.</summary>
     [
         McpServerTool(Name = "get_health_record", ReadOnly = true),
         Description(
@@ -1035,6 +1046,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists a person's imported health documents.</summary>
     [
         McpServerTool(Name = "list_health_documents", ReadOnly = true),
         Description(
@@ -1071,10 +1083,11 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Returns a person's current list of one kind, such as medications or allergies.</summary>
     [
         McpServerTool(Name = "get_current_health_list", ReadOnly = true),
         Description(
-            "Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. It returns the list from each provider's most recent document, with the date that list was current. search_health_records returns everything ever recorded, including stopped medications and resolved conditions, so use this tool, not search, to answer 'what am I on?' or 'what are my current conditions?'. Report the as-of date, because a list is only as current as the last import. Only records the signed-in person may see are returned."
+            "Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions), 'allergies' or 'vaccinations' (immunizations). It returns the list from each provider's most recent document, with the date that list was current. search_health_records returns everything ever recorded, including stopped medications and resolved conditions, so use this tool, not search, to answer 'what am I on?' or 'what are my current conditions?'. Report the as-of date, because a list is only as current as the last import. Only records the signed-in person may see are returned."
         )
     ]
     public Task<string> GetCurrentHealthList(string kind, string? person = null) =>
@@ -1090,12 +1103,13 @@ public partial class HealthTools(
                 "vaccinations" or "immunizations" => (new[] { "Immunization" }, "11369-6"),
                 "problems" or "conditions" => (new[] { "Condition" }, "11450-4"),
                 "allergies" => (new[] { "AllergyIntolerance" }, "48765-2"),
-                _ => throw new ArgumentException(
-                    "kind must be medications, problems or allergies."
+                _ => throw new ToolException(
+                    $"kind \"{kind}\" is not medications, problems, allergies or vaccinations. Call get_current_health_list again with one of those four."
                 ),
             };
             var (subject, caller) = await access.ResolveAsync(person, "get_current_health_list");
             await using var db = await dbFactory.CreateDbContextAsync();
+            // The lists carry a provider's name and visit date, so they follow the same sensitivity rule as records.
             var lists = await db
                 .Resources.AsNoTracking()
                 .Where(r =>
@@ -1108,7 +1122,7 @@ public partial class HealthTools(
                 .ToListAsync();
             var providers = await db
                 .Providers.AsNoTracking()
-                .ToDictionaryAsync(p => p.Id, p => p.Name);
+                .ToDictionaryAsync(p => p.Id);
             await using var core = await coreFactory.CreateDbContextAsync();
             var effectiveClaims = await core
                 .FactClaims.AsNoTracking()
@@ -1134,7 +1148,22 @@ public partial class HealthTools(
             var results = new List<object>();
             foreach (var byProvider in lists.GroupBy(l => l.ProviderId))
             {
+                // A provider marked sensitive after its records were imported is still left out.
+                if (
+                    subject.Reach != Reach.All
+                    && byProvider.Key is { } providerId
+                    && providers.GetValueOrDefault(providerId)?.DefaultSensitivity
+                        != Sensitivity.Standard
+                )
+                    continue;
                 var asOf = byProvider.Max(l => l.EffectiveAt);
+                // When the latest list is hidden, an older one must not be presented as current.
+                if (
+                    byProvider.Any(l =>
+                        l.EffectiveAt == asOf && !AccessService.Allows(subject.Reach, l.Sensitivity)
+                    )
+                )
+                    continue;
                 var ids = new HashSet<string>();
                 foreach (var l in byProvider.Where(l => l.EffectiveAt == asOf))
                 {
@@ -1199,7 +1228,7 @@ public partial class HealthTools(
                 results.Add(
                     new
                     {
-                        provider = byProvider.Key is { } p ? providers.GetValueOrDefault(p) : null,
+                        provider = byProvider.Key is { } p ? providers.GetValueOrDefault(p)?.Name : null,
                         asOf = asOf?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                         count = visible.Count,
                         withheldAsSensitive = supportedRows.Count - visible.Count,
@@ -1233,6 +1262,9 @@ public partial class HealthTools(
             selfReports = selfReports.Where(IsActiveSelfReportedFact).ToList();
             if (selfReports.Count > 0)
             {
+                var visibleReports = selfReports
+                    .Where(r => AccessService.Allows(subject.Reach, r.Sensitivity))
+                    .ToList();
                 var reporters = await core
                     .DataSubjects.AsNoTracking()
                     .Where(s => selfReports.Select(r => r.ReporterId).Contains(s.Id))
@@ -1242,13 +1274,10 @@ public partial class HealthTools(
                     {
                         provider = (string?)null,
                         source = "self-reported",
-                        assertedAt = selfReports.Max(r => r.AssertedAt),
-                        count = selfReports.Count,
-                        withheldAsSensitive = selfReports.Count(r =>
-                            !AccessService.Allows(subject.Reach, r.Sensitivity)
-                        ),
-                        items = selfReports
-                            .Where(r => AccessService.Allows(subject.Reach, r.Sensitivity))
+                        assertedAt = visibleReports.Max(r => (DateTimeOffset?)r.AssertedAt),
+                        count = visibleReports.Count,
+                        withheldAsSensitive = selfReports.Count - visibleReports.Count,
+                        items = visibleReports
                             .Select(r => new
                             {
                                 id = r.Id,
@@ -1273,14 +1302,22 @@ public partial class HealthTools(
                 {
                     person = subject.Name,
                     kind = types[0],
-                    note = results.Count == 0
-                        ? "No current list or self-reported facts are recorded for this person."
-                        : "Provider lists are from their latest imported document. Self-reported facts are listed separately with who reported them and when.",
+                    note = (
+                        results.Count == 0
+                            ? "No current list or self-reported facts are shown for this person."
+                            : "Provider lists are from their latest imported document. Self-reported facts are listed separately with who reported them and when."
+                    )
+                        + (
+                            subject.Reach == Reach.All
+                                ? ""
+                                : " Records marked sensitive are not included in this share, so do not take this as complete."
+                        ),
                     sources = results,
                 }
             );
         });
 
+    /// <summary>Lists the health shares the caller can see.</summary>
     [
         McpServerTool(Name = "list_health_shares", ReadOnly = true),
         Description(
@@ -1291,7 +1328,7 @@ public partial class HealthTools(
         {
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
             var now = DateTimeOffset.UtcNow;
             var names = await core
@@ -1352,6 +1389,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Revokes a health share.</summary>
     [
         McpServerTool(Name = "revoke_health_share", Destructive = true),
         Description(
@@ -1368,10 +1406,11 @@ public partial class HealthTools(
             return Ser(new { revoked = g.Id, at = g.RevokedAt });
         });
 
+    /// <summary>Returns recent entries of the health access log.</summary>
     [
         McpServerTool(Name = "get_health_access_log", ReadOnly = true),
         Description(
-            "Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first."
+            "Shows who has looked at the signed-in person's data (and their children's) in every area, such as health records, call recordings, finances and vehicles, including refused attempts, newest first. Each row names its domain."
         )
     ]
     public Task<string> GetHealthAccessLog(int limit = 25) =>
@@ -1379,30 +1418,19 @@ public partial class HealthTools(
         {
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
-            var children = await AccessService
-                .ActiveGuardianships(core)
-                .Where(g => g.GuardianId == me)
-                .Select(g => g.ChildId)
-                .ToListAsync();
-            var mine = children.Append(me).Cast<Guid?>().ToList();
             var names = await core
                 .DataSubjects.AsNoTracking()
                 .ToDictionaryAsync(s => s.Id, s => s.DisplayName);
-            var rows = await core
-                .AccessLog.AsNoTracking()
-                // The admin explorer (ADR-0006) logs under the table it read, so its reads are included by tool name.
-                .Where(l => (l.Domain == AccessService.Domain || l.Tool == HouseholdAccess.AdminExplorerTool) && mine.Contains(l.SubjectId))
-                .OrderByDescending(l => l.At)
-                .Take(Math.Clamp(limit, 1, 200))
-                .ToListAsync();
+            var rows = await HouseholdAccess.ReadAccessLogAsync(core, me, Math.Clamp(limit, 1, 200));
             return Ser(
                 rows.Select(l => new
                 {
                     at = l.At,
                     records = l.SubjectId is { } s ? names.GetValueOrDefault(s) : null,
                     viewedBy = l.CallerPersonId is { } c ? names.GetValueOrDefault(c) : l.Actor,
+                    domain = l.Domain,
                     tool = l.Tool,
                     table = l.Tool == HouseholdAccess.AdminExplorerTool ? l.Domain : null,
                     outcome = l.Outcome,
@@ -1412,8 +1440,11 @@ public partial class HealthTools(
             );
         });
 
+    private const string NotLinked =
+        "This login is not linked to a person in the household. Ask the household administrator to link it to a person, then sign in again and retry.";
+
     private const string HealthSystemsNotSetUp =
-        "Connecting a health record from chat is not set up. Next step: the household administrator must, in GuardianEye:HealthSystems, configure TokenProjectId, an HTTPS RedirectUri and at least one definition under Systems, and set ClientId or ClientIdSecretId on the definition or as a shared default. See 'Opt in to a health system' in docs/operations.md.";
+        "Connecting a health record from chat is not set up. Next step: the household administrator must, in Sailfold:HealthSystems, configure TokenProjectId, an HTTPS RedirectUri and at least one definition under Systems, and set ClientId or ClientIdSecretId on the definition or as a shared default. See 'Opt in to a health system' in docs/operations.md.";
 
     /// <summary>Lists configured health systems and the slugs accepted by the connection tool.</summary>
     [
@@ -1427,7 +1458,7 @@ public partial class HealthTools(
         {
             var web = healthSignIn is { IsConfigured: true }
                 ? healthSignIn
-                : throw new McpException(HealthSystemsNotSetUp);
+                : throw new ToolException(HealthSystemsNotSetUp);
             return Task.FromResult(
                 Ser(
                     web.ConnectableSystems()
@@ -1448,7 +1479,7 @@ public partial class HealthTools(
     [
         McpServerTool(Name = "start_health_connection"),
         Description(
-            "Use this to connect a person's patient-portal health record so it refreshes on its own. person is a name or 'me'; provider is a provider already known to Sailfold, given by its exact name or its id from list_health_providers (a near-miss name is not guessed: the error lists close matches to confirm with the person); systemSlug is that system's slug, taken from list_connectable_health_systems (it must be one the server is set up for; its display name also works). Only the person themself, or a guardian of a child, can connect. Confirm the person and exact portal before offering a new link. It returns a sign-in link and nothing secret: give the link to the person, who opens it on any device and signs in to their own portal, then sees a confirmation page. The link works once and expires in about 10 minutes. You never see a password, code or token. Afterwards list_health_providers shows the connection."
+            "Use this to connect a person's patient-portal health record so it refreshes on its own. person is a name or 'me'; provider is a provider already known to Sailfold, given by its exact name or its id from list_health_providers (a near-miss name is not guessed: the error lists close matches to confirm with the person); systemSlug is that system's slug, taken from list_connectable_health_systems (it must be one the server is set up for; its display name also works). Only the person themself, or a guardian of a child, can connect. Confirm the person and exact portal before offering a new link. It returns a sign-in link and nothing secret. Give the link only to the person who asked: they open it in a browser signed in to the Sailfold web app as themself, and the record's person signs in to their own portal there. A link opened by anyone else connects nothing. The link works once and expires in about 10 minutes. You never see a password, code or token. Afterwards list_health_providers shows the connection."
         )
     ]
     public Task<string> StartHealthConnection(
@@ -1475,10 +1506,11 @@ public partial class HealthTools(
 
     // --== Local-only tools: not on the gateway allow-list ==-- //
 
+    /// <summary>Shares a person's health records with another person.</summary>
     [
         McpServerTool(Name = "share_health_data"),
         Description(
-            "LOCAL ONLY. Lets another person see a person's health records. Only that person or their guardian can share. Standard records only unless includeSensitive is true (mental health and similar). expiresOn is optional (yyyy-MM-dd). Always confirm exactly who, which records, and whether sensitive is included before calling."
+            "LOCAL ONLY. Lets another person see a person's health records. Only that person or their guardian can share. Standard records only unless includeSensitive is true (mental health and similar). Records are classed sensitive by code and wording rules that can miss some, so say that before a standard share. expiresOn is optional (yyyy-MM-dd). Always confirm exactly who, which records, and whether sensitive is included before calling."
         )
     ]
     public Task<string> ShareHealthData(
@@ -1491,7 +1523,7 @@ public partial class HealthTools(
         {
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
             var subject = await PersonByName(core, person, me);
             var grantee = await PersonByName(core, with, null);
@@ -1515,6 +1547,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Adds a health provider.</summary>
     [
         McpServerTool(Name = "add_health_provider"),
         Description(
@@ -1536,9 +1569,8 @@ public partial class HealthTools(
                 throw new ArgumentException(
                     "A provider needs a name. Retry with the organization's full name, for example 'Example Community Health'."
                 );
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
-            var households = await db.Providers.Where(p => p.HouseholdId == hh).ToListAsync();
+            var households = await db.Providers.ToListAsync();
             var wantedName = ProviderNameMatcher.Normalize(name);
             var existing = households.FirstOrDefault(p =>
                 p.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)
@@ -1555,7 +1587,6 @@ public partial class HealthTools(
             {
                 existing = new Provider
                 {
-                    HouseholdId = hh,
                     Name = name.Trim(),
                     Kind = kind,
                     DefaultSensitivity = defaultSensitivity,
@@ -1616,13 +1647,12 @@ public partial class HealthTools(
                 throw new UnauthorizedAccessException(
                     "This login is not linked to a person, so it cannot change providers. Sign in as a household member and retry."
                 );
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
             await using var tx = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.RepeatableRead
             );
-            var source = await ProviderLookup.RequireAsync(db, hh, from);
-            var target = await ProviderLookup.RequireAsync(db, hh, into);
+            var source = await ProviderLookup.RequireAsync(db, from);
+            var target = await ProviderLookup.RequireAsync(db, into);
             if (source.Id == target.Id)
                 throw new ToolException(
                     $"'{from}' and '{into}' are the same provider ('{source.Name}', id {source.Id}), so there is nothing to merge. Give two different providers."
@@ -1670,7 +1700,6 @@ public partial class HealthTools(
             await using var coreTx = await core.Database.BeginTransactionAsync();
             var carried = await CarryProviderIdentitiesAsync(
                 core,
-                hh,
                 movedSubjects,
                 source.Id,
                 target.Id,
@@ -1699,7 +1728,6 @@ public partial class HealthTools(
                 // commit fails after it, the retry finds the core rows already moved and carries nothing twice.
                 await CarryProviderIdentitiesAsync(
                     core,
-                    hh,
                     movedSubjects,
                     source.Id,
                     target.Id,
@@ -1752,12 +1780,11 @@ public partial class HealthTools(
                 throw new UnauthorizedAccessException(
                     "This login is not linked to a person, so it cannot change providers. Sign in as a household member and retry."
                 );
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
             await using var tx = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.RepeatableRead
             );
-            var found = await ProviderLookup.RequireAsync(db, hh, provider);
+            var found = await ProviderLookup.RequireAsync(db, provider);
             await DemandProviderManagementAsync(db, caller, "delete_health_provider", found.Id);
             var usage = await ProviderUsageAsync(db, found.Id);
             if (usage.Resources + usage.IngestRuns + usage.Connections > 0)
@@ -1828,7 +1855,6 @@ public partial class HealthTools(
         int Claims
     )> CarryProviderIdentitiesAsync(
         CoreDbContext core,
-        Guid householdId,
         IEnumerable<Guid> subjects,
         Guid fromProviderId,
         Guid toProviderId,
@@ -1841,7 +1867,6 @@ public partial class HealthTools(
         {
             var result = await CareReminderService.RekeyEventsAsync(
                 core,
-                householdId,
                 ReminderDomain,
                 ProviderIdentities.ReminderKeyPrefix(subject, fromProviderId),
                 ProviderIdentities.ReminderKeyPrefix(subject, toProviderId),
@@ -1854,7 +1879,6 @@ public partial class HealthTools(
         foreach (var kind in ProviderIdentities.ClaimSourceKinds)
             claims += await FactClaims.RekeySourcesAsync(
                 core,
-                householdId,
                 "health",
                 ProviderIdentities.ClaimSourcePrefix(kind, fromProviderId),
                 ProviderIdentities.ClaimSourcePrefix(kind, toProviderId),
@@ -1873,6 +1897,7 @@ public partial class HealthTools(
             await db.HealthConnections.CountAsync(c => c.ProviderId == providerId)
         );
 
+    /// <summary>Imports a health file from the pending folder.</summary>
     [
         McpServerTool(Name = "import_health_file"),
         Description(
@@ -1888,30 +1913,22 @@ public partial class HealthTools(
     ) => ToolErrors.RunAsync("import_health_file", async () =>
         {
             if (!Sensitivity.IsValid(sensitivity))
-                throw new ArgumentException("sensitivity must be standard or sensitive.");
+                throw new ArgumentException(
+                    $"sensitivity '{sensitivity}' is not standard or sensitive. Call import_health_file again with one of those two."
+                );
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
             var subject = await PersonByName(core, person, me);
-            var hh = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
-            Provider prov;
-            try
-            {
-                prov = await ProviderLookup.RequireAsync(db, hh, provider);
-            }
-            catch (ToolException ex)
-            {
-                throw new McpException(ex.Message, ex);
-            }
+            var prov = await ProviderLookup.RequireAsync(db, provider);
             // Importing is writing: the caller must be the person or their active guardian.
             if (!await AccessService.CanManageAsync(core, me, subject.Id))
                 throw new UnauthorizedAccessException(
                     "Only a person, or their guardian, can import their records."
                 );
             var result = await importer.ImportAsync(
-                hh,
                 subject.Id,
                 prov,
                 sensitivity,
@@ -1948,19 +1965,23 @@ public partial class HealthTools(
         )
             return await core.DataSubjects.AsNoTracking().FirstAsync(s => s.Id == id);
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Name the person.");
+            throw new ArgumentException(
+                "No person was named. Call list_health_people and retry with one of those names."
+            );
         var people = await core
             .DataSubjects.AsNoTracking()
             .Where(s => s.Kind == DataSubjectKind.Person)
             .ToListAsync();
-        return people.FirstOrDefault(s =>
-            s.DisplayName.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)
-        )
-            ?? people.SingleOrDefault(s =>
-                s.DisplayName.StartsWith(name.Trim(), StringComparison.OrdinalIgnoreCase)
-            )
-            ?? throw new ToolException(
-                $"No person named '{name}' is visible to you. Call list_health_people for the exact names you may use and retry."
-            );
+        var wanted = name.Trim();
+        if (HouseholdAccess.MatchByName(people, s => s.DisplayName, wanted) is { } match)
+            return match;
+        var several = people.Count(s =>
+            s.DisplayName.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)
+        );
+        throw new ToolException(
+            several > 1
+                ? $"'{name}' matches the start of more than one person's name. Call list_health_people and retry with the full name."
+                : $"No person in this household is named '{name}'. Call list_health_people for the exact names and retry."
+        );
     }
 }

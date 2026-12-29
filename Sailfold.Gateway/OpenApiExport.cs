@@ -35,7 +35,7 @@ internal static class OpenApiExport
     /// <param name="builder">The builder, after every other configuration source was added.</param>
     internal static void UseMadeUpSettings(WebApplicationBuilder builder)
     {
-        var scratch = Path.Combine(Path.GetTempPath(), "guardianeye-openapi");
+        var scratch = Path.Combine(Path.GetTempPath(), "sailfold-openapi");
         builder.Configuration.Sources.Clear();
         builder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
@@ -46,15 +46,15 @@ internal static class OpenApiExport
                 ["Gateway:Users:0:Subject"] = "https://openapi.invalid/|document",
                 ["Gateway:Users:0:Name"] = "Document",
                 ["Gateway:ApiDocs:Enabled"] = "false",
-                ["GuardianEye:Database:ConnectionString"] = "Host=openapi.invalid;Database=none;Username=none",
-                ["GuardianEye:Documents:Root"] = Path.Combine(scratch, "documents"),
-                ["GuardianEye:Attachments:Root"] = Path.Combine(scratch, "attachments"),
-                ["GuardianEye:Logging:FilePath"] = Path.Combine(scratch, "export.log"),
+                ["Sailfold:Database:ConnectionString"] = "Host=openapi.invalid;Database=none;Username=none",
+                ["Sailfold:Documents:Root"] = Path.Combine(scratch, "documents"),
+                ["Sailfold:Attachments:Root"] = Path.Combine(scratch, "attachments"),
+                ["Sailfold:Logging:FilePath"] = Path.Combine(scratch, "export.log"),
             }
         );
     }
 
-    /// <summary>Removes GuardianEye's background workers, so nothing connects anywhere. Call after they are registered.</summary>
+    /// <summary>Removes Sailfold's background workers, so nothing connects anywhere. Call after they are registered.</summary>
     /// <param name="services">The service collection.</param>
     internal static void RemoveBackgroundWorkers(IServiceCollection services)
     {
@@ -65,9 +65,8 @@ internal static class OpenApiExport
                     (s.ImplementationType ?? s.ImplementationFactory?.Method.DeclaringType ?? s.ImplementationInstance?.GetType())
                         ?.Assembly.GetName()
                         .Name
-                        // The executables keep the old assembly name; the libraries have the new one.
                         is { } name
-                    && (name.StartsWith("Sailfold.", StringComparison.Ordinal) || name.StartsWith("GuardianEye.", StringComparison.Ordinal))
+                    && name.StartsWith("Sailfold.", StringComparison.Ordinal)
                 )
                 .ToList()
         )

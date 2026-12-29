@@ -12,7 +12,7 @@ public static class SmartHomeServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the Lens. Its database context is always registered so migrations and setup checks cover its schema; the services
-    /// and the timer are registered only when the operator approved a Home Assistant address (<c>GuardianEye:SmartHome:AllowedOrigins</c>).
+    /// and the timer are registered only when the operator approved a Home Assistant address (<c>Sailfold:SmartHome:AllowedOrigins</c>).
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="connectionString">The database connection string.</param>
@@ -49,8 +49,13 @@ public static class SmartHomeServiceCollectionExtensions
         services.AddSingleton<SmartHomeAccess>();
         services.AddSingleton<SmartHomeConnections>();
         services.AddSingleton<SmartHomeSync>();
+        services.AddSingleton(_ => new HomeAssistantControlClient());
+        services.AddSingleton<SmartHomeControl>();
         services.AddSingleton<SmartHomeQueries>();
         services.AddHostedService<SmartHomeSyncWorker>();
+        services.AddSingleton(_ => new HomeAssistantLiveClient());
+        services.AddSingleton<SmartHomeLive>();
+        services.AddHostedService<SmartHomeLiveWorker>();
         return true;
     }
 }

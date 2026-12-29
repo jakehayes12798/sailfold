@@ -18,11 +18,19 @@ import java.time.temporal.ChronoUnit
 internal object AppUsage {
   private const val VERSION = "mobile-usage-1"
 
-  private fun device(context: Context) =
-    UsageDevice(HealthConnect.preferences(context, "guardianeye_usage_device"))
+  /** The phone's owner claim, shared by app usage and Health Connect. */
+  internal fun device(context: Context) =
+    UsageDevice(HealthConnect.preferences(context, "sailfold_usage_device"), { savedAccounts(context) })
+
+  private const val QUEUE_STORE = "sailfold_usage_upload_queue"
+
+  /** The member keys of every checkpoint and upload queue saved on this phone. */
+  private fun savedAccounts(context: Context): Set<String> =
+    (HealthKind.entries.flatMap { listOf(it.checkpointStore, it.queueStore) } + QUEUE_STORE)
+      .flatMapTo(HashSet()) { context.getSharedPreferences(it, Context.MODE_PRIVATE).all.keys }
 
   private fun queue(context: Context) =
-    SummaryUploadQueue(HealthConnect.preferences(context, "guardianeye_usage_upload_queue"))
+    SummaryUploadQueue(HealthConnect.preferences(context, QUEUE_STORE))
 
   private fun granted(context: Context): Boolean {
     val operations = context.getSystemService(AppOpsManager::class.java)
@@ -35,8 +43,11 @@ internal object AppUsage {
     return mode == AppOpsManager.MODE_ALLOWED
   }
 
-  fun inspect(context: Context, member: String): Map<String, Any> =
-    mapOf("granted" to granted(context), "registered" to device(context).isOwner(member))
+  fun inspect(context: Context, member: String): Map<String, Any> {
+    val device = device(context)
+    device.migrate(member)
+    return mapOf("granted" to granted(context), "registered" to device.isRegistered(member))
+  }
 
   fun openSettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

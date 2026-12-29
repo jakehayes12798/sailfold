@@ -4,12 +4,13 @@ import { Devices } from "./Devices";
 import { HealthSummaries } from "./HealthSummaries";
 import { AppUsage } from "./AppUsage";
 import { Integrations } from "./Integrations";
+import { PeoplePhotos } from "./PeoplePhotos";
 import { Services } from "./Services";
 import React, { useRef, useState } from "react";
 import { RecordingInbox } from "./RecordingInbox";
 import { recordingShares } from "./recordingShares";
 import { AccessError, message } from "./gateway";
-import { canRevokeShares, grants, revoke, shareActive } from "./grants";
+import { canRevokeShares, grants, revoke, shareActive } from "@sailfold/shared/grants";
 import { SharingOverview } from "./SharingOverview";
 import { Action, Card, DecisionModal, Label } from "./ui";
 import { Results } from "./Results";
@@ -18,7 +19,11 @@ import type { Screen } from "./Workspace";
 
 const sections = [
   { title: "Services", detail: "Open and manage your household’s other apps." },
-  { title: "Connections", detail: "Check linked banks and patient portals." },
+  { title: "Connections", detail: "Check linked banks, patient portals and app events." },
+  {
+    title: "Profile photos",
+    detail: "Set the photo that shows who is who.",
+  },
   {
     title: "Sharing",
     detail: "Review who can see your records and remove an existing share.",
@@ -35,6 +40,8 @@ const sections = [
 
 export function Household(screen: Screen) {
   const { gateway, detail, open, scrollToTop, signOut } = screen;
+  // Releasing the phone forgets its app usage registration, so that card reads it again.
+  const [releases, setReleases] = useState(0);
   if (detail === "Services")
     return <Services gateway={gateway} scrollToTop={scrollToTop} />;
   if (detail === "Connections")
@@ -60,11 +67,14 @@ export function Household(screen: Screen) {
           </Label>
         )}
         <Capabilities />
-        {!!screen.member && <HealthSummaries gateway={gateway} member={screen.member} />}
-        {!!screen.member && <AppUsage gateway={gateway} member={screen.member} />}
+        {!!screen.member && (
+          <HealthSummaries gateway={gateway} member={screen.member} onReleased={() => setReleases((value) => value + 1)} />
+        )}
+        {!!screen.member && <AppUsage key={releases} gateway={gateway} member={screen.member} />}
       </>
     );
   if (detail === "Sharing") return <Sharing {...screen} />;
+  if (detail === "Profile photos") return <PeoplePhotos gateway={gateway} />;
   if (detail === "Call recordings") return <RecordingInbox gateway={gateway} />;
   return (
     <>

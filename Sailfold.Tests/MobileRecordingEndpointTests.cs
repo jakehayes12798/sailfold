@@ -121,7 +121,6 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
             db.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = viewer.Id,
                     Domain = "health",
@@ -138,7 +137,6 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
             db.AccessGrants.Add(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = owner.Id,
                     GranteeId = viewer.Id,
                     Domain = CallRecordingService.Domain,
@@ -383,7 +381,7 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
     )
     {
         var context = Context(login, session);
-        using var content = new MultipartFormDataContent("guardianeye-fixture");
+        using var content = new MultipartFormDataContent("sailfold-fixture");
         using var file = new ByteArrayContent(audio);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         // .NET also sends filename*; the Android app sends only filename.

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace Sailfold.Core.Configuration;
@@ -35,8 +34,9 @@ public interface ISecretStore
 
 /// <summary>
 /// Keeps per-connection credentials in Bitwarden Secrets Manager through the <c>bws</c> CLI, which reads its machine-account token
-/// from <c>BWS_ACCESS_TOKEN</c> (docs/adr/0004-secrets-stay-on-the-host.md). The CLI takes a secret's value as an argument, so
-/// it is visible to other processes of the same Windows user for the moment the command runs. Error messages never repeat the
+/// from <c>BWS_ACCESS_TOKEN</c> (docs/adr/0004-secrets-stay-on-the-host.md). The CLI takes a secret's value only as an argument
+/// (not on standard input or from a file), so it is part of the process's command line while the command runs. Keep the host to
+/// accounts you trust, and on Linux see the <c>hidepid</c> setting in docs/quickstart-linux.md. Error messages never repeat the
 /// arguments, and a value echoed by the CLI is removed from them. A call that takes longer than 30 seconds is stopped and reported as
 /// an <see cref="InvalidOperationException">InvalidOperationException</see> with a <see cref="TimeoutException">TimeoutException</see>
 /// inside; an <see cref="OperationCanceledException">OperationCanceledException</see> means only that the caller cancelled.
@@ -56,7 +56,7 @@ public class BwsSecretStore : ISecretStore
     /// <param name="projectId">The Secrets Manager project new secrets are created in.</param>
     /// <param name="what">What is stored, such as <c>Plaid access token</c>, used in error messages.</param>
     public BwsSecretStore(string projectId, string what = "saved sign-in")
-        : this(projectId, what, RunBwsAsync) { }
+        : this(projectId, what, BwsCli.RunAsync) { }
 
     internal BwsSecretStore(
         string projectId,
@@ -65,7 +65,7 @@ public class BwsSecretStore : ISecretStore
         TimeSpan? timeout = null
     )
     {
-        _timeout = timeout ?? TimeSpan.FromSeconds(30);
+        _timeout = timeout ?? BwsCli.Timeout;
         _projectId = projectId;
         _what = what;
         _run = run;
@@ -143,42 +143,5 @@ public class BwsSecretStore : ISecretStore
             );
         }
         return output;
-    }
-
-    private static async Task<(int, string, string)> RunBwsAsync(
-        string[] args,
-        CancellationToken ct
-    )
-    {
-        var info = new ProcessStartInfo("bws")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var a in args)
-            info.ArgumentList.Add(a);
-        using var process = Process.Start(info)
-            ?? throw new InvalidOperationException(
-                "Could not start bws. Install the Bitwarden Secrets Manager CLI on the machine PATH."
-            );
-        var output = process.StandardOutput.ReadToEndAsync(ct);
-        var error = process.StandardError.ReadToEndAsync(ct);
-        try
-        {
-            await process.WaitForExitAsync(ct);
-        }
-        catch (OperationCanceledException)
-        {
-            try
-            {
-                process.Kill(true);
-            }
-            catch
-            { /* already gone */
-            }
-            throw;
-        }
-        return (process.ExitCode, await output, await error);
     }
 }

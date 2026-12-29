@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -21,13 +22,21 @@ public partial class PetsTools(
     DocumentStore documents,
     CareReminderService reminders,
     IDbContextFactory<CoreDbContext> coreFactory,
-    PetDocumentExtraction extraction
+    PetDocumentExtraction extraction,
+    TimeProvider? clock = null
 )
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
+
+    private static string ConditionStatus(string? status) =>
+        PetRecordMatching.NormalizeConditionStatus(status)
+        ?? throw new ToolException(
+            $"status \"{status}\" is not Active, Chronic or Resolved. Pass one of those three values and try again."
+        );
 
     // --== READ ==-- //
 
+    /// <summary>Lists the household's pets.</summary>
     [
         McpServerTool(Name = "list_pets", ReadOnly = true),
         Description(
@@ -155,6 +164,7 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Exports one pet's records as FHIR R4 JSON.</summary>
     [
         McpServerTool(Name = "export_pet_fhir", ReadOnly = true),
         Description(
@@ -182,6 +192,7 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Returns a pet's measurements of one kind over time.</summary>
     [
         McpServerTool(Name = "get_measurement_history", ReadOnly = true),
         Description(
@@ -203,88 +214,34 @@ public partial class PetsTools(
             return Ser(rows);
         });
 
-    [
-        McpServerTool(Name = "get_upcoming_due", ReadOnly = true),
-        Description(
-            "Pets-only: lists scheduled vaccine and medication reminders that are overdue or due within the next N days (default 60) across this household's living pets. Use returned reminder ids to opt in, complete or dismiss; those actions do not change medical records. Items without an explicit due date are excluded. This does not include people or Health Lens records."
-        )
-    ]
     /// <summary>Lists scheduled vaccine and medication reminders for living pets.</summary>
     /// <param name="days">Number of days in the look-ahead window, from 0 to 3650.</param>
     /// <returns>Upcoming and overdue items with reminder lifecycle and opt-in status.</returns>
+    [
+        McpServerTool(Name = "get_upcoming_due", ReadOnly = true),
+        Description(
+            "Pets-only: lists scheduled vaccine and medication reminders that are overdue or due within the next N days (default 60) across this household's living pets. Use returned reminder ids to opt in, complete or dismiss; those actions do not change medical records. Items without an explicit due date are excluded. This does not include people or Health Lens records. id is null until the reminder is stored, which a caller who may only read can see; the gateway stores it within an hour."
+        )
+    ]
     public Task<string> GetUpcomingDue([Description("Look-ahead window in days")] int days = 60) =>
         ToolErrors.RunAsync("get_upcoming_due", async () =>
         {
             CareReminderService.ValidateLookAheadDays(days);
             await using var db = await dbFactory.CreateDbContextAsync();
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = clock.Today();
             var horizon = today.AddDays(days);
-            var latest = await db
-                .Vaccinations.Where(v => v.NextDueOn != null)
-                .GroupBy(v => new { v.PetId, v.Vaccine })
-                .Select(g => g.OrderByDescending(v => v.AdministeredOn).First())
-                .ToListAsync();
-            var activePets = await db
-                .Pets.Include(p => p.Subject)
-                .Where(p => p.Status == "Active")
-                .ToListAsync();
-            var names = activePets.ToDictionary(p => p.SubjectId, p => p.Subject!.DisplayName);
-            var householdId = (await Household(db)).Id;
-            var scheduledEventKeys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (
-                var vaccine in latest.Where(v =>
-                    names.ContainsKey(v.PetId) && v.NextDueOn <= horizon
-                )
-            )
-            {
-                scheduledEventKeys.Add($"vaccination:{vaccine.Id:N}");
-                await reminders.EnsureAsync(
-                    new CareDueEvent(
-                        householdId,
-                        vaccine.PetId,
-                        Domain,
-                        $"vaccination:{vaccine.Id:N}",
-                        "vaccination",
-                        vaccine.Vaccine,
-                        vaccine.NextDueOn
-                    )
-                );
-            }
-            var dueMeds = await db
-                .Medications.Where(m =>
-                    m.NextDueOn != null && (m.EndedOn == null || m.EndedOn >= today)
-                )
-                .ToListAsync();
-            foreach (
-                var medication in dueMeds.Where(m =>
-                    names.ContainsKey(m.PetId) && m.NextDueOn <= horizon
-                )
-            )
-            {
-                scheduledEventKeys.Add($"medication:{medication.Id:N}");
-                await reminders.EnsureAsync(
-                    new CareDueEvent(
-                        householdId,
-                        medication.PetId,
-                        Domain,
-                        $"medication:{medication.Id:N}",
-                        "medication",
-                        medication.Name,
-                        medication.NextDueOn
-                    )
-                );
-            }
-            var stored = await reminders.ListAsync(Domain, names.Keys.ToList());
+            var (dueEvents, names) = await PetReminderSources.ReadAsync(db, today, days);
+            // Stored rows are a cache of the source records; a read-only caller gets the same answer without writing them.
+            var current = await reminders.ReadForSourcesAsync(
+                dueEvents,
+                AuditContext.Current.MayWrite
+            );
             return Ser(
-                stored
-                    .Where(r =>
-                        scheduledEventKeys.Contains(r.EventKey)
-                        && r.DueOn is { } due
-                        && due <= horizon
-                    )
+                current
+                    .Where(r => r.DueOn is { } due && due <= horizon)
                     .Select(r => new
                     {
-                        id = r.Id,
+                        id = r.Id == Guid.Empty ? (Guid?)null : r.Id,
                         pet = names[r.SubjectId],
                         item = r.ItemDisplay,
                         kind = r.ItemKind,
@@ -296,6 +253,7 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Lists imported pet documents.</summary>
     [
         McpServerTool(Name = "list_documents", ReadOnly = true),
         Description(
@@ -308,18 +266,7 @@ public partial class PetsTools(
             await using var db = await dbFactory.CreateDbContextAsync();
             var pets = await db.Pets.Include(p => p.Subject).ToListAsync();
             var names = pets.ToDictionary(p => p.SubjectId, p => p.Subject!.DisplayName);
-            var visible = pets.Where(p =>
-                    includeInactive
-                    || p.Status == "Active"
-                    || (
-                        pet != null
-                        && string.Equals(
-                            p.Subject!.DisplayName,
-                            pet.Trim(),
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                )
+            var visible = pets.Where(p => includeInactive || p.Status == "Active")
                 .Select(p => p.SubjectId)
                 .ToHashSet();
             Guid? wanted = pet is null ? null : (await FindPet(db, pet)).SubjectId;
@@ -348,6 +295,7 @@ public partial class PetsTools(
 
     // --== WRITE ==-- //
 
+    /// <summary>Adds a pet.</summary>
     [
         McpServerTool(Name = "add_pet"),
         Description(
@@ -375,16 +323,14 @@ public partial class PetsTools(
     ) => ToolErrors.RunAsync("add_pet", async () =>
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             await EnsureNamesFree(db, [name, .. aliases ?? []], exceptPetId: null);
             var subject = new DataSubject
             {
-                HouseholdId = household.Id,
                 Kind = DataSubjectKind.Pet,
                 DisplayName = name,
             };
             db.DataSubjects.Add(subject);
-            db.Pets.Add(
+            var createdPet = db.Pets.Add(
                 new Pet
                 {
                     Aliases = (aliases ?? [])
@@ -407,8 +353,7 @@ public partial class PetsTools(
                     Microchip = microchip,
                     Notes = notes,
                 }
-            );
-            var createdPet = db.Pets.Local.Single(x => x.SubjectId == subject.Id);
+            ).Entity;
             Audit(
                 db,
                 "create",
@@ -419,10 +364,11 @@ public partial class PetsTools(
                 new { subject.DisplayName, profile = createdPet }
             );
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(subject.Id, subject.Id, "profile", createdPet);
+            await AssertPetFactAsync(subject.Id, subject.Id, createdPet);
             return Ser(new { subject.Id, name });
         });
 
+    /// <summary>Changes a pet's profile.</summary>
     [
         McpServerTool(Name = "update_pet"),
         Description(
@@ -448,7 +394,7 @@ public partial class PetsTools(
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var p = await FindPet(db, pet);
-            var before = Ser(
+            var before = JsonSerializer.SerializeToElement(
                 new
                 {
                     name = p.Subject!.DisplayName,
@@ -489,9 +435,8 @@ public partial class PetsTools(
                 var sameMappedConcept =
                     currentBreedCode is not null && currentBreedCode == updatedBreedCode;
                 p.Breed = breed;
-                if (!sameDisplay && !sameMappedConcept)
-                    p.BreedCode = updatedBreedCode;
-                else if (updatedBreedCode is not null)
+                // Respelling the same breed keeps a code the mapper does not know.
+                if (updatedBreedCode is not null || (!sameDisplay && !sameMappedConcept))
                     p.BreedCode = updatedBreedCode;
             }
             if (sex != null)
@@ -509,7 +454,7 @@ public partial class PetsTools(
             if (status != null)
             {
                 if (status is not ("Active" or "Deceased" or "Missing"))
-                    throw new ArgumentException("status must be Active, Deceased, or Missing.");
+                    throw new ArgumentException($"status '{status}' must be Active, Deceased, or Missing. Retry with one of those three.");
                 p.Status = status;
             }
             if (statusDate != null)
@@ -524,7 +469,7 @@ public partial class PetsTools(
                 "pet",
                 p.SubjectId,
                 p.SubjectId,
-                System.Text.Json.JsonDocument.Parse(before).RootElement,
+                before,
                 new
                 {
                     name = p.Subject!.DisplayName,
@@ -536,7 +481,6 @@ public partial class PetsTools(
             await AssertPetFactAsync(
                 p.SubjectId,
                 p.SubjectId,
-                "profile",
                 new
                 {
                     name = p.Subject!.DisplayName,
@@ -547,6 +491,7 @@ public partial class PetsTools(
             return Ser(new { updated = p.Subject!.DisplayName });
         });
 
+    /// <summary>Records a veterinary visit.</summary>
     [
         McpServerTool(Name = "record_visit"),
         Description(
@@ -580,10 +525,11 @@ public partial class PetsTools(
             db.Visits.Add(v);
             Audit(db, "create", "visit", v.Id, v.PetId, new { }, v);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(v.PetId, v.Id, "visit", v, v.SourceDocumentId);
+            await AssertPetFactAsync(v.PetId, v.Id, v, v.SourceDocumentId);
             return Ser(new { v.Id });
         });
 
+    /// <summary>Records a vaccination.</summary>
     [
         McpServerTool(Name = "record_vaccination"),
         Description("Records a vaccination, with the next due date if the record gives one.")
@@ -615,16 +561,10 @@ public partial class PetsTools(
             db.Vaccinations.Add(v);
             Audit(db, "create", "vaccination", v.Id, v.PetId, new { }, v);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(v.PetId, v.Id, "vaccination", v, v.SourceDocumentId);
+            await AssertPetFactAsync(v.PetId, v.Id, v, v.SourceDocumentId);
             return Ser(new { v.Id });
         });
 
-    [
-        McpServerTool(Name = "record_medication"),
-        Description(
-            "Records a medication a pet is or was on, including an optional explicit review or renewal due date."
-        )
-    ]
     /// <summary>Records a pet medication and its optional explicit review or renewal date.</summary>
     /// <param name="pet">The pet's name.</param>
     /// <param name="name">The medication name.</param>
@@ -637,6 +577,12 @@ public partial class PetsTools(
     /// <param name="reason">The recorded reason.</param>
     /// <param name="sourceDocumentId">The source document identifier.</param>
     /// <returns>The new medication identifier.</returns>
+    [
+        McpServerTool(Name = "record_medication"),
+        Description(
+            "Records a medication a pet is or was on, including an optional explicit review or renewal due date."
+        )
+    ]
     public Task<string> RecordMedication(
         string pet,
         string name,
@@ -668,10 +614,11 @@ public partial class PetsTools(
             db.Medications.Add(m);
             Audit(db, "create", "medication", m.Id, m.PetId, new { }, m);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(m.PetId, m.Id, "medication", m, m.SourceDocumentId);
+            await AssertPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { m.Id });
         });
 
+    /// <summary>Records a health condition.</summary>
     [
         McpServerTool(Name = "record_condition"),
         Description(
@@ -694,7 +641,7 @@ public partial class PetsTools(
             {
                 PetId = p.SubjectId,
                 Name = name,
-                Status = status,
+                Status = ConditionStatus(status),
                 OnsetOn = D(onsetOn),
                 ResolvedOn = D(resolvedOn),
                 Notes = notes,
@@ -703,10 +650,11 @@ public partial class PetsTools(
             db.Conditions.Add(c);
             Audit(db, "create", "condition", c.Id, c.PetId, new { }, c);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(c.PetId, c.Id, "condition", c, c.SourceDocumentId);
+            await AssertPetFactAsync(c.PetId, c.Id, c, c.SourceDocumentId);
             return Ser(new { c.Id });
         });
 
+    /// <summary>Records a measurement.</summary>
     [
         McpServerTool(Name = "record_measurement"),
         Description(
@@ -742,10 +690,11 @@ public partial class PetsTools(
             db.Measurements.Add(m);
             Audit(db, "create", "measurement", m.Id, m.PetId, new { }, m);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(m.PetId, m.Id, "measurement", m, m.SourceDocumentId);
+            await AssertPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { m.Id });
         });
 
+    /// <summary>Imports a pet document from the pending folder.</summary>
     [
         McpServerTool(Name = "import_document"),
         Description(
@@ -762,10 +711,8 @@ public partial class PetsTools(
     ) => ToolErrors.RunAsync("import_document", async () =>
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             Guid? subjectId = pet is null ? null : (await FindPet(db, pet)).SubjectId;
             var (doc, already) = await documents.ImportAsync(
-                household.Id,
                 subjectId,
                 Domain,
                 fileName,
@@ -781,16 +728,16 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Imports owner-visible portal visits, weights and vaccinations for one pet after the owner confirmed them.</summary>
+    /// <param name="pet">The existing household pet's name.</param>
+    /// <param name="recordsJson">The visible portal records as JSON.</param>
+    /// <returns>JSON with the source document id and imported and skipped counts.</returns>
     [
         McpServerTool(Name = "import_pet_portal_records"),
         Description(
             "Imports visits, weights, and vaccinations copied from one pet's user-visible clinic portal into the local Pets record. The agent must not call a clinic-only API or pass login credentials. Ask the user to sign in themself, use only records visible in their session, and get the user's confirmation before calling this write tool. Include only fields actually shown; do not infer missing details. The submitted structured snapshot is retained as a private source document and each imported record links to it. This tool is local-only and is not exposed by the remote Gateway."
         )
     ]
-    /// <summary>Imports owner-visible portal visits, weights and vaccinations for one pet after the owner confirmed them.</summary>
-    /// <param name="pet">The existing household pet's name.</param>
-    /// <param name="recordsJson">The visible portal records as JSON.</param>
-    /// <returns>JSON with the source document id and imported and skipped counts.</returns>
     public Task<string> ImportPetPortalRecords(
         [Description("The existing household pet's name")] string pet,
         [Description(
@@ -800,14 +747,12 @@ public partial class PetsTools(
     ) => ToolErrors.RunAsync("import_pet_portal_records", async () =>
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            var household = await Household(db);
             var p = await FindPet(db, pet);
             await using var core = await coreFactory.CreateDbContextAsync();
             var result = await PetPortalImporter.ImportAsync(
                 db,
                 core,
                 documents,
-                household,
                 p,
                 recordsJson
             );
@@ -833,23 +778,12 @@ public partial class PetsTools(
     private async Task AssertPetFactAsync(
         Guid petId,
         Guid recordId,
-        string kind,
         object value,
-        Guid? sourceDocumentId = null,
-        string? sourceKind = null
+        Guid? sourceDocumentId = null
     )
     {
         await using var core = await coreFactory.CreateDbContextAsync();
-        var subject = await core.DataSubjects.FirstAsync(s => s.Id == petId);
-        await PetFactClaims.AssertAsync(
-            core,
-            subject.HouseholdId,
-            petId,
-            recordId,
-            value,
-            sourceDocumentId,
-            sourceKind
-        );
+        await PetFactClaims.AssertAsync(core, petId, recordId, value, sourceDocumentId);
     }
 
     private static DateOnly? D(string? s) =>
@@ -862,14 +796,12 @@ public partial class PetsTools(
             out var d
         )
             ? d
-        : throw new ArgumentException($"'{s}' is not a valid yyyy-MM-dd date.");
+        : throw new ArgumentException($"'{s}' is not a valid yyyy-MM-dd date. Retry with the date written like 2026-01-31.");
 
     private static Guid? G(string? s) =>
         string.IsNullOrWhiteSpace(s) ? null
         : Guid.TryParse(s, out var g) ? g
-        : throw new ArgumentException($"'{s}' is not a valid id.");
-
-    private static Task<Household> Household(PetsDbContext db) => PetLookup.HouseholdAsync(db);
+        : throw new ArgumentException($"'{s}' is not a valid id. Use an id returned by a Pets tool.");
 
     /// <summary>Throws if any of the names is already the name or an alias of a different pet.</summary>
     private static async Task EnsureNamesFree(
@@ -888,11 +820,11 @@ public partial class PetsTools(
                 .FirstOrDefault(x => wanted.Contains(x.ToLower()));
             if (taken is not null)
                 throw new ToolException(
-                    $"'{taken}' is already the name or alias of {p.Subject!.DisplayName}."
+                    $"'{taken}' is already the name or alias of {p.Subject!.DisplayName}. Choose a different name or alias."
                 );
         }
         if (wanted.Count != wanted.Distinct().Count())
-            throw new ToolException("The same name or alias was given twice.");
+            throw new ToolException($"The name or alias '{wanted.GroupBy(n => n).First(g => g.Count() > 1).Key}' was given twice. Give each name only once.");
     }
 
     private static Task<Pet> FindPet(PetsDbContext db, string name) =>

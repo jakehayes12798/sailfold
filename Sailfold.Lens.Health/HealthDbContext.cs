@@ -5,22 +5,33 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Sailfold.Lens.Health;
 
+/// <summary>The Health Lens's tables in the <c>health</c> schema, with read mappings of the shared tables they refer to.</summary>
 public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbContext(options)
 {
+    /// <summary>The database schema that holds the Health tables.</summary>
     public const string Schema = "health";
 
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Imported documents.</summary>
     public DbSet<SourceDocument> SourceDocuments => Set<SourceDocument>();
+    /// <summary>Organizations and people that produced records.</summary>
     public DbSet<Provider> Providers => Set<Provider>();
+    /// <summary>Saved patient portal connections.</summary>
     public DbSet<HealthConnection> HealthConnections => Set<HealthConnection>();
+    /// <summary>Health record versions.</summary>
     public DbSet<HealthResource> Resources => Set<HealthResource>();
+    /// <summary>Import runs.</summary>
     public DbSet<IngestRun> IngestRuns => Set<IngestRun>();
+    /// <summary>The history of changes to Health records.</summary>
     public DbSet<HealthChangeLogEntry> ChangeLog => Set<HealthChangeLogEntry>();
 
     /// <summary>Gets the committed deletions of people's Health Lens data.</summary>
     public DbSet<HealthDataDeletion> DataDeletions => Set<HealthDataDeletion>();
 
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables belong to CoreDbContext's migrations; mapped here only for references.
@@ -37,16 +48,12 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
                 .HasMaxLength(20)
                 .HasDefaultValue(Sensitivity.Standard);
             e.Property(x => x.Notes).HasMaxLength(2000);
-            e.HasIndex(x => new { x.HouseholdId, x.Name }).IsUnique();
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.Name).IsUnique();
         });
 
         b.Entity<HealthConnection>(e =>
         {
-            e.ToTable("health_connection", Schema);
+            e.ToTable("connection", Schema);
             e.HasKey(x => x.Id);
             e.Property(x => x.FhirBase).IsRequired().HasMaxLength(500);
             e.Property(x => x.PatientFhirId).IsRequired().HasMaxLength(200);
@@ -59,10 +66,6 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
                 .HasMaxLength(20)
                 .HasDefaultValue(HealthConnection.Active);
             e.Property(x => x.LastError).HasMaxLength(1000);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -165,9 +168,6 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
         {
             e.ToTable("change_log", Schema);
             e.HasKey(x => x.Id);
-            e.Property(x => x.HouseholdId)
-                .ValueGeneratedOnAdd()
-                .HasDefaultValueSql("core.current_household_id()");
             e.Property(x => x.Action).IsRequired().HasMaxLength(20);
             e.Property(x => x.Kind).IsRequired().HasMaxLength(50);
             e.Property(x => x.Before).HasColumnType("jsonb");
@@ -177,11 +177,14 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
             e.Property(x => x.RequestId).IsRequired().HasMaxLength(100);
             e.HasIndex(x => x.At);
         });
+        DatabaseNaming.Apply(b);
     }
 }
 
+/// <summary>Builds a <see cref="HealthDbContext">HealthDbContext</see> for the EF Core command-line tools.</summary>
 public class HealthDesignTimeFactory : IDesignTimeDbContextFactory<HealthDbContext>
 {
+    /// <inheritdoc/>
     public HealthDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<HealthDbContext>().UseSailfoldPostgres(

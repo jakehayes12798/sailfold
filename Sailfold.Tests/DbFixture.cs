@@ -1,5 +1,8 @@
+using Sailfold.Core.Configuration;
+using System.Runtime.CompilerServices;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
+using Sailfold.Lens.Bills;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Finance.Interfaces;
 using Sailfold.Lens.Finance.Services;
@@ -14,21 +17,26 @@ using Sailfold.Lens.Vehicles;
 using Sailfold.Lens.Wellness;
 using Sailfold.Lens.Wellness.Tools;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Sailfold.Tests;
 
 /// <summary>
-/// These tests run against a SCRATCH PostgreSQL database named by GUARDIANEYE_TEST_DB (a normal connection string).
+/// These tests run against a SCRATCH PostgreSQL database named by SAILFOLD_TEST_DB (a normal connection string).
 /// Never point it at the real database: tests create people and grants, and the audit tables are append-only.
 /// Without the variable, tests are skipped.
 /// </summary>
 public sealed class DbFactAttribute : FactAttribute
 {
-    public const string Variable = "GUARDIANEYE_TEST_DB";
+    public const string Variable = "SAILFOLD_TEST_DB";
 
-    public DbFactAttribute()
+    public DbFactAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1
+    )
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable)))
             Skip = $"Set {Variable} to a scratch database connection string to run this test.";
@@ -38,7 +46,11 @@ public sealed class DbFactAttribute : FactAttribute
 /// <summary>A <see cref="DbFactAttribute">DbFact</see> with data rows.</summary>
 public sealed class DbTheoryAttribute : TheoryAttribute
 {
-    public DbTheoryAttribute()
+    public DbTheoryAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1
+    )
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(DbFactAttribute.Variable)))
             Skip =
@@ -90,10 +102,10 @@ public sealed class DbFixture : IDisposable
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["GuardianEye:Plaid:ClientIdSecretId"] = "test-id",
-                    ["GuardianEye:Plaid:ClientSecretSecretId"] = "test-secret",
-                    ["GuardianEye:Plaid:TokenProjectId"] = "test-project",
-                    ["GuardianEye:Plaid:PublicUrl"] = "https://gateway.test.example",
+                    ["Sailfold:Plaid:ClientIdSecretId"] = "test-id",
+                    ["Sailfold:Plaid:ClientSecretSecretId"] = "test-secret",
+                    ["Sailfold:Plaid:TokenProjectId"] = "test-project",
+                    ["Sailfold:Plaid:PublicUrl"] = "https://gateway.test.example",
                     ["Gateway:PublicUrl"] = "https://gateway.test.example",
                 }
             )
@@ -103,7 +115,10 @@ public sealed class DbFixture : IDisposable
         services.AddSingleton<FakeFinanceSource>();
         services.AddSingleton<IFinanceSource>(sp => sp.GetRequiredService<FakeFinanceSource>());
         services.AddSingleton<FakeTokenStore>();
-        services.AddSingleton<IPlaidTokenStore>(sp => sp.GetRequiredService<FakeTokenStore>());
+        services.AddKeyedSingleton<ISecretStore>(
+            FinanceServiceCollectionExtensions.PlaidTokenStoreKey,
+            (sp, _) => sp.GetRequiredService<FakeTokenStore>()
+        );
         services.AddSingleton<FinanceTools>();
         services.AddSingleton<RecurringTools>();
         services.AddPetsLens(connectionString, documentRoot);
@@ -111,6 +126,7 @@ public sealed class DbFixture : IDisposable
         // Migrations and setup checks only; the Smart Home tests build their own services against a fake hub.
         services.AddSmartHomeLens(connectionString, new ConfigurationBuilder().Build());
         services.AddVehiclesLens(connectionString);
+        services.AddRemoteBillHistory(connectionString);
         services.AddWellnessLens(connectionString);
         services.AddSingleton<WellnessTools>();
         return services.BuildServiceProvider();
@@ -148,12 +164,50 @@ public sealed class DbFixture : IDisposable
             .GetRequiredService<IDbContextFactory<WellnessDbContext>>()
             .CreateDbContext();
         wellness.Database.Migrate();
+        using var bills = services
+            .GetRequiredService<IDbContextFactory<BillsDbContext>>()
+            .CreateDbContext();
+        bills.Database.Migrate();
     }
 
     public T Get<T>()
         where T : notnull => Services!.GetRequiredService<T>();
 
     public CoreDbContext Core() => Get<IDbContextFactory<CoreDbContext>>().CreateDbContext();
+
+    /// <summary>
+    /// A core database factory whose first save lets another writer finish just before it, so a concurrency refusal
+    /// happens every time instead of by luck.
+    /// </summary>
+    /// <param name="otherWriter">What the other caller does between this caller's read and save.</param>
+    /// <returns>The factory.</returns>
+    public IDbContextFactory<CoreDbContext> CoreAfter(Func<Task> otherWriter) =>
+        new RacingCoreFactory(
+            new DbContextOptionsBuilder<CoreDbContext>(Get<DbContextOptions<CoreDbContext>>())
+                .AddInterceptors(new BeforeFirstSave(otherWriter))
+                .Options
+        );
+
+    private sealed class RacingCoreFactory(DbContextOptions<CoreDbContext> options) : IDbContextFactory<CoreDbContext>
+    {
+        public CoreDbContext CreateDbContext() => new(options);
+    }
+
+    private sealed class BeforeFirstSave(Func<Task> otherWriter) : SaveChangesInterceptor
+    {
+        private Func<Task>? pending = otherWriter;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (Interlocked.Exchange(ref pending, null) is { } write)
+                await write();
+            return result;
+        }
+    }
 
     public FinanceDbContext Finance() =>
         Get<IDbContextFactory<FinanceDbContext>>().CreateDbContext();
@@ -164,20 +218,20 @@ public sealed class DbFixture : IDisposable
 
     /// <summary>Builds a provider that can be saved repeatedly in a reusable scratch household.</summary>
     internal Sailfold.Lens.Health.Models.Provider NewHealthProvider(string label) =>
-        new() { HouseholdId = HouseholdId, Name = label + " " + Guid.NewGuid().ToString("N") };
+        new() { Name = label + " " + Guid.NewGuid().ToString("N") };
 
     /// <summary>
     /// Refuses a connection string whose database is not clearly a scratch one. These tests create people, providers and grants and the audit
     /// tables are append-only, so running them against the real database leaves junk behind that cannot be cleaned up.
     /// </summary>
-    /// <param name="connectionString">The connection string named by <see cref="DbFactAttribute.Variable">GUARDIANEYE_TEST_DB</see>.</param>
+    /// <param name="connectionString">The connection string named by <see cref="DbFactAttribute.Variable">SAILFOLD_TEST_DB</see>.</param>
     /// <exception cref="InvalidOperationException">The database name does not contain "test".</exception>
     internal static void EnsureScratchDatabase(string connectionString)
     {
         var database = new Npgsql.NpgsqlConnectionStringBuilder(connectionString).Database;
         if (database is null || !database.Contains("test", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                $"{DbFactAttribute.Variable} points at the database '{database ?? "(none)"}', which is not clearly a scratch database: its name must contain 'test'. Running these tests there would leave synthetic people and providers in it. Next step: run scripts/create-test-database.ps1 -Run, or point {DbFactAttribute.Variable} at a database such as 'guardianeye_test'."
+                $"{DbFactAttribute.Variable} points at the database '{database ?? "(none)"}', which is not clearly a scratch database: its name must contain 'test'. Running these tests there would leave synthetic people and providers in it. Next step: run scripts/create-test-database.ps1 -Run, or point {DbFactAttribute.Variable} at a database such as 'sailfold_test'."
             );
     }
 
@@ -188,7 +242,6 @@ public sealed class DbFixture : IDisposable
         using var core = Core();
         var s = new DataSubject
         {
-            HouseholdId = HouseholdId,
             Kind = DataSubjectKind.Person,
             DisplayName = $"{prefix}-{tag}",
         };
@@ -197,7 +250,6 @@ public sealed class DbFixture : IDisposable
         core.PersonAccounts.Add(
             new PersonAccount
             {
-                HouseholdId = HouseholdId,
                 Login = login,
                 PersonId = s.Id,
             }

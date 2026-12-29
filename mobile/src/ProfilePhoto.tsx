@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
-import { message, type Gateway } from "./gateway";
+import type { Gateway } from "./gateway";
 import { photoPicker } from "./photoPicker";
 import {
+  cause,
   dataUri,
   isVideo,
-  maxPhotoBytes,
   photoForm,
   photoList,
   photoReceipt,
+  tooLarge,
   type PickedPhoto,
 } from "./photos";
 import { Action, Label, usePalette } from "./ui";
@@ -24,18 +25,25 @@ export async function loadProfilePhoto(gateway: Gateway, subjectId: string) {
     : undefined;
 }
 
-const cause = (reason: unknown) =>
-  reason instanceof Error && reason.message ? reason.message : message(reason);
-
 const size = 128;
 
-/** Shows, sets, replaces and removes a pet's profile photo. A refused replacement keeps the previous photo. */
+/**
+ * Shows, sets, replaces and removes the profile photo of a pet or person. A refused replacement keeps the previous photo.
+ * `name` says whose photo it is where a screen shows more than one; `canManage` is false when the member may only look.
+ * A new `refreshToken` loads the photo again and keeps a picked photo that is not saved yet.
+ */
 export function ProfilePhoto({
   gateway,
   subjectId,
+  name,
+  canManage = true,
+  refreshToken = 0,
 }: {
   gateway: Gateway;
   subjectId: string;
+  name?: string;
+  canManage?: boolean;
+  refreshToken?: number;
 }) {
   const c = usePalette();
   const { ready, revision } = useScreenSession();
@@ -46,9 +54,12 @@ export function ProfilePhoto({
   const [photo, setPhoto] = useState<{ id: string; uri: string }>();
   const [status, setStatus] = useState("Loading photo…");
   const [error, setError] = useState("");
+  // Apart from `error`, so the reload after a refused write does not wipe why it was refused.
+  const [loadError, setLoadError] = useState("");
   const [chosen, setChosen] = useState<PickedPhoto>();
   const [removing, setRemoving] = useState(false);
-  const canChange = gateway.has("set_attachment_caption");
+  const canChange = canManage && gateway.has("set_attachment_caption");
+  const of = name ? " of " + name : "";
 
   useEffect(
     () => () => {
@@ -56,6 +67,12 @@ export function ProfilePhoto({
     },
     [],
   );
+
+  // Leaving the screen or a changed session drops the photo, as access may have changed since.
+  useEffect(() => {
+    setPhoto(undefined);
+    setStatus("Loading photo…");
+  }, [ready, revision]);
 
   useEffect(() => {
     if (!ready) return;
@@ -65,16 +82,18 @@ export function ProfilePhoto({
         if (!current) return;
         setPhoto(found);
         setStatus("No profile photo");
+        setLoadError("");
       })
       .catch((reason) => {
         if (!current) return;
+        setPhoto(undefined);
         setStatus("Photo unavailable");
-        setError("The profile photo could not load. " + cause(reason));
+        setLoadError("The profile photo could not load. " + cause(reason));
       });
     return () => {
       current = false;
     };
-  }, [gateway, subjectId, ready, revision, refresh]);
+  }, [gateway, subjectId, ready, revision, refresh, refreshToken]);
 
   // Reloads after a write even when it failed, because a timed-out write may still have happened.
   async function run(work: () => Promise<void>, reload = true) {
@@ -109,10 +128,8 @@ export function ProfilePhoto({
   const save = () =>
     run(async () => {
       if (!chosen) return;
-      if (chosen.size !== null && chosen.size > maxPhotoBytes)
-        throw new Error(
-          "This photo exceeds the 50 MB upload limit. Choose a smaller copy.",
-        );
+      const refusal = tooLarge(chosen);
+      if (refusal) throw new Error(refusal);
       const bytes = await photoPicker!.read(chosen.uri);
       photoReceipt(
         await gateway.uploadPhoto(
@@ -133,7 +150,7 @@ export function ProfilePhoto({
       {photo ? (
         <Image
           source={{ uri: photo.uri }}
-          accessibilityLabel="Profile photo"
+          accessibilityLabel={"Profile photo" + of}
           resizeMode="cover"
           resizeMethod="resize"
           style={{ width: size, height: size, borderRadius: size / 2 }}
@@ -158,6 +175,7 @@ export function ProfilePhoto({
           </Text>
         </View>
       )}
+      {!!loadError && <Label kind="alert">{loadError}</Label>}
       {!!error && <Label kind="alert">{error}</Label>}
       {working && <Label kind="status">Working…</Label>}
       {!!chosen && (
@@ -179,14 +197,16 @@ export function ProfilePhoto({
       {canChange && !!photoPicker && !chosen && (
         <Action
           title={photo ? "Replace profile photo" : "Set profile photo"}
+          accessibilityLabel={(photo ? "Replace" : "Set") + " profile photo" + of}
           secondary
           disabled={working}
           onPress={pick}
         />
       )}
-      {!!photo && gateway.has("remove_attachment") && !removing && (
+      {canManage && !!photo && gateway.has("remove_attachment") && !removing && (
         <Action
           title="Remove profile photo"
+          accessibilityLabel={"Remove profile photo" + of}
           disabled={working}
           onPress={() => setRemoving(true)}
         />

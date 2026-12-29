@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github" / "scripts"))
 
 from reconcile_staged_testing import (  # noqa: E402
-    OWNER, REPOSITORY, ProjectError, Roadmap, Snapshot, reconcile,
+    OWNER, PRIVATE_REPOSITORY, REPOSITORY, ProjectError, Roadmap, Snapshot, main, reconcile, reconcile_all,
 )
 from staged_testing import DONE, IN_PROGRESS, STAGES, STATUS_ORDER, next_status  # noqa: E402
 
@@ -225,7 +225,7 @@ class ReconcileTests(unittest.TestCase):
         with patch("reconcile_staged_testing.graphql", side_effect=[first, second]) as api:
             roadmap, items = Roadmap.load(123, apply=True)
             self.assertEqual("field", roadmap.field_id)
-            self.assertEqual({"correct": 123}, items)
+            self.assertEqual({"correct": (REPOSITORY, 123)}, items)
             self.assertEqual("page-2", api.call_args.kwargs["cursor"])
             self.assertEqual(4, api.call_args.kwargs["number"])
         with patch("reconcile_staged_testing.graphql", return_value={"user": {"projectV2": {
@@ -237,6 +237,87 @@ class ReconcileTests(unittest.TestCase):
         with patch("reconcile_staged_testing.graphql", return_value=page([])):
             with self.assertRaisesRegex(ProjectError, "Status field"):
                 Roadmap.load()
+
+    def test_both_repositories_are_read_and_an_issue_number_means_the_public_one(self):
+        ids = {name: f"status-{index}" for index, name in enumerate(STATUS_ORDER)}
+
+        def item(id_, repo):
+            return {
+                "id": id_, "isArchived": False, "fieldValueByName": {"optionId": ids[AUTO]},
+                "content": {"number": 7, "state": "OPEN", "repository": {"nameWithOwner": repo}},
+            }
+
+        hidden = {"id": "hidden", "isArchived": False, "content": None}
+        page = {"user": {"projectV2": {
+            "id": "project", "title": "Sailfold roadmap",
+            "field": {"id": "field", "options": [{"name": name, "id": id_} for name, id_ in ids.items()]},
+            "items": {
+                "nodes": [item("public", REPOSITORY), item("private", PRIVATE_REPOSITORY), hidden],
+                "pageInfo": {"hasNextPage": False, "endCursor": None},
+            },
+        }}}
+        with patch("reconcile_staged_testing.graphql", return_value=page):
+            roadmap, items = Roadmap.load()
+            self.assertEqual({"public": (REPOSITORY, 7), "private": (PRIVATE_REPOSITORY, 7)}, items)
+            self.assertEqual(1, roadmap.unreadable)
+            self.assertEqual({"public": (REPOSITORY, 7)}, Roadmap.load(7)[1])
+
+    def test_private_editor_access_is_checked_in_the_private_repository(self):
+        with patch("reconcile_staged_testing.gh_api", return_value={"permission": "write"}) as api:
+            self.assertTrue(Roadmap.trusted_editor("participant", PRIVATE_REPOSITORY))
+            self.assertIn(f"repos/{PRIVATE_REPOSITORY}/", api.call_args.args[0][0])
+
+
+class PrivateLogTests(unittest.TestCase):
+    """The workflow's log is public, so private Issues may only be counted."""
+
+    def setUp(self):
+        url = f"https://github.com/{PRIVATE_REPOSITORY}/issues/4242"
+        failure = f"\n\n## Testing Failure\n- {url}#issuecomment-42"
+        self.current = Snapshot(
+            4242, AUTO, issue_body("- [ ] Secret finding.") + failure, "maintainer", None, PRIVATE_REPOSITORY)
+        self.roadmap = Mock(spec=Roadmap)
+        self.roadmap.trusted_editor.return_value = True
+        self.roadmap.read.side_effect = lambda _: self.current
+        self.items = {"item": (PRIVATE_REPOSITORY, 4242)}
+
+    def output(self, **options):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            failed = reconcile_all(self.roadmap, self.items, **options)
+        return failed, out.getvalue() + err.getvalue()
+
+    def assert_nothing_private(self, text):
+        for secret in ("4242", "Secret finding", AUTO, IN_PROGRESS, "Testing Failure"):
+            self.assertNotIn(secret, text)
+
+    def test_dry_run_and_apply_print_only_counts(self):
+        for apply, outcome in ((False, "1 would move"), (True, "1 moved")):
+            with self.subTest(apply=apply):
+                reads = [self.current, self.current, None]
+                self.roadmap.read.side_effect = reads
+                failed, text = self.output(apply=apply)
+                self.assertFalse(failed)
+                self.assertEqual(f"{PRIVATE_REPOSITORY}: {outcome}.\n", text)
+                self.assert_nothing_private(text)
+
+    def test_failures_are_reported_without_naming_the_issue(self):
+        for error in (ProjectError("Update roadmap Status failed (HTTP 502)."), KeyError("Secret finding 4242")):
+            with self.subTest(error=type(error).__name__):
+                self.roadmap.read.side_effect = error
+                failed, text = self.output()
+                self.assertTrue(failed)
+                self.assertIn("A private item failed.", text)
+                self.assert_nothing_private(text)
+
+    def test_private_details_are_available_locally_and_refused_in_actions(self):
+        _, text = self.output(show_private=True)
+        self.assertIn("sailfold-security#4242 would move", text)
+        arguments = ["reconcile", "--show-private"]
+        with patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}), patch.object(sys, "argv", arguments):
+            with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                main()
+        self.assertIn("public Actions log", err.getvalue())
 
 
 if __name__ == "__main__":

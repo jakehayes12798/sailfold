@@ -1,8 +1,10 @@
+using Sailfold.Core.Import;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Configuration;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
+using Sailfold.Lens.Bills;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Pets;
@@ -32,18 +34,18 @@ public sealed class SetupVerification(
         WriteIndented = true,
     };
 
-    /// <summary>Formats setup checks for the console and MCP tool.</summary>
+    /// <summary>Formats setup checks, indented, for the console.</summary>
     public static string FormatReport(IReadOnlyList<SetupCheck> checks) =>
         JsonSerializer.Serialize(checks, Json);
 
     /// <summary>Checks local prerequisites, database migrations, running components, and basic access setup.</summary>
-    [McpServerTool(Name = "verify_guardianeye_setup", ReadOnly = true)]
+    [McpServerTool(Name = "verify_sailfold_setup", ReadOnly = true)]
     [Description(
         "Reports pass or fail and next steps for the Sailfold installation, without including credentials or household records."
     )]
     public Task<string> VerifyAsync(CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync("verify_guardianeye_setup", async () =>
-            FormatReport(await CheckAsync(cancellationToken))
+        ToolErrors.RunAsync("verify_sailfold_setup", async () =>
+            JsonSerializer.Serialize(await CheckAsync(cancellationToken), ToolJson.Options)
         );
 
     /// <summary>Returns the individual setup results to the console entry point.</summary>
@@ -52,8 +54,7 @@ public sealed class SetupVerification(
     )
     {
         var checks = new List<SetupCheck> { CheckDatabaseSetting(configuration) };
-        var documentRoot = configuration["GuardianEye:Documents:Root"]
-            ?? "C:/Dev/guardianeye-documents";
+        var documentRoot = DocumentFiles.RootFrom(configuration);
         var hasDocuments = Directory.Exists(documentRoot);
         checks.Add(
             new(
@@ -61,7 +62,7 @@ public sealed class SetupVerification(
                 hasDocuments,
                 hasDocuments
                     ? "The configured documents folder exists."
-                    : "The documents folder is missing or inaccessible. Check GuardianEye:Documents:Root and the Gateway service's folder access."
+                    : "The documents folder is missing or inaccessible. Check Sailfold:Documents:Root and the Gateway service's folder access."
             )
         );
 
@@ -72,6 +73,7 @@ public sealed class SetupVerification(
         await RecordMigrationsAsync<PetsDbContext>("pets");
         await RecordMigrationsAsync<HealthDbContext>("health");
         await RecordMigrationsAsync<FinanceDbContext>("finance");
+        await RecordMigrationsAsync<BillsDbContext>("bills");
         await RecordMigrationsAsync<SmartHomeDbContext>("smarthome");
         await RecordMigrationsAsync<VehiclesDbContext>("vehicles");
         await RecordMigrationsAsync<WellnessDbContext>("wellness");
@@ -87,7 +89,7 @@ public sealed class SetupVerification(
                 var accounts = db.Set<PersonAccount>();
                 var logins = await accounts
                     .Where(a =>
-                        people.Any(p => p.Id == a.PersonId && p.HouseholdId == a.HouseholdId)
+                        people.Any(p => p.Id == a.PersonId)
                     )
                     .Select(a => a.Login)
                     .ToListAsync(cancellationToken);
@@ -112,9 +114,9 @@ public sealed class SetupVerification(
                     );
                 var invalidGrant = await grants.AnyAsync(
                     g =>
-                        !people.Any(p => p.Id == g.GranteeId && p.HouseholdId == g.HouseholdId)
+                        !people.Any(p => p.Id == g.GranteeId)
                         || !db.DataSubjects.Any(s =>
-                            s.Id == g.SubjectId && s.HouseholdId == g.HouseholdId
+                            s.Id == g.SubjectId
                         ),
                     cancellationToken
                 );

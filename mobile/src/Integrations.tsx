@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { type Gateway } from "./gateway";
-import { connections, healthPortals } from "./handoffs";
+import { connections, healthPortals } from "@sailfold/shared/handoffs";
 import { Handoff, type HandoffTarget } from "./Handoff";
 import { Results } from "./Results";
 import { AppEventSetup } from "./AppEventSetup";

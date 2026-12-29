@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { act, mobileModule, mount, screen } from "./screen.mjs";
 import { Gateway } from "../../mobile/src/gateway.ts";
 import * as gatewayModule from "../../mobile/src/gateway.ts";
-import { petDetails } from "../../mobile/src/petDetails.ts";
+import { petDetails } from "../../packages/shared/src/petDetails.ts";
 
 const petId = "11111111-1111-4111-8111-111111111111";
 const photoId = "33333333-3333-4333-8333-333333333333";
@@ -198,7 +198,7 @@ test("a video source carries the sign-in and refuses a bad identifier", async ()
   const gateway = new Gateway("https://home.example.invalid", async () => "token", async () => new Response("{}"), () => {});
   assert.deepEqual(await gateway.videoUploadTarget(), {
     url: "https://home.example.invalid/api/v1/attachments/videos",
-    headers: { Authorization: "Bearer token", "GuardianEye-Platform": "android", "Cache-Control": "no-store" },
+    headers: { Authorization: "Bearer token", "Sailfold-Platform": "android", "Cache-Control": "no-store" },
   });
   assert.equal((await gateway.attachmentVideo(photoId)).uri, "https://home.example.invalid/api/v1/attachments/" + photoId + "/content");
   await assert.rejects(gateway.attachmentVideo("../x"), /identifier is invalid/);
@@ -220,7 +220,7 @@ test("pet and record rows open photos only when the server lists them", async ()
   const visitId = "22222222-2222-4222-8222-222222222222";
   const data = {
     profile: { id: petId, name: "Fixture cat" },
-    visits: [{ Id: visitId, Date: "2030-01-01" }],
+    visits: [{ id: visitId, date: "2030-01-01" }],
     vaccinations: [],
     latestMeasurements: [],
   };
@@ -271,4 +271,14 @@ test("a refused video shows the cause and next step of the server's problem", ()
     () => photos.videoReceipt({ status: 413, body: JSON.stringify({ code: "payload_too_large", detail }) }),
     { message: detail },
   );
+});
+
+test("each upload limit is named, and an unreported size is left to the server", async () => {
+  const { tooLarge, maxPhotoBytes, maxVideoBytes } = mobileModule("photos.ts", { "./gateway": gatewayModule });
+  const photo = (type, size) => ({ uri: "file:fixture", name: "fixture", type, size });
+  assert.equal(tooLarge(photo("image/jpeg", maxPhotoBytes)), undefined);
+  assert.match(tooLarge(photo("image/jpeg", maxPhotoBytes + 1)), /50 MB/);
+  assert.equal(tooLarge(photo("video/mp4", maxVideoBytes)), undefined);
+  assert.match(tooLarge(photo("video/mp4", maxVideoBytes + 1)), /500 MB/);
+  assert.equal(tooLarge(photo("video/mp4", null)), undefined);
 });

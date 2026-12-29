@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the 'dotnet test' arguments for a local GuardianEye test run. Dot-source this file; it runs nothing itself.
+  Builds the 'dotnet test' arguments for a local Sailfold test run. Dot-source this file; it runs nothing itself.
 
 .DESCRIPTION
   A full database-backed run takes about 12 minutes. With the default console output 'dotnet test' prints only the test
@@ -25,6 +25,8 @@ function Get-SailfoldTestRunArguments {
     }
     return @('test', $TestProject, '--logger', 'console;verbosity=normal')
 }
+
+. (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
 
 function Get-SailfoldTestConnection {
     <#
@@ -80,20 +82,23 @@ function Assert-SailfoldScratchDatabaseName {
       The scratch database name. It must contain 'test' and be a plain lower-case PostgreSQL identifier, because it goes into SQL.
     .PARAMETER RealDatabase
       The database named by the application's connection string. It is never accepted, whatever it is called.
+    .PARAMETER ParameterName
+      The caller's parameter for the scratch name, named in the messages.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$TestDb,
-        [string]$RealDatabase
+        [string]$RealDatabase,
+        [string]$ParameterName = '-TestDb'
     )
     if ($TestDb -cnotmatch '^[a-z_][a-z0-9_]{0,62}$') {
-        throw "Refusing the database name '$TestDb': it must be 1 to 63 characters of lower-case letters, digits and underscores, not starting with a digit. Nothing was changed. Pass a name such as -TestDb guardianeye_test."
+        throw "Refusing the database name '$TestDb': it must be 1 to 63 characters of lower-case letters, digits and underscores, not starting with a digit. Nothing was changed. Pass a name such as $ParameterName sailfold_test."
     }
     if ($TestDb -notlike '*test*') {
-        throw "Refusing the database name '$TestDb': a test run drops and recreates its database, so the name must contain 'test'. Nothing was changed. Pass a name such as -TestDb guardianeye_test."
+        throw "Refusing the database name '$TestDb': a test run drops and recreates its database, so the name must contain 'test'. Nothing was changed. Pass a name such as $ParameterName sailfold_test."
     }
     if ($RealDatabase -and $TestDb -eq $RealDatabase) {
-        throw "Refusing the database name '$TestDb': the application's connection string uses that database. Nothing was changed. Pass a different scratch name with -TestDb."
+        throw "Refusing the database name '$TestDb': the application's connection string uses that database. Nothing was changed. Pass a different scratch name with $ParameterName."
     }
 }
 
@@ -164,8 +169,7 @@ function Initialize-SailfoldTestRole {
     .SYNOPSIS
       Creates the test-only role if it is missing. It may create databases, one for each test class, and nothing more.
     .DESCRIPTION
-      The role is not a superuser and cannot bypass row-level security, so the access tests mean what they say. The
-      application's own role is never changed.
+      The role is not a superuser. The application's own role is never changed.
     .PARAMETER Role
       The role name from Get-SailfoldTestRoleName.
     .PARAMETER Psql
@@ -228,10 +232,7 @@ function New-SailfoldTestPassword {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    $bytes = New-Object byte[] 24
-    $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $random.GetBytes($bytes) } finally { $random.Dispose() }
-    return ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
+    return New-SailfoldHexPassword -ByteCount 24
 }
 
 function Assert-SailfoldTestDatabaseOwner {

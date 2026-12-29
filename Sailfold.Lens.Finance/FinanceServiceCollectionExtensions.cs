@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Going.Plaid;
 using Sailfold.Core.Configuration;
 using Sailfold.Data;
@@ -11,12 +12,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Sailfold.Lens.Finance;
 
+/// <summary>Registers the Finance Lens's services.</summary>
 public static class FinanceServiceCollectionExtensions
 {
+    /// <summary>The key of the <see cref="ISecretStore">secret store</see> that holds Plaid access tokens, apart from other Lenses' stores.</summary>
+    public const string PlaidTokenStoreKey = "plaid";
+
     /// <summary>
     /// Registers the Finance Lens: its database contexts, access service, Plaid source, ingestor, and linking from chat. Linking needs
     /// <c>bws</c> and <c>BWS_ACCESS_TOKEN</c> (the Plaid client id and secret and each access token live in Secrets Manager) and the
-    /// gateway's /plaid routes; without <c>GuardianEye:Plaid</c> configured the read tools still work and the link tool says it is not set up.
+    /// gateway's /plaid routes; without <c>Sailfold:Plaid</c> configured the read tools still work and the link tool says it is not set up.
     /// </summary>
     public static IServiceCollection AddFinanceLens(
         this IServiceCollection services,
@@ -42,7 +47,8 @@ public static class FinanceServiceCollectionExtensions
             sp.GetRequiredService<IMemoryCache>(),
             sp.GetRequiredService<CreditReportPdfParser>(),
             sp.GetRequiredService<LiabilityLedger>(),
-            config["Gateway:PublicUrl"] ?? "http://127.0.0.1:5180"
+            GatewayAddress.PublicUrl(config),
+            sp.GetService<TimeProvider>()
         ));
 
         // The service has no user profile to hold the machine-account token, so a locked-down settings file carries the gateway's own token into this process.
@@ -50,9 +56,10 @@ public static class FinanceServiceCollectionExtensions
         var options = PlaidLinkOptions.From(config);
         services.AddSingleton(options);
         services.AddSingleton<PlaidLinkStore>();
-        services.AddSingleton<IPlaidTokenStore>(_ => new BwsPlaidTokenStore(
-            options.TokenProjectId ?? ""
-        ));
+        services.AddKeyedSingleton<ISecretStore>(
+            PlaidTokenStoreKey,
+            (_, _) => new BwsSecretStore(options.TokenProjectId ?? "", "Plaid access token")
+        );
         services.AddSingleton<IFinanceSource>(_ => new PlaidFinanceSource(
             new Lazy<PlaidClient>(() => CreateClient(options))
         ));
@@ -90,22 +97,23 @@ public static class PlaidSecrets
 
         if (string.IsNullOrWhiteSpace(secretId))
             throw new InvalidOperationException(
-                "No Plaid client id is configured: set GuardianEye:Plaid:ClientId, or set GuardianEye:Plaid:ClientIdSecretId to the BWS item id containing the client id."
+                "No Plaid client id is configured: set Sailfold:Plaid:ClientId, or set Sailfold:Plaid:ClientIdSecretId to the BWS item id containing the client id."
             );
 
         return Read(secretId, "Plaid client id");
     }
 
+    /// <summary>Reads a value from Secrets Manager.</summary>
+    /// <param name="secretId">The id of the secret.</param>
+    /// <param name="what">What the value is, used in error messages.</param>
+    /// <returns>The secret's value.</returns>
     public static string Read(string? secretId, string what)
     {
         if (secretId is not { Length: > 0 })
             throw new InvalidOperationException(
                 $"No Secrets Manager id is configured for the {what}."
             );
-        var fromVault = new ConfigurationBuilder()
-            .AddSecretsManager([new SecretMapping(secretId, "Secret")])
-            .Build();
-        return fromVault["Secret"]?.Trim()
+        return SecretsManagerConfigurationExtensions.ReadSecret(secretId)?.Trim()
             ?? throw new InvalidOperationException(
                 $"Could not read the {what} from Secrets Manager (is BWS_ACCESS_TOKEN set and bws installed?)."
             );

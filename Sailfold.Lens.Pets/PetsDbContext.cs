@@ -6,26 +6,40 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Sailfold.Lens.Pets;
 
+/// <summary>The Pets Lens's tables in the <c>pets</c> schema, with read mappings of the shared tables they refer to.</summary>
 public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(options)
 {
+    /// <summary>The database schema that holds the Pets tables.</summary>
     public const string Schema = "pets";
 
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Imported documents.</summary>
     public DbSet<SourceDocument> SourceDocuments => Set<SourceDocument>();
+    /// <summary>Pet profiles.</summary>
     public DbSet<Pet> Pets => Set<Pet>();
+    /// <summary>Veterinary visits.</summary>
     public DbSet<Visit> Visits => Set<Visit>();
+    /// <summary>Vaccinations.</summary>
     public DbSet<Vaccination> Vaccinations => Set<Vaccination>();
+    /// <summary>Medications.</summary>
     public DbSet<Medication> Medications => Set<Medication>();
+    /// <summary>Health conditions.</summary>
     public DbSet<Condition> Conditions => Set<Condition>();
+    /// <summary>Measurements.</summary>
     public DbSet<Measurement> Measurements => Set<Measurement>();
+    /// <summary>The history of changes to and access to pet records.</summary>
     public DbSet<ChangeLogEntry> ChangeLog => Set<ChangeLogEntry>();
+    /// <summary>Records proposed from documents and awaiting review.</summary>
     public DbSet<ExtractionCandidate> ExtractionCandidates => Set<ExtractionCandidate>();
     internal DbSet<PetCareShare> CareShares => Set<PetCareShare>();
 
     /// <summary>The household's veterinary clinics and the addresses of their online pet portals.</summary>
     public DbSet<Clinic> Clinics => Set<Clinic>();
 
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables are owned by CoreDbContext's migrations; mapped here only so we can reference them.
@@ -56,7 +70,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.ToTable("pet_alias", Schema);
             e.HasKey(x => x.Id);
             e.Property(x => x.Alias).IsRequired().HasMaxLength(200);
-            e.Property(x => x.AliasKey).HasComputedColumnSql("lower(\"Alias\")", stored: true);
+            e.Property(x => x.AliasKey).HasComputedColumnSql("lower(alias)", stored: true);
             e.HasIndex(x => x.AliasKey).IsUnique();
             e.HasOne<Pet>()
                 .WithMany(p => p.Aliases)
@@ -68,9 +82,6 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
         {
             e.ToTable("change_log", Schema);
             e.HasKey(x => x.Id);
-            e.Property(x => x.HouseholdId)
-                .ValueGeneratedOnAdd()
-                .HasDefaultValueSql("core.current_household_id()");
             e.Property(x => x.Action).IsRequired().HasMaxLength(20);
             e.Property(x => x.Kind).IsRequired().HasMaxLength(30);
             e.Property(x => x.Before).IsRequired().HasColumnType("jsonb");
@@ -86,16 +97,12 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.ToTable("care_share", Schema, t =>
                 t.HasCheckConstraint(
                     "CK_care_share_expiry",
-                    "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + INTERVAL '168 hours'"
+                    "expires_at > created_at AND expires_at <= created_at + INTERVAL '168 hours'"
                 )
             );
             e.HasKey(x => x.Id);
             e.Property(x => x.CredentialHash).HasMaxLength(64);
             e.HasIndex(x => x.CredentialHash).IsUnique();
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.CreatedBy)
@@ -110,11 +117,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
             e.Property(x => x.NameKey).IsRequired().HasMaxLength(200);
             e.Property(x => x.PortalAddress).IsRequired().HasMaxLength(500);
             e.Property(x => x.PortalKind).HasMaxLength(50);
-            e.HasIndex(x => new { x.HouseholdId, x.NameKey }).IsUnique();
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.NameKey).IsUnique();
         });
 
         b.Entity<ExtractionCandidate>(e =>
@@ -189,6 +192,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
                 .HasForeignKey(x => x.VisitId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
+        DatabaseNaming.Apply(b);
     }
 
     private static void Child<T>(ModelBuilder b, string table, Action<EntityTypeBuilder<T>> more)
@@ -208,8 +212,10 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
     }
 }
 
+/// <summary>Builds a <see cref="PetsDbContext">PetsDbContext</see> for the EF Core command-line tools.</summary>
 public class PetsDesignTimeFactory : IDesignTimeDbContextFactory<PetsDbContext>
 {
+    /// <inheritdoc/>
     public PetsDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<PetsDbContext>().UseSailfoldPostgres(

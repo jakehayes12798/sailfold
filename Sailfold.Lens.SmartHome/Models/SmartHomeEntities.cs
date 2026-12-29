@@ -15,10 +15,8 @@ public sealed class SmartHomeConnection
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the connection.</summary>
-    public Guid HouseholdId { get; set; }
 
-    /// <summary>The operator-approved origin, such as <c>http://homeassistant.local:8123</c>.</summary>
+    /// <summary>The operator-approved origin, such as <c>https://homeassistant.example.ts.net</c>.</summary>
     public string Origin { get; set; } = "";
 
     /// <summary>The Secrets Manager id of the access token; null once the token has been deleted.</summary>
@@ -58,8 +56,6 @@ public sealed class SmartHomeEntity
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The connection the entity belongs to.</summary>
     public Guid ConnectionId { get; set; }
@@ -94,7 +90,7 @@ public sealed class SmartHomeEntity
     /// <summary>The hub's time the entity last reported, even without a change (UTC).</summary>
     public DateTimeOffset? SourceReportedAt { get; set; }
 
-    /// <summary>When GuardianEye last read the entity from the hub (UTC).</summary>
+    /// <summary>When Sailfold last read the entity from the hub (UTC).</summary>
     public DateTimeOffset? RefreshedAt { get; set; }
 
     /// <summary>True when the hub no longer has the entity.</summary>
@@ -102,15 +98,65 @@ public sealed class SmartHomeEntity
 
     /// <summary>
     /// The hub's last-updated time of the state at the moment this audience was set. Only later changes become history, so a new
-    /// audience never receives what happened before it was chosen. It is a hub time, so GuardianEye's own clock does not matter.
+    /// audience never receives what happened before it was chosen. It is a hub time, so Sailfold's own clock does not matter.
     /// </summary>
     public DateTimeOffset BaselineUpdatedAt { get; set; }
 
     /// <summary>How far history has been read (hub time, UTC).</summary>
     public DateTimeOffset? HistorySyncedThrough { get; set; }
 
-    /// <summary>When the entity was allowlisted with its current audience (GuardianEye time, UTC).</summary>
+    /// <summary>When the entity was allowlisted with its current audience (Sailfold time, UTC).</summary>
     public DateTimeOffset AllowedAt { get; set; }
+
+    /// <summary>The people who may ask to switch the device (ADR-0023). Empty, the default, means control is off.</summary>
+    public List<Guid> ControllerIds { get; set; } = [];
+
+    /// <summary>When control was last turned on (UTC); null while it is off.</summary>
+    public DateTimeOffset? ControlEnabledAt { get; set; }
+}
+
+/// <summary>
+/// One line of the control log (ADR-0023): a request to turn control on or off, or to switch a device, and what came of it. Rows
+/// are only added. It holds no token.
+/// </summary>
+public sealed class SmartHomeControlEvent
+{
+    /// <summary>The action of turning control on.</summary>
+    public const string Enable = "enable_control";
+
+    /// <summary>The action of turning control off.</summary>
+    public const string Disable = "disable_control";
+
+    /// <summary>The action of turning a device on.</summary>
+    public const string TurnOn = "turn_on";
+
+    /// <summary>The action of turning a device off.</summary>
+    public const string TurnOff = "turn_off";
+
+    /// <summary>The row id.</summary>
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+
+    /// <summary>Ties the lines of one request together.</summary>
+    public Guid RequestId { get; set; }
+
+    /// <summary>The person who asked.</summary>
+    public Guid PersonId { get; set; }
+
+    /// <summary>The Home Assistant entity id.</summary>
+    public string ExternalId { get; set; } = "";
+
+    /// <summary><see cref="Enable">Enable</see>, <see cref="Disable">Disable</see>, <see cref="TurnOn">TurnOn</see> or <see cref="TurnOff">TurnOff</see>.</summary>
+    public string Action { get; set; } = "";
+
+    /// <summary><c>requested</c>, <c>refused</c>, <c>cancelled</c>, <c>sending</c>, <c>done</c>, <c>failed</c> or <c>unknown</c>.</summary>
+    public string Outcome { get; set; } = "";
+
+    /// <summary>Why it did not succeed; null otherwise.</summary>
+    public string? Detail { get; set; }
+
+    /// <summary>When (UTC).</summary>
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>One state of an allowlisted entity as the hub reported it: the history, with its provenance.</summary>
@@ -119,8 +165,6 @@ public sealed class SmartHomeStateChange
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The allowlisted entity.</summary>
     public Guid EntityId { get; set; }
@@ -140,7 +184,7 @@ public sealed class SmartHomeStateChange
     /// <summary>The hub's time of this record (UTC). Unique per entity, so repeats are ignored.</summary>
     public DateTimeOffset SourceUpdatedAt { get; set; }
 
-    /// <summary>When GuardianEye stored it (UTC).</summary>
+    /// <summary>When Sailfold stored it (UTC).</summary>
     public DateTimeOffset RecordedAt { get; set; }
 
     /// <summary>The sync run that stored it.</summary>
@@ -153,8 +197,6 @@ public sealed class SmartHomeSyncRun
     /// <summary>The row id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns the row.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The connection read.</summary>
     public Guid ConnectionId { get; set; }

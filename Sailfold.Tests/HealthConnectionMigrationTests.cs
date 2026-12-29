@@ -1,66 +1,65 @@
-using Sailfold.Lens.Health.Models;
+using Sailfold.Data;
+using Sailfold.Lens.Health;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 
 namespace Sailfold.Tests;
 
 /// <summary>Verifies that the in-place rename preserves a saved connection across an upgrade.</summary>
-public sealed class HealthConnectionMigrationTests(DbFixture fx) : IClassFixture<DbFixture>
+public sealed class HealthConnectionMigrationTests
 {
-    /// <summary>Exercises both directions of the migration inside a rolled-back scratch database transaction.</summary>
+    /// <summary>
+    /// Saves a connection in the old table of a database of its own, then applies the rest of the Health migrations. Later
+    /// migrations cannot be reverted, so the old state is reached by stopping short rather than by going back.
+    /// </summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
     [DbFact]
     public async Task Upgrade_preserves_an_existing_connection_and_its_secret_reference()
     {
-        const string before = "20261211200000_EnableHouseholdRowLevelSecurity";
-        const string after = "20261214190000_RenameHealthConnection";
-        const string tokenReference = "synthetic-token-reference";
-        var person = fx.NewPerson();
-        await using var db = fx.Health();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        var provider = new Provider
+        var database = ScratchDatabases.CreateEmpty(Environment.GetEnvironmentVariable(DbFactAttribute.Variable)!);
+        try
         {
-            Id = Guid.NewGuid(),
-            HouseholdId = fx.HouseholdId,
-            Name = "Synthetic provider " + Guid.NewGuid(),
-        };
-        var connectionId = Guid.NewGuid();
-        db.Providers.Add(provider);
-        db.HealthConnections.Add(
-            new HealthConnection
-            {
-                Id = connectionId,
-                HouseholdId = fx.HouseholdId,
-                SubjectId = person.Id,
-                ProviderId = provider.Id,
-                FhirBase = "https://migration.example.invalid/r4",
-                PatientFhirId = "synthetic-patient",
-                RefreshTokenSecretId = tokenReference,
-                ClientId = "synthetic-client",
-                PublicClient = true,
-                ConnectedAt = DateTimeOffset.UtcNow,
-            }
-        );
-        await db.SaveChangesAsync();
+            await using var core = new CoreDbContext(Options<CoreDbContext>(database, "core"));
+            await core.Database.MigrateAsync();
+            await using var health = new HealthDbContext(Options<HealthDbContext>(database, "health"));
+            var migrations = health.GetService<IMigrator>();
+            await migrations.MigrateAsync("20261211200000_EnableHouseholdRowLevelSecurity");
 
-        var migrations = db.GetService<IMigrator>();
-        const MigrationsSqlGenerationOptions options =
-            MigrationsSqlGenerationOptions.NoTransactions;
-        await db.Database.ExecuteSqlRawAsync(migrations.GenerateScript(after, before, options));
-        var oldReference = await db
-            .Database.SqlQuery<string>(
-                $"""SELECT "RefreshTokenSecretId" AS "Value" FROM health.epic_connection WHERE "Id" = {connectionId}"""
-            )
-            .SingleAsync();
-        Assert.Equal(tokenReference, oldReference);
+            var household = Guid.NewGuid();
+            var person = Guid.NewGuid();
+            var provider = Guid.NewGuid();
+            var connection = Guid.NewGuid();
+            await health.Database.ExecuteSqlAsync(
+                $"""INSERT INTO core.household (id,name,created_at) VALUES ({household},'Synthetic home',now())""");
+            await health.Database.ExecuteSqlAsync(
+                $"""INSERT INTO core.data_subject (id,kind,display_name,created_at) VALUES ({person},'Person','Synthetic person',now())""");
+            await health.Database.ExecuteSqlAsync(
+                $"""INSERT INTO health.provider ("Id","HouseholdId","Name","CreatedAt") VALUES ({provider},{household},'Synthetic provider',now())""");
+            await health.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO health.epic_connection ("Id","HouseholdId","SubjectId","ProviderId","FhirBase","PatientFhirId","RefreshTokenSecretId","ClientId","PublicClient","ConnectedAt")
+                VALUES ({connection},{household},{person},{provider},'https://migration.example.invalid/r4','synthetic-patient','synthetic-token-reference','synthetic-client',true,now())
+                """);
 
-        await db.Database.ExecuteSqlRawAsync(migrations.GenerateScript(before, after, options));
-        var saved = await db
-            .HealthConnections.AsNoTracking()
-            .SingleAsync(row => row.Id == connectionId);
-        Assert.Equal(tokenReference, saved.RefreshTokenSecretId);
-        Assert.Equal("https://migration.example.invalid/r4", saved.FhirBase);
-        Assert.Equal("synthetic-client", saved.ClientId);
-        Assert.True(saved.PublicClient);
+            await migrations.MigrateAsync();
+
+            var saved = await health.HealthConnections.AsNoTracking().SingleAsync(row => row.Id == connection);
+            Assert.Equal("synthetic-token-reference", saved.RefreshTokenSecretId);
+            Assert.Equal("https://migration.example.invalid/r4", saved.FhirBase);
+            Assert.Equal("synthetic-client", saved.ClientId);
+            Assert.True(saved.PublicClient);
+        }
+        finally
+        {
+            ScratchDatabases.Drop(database);
+        }
     }
+
+    private static DbContextOptions<TContext> Options<TContext>(string database, string schema)
+        where TContext : DbContext =>
+        new DbContextOptionsBuilder<TContext>()
+            .UseNpgsql(database, o => o.MigrationsHistoryTable("__ef_migrations_history", schema))
+            .Options;
 }

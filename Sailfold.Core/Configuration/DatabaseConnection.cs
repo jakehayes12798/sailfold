@@ -11,12 +11,10 @@ namespace Sailfold.Core.Configuration;
 public static class DatabaseConnection
 {
     /// <summary>Same key as <c>DatabaseConfig.ConnectionStringKey</c> in Sailfold.Data (a test keeps the two equal).</summary>
-    public const string ConnectionStringKey = "GuardianEye:Database:ConnectionString";
+    public const string ConnectionStringKey = "Sailfold:Database:ConnectionString";
 
     /// <summary>The Bitwarden Secrets Manager id of the secret that holds the connection string.</summary>
-    public const string SecretIdKey = "GuardianEye:Database:ConnectionStringSecretId";
-
-    private const string ResolvedKey = "Database:ResolvedConnectionString";
+    public const string SecretIdKey = "Sailfold:Database:ConnectionStringSecretId";
 
     /// <param name="configuration">The app's configuration.</param>
     /// <param name="project">The project whose User Secrets the setup message names, such as <c>Sailfold.Lens.Pets</c>.</param>
@@ -36,7 +34,7 @@ public static class DatabaseConnection
                 $"Missing '{SecretIdKey}'. Store the Bitwarden Secrets Manager secret id with: dotnet user-secrets set \"{SecretIdKey}\" <secret-id> --project {project}"
             );
 
-        var value = (readSecret ?? ReadFromVault)(secretId);
+        var value = (readSecret ?? (id => SecretsManagerConfigurationExtensions.ReadSecret(id)))(secretId);
         return value is { Length: > 0 }
             ? value
             : throw new InvalidOperationException(
@@ -44,8 +42,4 @@ public static class DatabaseConnection
             );
     }
 
-    private static string? ReadFromVault(string secretId) =>
-        new ConfigurationBuilder()
-            .AddSecretsManager([new SecretMapping(secretId, ResolvedKey)])
-            .Build()[ResolvedKey];
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Button, ButtonLink, Failed, Loading, Note } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
 import { useAnswer } from '../results.tsx';
+import { useSend } from '../useSend.ts';
 import {
   accept,
   contentPath,
@@ -161,44 +162,41 @@ function Upload({
   const [to, setTo] = useState(0);
   const [file, setFile] = useState<File>();
   const [caption, setCaption] = useState('');
-  const [problem, setProblem] = useState('');
-  const [sending, setSending] = useState(false);
+  const { run, busy: sending, problem, setProblem } = useSend();
   const input = useRef<HTMLInputElement>(null);
-  const busy = useRef(false);
   const target = choices[to] ?? choices[0];
   const noun = file && isVideo(file) ? 'video' : 'photo';
   const Noun = noun === 'video' ? 'Video' : 'Photo';
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (busy.current) return;
+    if (sending) return;
     onStart();
     const refused = file ? rejection(file) : 'Choose a photo or video first.';
     if (refused || !file) {
       setProblem(refused ?? '');
       return;
     }
-    busy.current = true;
-    setSending(true);
-    setProblem('');
-    try {
-      const already = await gateway.upload(file, {
-        kind: target.kind,
-        recordId: target.recordId,
-        caption: caption.trim() || undefined,
-      });
-      setFile(undefined);
-      setCaption('');
-      if (input.current) input.current.value = '';
-      onAdded(already ? `That ${noun} is already attached to ${target.label}. Nothing was added.` : `${Noun} added.`);
-    } catch (cause) {
-      // The file and caption stay, so the member can try again.
-      setProblem(`The ${noun} was not confirmed as added. ${message(cause)} Retrying is safe: the same ${noun} is not added twice.`);
-      onFailed();
-    } finally {
-      busy.current = false;
-      setSending(false);
-    }
+    await run(
+      async () => {
+        try {
+          const already = await gateway.upload(file, {
+            kind: target.kind,
+            recordId: target.recordId,
+            caption: caption.trim() || undefined,
+          });
+          setFile(undefined);
+          setCaption('');
+          if (input.current) input.current.value = '';
+          onAdded(already ? `That ${noun} is already attached to ${target.label}. Nothing was added.` : `${Noun} added.`);
+        } catch (cause) {
+          // The file and caption stay, so the member can try again.
+          onFailed();
+          throw cause;
+        }
+      },
+      (cause) => `The ${noun} was not confirmed as added. ${cause} Retrying is safe: the same ${noun} is not added twice.`,
+    );
   }
 
   return (
@@ -271,32 +269,23 @@ function PhotoCard({
 }) {
   const [mode, setMode] = useState<Mode>('view');
   const [draft, setDraft] = useState('');
-  const [problem, setProblem] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { run, busy: saving, problem, setProblem } = useSend();
   const panel = useRef<HTMLFormElement>(null);
-  const busy = useRef(false);
   const name = photo.caption || photo.fileName;
   const video = photo.contentType.startsWith('video/');
   const noun = video ? 'video' : 'photo';
 
   useEffect(() => panel.current?.querySelector<HTMLElement>('input, button')?.focus(), [mode]);
 
-  async function change(tool: string, args: Record<string, string>, failed: string, succeeded: () => void) {
-    if (busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    setProblem('');
-    try {
-      await gateway.call(tool, args);
-      setMode('view');
-      succeeded();
-    } catch (cause) {
-      setProblem(`${failed} ${message(cause)}`);
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
-  }
+  const change = (tool: string, args: Record<string, string>, failed: string, succeeded: () => void) =>
+    run(
+      async () => {
+        await gateway.call(tool, args);
+        setMode('view');
+        succeeded();
+      },
+      (cause) => `${failed} ${cause}`,
+    );
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -414,7 +403,7 @@ function Picture({ photo }: { photo: Photo }) {
       <Note>This browser cannot show HEIC photos. Download it to view it, or open Sailfold in Safari.</Note>
     ) : (
       <Failed
-        message="This photo could not be shown. Your sign-in or access may have ended, or the Gateway could not read it."
+        message="This photo could not be shown. Your sign-in or access may have ended, or your home server could not read it."
         onRetry={() => {
           setFailed(false);
           setAttempt((count) => count + 1);

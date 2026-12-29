@@ -18,7 +18,7 @@ dotnet user-secrets set "Gateway:Web:ClientSecretSecretId" "<secret id>" --proje
 .\scripts\republish-all.ps1
 ```
 
-Add members with [`add-household-member.ps1`](configuration.md#add-a-household-member). Signing out of GuardianEye does not sign out of Google, so do both on a shared computer.
+Add members with [`add-household-member.ps1`](configuration.md#add-a-household-member). Signing out of Sailfold does not sign out of Google, so do both on a shared computer.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -28,14 +28,43 @@ Add members with [`add-household-member.ps1`](configuration.md#add-a-household-m
 | `Gateway:Web:AbsoluteHours` | 8 | Sign out this long after sign-in |
 | `Gateway:Web:StaticRoot` | `webapp` beside the Gateway | Built app folder |
 
+## Links from your assistant
+
+Bank, patient portal, mailbox and credit report links open a Gateway page that says whose records the result is saved to. Only the member who asked can go on, in a browser signed in here as themself; open the sign-in first if the page asks, then press the button again. The reason is in [the decision record](adr/0026-finish-sign-in-links-in-the-requesters-web-session.md). Without web sign-in set up, these links cannot be finished.
+
 ## What is in it
 
 - Home shows your open reminders and account balances. Household shows whose Health and Finance records you can read, and pet care. One card per view can be pinned in that browser.
 - Ask offers curated questions that each call one read tool. With [local chat](configuration.md#local-chat) set up it also takes free text. Nothing you ask is saved.
-- Activity shows reminders, Health access history, approval history, active Health shares, [browser notifications](notifications.md#browser-notifications) and reminder checks. Stopping a share shows its exact effect and waits for Approve or Deny; an approval lasts 5 minutes and only the sign-in that prepared it can use it. AI connectors cannot see reminder checks.
-- A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `GuardianEye:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
-- A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Neither app has a screen for a person's photo yet; MCP can list, view and remove one.
+- Activity shows reminders, access history for every area (yours and your children's), approval history, active Health shares, [browser notifications](notifications.md#browser-notifications) and reminder checks. Stopping a share shows its exact effect and waits for Approve or Deny; an approval lasts 5 minutes and only the sign-in that prepared it can use it. AI connectors cannot see reminder checks.
+- A pet's page shows its photos and videos, and a member with write access can add, caption and remove them. Photos (JPEG, PNG, WebP, HEIC) up to 50 MB and videos (MP4, MOV, 3GP, WebM) up to 500 MB are copied into encrypted storage; the Gateway needs the [document key](document-encryption.md) and `Sailfold:Attachments:Root`. Some browsers cannot show HEIC or play HEVC or MOV; download those. An interrupted upload restarts, and retrying never adds a second copy.
+- A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Both apps show and change a person's photo under Household; a person who only shared with you is shown without change controls. MCP can list, view and remove one.
 - `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
+- Lenses has a page each for Health, Finance and Pets, limited to what your login offers, and says what that Lens does only elsewhere.
+- Finance connects a bank (and reconnects or disconnects one) and imports a credit report, for your own account. Health connects a patient portal. Each sign-in or upload finishes on a separate page opened from a one-use link.
+- Services, in the header, opens the household's other apps. Its settings page (`/dashboard/services`) adds, edits, orders and disables them, and sets up [events from those apps](webhooks.md), which Activity lists under "From your apps".
+
+## Browsers, screen sizes and accessibility
+
+The app is built for current Chrome, Edge, Firefox and Safari, on a computer, tablet or phone. It needs JavaScript and nothing installed; the Android app is not required. Older browsers without the popover attribute cannot open the account or Services menu.
+
+| Window width | Layout |
+|---|---|
+| Up to 600 px | Menu fixed at the bottom; tables stack into blocks |
+| 601 to 1100 px | Menu on its own row under the lockup and account |
+| Wider | One top bar; Ask, Activity, Lenses and Recordings use side-by-side columns where they fit |
+
+The target is WCAG 2.2 AA: a skip link, landmarks and headings, visible focus that the fixed menu and player do not cover, focus moved to the page after navigation (including Back and Forward), reflow at 320 px (400% zoom), light and dark themes, forced-colors support and no motion when the device asks for less. The automated checks do not replace a screen reader or a real phone, so those are still manual.
+
+There are no app keyboard shortcuts and no drag and drop: every control is a standard link, button or field, so the browser's and screen reader's own keys work. Photos are added with the file chooser.
+
+Screens say when they are loading, empty, refused, failed (with Try again) or offline, and an ended session returns to sign-in. The app keeps no offline copy.
+
+Differences from the Android app, beyond [what each app offers](capability-matrix.md):
+
+- The browser keeps only a pinned card and a notification subscription, and there is no biometric lock. Sign out on a shared computer.
+- Notifications use [browser notifications](notifications.md#browser-notifications).
+- The menu moves to the top on wider windows, and lists become tables.
 
 ## Admin database explorer
 
@@ -66,7 +95,7 @@ tailscale serve --bg --https=8443 5181
 | Brand landing page at `/` | Published without a web build; rerun the installer and read its build step |
 | "Web sign-in is not set up" | A setting is missing or the secret unreadable; the Gateway log says which |
 | "accepts only Google sign-in" | Turn off the other connections |
-| "not allowed to use this GuardianEye" | Not in `Gateway:Users`, or lacks `guardianeye:read` |
+| "not allowed to use this Sailfold" | Not in `Gateway:Users`, or lacks `guardianeye:read` |
 | Activity is empty of care activity | The sign-in is linked to no person; run `add-household-member.ps1` |
 | "Sign-in did not finish" | Check callback URL, client secret and API audience |
 | 404 on admin pages | You are on the public address; use port 8443 |
@@ -80,6 +109,8 @@ npm --prefix web ci
 npm --prefix web test
 npm --prefix web run build
 ```
+
+`npm test` includes `test/layout.test.ts`, which measures layout, keyboard focus and the axe accessibility rules in an installed Edge or Chrome against a made-up household. It is skipped, and says so, without one; set `CHROME_PATH` to point at another Chromium browser.
 
 The app imports the Gateway client from [packages/shared](../packages/shared/README.md), so keep the whole repository when building. A Gateway build copies `web/dist`. For local sign-in, a Development run may set `Gateway:Web:ClientSecret`, and `Gateway:PublicUrl` must match the browser address and be registered as a callback.
 

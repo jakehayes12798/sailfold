@@ -1,3 +1,5 @@
+using Sailfold.Core.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Sailfold.Core.Auditing;
@@ -13,7 +15,7 @@ using Serilog;
 namespace Sailfold.Lens.Finance.Services;
 
 /// <summary>
-/// Settings for linking a bank from chat, read from <c>GuardianEye:Plaid</c>. The public client id may be stored directly in
+/// Settings for linking a bank from chat, read from <c>Sailfold:Plaid</c>. The public client id may be stored directly in
 /// configuration; the confidential client secret and linked-bank access tokens are read from Secrets Manager.
 /// </summary>
 public sealed class PlaidLinkOptions
@@ -29,7 +31,7 @@ public sealed class PlaidLinkOptions
         : string.Equals(Environment, "Sandbox", StringComparison.OrdinalIgnoreCase)
             ? Going.Plaid.Environment.Sandbox
         : throw new InvalidOperationException(
-            $"Unsupported GuardianEye:Plaid:Environment value '{Environment}'. Set it to 'Production' for live bank connections or 'Sandbox' for test data."
+            $"Unsupported Sailfold:Plaid:Environment value '{Environment}'. Set it to 'Production' for live bank connections or 'Sandbox' for test data."
         );
 
     /// <summary>The public Plaid client id. Prefer configuration over storing this non-secret value in Secrets Manager.</summary>
@@ -37,6 +39,7 @@ public sealed class PlaidLinkOptions
 
     /// <summary>Legacy Secrets Manager id for the public client id; used only when <see cref="ClientId">ClientId</see> is empty.</summary>
     public string? ClientIdSecretId { get; set; }
+    /// <summary>The Secrets Manager id of the Plaid client secret.</summary>
     public string? ClientSecretSecretId { get; set; }
 
     /// <summary>The Secrets Manager project new access-token secrets are created in.</summary>
@@ -51,10 +54,13 @@ public sealed class PlaidLinkOptions
     /// <summary>The gateway's public https address; the hosted link page and the webhook are served under it.</summary>
     public string? PublicUrl { get; set; }
 
+    /// <summary>Reads the Plaid settings from configuration.</summary>
+    /// <param name="config">The application configuration.</param>
+    /// <returns>The settings.</returns>
     public static PlaidLinkOptions From(IConfiguration config)
     {
         var o = new PlaidLinkOptions();
-        config.GetSection("GuardianEye:Plaid").Bind(o);
+        config.GetSection("Sailfold:Plaid").Bind(o);
         o.PublicUrl ??= config["Gateway:PublicUrl"];
         _ = o.PlaidEnvironment;
         return o;
@@ -72,11 +78,17 @@ public sealed class PlaidLinkOptions
 /// <summary>What the callback did, in terms the gateway turns into a response.</summary>
 public enum PlaidCallbackKind
 {
+    /// <summary>The bank was linked.</summary>
     Connected,
+    /// <summary>The link was no longer valid.</summary>
     Expired,
+    /// <summary>Linking failed.</summary>
     Failed,
 }
 
+/// <summary>The outcome of a finished bank link.</summary>
+/// <param name="Kind">What happened.</param>
+/// <param name="Message">The text to show.</param>
 public sealed record PlaidCallbackResult(PlaidCallbackKind Kind, string Message);
 
 /// <summary>What one sync did.</summary>
@@ -95,8 +107,8 @@ public sealed record SyncSummary(
 }
 
 /// <summary>
-/// Linking a person's bank from chat and keeping it synced, mirroring ADR-0014. <see cref="StartAsync"/> (a tool call) checks the caller
-/// may link that person and returns a link to the gateway's hosted page; <see cref="CompleteAsync"/> (the page's POST) consumes the state,
+/// Linking a person's bank from chat and keeping it synced, mirroring ADR-0014. <see cref="StartAsync">StartAsync</see> (a tool call) checks the caller
+/// may link that person and returns a link to the gateway's hosted page; <see cref="CompleteAsync">CompleteAsync</see> (the page's POST) consumes the state,
 /// exchanges Plaid's one-time public token and stores the access token in Secrets Manager. The assistant never sees a token or secret.
 /// </summary>
 public sealed class PlaidWebLink(
@@ -104,13 +116,14 @@ public sealed class PlaidWebLink(
     PlaidLinkStore store,
     AccessService access,
     IFinanceSource source,
-    IPlaidTokenStore tokens,
+    [FromKeyedServices(FinanceServiceCollectionExtensions.PlaidTokenStoreKey)] ISecretStore tokens,
     FinanceIngestor ingestor,
     PlaidWebhookVerifier verifier,
     IDbContextFactory<FinanceDbContext> financeFactory,
     IDbContextFactory<CoreDbContext> coreFactory
 )
 {
+    /// <summary>Whether bank linking is set up.</summary>
     public bool IsConfigured => options.IsConfigured;
 
     /// <summary>Whether this server allows investment accounts to be linked and synced.</summary>
@@ -134,7 +147,7 @@ public sealed class PlaidWebLink(
             );
         if (investments && !options.InvestmentsEnabled)
             throw new ToolException(
-                "Linking investment accounts is turned off on this server. The person running it can set GuardianEye:Plaid:InvestmentsEnabled to true after confirming the Plaid plan includes Investments at no cost, then restart the gateway (see docs/operations.md)."
+                "Linking investment accounts is turned off on this server. The person running it can set Sailfold:Plaid:InvestmentsEnabled to true after confirming the Plaid plan includes Investments at no cost, then restart the gateway (see docs/operations.md)."
             );
         if (investments && reconnectItemId is { Length: > 0 })
             throw new ToolException(
@@ -164,7 +177,8 @@ public sealed class PlaidWebLink(
             subject.Id,
             DateTimeOffset.UtcNow + PlaidLinkStore.Lifetime,
             reconnectItemId is { Length: > 0 } ? reconnectItemId : null,
-            investments
+            investments,
+            subject.Name
         );
         await access.LogAsync(caller, subject.Id, "start_plaid_link", "allowed", 0);
         return ($"{Base}/plaid/link?state={pending.State}", subject.Name, pending.ExpiresAt);
@@ -223,7 +237,7 @@ public sealed class PlaidWebLink(
             throw new ToolException(
                 investments
                     ? $"Could not start linking investment accounts ({DescribeSyncFailure(ex)}). Check the Gateway log, and that Investments is enabled for this client on the Plaid plan already in use. Do not upgrade the plan to fix this."
-                    : "Could not start linking with Plaid. Try again later."
+                    : $"Could not start linking with Plaid ({DescribeSyncFailure(ex)}). Check the Gateway log and the Sailfold:Plaid settings, then try again."
             );
         }
     }
@@ -236,6 +250,11 @@ public sealed class PlaidWebLink(
     /// <summary>The link token for the hosted page, by state; null when the state is unknown or expired. Does not consume the state.</summary>
     public string? LinkTokenFor(string? state) => store.PeekForPage(state)?.LinkToken;
 
+    /// <summary>The pending link behind a state, for the Gateway's pages. Does not use a page read or consume it.</summary>
+    /// <param name="state">The state from the link.</param>
+    /// <returns>The pending link, or <see langword="null"/> when it is unknown or expired.</returns>
+    public PendingPlaidLink? Find(string? state) => store.Peek(state);
+
     /// <summary>
     /// Finishes a Link session the browser reports as successful. A link that would repeat an already saved account is refused
     /// before the public token is exchanged, so no access token or row is created. Never puts a token or secret in the message.
@@ -244,6 +263,7 @@ public sealed class PlaidWebLink(
     /// <param name="publicToken">Plaid's one-time token; not needed for a reconnect.</param>
     /// <param name="institutionName">The institution name Link reported.</param>
     /// <param name="accounts">The accounts Link reported; required for a new link.</param>
+    /// <param name="browserPersonId">The person the reporting browser is signed in as; nothing is stored unless they asked for the link.</param>
     /// <param name="ct">Request cancellation.</param>
     /// <returns>What happened, with a message safe to show on the hosted page.</returns>
     public async Task<PlaidCallbackResult> CompleteAsync(
@@ -251,6 +271,7 @@ public sealed class PlaidWebLink(
         string? publicToken,
         string? institutionName,
         IReadOnlyList<LinkedAccountInfo?>? accounts,
+        Guid? browserPersonId,
         CancellationToken ct = default
     )
     {
@@ -259,6 +280,11 @@ public sealed class PlaidWebLink(
             return new PlaidCallbackResult(
                 PlaidCallbackKind.Expired,
                 "This link has expired or was already used. Ask your assistant for a new one."
+            );
+        if (browserPersonId != pending.CallerPersonId)
+            return new PlaidCallbackResult(
+                PlaidCallbackKind.Failed,
+                "Nothing was linked, because this browser is not signed in as the person who asked for the link. Ask your assistant for a new link, then open it in a browser signed in to your own Sailfold web app."
             );
         // Plaid's update mode (a reconnect) keeps the existing access token valid and needs no public-token exchange.
         var reconnecting = pending.ReconnectItemId is { Length: > 0 };
@@ -269,6 +295,8 @@ public sealed class PlaidWebLink(
             );
 
         using var scope = AuditContext.Begin(pending.Login, "remote", Guid.NewGuid().ToString("N"));
+        // True once the connection is saved, so a later failure never tells the person to link the bank again.
+        var linked = false;
         try
         {
             await using (var core = await coreFactory.CreateDbContextAsync(ct))
@@ -295,6 +323,7 @@ public sealed class PlaidWebLink(
                         ct
                     )
                     ?? throw new ToolException("The connection being repaired no longer exists.");
+                linked = true;
                 // The sync sets the item back to active on success, and keeps it flagged if the login still does not work.
                 var sync = await SyncAsync(broken.Id, ct);
                 if (PlaidItem.BlocksSyncAndReconnect(sync.Status))
@@ -324,7 +353,6 @@ public sealed class PlaidWebLink(
                 return refusal;
 
             var exchanged = await source.ExchangePublicTokenAsync(publicToken!, ct);
-            var householdId = await access.HouseholdIdAsync();
             await using var db = await financeFactory.CreateDbContextAsync(ct);
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var existingItemId = await db
@@ -343,7 +371,6 @@ public sealed class PlaidWebLink(
                 );
                 item = new PlaidItem
                 {
-                    HouseholdId = householdId,
                     SubjectId = pending.SubjectId,
                     ItemId = exchanged.ItemId,
                     AccessTokenSecretId = secretId,
@@ -364,6 +391,7 @@ public sealed class PlaidWebLink(
             }
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            linked = true;
             var linkedSync = await SyncAsync(item.Id, ct);
             if (PlaidItem.BlocksSyncAndReconnect(linkedSync.Status))
                 return new PlaidCallbackResult(
@@ -380,9 +408,13 @@ public sealed class PlaidWebLink(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warning("Plaid link could not be completed: {Reason}", ex.Message);
+            // Our own refusals already say what happened; anything else is reduced to a caller-safe description.
+            var cause = ex is ToolException ? ex.Message : $"Cause: {DescribeSyncFailure(ex)}.";
             return new PlaidCallbackResult(
                 PlaidCallbackKind.Failed,
-                "Linking did not finish. Ask your assistant to check the connection."
+                linked
+                    ? $"Your bank is linked, but its sync did not finish. {GetSafeSyncFailure(ex)} Do not link it again; ask your assistant to run sync_finance_item."
+                    : $"Linking did not finish. {cause} Start again with a new link; if it repeats, check the Gateway log."
             );
         }
     }
@@ -571,7 +603,6 @@ public sealed class PlaidWebLink(
 
             var run = await ingestor.ApplyAsync(
                 db,
-                item.HouseholdId,
                 item.SubjectId,
                 item.Id,
                 changes,
@@ -607,8 +638,10 @@ public sealed class PlaidWebLink(
                     ? "The transaction sync was cancelled. Retry to continue from the last committed cursor."
                 : loginRequired
                     ? "Plaid reported ITEM_LOGIN_REQUIRED. Reconnect this bank to resume sync."
+                // Our own refusals already say what happened and what to do.
+                : ex is ToolException ? ex.Message
                 : $"Transaction sync failed ({ex.GetType().Name}). Check provider and database availability, then retry from the last committed cursor.";
-            if (item.Investments && !loginRequired)
+            if (item.Investments && !loginRequired && ex is not ToolException)
                 reason = DescribeHoldingsFailure(ex, cancelled);
             var attemptId = Guid.NewGuid();
             reason += $" Reference {attemptId:D} in the Gateway log.";
@@ -646,7 +679,6 @@ public sealed class PlaidWebLink(
                         new IngestRun
                         {
                             Id = attemptId,
-                            HouseholdId = current.HouseholdId,
                             SubjectId = current.SubjectId,
                             PlaidItemId = current.Id,
                             Actor = actor,
@@ -749,14 +781,38 @@ public sealed class PlaidWebLink(
         return $"Holdings sync failed ({DescribeSyncFailure(ex)}). The last successful snapshot is kept. {next}";
     }
 
-    private const string SyncFailureMessageKey = "GuardianEye.Plaid.SyncFailureMessage";
+    private const string SyncFailureMessageKey = "Sailfold.Plaid.SyncFailureMessage";
 
-    internal static bool HasRecordedSyncFailure(Exception ex) =>
-        ex is not OperationCanceledException && ex.Data.Contains(SyncFailureMessageKey);
+    /// <summary>
+    /// The text about a failed sync that is safe to show or log. A failure <see cref="SyncAsync">SyncAsync</see> recorded keeps its stored
+    /// reason. One thrown before the attempt began (no database context, or the item could not be read) is logged here with its exception
+    /// under a new reference, so the reference in the returned text can always be found in the Gateway log.
+    /// </summary>
+    /// <param name="ex">The exception the sync threw.</param>
+    /// <param name="investments">Whether the item holds investments, or null when the caller does not know.</param>
+    /// <returns>The reason, ending in the reference to look up.</returns>
+    internal static string GetSafeSyncFailure(Exception ex, bool? investments = null)
+    {
+        if (ex.Data[SyncFailureMessageKey] is string recorded)
+            return recorded;
 
-    internal static string GetSafeSyncFailure(Exception ex) =>
-        ex.Data[SyncFailureMessageKey] as string
-        ?? $"Transaction sync could not start ({DescribeSyncFailure(ex)}). Check the Gateway log and database access before retrying.";
+        var subject = investments switch
+        {
+            true => "Holdings",
+            false => "Transaction",
+            null => "Plaid",
+        };
+        var reference = Guid.NewGuid();
+        var reason =
+            $"{subject} sync could not start ({DescribeSyncFailure(ex)}). Check database connectivity and access, then retry with sync_finance_item. Reference {reference:D} in the Gateway log.";
+        Log.Warning(
+            ex,
+            "Plaid sync attempt {SyncAttemptId} could not start: {Reason}",
+            reference,
+            reason
+        );
+        return reason;
+    }
 
     private static string DescribeSyncFailure(Exception ex)
     {
@@ -815,13 +871,13 @@ public sealed class PlaidWebLink(
                 )
                 .ToList();
         var results = new List<SyncSummary>();
-        // Banks first, and a failed investment sync is reported in its own entry, so investments never hold up bank syncing.
+        // Banks first. A failed sync is reported in its own entry, so one connection never holds up the others or hides their results.
         foreach (var item in items.OrderBy(i => i.Investments))
             try
             {
                 results.Add(await SyncAsync(item.Id, ct));
             }
-            catch (Exception ex) when (item.Investments && HasRecordedSyncFailure(ex))
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 results.Add(
                     new SyncSummary(
@@ -830,8 +886,8 @@ public sealed class PlaidWebLink(
                         0,
                         0,
                         "failed",
-                        true,
-                        GetSafeSyncFailure(ex)
+                        item.Investments,
+                        GetSafeSyncFailure(ex, item.Investments)
                     )
                 );
             }
@@ -891,7 +947,7 @@ public sealed class PlaidWebLink(
                         Log.Warning(
                             "Webhook-triggered sync failed for item {ItemId}: {Reason}",
                             id,
-                            GetSafeSyncFailure(ex)
+                            GetSafeSyncFailure(ex, item.Investments)
                         );
                     }
                 });

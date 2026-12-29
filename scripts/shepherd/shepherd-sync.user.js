@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         GuardianEye Shepherd sync
-// @description  Saves the visits, weights and vaccines your signed-in Shepherd pet portal shows into one file for GuardianEye.
-// @version      1.0.0
+// @name         Sailfold Shepherd sync
+// @description  Saves the visits, weights and vaccines your signed-in Shepherd pet portal shows into one file for Sailfold.
+// @version      1.0.2
 // @match        https://petportal.vet/*
 // @grant        none
 // @noframes
@@ -154,7 +154,7 @@
       if (!match) fail(`A weight with a unit (saw '${r.weight}')`, where);
       return { date: toDate(r.date, where), value: Number(match[1]), unit: match[2].toLowerCase() };
     });
-    // The portal lists one line per service. GuardianEye keeps one visit per date, so the lines of a visit are joined.
+    // The portal lists one line per service. Sailfold keeps one visit per date, so the lines of a visit are joined.
     const visits = new Map();
     for (const r of readSection(doc, 'visits', where)) {
       if (!r.summary && !r.reason) fail('A description or reason in every visits row', where);
@@ -240,9 +240,11 @@
     return { source: 'shepherd-pet-portal', version: 1, pets };
   }
 
+  const count = (list, noun) => `${list.length} ${noun}${list.length === 1 ? '' : 's'}`;
+
   function preview(data) {
     return data.pets.flatMap((pet) => [
-      `${pet.name}: ${pet.visits.length} visits, ${pet.weights.length} weights, ${pet.vaccinations.length} vaccinations`,
+      `${pet.name}: ${count(pet.visits, 'visit')}, ${count(pet.weights, 'weight')}, ${count(pet.vaccinations, 'vaccination')}`,
       ...pet.visits.map((v) => `  visit ${[v.date, v.clinic, v.reason, v.summary].filter(Boolean).join(', ')}`),
       ...pet.weights.map((w) => `  weight ${w.date}, ${w.value} ${w.unit}`),
       ...pet.vaccinations.map((v) =>
@@ -251,21 +253,21 @@
     ]);
   }
 
-  // Tags, classes and roles only: no text, links or ids, so it shows why a page did not match without showing records.
+  // Tags, common roles and whether there is a test id: no text, links, ids, class names or other attribute values, because a
+  // portal can build those from record names. It shows why a page did not match without showing records.
+  const ROLES = /^(article|button|cell|columnheader|dialog|grid|gridcell|group|heading|link|list|listitem|main|navigation|none|presentation|region|row|rowgroup|rowheader|tab|table|tablist|tabpanel)$/;
+
   function outline(element, depth = 0) {
     if (/^(script|style|svg)$/i.test(element.localName)) return [];
-    const marks = ['role', 'data-testid']
-      .filter((a) => element.getAttribute(a))
-      .map((a) => `[${a}=${element.getAttribute(a)}]`)
-      .join('');
-    const classes = [...element.classList].map((c) => `.${c}`).join('');
+    const role = element.getAttribute('role');
+    const marks = (role && ROLES.test(role) ? `[role=${role}]` : '') + (element.hasAttribute('data-testid') ? '[data-testid]' : '');
     return [
-      `${'  '.repeat(depth)}${element.localName}${classes}${marks}`,
+      `${'  '.repeat(depth)}${element.localName}${marks}`,
       ...[...element.children].flatMap((child) => outline(child, depth + 1)),
     ];
   }
 
-  if (globalThis.__GUARDIANEYE_TEST__) {
+  if (globalThis.__SAILFOLD_TEST__) {
     globalThis.ShepherdSync = { LayoutError, parsePet, collect, preview, outline, petUrls };
     return;
   }
@@ -301,7 +303,7 @@
 
   async function run(button) {
     // Opened from the click itself, or the browser blocks it. Each pet page is read from this window.
-    const reader = window.open('about:blank', 'guardianeye-shepherd', 'width=900,height=700');
+    const reader = window.open('about:blank', 'sailfold-shepherd', 'width=900,height=700');
     if (!reader) {
       dialog('The browser blocked the reading window. Next step: allow pop-ups for this site and click the button again.', []);
       return;
@@ -328,15 +330,15 @@
     } catch (error) {
       const page = outline(lastPage.body).join('\n');
       reader.close();
-      dialog(error.message, [['Save page outline (no page text)', () => save('shepherd-outline.txt', page)]]);
+      dialog(`${error.message}\n\nRead a saved outline before you share it.`, [['Save page outline (no page text)', () => save('shepherd-outline.txt', page)]]);
     } finally {
       button.disabled = false;
-      button.textContent = 'Save records for GuardianEye';
+      button.textContent = 'Save records for Sailfold';
     }
   }
 
   const button = document.createElement('button');
-  button.textContent = 'Save records for GuardianEye';
+  button.textContent = 'Save records for Sailfold';
   button.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;padding:10px';
   button.onclick = () => run(button);
   document.body.append(button);

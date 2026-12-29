@@ -19,7 +19,6 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
         await using var db = fx.Health();
         var prov = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = (healthSystem ?? "Epic") + "-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = Sensitivity.Standard,
         };
@@ -129,7 +128,7 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
             SmartFhirSync.ToBundle(resources)
         );
         return await fx.Get<HealthImporter>()
-            .ImportAsync(fx.HouseholdId, subject, prov, "standard", name, "Epic FHIR sync");
+            .ImportAsync(subject, prov, "standard", name, "Epic FHIR sync");
     }
 
     /// <summary>Two observations with the same code and day remain separate facts when their effective times differ.</summary>
@@ -409,7 +408,6 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
                 Doc(status).Replace("EPICDOC", "p-" + id)
             );
             await importer.ImportAsync(
-                fx.HouseholdId,
                 owner.Id,
                 prov,
                 "standard",
@@ -426,15 +424,12 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
         Assert.Contains("completed", current.Resource.Replace("\"resolved\"", "completed"));
     }
 
-    /// <summary>Optional: set GUARDIANEYE_EPIC_SAMPLE to a bundle saved by `--health-sync --dry-run --save-sample` (sandbox only) to import real Epic output into the scratch database. Does nothing when unset.</summary>
+    /// <summary>Optional: set SAILFOLD_EPIC_SAMPLE to a bundle saved by `--health-sync --dry-run --save-sample` (sandbox only) to import real Epic output into the scratch database. Skipped when unset.</summary>
     [DbFact]
     public async Task A_saved_sandbox_sample_imports_and_a_second_import_changes_nothing()
     {
-        if (
-            Environment.GetEnvironmentVariable("GUARDIANEYE_EPIC_SAMPLE")
-            is not { Length: > 0 } path
-        )
-            return;
+        var path = Environment.GetEnvironmentVariable("SAILFOLD_EPIC_SAMPLE") ?? "";
+        Assert.SkipWhen(path.Length == 0, "Set SAILFOLD_EPIC_SAMPLE to a saved sandbox bundle to run this test.");
         var owner = fx.NewPerson();
         var prov = await NewProvider();
         var resources = JsonDocument
@@ -443,7 +438,7 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
             .EnumerateArray()
             .Select(e => e.GetProperty("resource").Clone())
             .ToList();
-        // The importer refuses an identical file for a second person, and the scratch database persists between runs, so make each run's file unique.
+        // The importer refuses an identical file for a second person, and this class's tests share one database, so make each file unique.
         resources.Add(
             J(
                 "{\"resourceType\":\"Observation\",\"id\":\"run-"

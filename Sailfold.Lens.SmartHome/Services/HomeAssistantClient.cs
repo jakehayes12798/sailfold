@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Security;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -16,7 +17,7 @@ public enum HomeAssistantFailure
     /// <summary>The hub rejected the token.</summary>
     Unauthorized,
 
-    /// <summary>GuardianEye refused to send the request (address, redirect or read-only rule).</summary>
+    /// <summary>Sailfold refused to send the request (address, redirect or read-only rule).</summary>
     Refused,
 
     /// <summary>The hub answered with something unusable.</summary>
@@ -45,7 +46,7 @@ public sealed class HomeAssistantException(
 /// <param name="TimeZone">The hub's time zone name.</param>
 public sealed record HomeAssistantInfo(string? Version, string? TimeZone);
 
-/// <summary>One state object, reduced to what GuardianEye keeps. Times are UTC at microsecond precision.</summary>
+/// <summary>One state object, reduced to what Sailfold keeps. Times are UTC at microsecond precision.</summary>
 /// <param name="EntityId">The entity id.</param>
 /// <param name="State">The state value.</param>
 /// <param name="Name">The friendly name, or the entity id.</param>
@@ -66,10 +67,11 @@ public sealed record HomeAssistantState(
 );
 
 /// <summary>
-/// The read client for Home Assistant (ADR-0020). Home Assistant access tokens act with all of their user's permissions, so the
+/// The read client for Home Assistant (ADR-0023). Home Assistant access tokens act with all of their user's permissions, so the
 /// first release's read-only rule is enforced here: every request passes a handler that rejects anything but a GET of the few
-/// paths below. Redirects, proxies and cookies are off, and every connection re-checks the address. If device control is added
-/// later, it belongs in a separate client with its own opt-in permission, so that reading never gains the ability to write.
+/// paths below. Redirects, proxies and cookies are off, and every connection re-checks the address. Device control is a
+/// separate client with its own opt-in (<see cref="HomeAssistantControlClient">HomeAssistantControlClient</see>, ADR-0023), so
+/// that reading never gains the ability to write.
 /// </summary>
 public sealed partial class HomeAssistantClient : IDisposable
 {
@@ -96,23 +98,17 @@ public sealed partial class HomeAssistantClient : IDisposable
     /// <summary>Creates the client.</summary>
     /// <param name="resolve">Overrides name resolution, for tests.</param>
     public HomeAssistantClient(Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
+        : this(resolve, null) { }
+
+    /// <summary>Creates a client that validates certificates its own way, for tests.</summary>
+    /// <param name="resolve">Overrides name resolution.</param>
+    /// <param name="certificateCheck">Overrides certificate validation; null keeps the system's.</param>
+    internal HomeAssistantClient(
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolve,
+        RemoteCertificateValidationCallback? certificateCheck
+    )
     {
-        var sockets = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseProxy = false,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
-            // A fresh connection now and then makes a changed address be resolved and checked again.
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        };
-        sockets.ConnectCallback = async (context, ct) =>
-            await HomeAssistantAddress.ConnectAsync(
-                context.DnsEndPoint,
-                context.InitialRequestMessage.RequestUri!.Scheme,
-                resolve,
-                ct
-            );
+        var sockets = HomeAssistantAddress.CreateHandler(resolve, certificateCheck);
         _http = new HttpClient(new ReadOnlyHandler { InnerHandler = sockets })
         {
             Timeout = TimeSpan.FromSeconds(30),
@@ -329,7 +325,7 @@ public sealed partial class HomeAssistantClient : IDisposable
             $"Home Assistant sent an incomplete record for '{entityId}' (a state or a timestamp with a UTC offset is missing), so nothing from that reply was stored. Check the hub version."
         );
 
-    private static HomeAssistantState? Parse(JsonElement e, string? fallbackEntityId)
+    internal static HomeAssistantState? Parse(JsonElement e, string? fallbackEntityId)
     {
         if (e.ValueKind != JsonValueKind.Object)
             return null;
@@ -424,7 +420,7 @@ public sealed partial class HomeAssistantClient : IDisposable
             if (request.Method != HttpMethod.Get || !ReadPath().IsMatch(path))
                 throw new HomeAssistantException(
                     HomeAssistantFailure.Refused,
-                    "This Sailfold release only reads from Home Assistant, so this request was not sent. Controlling devices is not available."
+                    "Sailfold's read client only reads from Home Assistant, so this request was not sent."
                 );
             return base.SendAsync(request, cancellationToken);
         }

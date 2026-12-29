@@ -13,20 +13,43 @@ namespace Sailfold.Gateway;
 /// </summary>
 public static class GatewayRateLimit
 {
+    /// <summary>The policy of the health system callback and connection pages.</summary>
+    public const string HealthCallbackLimit = "health-systems-callback";
+
+    /// <summary>The policy of the Plaid Link page.</summary>
+    public const string PlaidLinkLimit = "plaid-link";
+
+    /// <summary>The policy of Plaid's webhook.</summary>
+    public const string PlaidWebhookLimit = "plaid-webhook";
+
+    /// <summary>The policy of the hosted Plaid Link page's callback.</summary>
+    public const string PlaidCallbackLimit = "plaid-callback";
+
+    /// <summary>The policy of the credit report import pages.</summary>
+    public const string CreditReportImportLimit = "credit-report-import";
+
+    /// <summary>The policy of <c>/mcp</c>.</summary>
+    public const string McpLimit = "mcp";
+
+    /// <summary>What a refused request is told when its route has no wording of its own.</summary>
+    internal const string DefaultExplanation =
+        "Too many requests reached the per-minute rate limit for this page. Wait one minute, then reload the page or try the step again.";
+
     /// <summary>Requests per minute for each policy: one caller's share, and the backstop over all callers.</summary>
     private static readonly Dictionary<string, (int PerCaller, int Backstop)> Limits = new()
     {
-        ["health-systems-callback"] = (30, 300),
+        [HealthCallbackLimit] = (30, 300),
         [MailboxPages.Limit] = (30, 120),
-        ["plaid-link"] = (30, 120),
-        ["plaid-webhook"] = (120, 600),
-        ["plaid-callback"] = (30, 120),
+        [PlaidLinkLimit] = (30, 120),
+        [PlaidWebhookLimit] = (120, 600),
+        [PlaidCallbackLimit] = (30, 120),
         [InboundWebhookEndpoints.DeliveryLimit] = (120, 600),
         [InboundWebhookEndpoints.SetupLimit] = (30, 120),
         [SmartHomeConnectPage.Limit] = (20, 120),
-        ["credit-report-import"] = (10, 120),
+        [SmartHomeConfirmPage.Limit] = (20, 120),
+        [CreditReportImportLimit] = (10, 120),
         [PetCareShareEndpoint.Limit] = (30, 120),
-        ["mcp"] = (120, 600),
+        [McpLimit] = (120, 600),
         [MobileRecordingEndpoint.Limit] = (30, 120),
         [WebRecordingEndpoint.Limit] = (120, 600),
         // One question keeps the graphics card busy for seconds, so this is far lower than /mcp.
@@ -44,8 +67,8 @@ public static class GatewayRateLimit
         context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
     /// <summary>
-    /// Answers a refused request: Problem Details on the JSON API, the given explanation as <c>error</c> elsewhere, and no
-    /// body where there is none.
+    /// Answers a refused request: Problem Details on the JSON API, and elsewhere the explanation as <c>error</c>, or
+    /// <see cref="DefaultExplanation">DefaultExplanation</see> when the route has none.
     /// </summary>
     /// <param name="context">The refused request, already carrying status 429.</param>
     /// <param name="explanation">What reached the limit and what to do next, when the route has its own wording.</param>
@@ -59,8 +82,11 @@ public static class GatewayRateLimit
     {
         if (ApiProblem.IsJsonApi(context.Request.Path))
             await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, explanation);
-        else if (explanation is not null)
-            await context.Response.WriteAsJsonAsync(new { error = explanation }, cancellationToken);
+        else
+            await context.Response.WriteAsJsonAsync(
+                new { error = explanation ?? DefaultExplanation },
+                cancellationToken
+            );
     }
 
     /// <summary>

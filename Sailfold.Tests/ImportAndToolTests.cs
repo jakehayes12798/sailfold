@@ -20,7 +20,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Health();
         var p = new Provider
         {
-            HouseholdId = fx.HouseholdId,
             Name = "Provider-" + Guid.NewGuid().ToString("N")[..8],
             DefaultSensitivity = sensitivity,
         };
@@ -61,7 +60,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var prov = await NewProvider();
         var id = Uid("obs");
         var first = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -74,7 +72,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
 
         // The same content again (a different file name, same bytes) adds nothing.
         var again = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -87,7 +84,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
 
         // A changed observation with the same id is a new version; the old one is superseded, not overwritten.
         var changed = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -128,9 +124,8 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
             + bad
             + "}]}";
 
-        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(async () =>
             await Importer.ImportAsync(
-                fx.HouseholdId,
                 owner.Id,
                 prov,
                 "standard",
@@ -138,6 +133,8 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
                 null
             )
         );
+        // 22001 is PostgreSQL's "value too long", so the import failed for the reason this test sets up.
+        Assert.Equal("22001", Assert.IsType<Npgsql.PostgresException>(failure.InnerException).SqlState);
 
         await using var db = fx.Health();
         var run = await db.IngestRuns.SingleAsync(r => r.ProviderId == prov.Id);
@@ -154,7 +151,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var standard = await NewProvider();
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             standard,
             "standard",
@@ -163,7 +159,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var psych = await NewProvider(Sensitivity.Sensitive);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             psych,
             "standard",
@@ -196,7 +191,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var prov = await NewProvider();
         var result = await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -208,6 +202,8 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var r = await db.Resources.SingleAsync(x => x.SubjectId == owner.Id);
         Assert.Equal("DocumentReference", r.ResourceType);
         Assert.NotNull(r.SourceDocumentId);
+        Assert.Equal("provider", r.SourceKind);
+        Assert.Equal("document", r.SourceType);
     }
 
     [DbFact]
@@ -218,7 +214,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var prov = await NewProvider();
         var content = Bundle("Hypertension", obsId: "shared-" + Guid.NewGuid().ToString("N")[..6]);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             a.Id,
             prov,
             "standard",
@@ -227,7 +222,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         await Assert.ThrowsAsync<ToolException>(async () =>
             await Importer.ImportAsync(
-                fx.HouseholdId,
                 b.Id,
                 prov,
                 "standard",
@@ -244,11 +238,11 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var prov = await NewProvider();
         foreach (var bad in new[] { "..\\x.json", "../x.json", "C:\\x.json", "sub/x.json", "" })
             await Assert.ThrowsAsync<ArgumentException>(async () =>
-                await Importer.ImportAsync(fx.HouseholdId, owner.Id, prov, "standard", bad, null)
+                await Importer.ImportAsync(owner.Id, prov, "standard", bad, null)
             );
         Pending("x.exe", "nope");
         await Assert.ThrowsAsync<ToolException>(async () =>
-            await Importer.ImportAsync(fx.HouseholdId, owner.Id, prov, "standard", "x.exe", null)
+            await Importer.ImportAsync(owner.Id, prov, "standard", "x.exe", null)
         );
     }
 
@@ -260,7 +254,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var stranger = fx.NewPerson();
         var prov = await NewProvider();
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -279,15 +272,14 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
                 null
             );
 
-        string Names(string json) => json;
         using (DbFixture.As(owner.Login))
         {
-            var mine = Names(await Tools.SearchHealthRecords("me"));
+            var mine = await Tools.SearchHealthRecords("me");
             Assert.Contains("Major depressive", mine);
         }
         using (DbFixture.As(friend.Login))
         {
-            var shared = Names(await Tools.SearchHealthRecords(owner.Name));
+            var shared = await Tools.SearchHealthRecords(owner.Name);
             Assert.Contains("Systolic", shared); // standard record visible
             Assert.DoesNotContain("Major depressive", shared); // sensitive one withheld
         }
@@ -328,7 +320,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
             Entry("Condition", "Unstated condition", "")
         );
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",
@@ -375,7 +366,6 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
         var friend = fx.NewPerson();
         var prov = await NewProvider(Sensitivity.Sensitive);
         await Importer.ImportAsync(
-            fx.HouseholdId,
             owner.Id,
             prov,
             "standard",

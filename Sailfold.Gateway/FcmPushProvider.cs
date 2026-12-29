@@ -17,11 +17,10 @@ internal sealed partial class FcmPushProvider(
     ILogger<FcmPushProvider> logger
 ) : IPushProvider
 {
-    internal const string HttpClientName = "guardianeye-fcm";
+    internal const string HttpClientName = "sailfold-fcm";
     internal const int MaxResponseBytes = 32 * 1024;
-    private const string SafeCause = "guardianeye-safe-cause";
-    private const string SettingsPath = "GuardianEye:MobilePush:Fcm";
-    private const string ResolvedSecret = "MobilePush:Fcm:ResolvedServiceAccount";
+    private const string SafeCause = "sailfold-safe-cause";
+    private const string SettingsPath = "Sailfold:MobilePush:Fcm";
     private const string MessagingScope = "https://www.googleapis.com/auth/firebase.messaging";
     private const string GoogleTokenEndpoint = "https://oauth2.googleapis.com/token";
     private const string FcmErrorType = "type.googleapis.com/google.firebase.fcm.v1.FcmError";
@@ -100,15 +99,12 @@ internal sealed partial class FcmPushProvider(
 
         string? ReadFromVault(string id)
         {
-            BwsAccessToken.Apply(configuration);
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(id, ResolvedSecret)])
-                .Build()[ResolvedSecret];
+            return SecretsManagerConfigurationExtensions.ReadSecret(id, configuration);
         }
     }
 
     /// <inheritdoc />
-    public bool Handles(string provider) => provider == "fcm";
+    public bool Handles(string provider) => provider == PushDispatcher.Fcm;
 
     /// <summary>Submits an authorized Android notification to Firebase Cloud Messaging.</summary>
     /// <param name="message">The authorized destination, provider token and collapse key.</param>
@@ -119,7 +115,7 @@ internal sealed partial class FcmPushProvider(
         CancellationToken cancellationToken
     )
     {
-        if (message.Provider != "fcm")
+        if (message.Provider != PushDispatcher.Fcm)
             return PushSendOutcome.TransientFailure;
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

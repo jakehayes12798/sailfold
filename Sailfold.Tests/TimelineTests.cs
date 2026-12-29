@@ -45,7 +45,7 @@ public class TimelineTests(DbFixture fx) : IClassFixture<DbFixture>
 
     /// <summary>
     /// Pets are visible to the whole household and every test shares one, so each scenario takes a month three months after the
-    /// last one. The random start keeps a reused scratch database from lining up with an earlier run.
+    /// last one.
     /// </summary>
     private static DateOnly NextDay() =>
         new DateOnly(1950, 1, 15).AddMonths(
@@ -167,7 +167,7 @@ public class TimelineTests(DbFixture fx) : IClassFixture<DbFixture>
             )
         );
         await fx.Get<HealthImporter>()
-            .ImportAsync(fx.HouseholdId, s.Owner.Id, provider, "standard", file, null);
+            .ImportAsync(s.Owner.Id, provider, "standard", file, null);
     }
 
     private static List<JsonElement> Events(string json) =>
@@ -289,7 +289,6 @@ public class TimelineTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var core = fx.Core();
         var grant = new AccessGrant
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = s.Owner.Id,
             GranteeId = s.Other.Id,
             Domain = "health",

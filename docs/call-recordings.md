@@ -7,8 +7,8 @@ Store phone call recordings for a person or pet, and optionally transcribe them 
 | Item | Where |
 |---|---|
 | Audio | `<DocumentRoot>\recordings`, encrypted with the [document key](document-encryption.md), which is required to import |
-| Metadata | `core.call_recording`: subject, file name, hash, size, duration, counterparty, call time, direction, capture method, consent note, notes, optional expiry and importer |
-| Audit | `core.call_recording_audit`: append-only import and delete rows with hash, size and actor, no audio or notes |
+| Metadata | `calls.recording`: subject, file name, hash, size, duration, counterparty, call time, direction, capture method, consent note, notes, optional expiry and importer |
+| Audit | `calls.audit`: append-only import and delete rows with hash, size and actor, no audio or notes |
 
 The same bytes are stored once per household. Importing them again adds nothing, and importing for a second subject is refused without saying who has them.
 
@@ -26,13 +26,13 @@ The same bytes are stored once per household. Importing them again adds nothing,
 
 ## Consent, retention and deletion
 
-Recording laws differ and some require every party to agree; GuardianEye does not decide this. A recording without a consent note is stored as `unknown` and is not blocked. A recording may carry `ExpiresOn`, which flags it `Expired`; nothing deletes it automatically. `delete_call_recording` removes audio, metadata and transcript, leaving an audit row. Backups keep older copies until they rotate out.
+Recording laws differ and some require every party to agree; Sailfold does not decide this. A recording without a consent note is stored as `unknown` and is not blocked. A recording may carry `ExpiresOn`, which flags it `Expired`; nothing deletes it automatically. `delete_call_recording` removes audio, metadata and transcript, leaving an audit row. Backups keep older copies until they rotate out: audio already copied off-site stays until you remove it, and database dumps can hold the deleted details for 12 months.
 
 ## Call recording transcription
 
 Runs only on the host, with a local [whisper.cpp](https://github.com/ggml-org/whisper.cpp) build (v1.8.3 was evaluated), FFmpeg and a local model. Record versions, licences and checksums privately, evaluate with synthetic audio and check the worker has no outbound access before enabling it. See [the transcription decision](adr/0018-transcribe-calls-locally.md).
 
-In the local Health Lens settings under `GuardianEye:Recordings:LocalTranscription`:
+In the local Health Lens settings under `Sailfold:Recordings:LocalTranscription`:
 
 | Key | Value |
 |---|---|
@@ -40,7 +40,7 @@ In the local Health Lens settings under `GuardianEye:Recordings:LocalTranscripti
 | `FfmpegPath`, `WhisperPath`, `ModelPath` | Absolute paths |
 | `ModelSha256` | The approved model's SHA-256 |
 
-Apply the core migration and restart the Lens. Tools are host only: `transcribe_call_recording`, `search_call_recording_transcripts` (returns matching recording metadata) and `get_call_recording_transcript` (only when the user asks for the text). One job runs at a time, up to 15 minutes of audio, with no hosted fallback. M4A decoding makes a short-lived copy in the user's temporary folder; after an abrupt shutdown look for leftover `guardianeye-call-*` files. Transcripts are searchable text in PostgreSQL, so protect the database and backups accordingly.
+Apply the core migration and restart the Lens. Tools are host only: `transcribe_call_recording`, `search_call_recording_transcripts` (returns matching recording metadata) and `get_call_recording_transcript` (only when the user asks for the text). One job runs at a time, up to 15 minutes of audio, with no hosted fallback. M4A decoding makes a short-lived copy in the user's temporary folder; after an abrupt shutdown look for leftover `sailfold-call-*` files. Transcripts are searchable text in PostgreSQL, so protect the database and backups accordingly.
 
 ## Not built
 

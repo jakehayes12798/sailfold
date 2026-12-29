@@ -1,20 +1,20 @@
 <#
 .SYNOPSIS
-  Installs (or updates) the GuardianEye gateway as a systemd service on Ubuntu Server LTS. DRAFT: not yet verified on a real Linux host.
+  Installs (or updates) the Sailfold gateway as a systemd service on Ubuntu Server LTS. DRAFT: not yet verified on a real Linux host.
 
 .DESCRIPTION
   Run with PowerShell 7 (pwsh) as your own user, the one whose User Secrets hold the gateway settings; the script calls sudo itself.
   It does what scripts/install-gateway-service.ps1 does on Windows, using the same settings and database role code:
     1. Reads the gateway's User Secrets and the database connection string (with the HOST's token, BWS_ACCESS_TOKEN).
-    2. Creates the 'guardianeye' system user, publishes the gateway to -InstallDir and refreshes the least-privilege
-       guardianeye_gateway PostgreSQL role.
+    2. Creates the 'sailfold' system user, publishes the gateway to -InstallDir and refreshes the least-privilege
+       sailfold_gateway PostgreSQL role.
     3. Writes gateway.settings.json in -ConfigDir, readable only by root and the service.
-    4. Gives the service and you access to the log, document and attachment folders, installs guardianeye-gateway.service (starts at boot,
+    4. Gives the service and you access to the log, document and attachment folders, installs sailfold-gateway.service (starts at boot,
        restarts after a failure), starts it and checks /healthz.
   Re-run it after changing gateway code or User Secrets, or after a migration; use -SkipPublish if only settings or grants changed.
 
 .PARAMETER GatewayBwsAccessToken
-  The gateway's own Secrets Manager token, as a SecureString. Alternative: GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN.
+  The gateway's own Secrets Manager token, as a SecureString. Alternative: SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN.
 .PARAMETER UseHostBwsToken
   Transitional escape hatch that runs the gateway on the host's broad token. Warns on every run. Not recommended.
 .PARAMETER DryRun
@@ -24,8 +24,8 @@
 .PARAMETER Uninstall
   Stops and removes the service. Leaves the settings file, the database role and the published files in place.
 .PARAMETER AttachmentRoot
-  The folder for attached photos and videos. Default: GuardianEye:Attachments:Root from User Secrets, else
-  /srv/guardianeye/attachments. Pass the same folder to install-backup-timer.ps1.
+  The folder for attached photos and videos. Default: Sailfold:Attachments:Root from User Secrets, else
+  /srv/sailfold/attachments. Pass the same folder to install-backup-timer.ps1.
 .PARAMETER DotnetPath
   The system-wide dotnet executable the service runs. Default: the one on PATH.
 #>
@@ -34,11 +34,11 @@ param(
     [switch]$DryRun, [switch]$SkipPublish, [switch]$Uninstall,
     [securestring]$GatewayBwsAccessToken,
     [switch]$UseHostBwsToken,
-    [string]$InstallDir = '/opt/guardianeye/gateway',
-    [string]$ConfigDir = '/etc/guardianeye',
-    [string]$LogDir = '/var/log/guardianeye',
-    [string]$DocumentRoot = '/srv/guardianeye/documents',
-    [string]$AttachmentRoot = '/srv/guardianeye/attachments',
+    [string]$InstallDir = '/opt/sailfold/gateway',
+    [string]$ConfigDir = '/etc/sailfold',
+    [string]$LogDir = '/var/log/sailfold',
+    [string]$DocumentRoot = '/srv/sailfold/documents',
+    [string]$AttachmentRoot = '/srv/sailfold/attachments',
     [string]$DotnetPath,
     [string]$BwsPath
 )
@@ -47,9 +47,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$ServiceName = 'guardianeye-gateway'
-$ServiceUser = 'guardianeye'
-$DbRole      = 'guardianeye_gateway'
+$ServiceName = 'sailfold-gateway'
+$ServiceUser = 'sailfold'
+$DbRole      = 'sailfold_gateway'
 $UnitFile    = "/etc/systemd/system/$ServiceName.service"
 $ScriptsDir  = Split-Path -Parent $PSScriptRoot
 $RepoRoot    = Split-Path -Parent $ScriptsDir
@@ -63,6 +63,7 @@ $HealthUrl   = 'http://127.0.0.1:5180/healthz'
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 
 Assert-SailfoldLinux
+Assert-RetiredGatewayUnitRemoved -Uninstall:$Uninstall
 
 if ($Uninstall) {
     Invoke-SailfoldRoot -Purpose 'stop and disable the service' -Command 'systemctl', 'disable', '--now', $ServiceName
@@ -83,15 +84,15 @@ Assert-SailfoldLinuxPath -Name DotnetPath -Path $DotnetPath
 Assert-SailfoldLinuxPath -Name BwsPath -Path $BwsPath
 
 Write-Step 'Reading the gateway settings from User Secrets'
-$secrets = Read-GatewayUserSecrets -Dotnet $DotnetPath -Project $Project
+$secrets = Read-GatewayServiceSecrets -Dotnet $DotnetPath -Project $Project
 $connection = Get-GatewayAdminConnection -Secrets $secrets -Dotnet $DotnetPath -RepoRoot $RepoRoot
 if ($connection.Host -notin 'localhost', '127.0.0.1', '::1') { throw "The database connection string names the host '$($connection.Host)'. This installer creates the gateway's role on the local PostgreSQL only. Use a connection string with Host=localhost." }
 $built = New-GatewayServiceSettings -Secrets $secrets -Connection $connection -DbRole $DbRole -LogDir $LogDir -DocumentRoot $DocumentRoot `
     -DocumentRootGiven:($PSBoundParameters.ContainsKey('DocumentRoot')) -AttachmentRoot $AttachmentRoot -AttachmentRootGiven:($PSBoundParameters.ContainsKey('AttachmentRoot')) -GatewayBwsAccessToken $GatewayBwsAccessToken -UseHostBwsToken:$UseHostBwsToken
 $docRoot = $built.DocumentRoot
-Assert-SailfoldLinuxPath -Name 'DocumentRoot (from GuardianEye:Documents:Root)' -Path $docRoot
+Assert-SailfoldLinuxPath -Name 'DocumentRoot (from Sailfold:Documents:Root)' -Path $docRoot
 $AttachmentRoot = $built.AttachmentRoot
-Assert-SailfoldLinuxPath -Name 'AttachmentRoot (from GuardianEye:Attachments:Root)' -Path $AttachmentRoot
+Assert-SailfoldLinuxPath -Name 'AttachmentRoot (from Sailfold:Attachments:Root)' -Path $AttachmentRoot
 
 if ($DryRun) {
     Write-GatewaySettingsPreview -Secrets $secrets -Built $built -Connection $connection -DbRole $DbRole
@@ -102,7 +103,7 @@ if (-not (Get-Command setfacl -ErrorAction SilentlyContinue)) { throw "setfacl w
 $owner = [Environment]::UserName
 
 Write-Step "Creating the '$ServiceUser' system user if it is missing"
-Invoke-SailfoldRoot -Purpose "create the $ServiceUser user" -Command 'sh', '-c', 'id -u "$1" >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/guardianeye --shell /usr/sbin/nologin "$1"', 'sh', $ServiceUser
+Invoke-SailfoldRoot -Purpose "create the $ServiceUser user" -Command 'sh', '-c', 'id -u "$1" >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/sailfold --shell /usr/sbin/nologin "$1"', 'sh', $ServiceUser
 
 # Publish before stopping the service, so a build failure leaves the running gateway alone.
 $staging = $null
@@ -112,7 +113,7 @@ try {
         . (Join-Path $ScriptsDir 'build-web-app.ps1')
         Build-SailfoldWebApp -RepoRoot $RepoRoot
         Write-Step 'Publishing the gateway'
-        $staging = [IO.Directory]::CreateTempSubdirectory('guardianeye-publish-').FullName
+        $staging = [IO.Directory]::CreateTempSubdirectory('sailfold-publish-').FullName
         & $DotnetPath publish $Project -c Release -o $staging --nologo -v q
         if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed. Fix the build error above and run this again; the installed service was not changed.' }
     }
@@ -121,13 +122,13 @@ try {
     if ($staging) {
         Write-Step "Copying the new build to $InstallDir"
         # The old files are removed so a stale dependency cannot survive. A folder that holds something else is never emptied.
-        $copy = 'if [ -d "$1" ] && [ -n "$(ls -A "$1")" ] && [ ! -f "$1/GuardianEye.Gateway.dll" ]; then echo "$1 is not empty and holds no earlier gateway build. Choose an empty -InstallDir." >&2; exit 1; fi; rm -rf -- "$1" && mkdir -p -- "$1" && cp -R -- "$2/." "$1" && chown -R root:root "$1" && chmod -R u=rwX,go=rX "$1"'
+        $copy = 'if [ -d "$1" ] && [ -n "$(ls -A "$1")" ] && [ ! -f "$1/Sailfold.Gateway.dll" ]; then echo "$1 is not empty and holds no earlier gateway build. Choose an empty -InstallDir." >&2; exit 1; fi; rm -rf -- "$1" && mkdir -p -- "$1" && cp -R -- "$2/." "$1" && chown -R root:root "$1" && chmod -R u=rwX,go=rX "$1"'
         Invoke-SailfoldRoot -Purpose "copy the build to $InstallDir" -Command 'sh', '-c', $copy, 'sh', $InstallDir, $staging
     }
 } finally {
     if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Invoke-SailfoldRoot -Purpose "find a published gateway in $InstallDir (run without -SkipPublish)" -Command 'test', '-f', "$InstallDir/GuardianEye.Gateway.dll"
+Invoke-SailfoldRoot -Purpose "find a published gateway in $InstallDir (run without -SkipPublish)" -Command 'test', '-f', "$InstallDir/Sailfold.Gateway.dll"
 
 Write-Step "Creating or refreshing the '$DbRole' PostgreSQL role"
 $null = Invoke-SailfoldPostgresSql -Sql (Get-GatewayRoleSql -Role $DbRole -Password $built.Password -Database $connection.Database) `
@@ -163,7 +164,7 @@ Invoke-SailfoldRoot -Purpose "set permissions on $AttachmentRoot" -Command 'setf
 Invoke-SailfoldRoot -Purpose "set default permissions on $AttachmentRoot" -Command 'setfacl', '-R', '-d', '-m', $write, $AttachmentRoot
 
 Write-Step "Installing and starting $ServiceName"
-$unit = Expand-SailfoldUnit -Template 'guardianeye-gateway.service' -Values @{
+$unit = Expand-SailfoldUnit -Template 'sailfold-gateway.service' -Values @{
     USER = $ServiceUser; INSTALL_DIR = $InstallDir.TrimEnd('/'); DOTNET = $DotnetPath; BWS_DIR = ($BwsPath -replace '/[^/]+$', '')
     CONFIG_FILE = "$($ConfigDir.TrimEnd('/'))/gateway.settings.json"; LOG_DIR = $LogDir; DOCUMENT_ROOT = $docRoot; ATTACHMENT_ROOT = $AttachmentRoot
 }
@@ -177,5 +178,5 @@ for ($i = 0; $i -lt 30 -and -not $healthy; $i++) {
     Start-Sleep -Seconds 1
     try { $healthy = (Invoke-WebRequest $HealthUrl -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { }
 }
-if (-not $healthy) { throw "$ServiceName was installed but $HealthUrl did not answer 200 within 30 seconds. Read 'sudo journalctl -u $ServiceName -n 100' and $LogDir/guardianeye-gateway.log, fix the cause and run this again." }
+if (-not $healthy) { throw "$ServiceName was installed but $HealthUrl did not answer 200 within 30 seconds. Read 'sudo journalctl -u $ServiceName -n 100' and $LogDir/sailfold-gateway.log, fix the cause and run this again." }
 Write-SailfoldHost "OK: $ServiceName is running and $HealthUrl answers 200. It starts at boot and restarts after a failure." -ForegroundColor Green

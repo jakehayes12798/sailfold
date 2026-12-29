@@ -202,42 +202,42 @@
 
   <footer>
     <div>This is a point-in-time snapshot, not a live connection — the page can't reach the Bills Lens MCP server running on your machine.</div>
-    <div>To refresh: run <code>dotnet GuardianEye.Lens.Bills.dll --console</code>, or call the <code>get_all_bills</code> tool, then update the records in this file's script.</div>
+    <div>To refresh: run <code>dotnet Sailfold.Lens.Bills.dll --console</code>, or call the <code>get_all_bills</code> tool, then update the records in this file's script.</div>
   </footer>
 </div>
 
 <script>
-  // Snapshot taken from a live get_all_bills run - replace this array to refresh.
+  // Made-up sample data showing each card state. Do not commit real bill data to this file.
   const BILLS = [
     {
-      name: "FirstEnergy",
+      name: "Sample Electric",
       demo: false,
       success: true,
-      amountDue: 0.00,
-      dueDate: "2026-11-30",
-      statusLabel: "Account up to date",
-      detail: "Minimum amount due on 11/30/2026.",
-      fetchedAt: "2026-12-02T15:57:24.7622455-05:00"
+      amountDue: 100.00,
+      dueDate: "2030-01-15",
+      statusLabel: "Payment due",
+      detail: "Sample bill.",
+      fetchedAt: "2030-01-01T12:00:00Z"
     },
     {
       name: "Example Co.",
       demo: true,
       success: true,
-      amountDue: 42.50,
-      dueDate: "2026-12-07",
+      amountDue: 25.00,
+      dueDate: "2030-01-20",
       statusLabel: "Demo data",
       detail: "ExampleBillSource always returns fabricated data — not a real bill.",
-      fetchedAt: "2026-12-02T15:57:17.1000711-05:00"
+      fetchedAt: "2030-01-01T12:00:00Z"
     },
     {
-      name: "Family Mobile",
+      name: "Sample Mobile",
       demo: false,
       success: false,
       amountDue: null,
       dueDate: null,
-      statusLabel: "Blocked by site bot-protection",
-      detail: "The login page now sits behind an Imperva “Pardon Our Interruption” challenge. Sailfold won't try to get around it — enter this one manually for now.",
-      fetchedAt: "2026-12-02T15:57:47.6018909-05:00"
+      statusLabel: "Could not be read",
+      detail: "Sample of a source that could not be read. Enter this one manually.",
+      fetchedAt: "2030-01-01T12:00:00Z"
     }
   ];
 

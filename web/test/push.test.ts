@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { message } from '@sailfold/shared/client';
 import { allowCareReminders, forgetPush, pushState, syncPush, turnOff, turnOn, type PushBrowser, type Subscription } from '../src/push.ts';
 
 const key = 'AQID';
@@ -46,7 +47,7 @@ function gateway(answers: { enrolled?: boolean; publicKey?: string | null; statu
     requests.push({
       path,
       body: init.body ? JSON.parse(String(init.body)) : undefined,
-      csrf: (init.headers as Record<string, string>)['GuardianEye-CSRF']!,
+      csrf: (init.headers as Record<string, string>)['Sailfold-CSRF']!,
     });
     if (answers.status && init.method === 'POST') return Response.json({ error: answers.error }, { status: answers.status });
     if (path === '/api/v1/web/push') return Response.json({ publicKey: answers.publicKey === undefined ? key : answers.publicKey });
@@ -92,6 +93,17 @@ test('a refused prompt, a refused enrollment and a Gateway without a key leave n
   const unset = device();
   assert.equal(await turnOn(gateway({ publicKey: null }).server, unset.browser), 'unavailable');
   assert.deepEqual(unset.log, ['ask']);
+});
+
+test('a browser that cannot subscribe shows the member why', async () => {
+  const broken = device({
+    subscribe: async () => {
+      throw new DOMException('synthetic detail', 'NotAllowedError');
+    },
+  });
+  await assert.rejects(turnOn(gateway().server, broken.browser), (cause) =>
+    /could not subscribe to notifications \(NotAllowedError\)/.test(message(cause)),
+  );
 });
 
 test('a sign-in keeps its own subscription and drops one the Gateway no longer holds for this member', async () => {
@@ -191,6 +203,6 @@ test('a click opens only a reminder path of this app, reusing an open window', a
   const messages: unknown[] = [];
   const open = worker([{ postMessage: (message) => messages.push({ ...(message as object) }), focus: () => {} }]);
   await open.fire('notificationclick', click(`/activity/pets/${id}`));
-  assert.deepEqual(messages, [{ type: 'guardianeye:open', path: `/dashboard/activity/pets/${id}` }]);
+  assert.deepEqual(messages, [{ type: 'sailfold:open', path: `/dashboard/activity/pets/${id}` }]);
   assert.deepEqual(open.opened, []);
 });

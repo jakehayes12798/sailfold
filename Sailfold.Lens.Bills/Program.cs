@@ -4,6 +4,7 @@ using Sailfold.Core.Configuration;
 using Sailfold.Core.Logging;
 using Sailfold.Core.Tools;
 using Sailfold.Lens.Bills.Interfaces;
+using Sailfold.Lens.Bills.Models;
 using Sailfold.Lens.Bills.Services;
 using Sailfold.Lens.Bills.Sources;
 using Sailfold.Lens.Bills.Tools;
@@ -52,21 +53,29 @@ internal static class Program
 
             results = results.OrderBy(r => r.DueDate).ToList();
 
-            Log.Information("--- RESULTS ---");
-            foreach (var bill in results)
-            {
-                Log.Information(
-                    "Fetched bill {Name} due {DueDate:d} for {AmountDue:c}: {@Bill}",
-                    bill.Name,
-                    bill.DueDate,
-                    bill.AmountDue,
-                    bill
-                );
-            }
+            Report(results, Console.Out, Log.Logger);
         }
         finally
         {
             await Log.CloseAndFlushAsync();
+        }
+    }
+
+    /// <summary>
+    /// Shows each bill on the console. The log, which goes to disk and Seq, gets only the source and whether it succeeded.
+    /// </summary>
+    /// <param name="bills">The fetched bills.</param>
+    /// <param name="console">Where the details are shown.</param>
+    /// <param name="log">The logger.</param>
+    internal static void Report(IEnumerable<BillReport> bills, TextWriter console, Serilog.ILogger log)
+    {
+        console.WriteLine("--- RESULTS ---");
+        foreach (var bill in bills)
+        {
+            console.WriteLine(
+                $"{bill.Name}: {bill.AmountDue:c} due {bill.DueDate:d}{(bill.IsCached ? " (stored)" : "")} {bill.PaymentUrl} {bill.Message}"
+            );
+            log.Information("Bill source {Source} finished, success {Success}", bill.Name, bill.Success);
         }
     }
 
@@ -94,7 +103,6 @@ internal static class Program
             .AddSingleton<BillsOrchestrator>()
             // --== SOURCES ==-- //
             .AddSingleton<IBillSource, FirstEnergyBillSource>()
-            .AddSingleton<IBillSource, ExampleBillSource>()
             .AddSingleton<IBillSource, FamilyMobileBillSource>()
             // --== FINALIZE ==-- //
             .BuildServiceProvider();
@@ -133,7 +141,6 @@ internal static class Program
             .AddSingleton<BillsOrchestrator>()
             // --== SOURCES ==-- //
             .AddSingleton<IBillSource, FirstEnergyBillSource>()
-            .AddSingleton<IBillSource, ExampleBillSource>()
             .AddSingleton<IBillSource, FamilyMobileBillSource>();
 
         WithBillsTools(builder.Services.AddMcpServer().WithStdioServerTransport())
@@ -160,10 +167,10 @@ internal static class Program
 
     // --== SHARED ==-- //
 
-    private const string LogPath = "C:/Dev/logs/guardianeye-bills.log";
+    private const string LogPath = "C:/Dev/logs/sailfold-bills.log";
 
     // Bitwarden Secrets Manager secret IDs live in User Secrets (or environment variables), not in source:
-    //   GuardianEye:Lens:Bills:SecretIds:FirstEnergy.Username = <secret id>
+    //   Sailfold:Lens:Bills:SecretIds:FirstEnergy.Username = <secret id>
     // The key after "SecretIds:" is the config key the secret value is written to, with "." standing in for ":".
     // See docs/adr/0004-secrets-stay-on-the-host.md and scripts/setup-bitwarden-secrets-manager.sh.
     private static SecretMapping[] LoadSecretMappings()
@@ -172,7 +179,7 @@ internal static class Program
             .AddUserSecrets(Assembly.GetExecutingAssembly())
             .AddEnvironmentVariables()
             .Build();
-        return ids.GetSection("GuardianEye:Lens:Bills:SecretIds")
+        return ids.GetSection("Sailfold:Lens:Bills:SecretIds")
             .GetChildren()
             .Where(c => !string.IsNullOrWhiteSpace(c.Value))
             .Select(c => new SecretMapping(c.Value!, c.Key.Replace(".", ":")))

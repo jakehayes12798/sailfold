@@ -51,7 +51,6 @@ public partial class _20261218153003_AddPetCareShares : Migration
                     column: x => x.CreatedBy,
                     principalSchema: "core",
                     principalTable: "data_subject",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
                 table.ForeignKey(
@@ -59,7 +58,6 @@ public partial class _20261218153003_AddPetCareShares : Migration
                     column: x => x.HouseholdId,
                     principalSchema: "core",
                     principalTable: "household",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Sailfold.Core;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
 using Sailfold.Lens.Finance.Models;
@@ -126,22 +127,23 @@ public sealed class CreditReportPdfParserTests
             )
         );
 
-        Assert.Contains(parsed.Sections, section =>
+        var sections = CreditReportPdfParser.ExtractSections(parsed.Pages);
+        Assert.Contains(sections, section =>
             section.Category == "personal_information"
             && section.Fields.Any(field => field.Label == "Name" && field.Value == "Example Person")
         );
-        Assert.Contains(parsed.Sections, section =>
+        Assert.Contains(sections, section =>
             section.Category == "scores"
             && section.Fields.Any(field => field.Label == "FICO Score" && field.Value == "720")
         );
-        Assert.Contains(parsed.Sections, section =>
+        Assert.Contains(sections, section =>
             section.Category == "tradelines"
             && section.Fields.Any(field => field.Label == "Balance" && field.Value == "$12,345")
         );
-        Assert.Contains(parsed.Sections, section => section.Category == "collections");
-        Assert.Contains(parsed.Sections, section => section.Category == "inquiries");
-        Assert.Contains(parsed.Sections, section => section.Category == "public_records");
-        Assert.Contains(parsed.Sections.SelectMany(section => section.Fields), field =>
+        Assert.Contains(sections, section => section.Category == "collections");
+        Assert.Contains(sections, section => section.Category == "inquiries");
+        Assert.Contains(sections, section => section.Category == "public_records");
+        Assert.Contains(sections.SelectMany(section => section.Fields), field =>
             field.Label == "Bankruptcy" && field.Value == "None"
         );
     }
@@ -240,6 +242,63 @@ public sealed class CreditReportPdfParserTests
 
 public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<DbFixture>
 {
+    private sealed class ImportClock : TimeProvider
+    {
+        internal DateTimeOffset Now { get; set; } = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Upload links and review drafts expire at the instant reported by the injected clock.</summary>
+    [DbFact]
+    public async Task Upload_and_review_expire_on_the_injected_clock()
+    {
+        var person = fx.NewPerson();
+        var clock = new ImportClock();
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(
+            new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()
+        );
+        var flow = new CreditReportImportFlow(
+            fx.Get<Microsoft.EntityFrameworkCore.IDbContextFactory<Sailfold.Lens.Finance.FinanceDbContext>>(),
+            fx.Get<AccessService>(),
+            cache,
+            fx.Get<CreditReportPdfParser>(),
+            fx.Get<LiabilityLedger>(),
+            "https://gateway.example.invalid",
+            clock
+        );
+
+        async Task<(string Token, DateTimeOffset ExpiresAt)> Start()
+        {
+            using var identity = DbFixture.As(person.Login);
+            var (url, _, expiresAt) = await flow.StartAsync("me");
+            return (url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..], expiresAt);
+        }
+
+        var (link, expiresAt) = await Start();
+        clock.Now = expiresAt.AddTicks(-1);
+        flow.RequireActiveUploadLink(link, person.Id);
+        clock.Now = expiresAt;
+        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(link, person.Id));
+
+        var (nextLink, _) = await Start();
+        var draft = await flow.PreviewAsync(
+            nextLink,
+            CreditReportPdfParserTests.SyntheticPdf(
+                "Experian Credit Report",
+                "Report Date: 12/29/2019",
+                "Creditor: Example Student Loan",
+                "Account Status: Open"
+            ),
+            person.Id
+        );
+        clock.Now = draft.ExpiresAt.AddTicks(-1);
+        flow.RequireActiveReviewDraft(draft.DraftToken, person.Id);
+        clock.Now = draft.ExpiresAt;
+        Assert.Throws<CreditReportImportException>(() =>
+            flow.RequireActiveReviewDraft(draft.DraftToken, person.Id)
+        );
+    }
+
     [DbFact]
     public async Task Concurrent_confirmations_from_independent_drafts_save_one_duplicate_report()
     {
@@ -259,14 +318,14 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             using (DbFixture.As(person.Login))
                 (url, _, _) = await flow.StartAsync("me");
             var token = url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..];
-            return await flow.PreviewAsync(token, pdf.ToArray());
+            return await flow.PreviewAsync(token, pdf.ToArray(), person.Id);
         }
 
         var firstDraft = await CreateDraftAsync();
         var secondDraft = await CreateDraftAsync();
         var confirmations = await Task.WhenAll(
-            flow.ConfirmAsync(firstDraft.DraftToken, "Experian", reportDate, firstDraft.Pages),
-            flow.ConfirmAsync(secondDraft.DraftToken, "Experian", reportDate, secondDraft.Pages)
+            flow.ConfirmAsync(firstDraft.DraftToken, "Experian", reportDate, firstDraft.Pages, person.Id),
+            flow.ConfirmAsync(secondDraft.DraftToken, "Experian", reportDate, secondDraft.Pages, person.Id)
         );
 
         Assert.Equal(confirmations[0].ReportId, confirmations[1].ReportId);
@@ -286,7 +345,8 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         var tokenWithUnderscore = await Assert.ThrowsAsync<CreditReportImportException>(() =>
             flow.PreviewAsync(
                 "valid_token",
-                CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report")
+                CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report"),
+                person.Id
             )
         );
         Assert.Contains("expired or was already used", tokenWithUnderscore.Message);
@@ -296,11 +356,25 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         Assert.StartsWith("https://gateway.test.example/finance/credit-report/import#state=", url);
         var state = url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..];
 
-        flow.RequireActiveUploadLink(state);
+        flow.RequireActiveUploadLink(state, person.Id);
+        // Without the requester's session the link names nobody, reads no file and stays usable.
+        Guid? someoneElse = fx.NewPerson().Id;
+        foreach (var browser in new[] { null, someoneElse })
+        {
+            Assert.Throws<CreditReportImportException>(() => flow.Recipient(state, browser));
+            var refused = await Assert.ThrowsAsync<CreditReportImportException>(() =>
+                flow.PreviewAsync(state, CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report"), browser)
+            );
+            Assert.Contains("not signed in", refused.Message);
+        }
+        Assert.Equal(person.Name, flow.Recipient(state, person.Id));
+
+        var empty = await Assert.ThrowsAsync<CreditReportImportException>(() => flow.PreviewAsync(state, [], person.Id));
+        Assert.Contains("is empty", empty.Message);
 
         var malformed = Encoding.ASCII.GetBytes("not a pdf");
         await Assert.ThrowsAsync<CreditReportImportException>(() =>
-            flow.PreviewAsync(state, malformed)
+            flow.PreviewAsync(state, malformed, person.Id)
         );
         Assert.All(malformed, value => Assert.Equal(0, value));
 
@@ -318,9 +392,17 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         var sourceFingerprint = Convert.ToHexString(
             System.Security.Cryptography.SHA256.HashData(pdf)
         );
-        var preview = await flow.PreviewAsync(state, pdf);
-        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(state));
-        flow.RequireActiveReviewDraft(preview.DraftToken);
+        var preview = await flow.PreviewAsync(state, pdf, person.Id);
+        Assert.Equal(person.Name, preview.PersonName);
+        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(state, person.Id));
+        flow.RequireActiveReviewDraft(preview.DraftToken, person.Id);
+        foreach (var browser in new[] { null, someoneElse })
+        {
+            Assert.Throws<CreditReportImportException>(() => flow.RequireActiveReviewDraft(preview.DraftToken, browser));
+            await Assert.ThrowsAsync<CreditReportImportException>(() =>
+                flow.ConfirmAsync(preview.DraftToken, "Experian", DateOnly.FromDateTime(DateTime.UtcNow), preview.Pages, browser)
+            );
+        }
         Assert.All(pdf, value => Assert.Equal(0, value));
         Assert.Equal("Experian", preview.Bureau);
         Assert.Equal(reportDate, preview.ReportDate);
@@ -336,7 +418,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
                 await db.CreditReports.Where(report => report.SubjectId == person.Id).ToListAsync()
             );
         await Assert.ThrowsAsync<CreditReportImportException>(() =>
-            flow.ConfirmAsync(preview.DraftToken, "Experian", null, preview.Pages)
+            flow.ConfirmAsync(preview.DraftToken, "Experian", null, preview.Pages, person.Id)
         );
         var reviewedPages = preview
             .Pages.Select(page =>
@@ -357,7 +439,8 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             preview.DraftToken,
             "Experian",
             reportDate,
-            reviewedPages
+            reviewedPages,
+            person.Id
         );
         Assert.False(saved.WasDuplicate);
         await using (var db = fx.Finance())
@@ -395,12 +478,13 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             "Creditor: Nelnet Student Loan (verified)",
             "Account Status: Open"
         );
-        var duplicatePreview = await flow.PreviewAsync(duplicateState, duplicatePdf);
+        var duplicatePreview = await flow.PreviewAsync(duplicateState, duplicatePdf, person.Id);
         var duplicate = await flow.ConfirmAsync(
             duplicatePreview.DraftToken,
             "Experian",
             reportDate,
-            duplicatePreview.Pages
+            duplicatePreview.Pages,
+            person.Id
         );
         Assert.True(duplicate.WasDuplicate);
         Assert.Equal(saved.ReportId, duplicate.ReportId);
@@ -443,7 +527,6 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             core.AccessGrants.AddRange(
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person.Id,
                     GranteeId = standardShare.Id,
                     Domain = "finance",
@@ -451,7 +534,6 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
                 },
                 new AccessGrant
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person.Id,
                     GranteeId = sensitiveShare.Id,
                     Domain = "finance",
@@ -500,10 +582,9 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
             db.CreditReports.Add(
                 new CreditReport
                 {
-                    HouseholdId = fx.HouseholdId,
                     SubjectId = person.Id,
                     Bureau = "Equifax",
-                    ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-90),
+                    ReportDate = TimeProvider.System.Today().AddDays(-90),
                     PageCount = 1,
                     ContentHash = Guid.NewGuid().ToString("N").PadRight(64, '0'),
                     ExtractedPages = JsonSerializer.Serialize(new[] { "Synthetic report text" }),
@@ -526,7 +607,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         await using (var db = fx.Finance())
         {
             var report = await db.CreditReports.SingleAsync(item => item.SubjectId == person.Id);
-            report.ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-89);
+            report.ReportDate = TimeProvider.System.Today().AddDays(-89);
             report.ImportedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync();
         }

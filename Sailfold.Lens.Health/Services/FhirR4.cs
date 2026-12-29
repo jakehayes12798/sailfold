@@ -13,9 +13,15 @@ public static class FhirR4
 
     // Keep structurally valid but incomplete provider records; the explicit R4 validator
     // reports missing cardinalities without discarding the source resource.
+    /// <summary>Parses FHIR R4 JSON, keeping records that are structurally valid but incomplete.</summary>
+    /// <param name="json">The resource's JSON.</param>
+    /// <returns>The parsed resource.</returns>
     public static Resource Parse(string json) =>
         FhirJsonDeserializer.SYNTAXONLY.DeserializeResource(json);
 
+    /// <summary>Points a resource at the patient when its type has a subject and none is set.</summary>
+    /// <param name="resource">The resource to change.</param>
+    /// <param name="patientId">The patient's id.</param>
     public static void AssignSubjectIfMissing(Resource resource, string patientId)
     {
         var subject = new ResourceReference("Patient/" + patientId);
@@ -71,6 +77,13 @@ public static class FhirR4
         return new Validator(resolver, terminology);
     }
 
+    /// <summary>Builds the JSON of a FHIR Provenance resource linking a resource to its source document.</summary>
+    /// <param name="resourceType">The target resource's type.</param>
+    /// <param name="resourceId">The target resource's id.</param>
+    /// <param name="sourceDocumentId">The source document's id.</param>
+    /// <param name="sourceHash">The hash of the source document.</param>
+    /// <param name="recordedAt">When the record was stored.</param>
+    /// <returns>The Provenance resource as JSON.</returns>
     public static string ProvenanceFor(
         string resourceType,
         string resourceId,
@@ -90,7 +103,7 @@ public static class FhirR4
                 {
                     Who = new ResourceReference
                     {
-                        Identifier = new Identifier("urn:guardian-eye", "health-importer"),
+                        Identifier = new Identifier("urn:sailfold", "health-importer"),
                         Display = "Sailfold health importer",
                     },
                 },

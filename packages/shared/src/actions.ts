@@ -1,14 +1,7 @@
-import { object, GatewayError, type GatewayClient } from "./client.ts";
+import { emptyId, isUuid, object, GatewayError, type GatewayClient } from "./client.ts";
 import { field } from "./lensViews.ts";
 
-const empty = "00000000-0000-0000-0000-000000000000";
-export function validVersion(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)
-  );
-}
-const identifier = (value: unknown): value is string => validVersion(value) && value !== empty;
+const identifier = (value: unknown): value is string => isUuid(value) && value !== emptyId;
 
 export type Proposal = {
   proposalId: string;
@@ -24,7 +17,7 @@ export async function prepareAction(
   invalid: string,
 ): Promise<Proposal> {
   const { proposalId, hash, idempotencyKey, action, effect, expiresAt } = object(
-    await gateway.call("prepare_guardianeye_action", args),
+    await gateway.call("prepare_sailfold_action", args),
   );
   const deadline = Date.parse(field(expiresAt));
   if (
@@ -47,7 +40,7 @@ export async function confirmAction(
 ): Promise<unknown> {
   const { proposalId, hash, idempotencyKey } = proposal;
   const { action, id, outcome, receiptId } = object(
-    await gateway.call("confirm_guardianeye_action", { proposalId, hash, idempotencyKey }),
+    await gateway.call("confirm_sailfold_action", { proposalId, hash, idempotencyKey }),
   );
   if (action !== expected || id !== proposalId || !identifier(receiptId))
     throw new GatewayError(mismatch);

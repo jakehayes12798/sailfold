@@ -41,11 +41,11 @@ internal static class PushDevices
         var registered = await db
             .Database.SqlQuery<PushDevice>(
                 $"""
-                SELECT r."Id",r."Provider",r."Token",r."P256dh",r."Auth" FROM core.push_registration r
-                LEFT JOIN core.mobile_session s ON s."Id" = r."SessionId"
-                WHERE r."AccountId"={account.Id} AND r."PersonId"={account.PersonId} AND r."PermissionGranted"
-                  AND (CASE WHEN r."Provider"={PushDispatcher.WebPush} THEN r."SignedInAt" > {signedInAfter}
-                       ELSE s."Id" IS NOT NULL AND s."RevokedAt" IS NULL END)
+                SELECT r.id AS "Id",r.provider AS "Provider",r.token AS "Token",r.p256dh AS "P256dh",r.auth AS "Auth" FROM notifications.push_registration r
+                LEFT JOIN mobile.session s ON s.id = r.session_id
+                WHERE r.account_id={account.Id} AND r.person_id={account.PersonId} AND r.permission_granted
+                  AND (CASE WHEN r.provider={PushDispatcher.WebPush} THEN r.signed_in_at > {signedInAfter}
+                       ELSE s.id IS NOT NULL AND s.revoked_at IS NULL END)
                 """
             )
             .ToListAsync(ct);
@@ -98,13 +98,13 @@ internal static class PushDevices
         // A browser's dead subscription is never revived, so it is removed; a phone keeps its row to show recovery.
         device.Provider == PushDispatcher.WebPush
             ? db.Database.ExecuteSqlAsync(
-                $"""DELETE FROM core.push_registration WHERE "Id"={device.Id}""",
+                $"""DELETE FROM notifications.push_registration WHERE id={device.Id}""",
                 ct
             )
             : db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE core.push_registration SET "PermissionGranted"=false,"Token"=NULL,"UpdatedAt"=now()
-                WHERE "Id"={device.Id}
+                UPDATE notifications.push_registration SET permission_granted=false,token=NULL,updated_at=now()
+                WHERE id={device.Id}
                 """,
                 ct
             );

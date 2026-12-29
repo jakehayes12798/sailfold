@@ -1,16 +1,18 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
 namespace Sailfold.Data;
 
+/// <summary>The database connection settings and provider setup shared by every context.</summary>
 public static class DatabaseConfig
 {
-    public const string ConnectionStringKey = "GuardianEye:Database:ConnectionString";
-    public const string DesignTimeEnvVar = "GUARDIANEYE_DB";
+    /// <summary>The configuration key that holds the connection string.</summary>
+    public const string ConnectionStringKey = "Sailfold:Database:ConnectionString";
+    /// <summary>The environment variable that supplies the connection string to design-time tooling.</summary>
+    public const string DesignTimeEnvVar = "SAILFOLD_DB";
 
     /// <summary>Applies Npgsql with the standard per-context migrations history table.</summary>
     public static DbContextOptionsBuilder<T> UseSailfoldPostgres<T>(
@@ -20,22 +22,22 @@ public static class DatabaseConfig
     )
         where T : DbContext
     {
-        options
-            .UseNpgsql(connectionString, o =>
-                o.MigrationsHistoryTable("__ef_migrations_history", historySchema)
-            )
-            .AddInterceptors(HouseholdSessionInterceptor.Instance);
+        options.UseNpgsql(connectionString, o =>
+            o.MigrationsHistoryTable("__ef_migrations_history", historySchema)
+        );
         return options;
     }
 
     /// <summary>Connection string for design-time tooling only (<c>dotnet ef</c>); never contains real secrets in source.</summary>
     public static string DesignTimeConnectionString() =>
         Environment.GetEnvironmentVariable(DesignTimeEnvVar)
-        ?? "Host=localhost;Database=guardianeye;Username=guardianeye;Password=design-time-only";
+        ?? "Host=localhost;Database=sailfold;Username=sailfold;Password=design-time-only";
 }
 
+/// <summary>Builds a <see cref="CoreDbContext">CoreDbContext</see> for the EF Core command-line tools.</summary>
 public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>
 {
+    /// <inheritdoc/>
     public CoreDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<CoreDbContext>().UseSailfoldPostgres(
@@ -46,8 +48,26 @@ public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>
     }
 }
 
+/// <summary>Database settings helpers that are not tied to one context type.</summary>
 public static class DatabaseConfigNonGeneric
 {
+    /// <summary>Applies Npgsql on an existing data source, with the standard per-context migrations history table.</summary>
+    /// <param name="options">The options to configure.</param>
+    /// <param name="database">The data source to connect with.</param>
+    /// <param name="historySchema">The schema that holds the context's migrations history table.</param>
+    /// <returns>The same options, for chaining.</returns>
+    public static DbContextOptionsBuilder UseSailfoldPostgres(
+        this DbContextOptionsBuilder options,
+        NpgsqlDataSource database,
+        string historySchema
+    )
+    {
+        options.UseNpgsql(database, o =>
+            o.MigrationsHistoryTable("__ef_migrations_history", historySchema)
+        );
+        return options;
+    }
+
     /// <summary>Non-generic overload for <c>AddDbContextFactory</c> option lambdas.</summary>
     public static DbContextOptionsBuilder UseSailfoldPostgres(
         this DbContextOptionsBuilder options,
@@ -55,98 +75,9 @@ public static class DatabaseConfigNonGeneric
         string historySchema
     )
     {
-        options
-            .UseNpgsql(connectionString, o =>
-                o.MigrationsHistoryTable("__ef_migrations_history", historySchema)
-            )
-            .AddInterceptors(HouseholdSessionInterceptor.Instance);
+        options.UseNpgsql(connectionString, o =>
+            o.MigrationsHistoryTable("__ef_migrations_history", historySchema)
+        );
         return options;
-    }
-}
-
-/// <summary>
-/// Sets the database's single household id on each logical connection open. PostgreSQL resets pooled
-/// session state when a connection is returned, so this interceptor re-establishes the scope on checkout.
-/// </summary>
-internal sealed class HouseholdSessionInterceptor : DbConnectionInterceptor
-{
-    /// <summary>The shared interceptor applied to every GuardianEye PostgreSQL context.</summary>
-    public static HouseholdSessionInterceptor Instance { get; } = new();
-
-    private const string HasHouseholdTableSql = "SELECT to_regclass('core.household') IS NOT NULL";
-    private const string ReadHouseholdIdSql =
-        "SELECT COALESCE((SELECT \"Id\"::text FROM core.household ORDER BY \"Id\" LIMIT 1), '')";
-    private const string SetHouseholdIdSql =
-        "SELECT set_config('guardianeye.household_id', @household_id, false)";
-
-    /// <inheritdoc />
-    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
-    {
-        SetHouseholdId(connection, "");
-        var householdId = ReadHouseholdId(connection);
-        SetHouseholdId(connection, householdId);
-    }
-
-    /// <inheritdoc />
-    public override async Task ConnectionOpenedAsync(
-        DbConnection connection,
-        ConnectionEndEventData eventData,
-        CancellationToken cancellationToken = default
-    )
-    {
-        await SetHouseholdIdAsync(connection, "", cancellationToken);
-        var householdId = await ReadHouseholdIdAsync(connection, cancellationToken);
-        await SetHouseholdIdAsync(connection, householdId, cancellationToken);
-    }
-
-    private static string ReadHouseholdId(DbConnection connection)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = HasHouseholdTableSql;
-        if (command.ExecuteScalar() is not true)
-            return "";
-        command.CommandText = ReadHouseholdIdSql;
-        return (string?)command.ExecuteScalar() ?? "";
-    }
-
-    private static async Task<string> ReadHouseholdIdAsync(
-        DbConnection connection,
-        CancellationToken cancellationToken
-    )
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = HasHouseholdTableSql;
-        if (await command.ExecuteScalarAsync(cancellationToken) is not true)
-            return "";
-        command.CommandText = ReadHouseholdIdSql;
-        return (string?)await command.ExecuteScalarAsync(cancellationToken) ?? "";
-    }
-
-    private static void SetHouseholdId(DbConnection connection, string householdId)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = SetHouseholdIdSql;
-        AddHouseholdId(command, householdId);
-        command.ExecuteNonQuery();
-    }
-
-    private static async Task SetHouseholdIdAsync(
-        DbConnection connection,
-        string householdId,
-        CancellationToken cancellationToken
-    )
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = SetHouseholdIdSql;
-        AddHouseholdId(command, householdId);
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    private static void AddHouseholdId(DbCommand command, string householdId)
-    {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = "household_id";
-        parameter.Value = householdId;
-        command.Parameters.Add(parameter);
     }
 }

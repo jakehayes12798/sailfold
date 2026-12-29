@@ -8,6 +8,10 @@ Create a branch from the latest `main` before starting new work. Work directly o
 
 This repository and its Issues and PRs are public. Never commit or publish real personal information, PII, health or financial information, credentials, or secrets in code, tests, documentation, notes, logs, screenshots, attachments, PR descriptions, issues, or comments. Use synthetic examples and redact excerpts before sharing. Inspect the staged diff and all text or files about to be posted for these data.
 
+## Security issues
+
+Sensitive security Issues belong in the private repository [`sailfold-security`](https://github.com/jakehayes12798/sailfold-security), never here. That covers an unfixed vulnerability, an access-control or privacy gap, an exposed secret or personal value, and anything that describes how to exploit one. During Issue intake, search both repositories. Do not copy finding details or attack steps from the private repository into anything public here: Issues, comments, PR descriptions, commit messages, code comments or test names. A public PR that fixes a private Issue describes the change neutrally, may refer to it as `sailfold-security#<number>`, and leaves the `(I #DDD)` prefix off its squash subject. If you cannot reach the private repository, report the finding to the owner directly instead of filing it here.
+
 ## Change requests
 
 For every user-requested change, follow [Issue intake](CONTRIBUTING.md#issue-intake) to find existing coverage, split distinct deliverables, settle intent, and get approval for proposed Issues and relationships before creating them.
@@ -27,6 +31,16 @@ When squash-merging, set the commit subject to `(I #DDD) <PR title> (PR #PPP)`, 
 ## MCP parity
 
 Anything the mobile app can do, an MCP client can do too. A tool may be mobile-only only if it needs the phone itself, is consent the assistant must not give itself, or would only duplicate the assistant; record which in `docs/mcp-tools.md`. See [the parity decision](docs/adr/0007-web-mobile-and-mcp-parity.md).
+
+## Database schema changes
+
+Name tables and columns, and add timestamps, by the [database standard](docs/standards/database.md); `DatabaseNamingTests` fails when a table or column breaks a naming or timestamp rule.
+
+Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table is append-only) updates [the schema diagram](docs/database-schema.md) and its [DBML copy](docs/database-schema.dbml) in the same PR. Both files are generated, so do not edit them by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while either file is out of date.
+
+## Diagrams
+
+[ADR-0028](docs/adr/0028-diagrams-are-first-class-engineering-documentation.md) makes diagrams maintained documentation. When a change touches components, boundaries, data flows, sign-in or access rules, ingestion, deployment or state transitions, check [the diagram index](docs/diagrams/README.md) and update every affected diagram, and the index, in the same PR. Keep each page's Status, Purpose / scope and Source of truth accurate, and mark it Verified only with a named verification you ran and its date. Draw only what the code does, check that Mermaid parses and renders, and extend an existing diagram before adding one that repeats it. The database schema diagrams are generated; see [Database schema changes](#database-schema-changes).
 
 ## Formatting
 

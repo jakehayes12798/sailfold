@@ -16,8 +16,7 @@ namespace Sailfold.Gateway;
 /// </summary>
 internal sealed class VapidKey
 {
-    internal const string SettingPath = "GuardianEye:WebPush:VapidKeySecretId";
-    private const string ResolvedSecret = "WebPush:ResolvedVapidKey";
+    internal const string SettingPath = "Sailfold:WebPush:VapidKeySecretId";
     private readonly ECParameters key;
 
     private VapidKey(ECParameters key)
@@ -32,7 +31,7 @@ internal sealed class VapidKey
     /// <summary>Reads the private key, or returns null when Web Push is not set up.</summary>
     /// <param name="configuration">The Gateway's configuration.</param>
     /// <param name="readSecret">Reads a Secrets Manager secret by id; null reads from Secrets Manager.</param>
-    /// <returns>The key, or null when <c>GuardianEye:WebPush:VapidKeySecretId</c> is not set.</returns>
+    /// <returns>The key, or null when <c>Sailfold:WebPush:VapidKeySecretId</c> is not set.</returns>
     /// <exception cref="InvalidOperationException">The setting or the secret is unusable; the message names what to fix.</exception>
     internal static VapidKey? Load(
         IConfiguration configuration,
@@ -68,10 +67,7 @@ internal sealed class VapidKey
 
         string? ReadFromVault(string secretId)
         {
-            BwsAccessToken.Apply(configuration);
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(secretId, ResolvedSecret)])
-                .Build()[ResolvedSecret];
+            return SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
         }
     }
 
@@ -191,7 +187,7 @@ internal sealed class WebPushProvider(
     ILogger<WebPushProvider> logger
 ) : IPushProvider
 {
-    internal const string HttpClientName = "guardianeye-webpush";
+    internal const string HttpClientName = "sailfold-webpush";
 
     // The Gateway posts to whatever a browser sends, so only the browser vendors' push services are accepted.
     private static readonly string[] Services =

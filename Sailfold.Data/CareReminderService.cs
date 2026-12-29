@@ -19,14 +19,43 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
             );
     }
 
+    /// <summary>
+    /// Returns the reminder for each source event, for a read. With <paramref name="persist"/> the stored rows are created or
+    /// brought up to date first, so their ids can be used to opt in, complete or dismiss. Without it nothing is written: each
+    /// reminder is what <see cref="EnsureAsync">EnsureAsync</see> would store, and one that was never stored has the id
+    /// <see cref="Guid.Empty">Guid.Empty</see>.
+    /// </summary>
+    /// <param name="dueEvents">The source events; a repeated domain and event key is returned once.</param>
+    /// <param name="persist">True only for a caller who may change these reminders.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>Reminders ordered by due date and item name.</returns>
+    /// <exception cref="ArgumentException">An event has an invalid domain or missing identity.</exception>
+    public async Task<IReadOnlyList<CareReminder>> ReadForSourcesAsync(
+        IEnumerable<CareDueEvent> dueEvents,
+        bool persist,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = new List<CareReminder>();
+        foreach (var dueEvent in dueEvents.DistinctBy(x => (x.Domain, x.EventKey)))
+            rows.Add(await SynchronizeAsync(dueEvent, persist, cancellationToken));
+        return rows.OrderBy(x => x.DueOn).ThenBy(x => x.ItemDisplay, StringComparer.Ordinal).ToList();
+    }
+
     /// <summary>Creates one reminder for a source event or updates its current source details without duplicating it.</summary>
     /// <param name="dueEvent">The source event to synchronize.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The stored reminder.</returns>
     /// <exception cref="ArgumentException">The event has an invalid domain or missing identity.</exception>
-    public async Task<CareReminder> EnsureAsync(
+    public Task<CareReminder> EnsureAsync(
         CareDueEvent dueEvent,
         CancellationToken cancellationToken = default
+    ) => SynchronizeAsync(dueEvent, persist: true, cancellationToken);
+
+    private async Task<CareReminder> SynchronizeAsync(
+        CareDueEvent dueEvent,
+        bool persist,
+        CancellationToken cancellationToken
     )
     {
         if (
@@ -47,18 +76,17 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
         await using var db = await coreFactory.CreateDbContextAsync(cancellationToken);
         if (
             !await db.DataSubjects.AnyAsync(
-                x => x.Id == dueEvent.SubjectId && x.HouseholdId == dueEvent.HouseholdId,
+                x => x.Id == dueEvent.SubjectId,
                 cancellationToken
             )
         )
             throw new ArgumentException(
-                $"Subject '{dueEvent.SubjectId}' is not part of household '{dueEvent.HouseholdId}'. Correct the source mapping and retry.",
+                $"Subject '{dueEvent.SubjectId}' does not exist. Correct the source mapping and retry.",
                 nameof(dueEvent)
             );
         var row = await db.CareReminders.FirstOrDefaultAsync(
             x =>
-                x.HouseholdId == dueEvent.HouseholdId
-                && x.Domain == dueEvent.Domain
+                x.Domain == dueEvent.Domain
                 && x.EventKey == dueEvent.EventKey,
             cancellationToken
         );
@@ -66,7 +94,6 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
         {
             row = new CareReminder
             {
-                HouseholdId = dueEvent.HouseholdId,
                 SubjectId = dueEvent.SubjectId,
                 Domain = dueEvent.Domain,
                 EventKey = dueEvent.EventKey,
@@ -74,7 +101,11 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 ItemDisplay = dueEvent.ItemDisplay,
                 DueOn = dueEvent.DueOn,
             };
-            db.CareReminders.Add(row);
+            // Adding an entity with an empty id makes EF Core assign one, so a row that will not be saved is never added.
+            if (persist)
+                db.CareReminders.Add(row);
+            else
+                row.Id = Guid.Empty;
         }
         else if (
             row.SubjectId != dueEvent.SubjectId
@@ -98,6 +129,8 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
             }
             row.UpdatedAt = DateTimeOffset.UtcNow;
         }
+        if (!persist)
+            return row; // the context is discarded unsaved
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -109,8 +142,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 .CareReminders.AsNoTracking()
                 .FirstOrDefaultAsync(
                     x =>
-                        x.HouseholdId == dueEvent.HouseholdId
-                        && x.Domain == dueEvent.Domain
+                        x.Domain == dueEvent.Domain
                         && x.EventKey == dueEvent.EventKey,
                     cancellationToken
                 );
@@ -126,7 +158,6 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// due date, opt-in and lifecycle state. Used when a source Lens renames the identity its records hang from.
     /// </summary>
     /// <param name="db">The core context; the caller owns its transaction.</param>
-    /// <param name="householdId">The household that owns the reminders.</param>
     /// <param name="domain">The source Lens name.</param>
     /// <param name="oldPrefix">The current start of the event keys to move.</param>
     /// <param name="newPrefix">The start the keys should have afterwards.</param>
@@ -138,7 +169,6 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// </returns>
     public static async Task<ReminderRekeyResult> RekeyEventsAsync(
         CoreDbContext db,
-        Guid householdId,
         string domain,
         string oldPrefix,
         string newPrefix,
@@ -153,14 +183,13 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 nameof(oldPrefix)
             );
         var moving = db.CareReminders.Where(x =>
-            x.HouseholdId == householdId && x.Domain == domain && x.EventKey.StartsWith(oldPrefix)
+            x.Domain == domain && x.EventKey.StartsWith(oldPrefix)
         );
         var matching = await moving.CountAsync(cancellationToken);
         var clashes = await moving.CountAsync(
             old =>
                 db.CareReminders.Any(other =>
-                    other.HouseholdId == old.HouseholdId
-                    && other.Domain == old.Domain
+                    other.Domain == old.Domain
                     && other.EventKey == newPrefix + old.EventKey.Substring(oldPrefix.Length)
                 ),
             cancellationToken
@@ -224,6 +253,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The updated reminder.</returns>
     /// <exception cref="ToolException">The reminder identifier does not exist.</exception>
+    /// <param name="domain">The Lens domain the reminder belongs to.</param>
     public async Task<CareReminder> SetOptInAsync(
         string domain,
         Guid id,
@@ -252,6 +282,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// <param name="dueOn">The due date, or null to clear it.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The updated reminder.</returns>
+    /// <param name="domain">The Lens domain the reminder belongs to.</param>
     public async Task<CareReminder> SetDueDateAsync(
         string domain,
         Guid id,
@@ -279,6 +310,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The updated reminder.</returns>
     /// <exception cref="ArgumentException">The requested lifecycle state is unsupported.</exception>
+    /// <param name="domain">The Lens domain the reminder belongs to.</param>
     public async Task<CareReminder> SetStatusAsync(
         string domain,
         Guid id,

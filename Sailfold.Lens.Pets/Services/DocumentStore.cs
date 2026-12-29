@@ -4,6 +4,7 @@ using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Pets.Models;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
 
 namespace Sailfold.Lens.Pets.Services;
 
@@ -30,14 +31,12 @@ public class DocumentStore(
     private const long MaxImportedContentBytes = 1024 * 1024;
 
     /// <summary>Stores a small structured import snapshot in the same private content-addressed store.</summary>
-    /// <param name="householdId">The household that owns the document.</param>
     /// <param name="subjectId">The pet the snapshot describes.</param>
     /// <param name="fileName">A simple <c>.json</c> file name recorded on the source document.</param>
     /// <param name="content">The snapshot bytes, 1 byte to 1 MiB.</param>
     /// <param name="notes">Optional notes kept on the source document.</param>
     /// <returns>The stored document and whether identical content was already stored.</returns>
     public async Task<(SourceDocument Document, bool AlreadyImported)> ImportJsonAsync(
-        Guid householdId,
         Guid subjectId,
         string fileName,
         ReadOnlyMemory<byte> content,
@@ -59,7 +58,6 @@ public class DocumentStore(
             );
 
         return await StoreAsync(
-            householdId,
             subjectId,
             "pets",
             fileName,
@@ -71,14 +69,12 @@ public class DocumentStore(
     }
 
     /// <summary>Imports one file from the Pending folder into the private store and moves it to Processed.</summary>
-    /// <param name="householdId">The household that owns the document.</param>
     /// <param name="subjectId">The subject the document is about, if known.</param>
     /// <param name="domain">The document domain, which names its folder in the store.</param>
     /// <param name="fileName">A file name directly inside the Pending folder.</param>
     /// <param name="notes">Optional notes kept on the source document.</param>
     /// <returns>The stored document and whether identical content was already stored.</returns>
     public async Task<(SourceDocument Document, bool AlreadyImported)> ImportAsync(
-        Guid householdId,
         Guid? subjectId,
         string domain,
         string fileName,
@@ -104,19 +100,19 @@ public class DocumentStore(
                 StringComparison.OrdinalIgnoreCase
             )
         )
-            throw new ToolException("The import file must be inside the Pending folder.");
+            throw new ToolException($"The import file '{fileName}' resolves outside the Pending folder. Give only the name of a file placed directly in that folder.");
 
         var info = new FileInfo(sourcePath);
         if (!info.Exists)
-            throw new FileNotFoundException("No such file in the Pending folder.", fileName);
+            throw new FileNotFoundException($"No file named '{fileName}' is in the Pending folder. Put it there, check the spelling and retry.", fileName);
         if (
             (info.Attributes & FileAttributes.ReparsePoint) != 0
             || info.ResolveLinkTarget(returnFinalTarget: true) is not null
         )
-            throw new ToolException("Symbolic links and reparse points are not accepted.");
+            throw new ToolException($"'{fileName}' is a symbolic link or reparse point, which is not accepted. Copy the file itself into the Pending folder and retry.");
         if (!AllowedTypes.TryGetValue(info.Extension, out var contentType))
             throw new ToolException(
-                $"Unsupported file type '{info.Extension}'. Allowed: {string.Join(", ", AllowedTypes.Keys)}"
+                $"Unsupported file type '{info.Extension}'. Convert the file to one of: {string.Join(", ", AllowedTypes.Keys)}, then retry."
             );
 
         // Read once so the hash and stored copy are guaranteed to describe identical bytes.
@@ -138,14 +134,13 @@ public class DocumentStore(
             while ((read = await input.ReadAsync(chunk)) > 0)
             {
                 if (buffer.Length + read > MaxBytes)
-                    throw new ToolException("File is larger than 50 MB.");
+                    throw new ToolException($"'{fileName}' is larger than 50 MB. Split or compress it, then import the smaller file.");
                 await buffer.WriteAsync(chunk.AsMemory(0, read));
             }
             bytes = buffer.ToArray();
         }
 
         var (doc, alreadyImported) = await StoreAsync(
-            householdId,
             subjectId,
             domain,
             info.Name,
@@ -177,8 +172,14 @@ public class DocumentStore(
         }
         catch (Exception ex) when (ex is IOException or DocumentFileException)
         {
+            // Only the store's own messages are safe to pass on; a system file message names the full host path.
+            Log.Warning(ex, "Stored document {DocumentId} could not be read.", document.Id);
+            var cause = ex is DocumentFileException
+                ? ex.Message
+                : $"{ex.GetType().Name} while reading the file; the server log has the detail.";
             throw new ToolException(
-                $"The stored copy of '{document.FileName}' (document {document.Id}) could not be read from the private document store: {ex.Message} Restore it from a backup (docs/restore-and-migrate.md) or import the original file again, then retry."
+                $"The stored copy of '{document.FileName}' (document {document.Id}) could not be read from the private document store: {cause} Restore it from a backup (docs/restore-and-migrate.md) or import the original file again, then retry.",
+                ex
             );
         }
     }
@@ -188,7 +189,6 @@ public class DocumentStore(
     /// content-addressed file (never overwriting different bytes), record the row and audit it.
     /// </summary>
     private async Task<(SourceDocument Document, bool AlreadyImported)> StoreAsync(
-        Guid householdId,
         Guid? subjectId,
         string domain,
         string fileName,
@@ -198,10 +198,10 @@ public class DocumentStore(
         string? notes
     )
     {
-        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         await using var db = await dbFactory.CreateDbContextAsync();
         var existing = await db.SourceDocuments.FirstOrDefaultAsync(d =>
-            d.HouseholdId == householdId && d.Sha256 == hash
+            d.Sha256 == hash
         );
         if (existing is not null)
         {
@@ -256,7 +256,6 @@ public class DocumentStore(
 
         var doc = new SourceDocument
         {
-            HouseholdId = householdId,
             SubjectId = subjectId,
             Domain = domain,
             FileName = fileName,

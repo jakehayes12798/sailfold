@@ -28,14 +28,6 @@ internal static class PhoneUpload
             _ => null,
         };
 
-    /// <summary>A Problem Details error reply.</summary>
-    /// <param name="status">The HTTP status.</param>
-    /// <param name="message">What failed and what to do next.</param>
-    /// <param name="code">A code from <see cref="ProblemCodes">ProblemCodes</see>; the status's own code when null.</param>
-    /// <returns>The result.</returns>
-    internal static IResult Error(int status, string message, string? code = null) =>
-        ApiProblem.Result(status, message, code);
-
     /// <summary>
     /// Requires HTTPS, a native session, write access and a bounded JSON body, then stores the batch under the caller's audit
     /// identity.
@@ -56,30 +48,30 @@ internal static class PhoneUpload
     {
         http.Response.Headers.CacheControl = "no-store";
         if (!http.Request.IsHttps)
-            return Error(
+            return ApiProblem.Result(
                 400,
                 $"The {noun} upload requires HTTPS. Check the gateway URL and reconnect before retrying.",
                 ProblemCodes.HttpsRequired
             );
         if (http.Features.Get<MobileSession>() is not { } session)
-            return Error(
+            return ApiProblem.Result(
                 401,
                 $"The {noun} upload requires an active native session. Sign in again on the phone and retry."
             );
         if (GatewayPolicy.AccessOf(http.User) != "write")
-            return Error(
+            return ApiProblem.Result(
                 403,
                 "This account or token has read-only gateway access. Ask the household administrator to enable write access, then sign in again."
             );
         if (!http.Request.HasJsonContentType())
-            return Error(
+            return ApiProblem.Result(
                 415,
                 $"{noun} requires a JSON request body. Send the summaries with Content-Type application/json and retry."
             );
         var tooLarge =
             $"The {noun} request exceeds the {maximumBytes}-byte body limit. Split the batch into smaller requests and retry.";
         if (http.Request.ContentLength > maximumBytes)
-            return Error(413, tooLarge);
+            return ApiProblem.Result(413, tooLarge);
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } maxSize)
             maxSize.MaxRequestBodySize = maximumBytes;
         try
@@ -90,7 +82,7 @@ internal static class PhoneUpload
                 http.RequestAborted
             );
             if (batch is null)
-                return Error(
+                return ApiProblem.Result(
                     400,
                     $"The {noun} request body is null. Send a JSON batch containing summarized observations."
                 );
@@ -103,7 +95,7 @@ internal static class PhoneUpload
         }
         catch (JsonException)
         {
-            return Error(
+            return ApiProblem.Result(
                 400,
                 $"The {noun} payload is malformed or contains an unknown field. Check the batch schema and send only supported summary fields."
             );
@@ -111,15 +103,15 @@ internal static class PhoneUpload
         catch (BadHttpRequestException e)
             when (e.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
-            return Error(413, tooLarge);
+            return ApiProblem.Result(413, tooLarge);
         }
         catch (UnauthorizedAccessException e)
         {
-            return Error(403, e.Message);
+            return ApiProblem.Result(403, e.Message);
         }
         catch (ToolException e)
         {
-            return Error(400, e.Message);
+            return ApiProblem.Result(400, e.Message);
         }
     }
 }

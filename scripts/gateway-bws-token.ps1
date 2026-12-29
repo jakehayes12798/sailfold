@@ -4,8 +4,10 @@
 # BWS_ACCESS_TOKEN (the one the host's own scripts and Lenses use) is never copied into the gateway's settings file unless the operator
 # says so explicitly with -UseHostBwsToken, a transitional escape hatch that warns on every run. Nothing here prints a token.
 
-$script:GatewayBwsTokenEnvironmentVariable = 'GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN'
-$script:GatewayBwsTokenSettingsKey = 'GuardianEye:Secrets:BwsAccessToken'
+. (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
+
+$script:GatewayBwsTokenEnvironmentVariable = 'SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN'
+$script:GatewayBwsTokenSettingsKey = 'Sailfold:Secrets:BwsAccessToken'
 
 function ConvertFrom-GatewaySecureString {
     # Returns a SecureString's text, or $null when it is null or empty. The BSTR copy is zeroed again straight away.
@@ -13,19 +15,13 @@ function ConvertFrom-GatewaySecureString {
     param([securestring]$Value)
 
     if ($null -eq $Value -or $Value.Length -eq 0) { return $null }
-    $pointer = [IntPtr]::Zero
-    try {
-        $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Value)
-        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
-    } finally {
-        if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
-    }
+    return ConvertTo-SailfoldPlainText $Value
 }
 
 function Resolve-GatewayBwsAccessToken {
     # Decides which token goes into the gateway's settings file.
     #   -ParameterToken    the installer's -GatewayBwsAccessToken
-    #   -EnvironmentToken  the value of GUARDIANEYE_GATEWAY_BWS_ACCESS_TOKEN
+    #   -EnvironmentToken  the value of SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN
     #   -HostToken         the value of BWS_ACCESS_TOKEN (the host's broad token); only ever compared with, or used when -UseHostToken is set
     #   -Required          whether a configured integration (document encryption, Plaid, health portals) reads Secrets Manager
     # Returns an object with Token (text or $null) and Source ('parameter', 'environment', 'host' or 'none'). Throws, with the cause and the

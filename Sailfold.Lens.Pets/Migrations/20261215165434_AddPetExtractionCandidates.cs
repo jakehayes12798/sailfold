@@ -82,7 +82,6 @@ public partial class _20261215165434_AddPetExtractionCandidates : Migration
                     column: x => x.SourceDocumentId,
                     principalSchema: "core",
                     principalTable: "source_document",
-                    principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict
                 );
             }

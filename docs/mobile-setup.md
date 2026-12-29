@@ -33,7 +33,7 @@ Install, open the app, confirm the environment, and sign in with the Auth0 accou
 
 ## Change the server address
 
-On Android, after the home server's address changes, open **Server address** on the sign-in or "Home server unavailable" screen and enter the new one. The app checks that the server there names that address and uses this app's Auth0 tenant, then signs you out, removes the stored session, and keeps the new address. Sign in again. No new build is needed. The audience follows the address when the build used `<origin>/mcp`, and otherwise stays as built. iOS and the web app have no such setting: iOS needs a rebuild, and the web app uses the address it is served from.
+On Android, when the app was built with `GATEWAY_AUDIENCE` set to `<GATEWAY_ORIGIN>/mcp`, after the home server's address changes, open **Server address** on the sign-in or "Home server unavailable" screen and enter the new one. Enter only an address you got from the person who manages the server. The app checks that the server there names that address and uses this app's Auth0 tenant, then signs you out, removes the stored session, and keeps the new address. Sign in again. No new build is needed, and the audience follows the address. A build with any other audience has no **Server address** setting and keeps its built address, including when an earlier version saved another one: build and install it again with the new `GATEWAY_ORIGIN`. iOS and the web app have no such setting: iOS needs a rebuild, and the web app uses the address it is served from.
 
 ## Lost or retired phones
 
@@ -56,7 +56,7 @@ The app logs only a stage and error code. Do not post raw logs, tokens or househ
 | `authorize` error | Member not yet added; otherwise check callback and logout URLs, domain, audience, application type and scopes |
 | `secure_store` error | Check device secure storage and screen lock |
 | "Native session rejected" | Sign in again; if it repeats, check the session claim, the linked login and the session record |
-| "Gateway access denied" | Check `Gateway:Users`, `MobileClientIds`, audience, scopes and grants |
+| "Home server access denied" | Check `Gateway:Users`, `MobileClientIds`, audience, scopes and grants |
 | "request limit was reached" | Wait a minute |
 | "unexpected response" | Update app and Gateway together |
 | Network message | Check the connection, public origin and host |

@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
-import { createElement, type FunctionComponent } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer, type ViteDevServer } from 'vite';
+import { test } from 'node:test';
 import type { Send } from '@sailfold/shared/client';
 import { views } from '@sailfold/shared/lensViews';
 import { petDetails } from '@sailfold/shared/petDetails';
@@ -12,25 +9,10 @@ import type { Snapshot } from '@sailfold/shared/query';
 import { createQueries, type Caller, type Request } from '../src/useToolQuery.ts';
 import { lensPath, lensRoute, lenses } from '../src/lenses/routes.ts';
 import { sectionAt } from '../src/routes.ts';
+import { load, render } from './ssr.ts';
 
 const pet = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const everything = { has: () => true };
-
-let vite: ViteDevServer;
-before(async () => {
-  vite = await createServer({
-    root: new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-  });
-});
-after(() => vite.close());
-
-async function render(file: string, name: string, props: object): Promise<string> {
-  const module = (await vite.ssrLoadModule(`/src/${file}`)) as Record<string, FunctionComponent<any>>;
-  return renderToStaticMarkup(createElement(module[name], props));
-}
 
 const page = (path: string, gateway: object = everything) =>
   render('lenses/LensPages.tsx', 'Lenses', {
@@ -215,4 +197,10 @@ test('the Lens styles use no class name that the app-wide styles also define', (
   // `.actions`, `.page` and `.review` are shared on purpose.
   const reused = new Set(['actions', 'page', 'review']);
   assert.deepEqual([...names('lenses/lenses.css')].filter((name) => shared.has(name) && !reused.has(name)), []);
+});
+
+test('every "Not in the web app" entry can render', async () => {
+  const { elsewhere } = await load<{ elsewhere: Record<string, string[]> }>('lenses/LensPages.tsx');
+  const { capability } = await import('@sailfold/shared/capabilities');
+  for (const id of Object.values(elsewhere).flat()) assert.notEqual(capability(id).support.web.status, 'available', id);
 });

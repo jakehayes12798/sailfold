@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
@@ -12,6 +13,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Lens.Health.Services;
 
+/// <summary>What one health import stored.</summary>
+/// <param name="DocumentId">The imported document.</param>
+/// <param name="DocumentAlreadyImported">Whether the same file had been imported before.</param>
+/// <param name="IngestRunId">The import run.</param>
+/// <param name="Added">Records added.</param>
+/// <param name="Updated">Records updated.</param>
+/// <param name="Skipped">Records skipped because nothing changed.</param>
+/// <param name="Unsupported">Entries that could not be converted.</param>
+/// <param name="Warnings">Problems met during the import.</param>
 public sealed record ImportResult(
     Guid DocumentId,
     bool DocumentAlreadyImported,
@@ -44,6 +54,7 @@ public class HealthImporter(
         return current.Version + 1;
     }
 
+    /// <summary>The version of the FHIR and C-CDA mapping, stored with each imported record.</summary>
     public const string MapperVersion = "fhir-r4-firely-1+ccda-3";
 
     private static readonly Dictionary<string, string> AllowedTypes = new(
@@ -81,43 +92,140 @@ public class HealthImporter(
     ];
 
     /// <summary>
-    /// Raises existing medication records to the sensitive tier when their name matches the list. Only ever raises,
+    /// Applies the current <see cref="SensitivityRules">sensitivity rules</see> and provider defaults to records
+    /// already stored, then raises the document entry of each file that holds a sensitive record. Only ever raises,
     /// never lowers; each change is written to the append-only health change log.
     /// </summary>
-    public async Task<int> ReflagMedicationsAsync()
+    /// <returns>How many records were moved to the sensitive tier.</returns>
+    public async Task<int> ReflagSensitiveAsync()
     {
-        var actor = AuditContext.Current;
         await using var db = await dbFactory.CreateDbContextAsync();
+        var sensitiveProviders = (
+            await db
+                .Providers.Where(p => p.DefaultSensitivity == Sensitivity.Sensitive)
+                .Select(p => p.Id)
+                .ToListAsync()
+        ).ToHashSet();
         var rows = await db
-            .Resources.Where(r =>
-                FhirFields.MedicationTypes.Contains(r.ResourceType)
-                && r.Sensitivity == Sensitivity.Standard
-            )
+            .Resources.Where(r => r.Sensitivity == Sensitivity.Standard)
             .ToListAsync();
         var changed = 0;
+        foreach (var r in rows)
+        {
+            using var parsed = JsonDocument.Parse(r.Resource);
+            if (
+                !(r.ProviderId is { } provider && sensitiveProviders.Contains(provider))
+                && FhirFields.ClassifySensitivity(r.ResourceType, parsed.RootElement)
+                    != Sensitivity.Sensitive
+            )
+                continue;
+            Raise(db, r);
+            changed++;
+        }
+        await db.SaveChangesAsync();
+
+        var sensitiveRows = await db
+            .Resources.Where(r =>
+                r.Sensitivity == Sensitivity.Sensitive && r.ResourceType != "Provenance"
+            )
+            .ToListAsync();
+        foreach (var r in sensitiveRows)
+            await RaiseAllVersionsAsync(db, r);
+        changed += db.ChangeTracker.Entries<HealthResource>().Count(e => e.State == EntityState.Modified);
+        await db.SaveChangesAsync();
+
+        var documents = await db
+            .Resources.Where(r =>
+                r.Sensitivity == Sensitivity.Sensitive && r.SourceDocumentId != null
+            )
+            .Select(r => r.SourceDocumentId!.Value)
+            .Distinct()
+            .ToListAsync();
+        var fileIds = documents.Select(d => d.ToString()).ToList();
         foreach (
-            var r in rows.Where(r => FhirFields.LooksSensitiveMedication(r.ResourceType, r.Display))
+            var r in await db
+                .Resources.Where(r =>
+                    r.ResourceType == "DocumentReference"
+                    && r.Sensitivity == Sensitivity.Standard
+                    && fileIds.Contains(r.FhirId)
+                )
+                .ToListAsync()
         )
         {
-            r.Sensitivity = Sensitivity.Sensitive;
-            db.ChangeLog.Add(
-                new HealthChangeLogEntry
-                {
-                    Action = "reflag",
-                    Kind = "resource",
-                    RecordId = r.Id,
-                    SubjectId = r.SubjectId,
-                    Before = JsonSerializer.Serialize(new { sensitivity = Sensitivity.Standard }),
-                    After = JsonSerializer.Serialize(new { sensitivity = Sensitivity.Sensitive }),
-                    Actor = actor.Actor,
-                    Origin = actor.Origin,
-                    RequestId = actor.RequestId,
-                }
-            );
+            Raise(db, r);
             changed++;
         }
         await db.SaveChangesAsync();
         return changed;
+    }
+
+    /// <summary>
+    /// Moves a tracked record to the sensitive tier and adds the change log entry; the caller saves. A record that is
+    /// already sensitive is left alone.
+    /// </summary>
+    /// <param name="db">The context tracking the record.</param>
+    /// <param name="resource">The record to raise.</param>
+    internal static void Raise(HealthDbContext db, HealthResource resource)
+    {
+        if (resource.Sensitivity == Sensitivity.Sensitive)
+            return;
+        var actor = AuditContext.Current;
+        db.ChangeLog.Add(
+            new HealthChangeLogEntry
+            {
+                Action = "reflag",
+                Kind = "resource",
+                RecordId = resource.Id,
+                SubjectId = resource.SubjectId,
+                Before = JsonSerializer.Serialize(new { sensitivity = resource.Sensitivity }),
+                After = JsonSerializer.Serialize(new { sensitivity = Sensitivity.Sensitive }),
+                Actor = actor.Actor,
+                Origin = actor.Origin,
+                RequestId = actor.RequestId,
+            }
+        );
+        resource.Sensitivity = Sensitivity.Sensitive;
+    }
+
+    /// <summary>
+    /// Raises a record and every other stored version of it, so a search cannot return an older version under a
+    /// standard share; the caller saves.
+    /// </summary>
+    /// <param name="db">The context tracking the record.</param>
+    /// <param name="resource">Any version of the record.</param>
+    internal static async Task RaiseAllVersionsAsync(HealthDbContext db, HealthResource resource)
+    {
+        Raise(db, resource);
+        var (subject, type, fhirId, provider) = (
+            resource.SubjectId,
+            resource.ResourceType,
+            resource.FhirId,
+            resource.ProviderId
+        );
+        // A household correction has no provider, so it matches the provider record it replaced.
+        var versions = await db
+            .Resources.Where(r =>
+                r.SubjectId == subject
+                && r.ResourceType == type
+                && r.FhirId == fhirId
+                && r.Sensitivity == Sensitivity.Standard
+                && (provider == null || r.ProviderId == null || r.ProviderId == provider)
+            )
+            .ToListAsync();
+        foreach (var version in versions)
+            Raise(db, version);
+    }
+
+    // Kept on a file's own document entry when the whole file is sensitive, so a later import of the file knows it.
+    private static void LabelWholeFile(HealthResource document)
+    {
+        var node = JsonNode.Parse(document.Resource)!.AsObject();
+        if (node.ContainsKey("securityLabel"))
+            return;
+        node["securityLabel"] = JsonNode.Parse(
+            """[{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/v3-Confidentiality","code":"R"}]}]"""
+        );
+        document.Resource = node.ToJsonString();
     }
 
     /// <summary>
@@ -153,7 +261,6 @@ public class HealthImporter(
             if (!File.Exists(stored))
                 continue;
             var result = await StageAndImportAsync(
-                d.HouseholdId,
                 d.SubjectId!.Value,
                 provider,
                 "reimport-" + d.Id.ToString("N")[..12] + ".xml",
@@ -170,7 +277,6 @@ public class HealthImporter(
     /// Imports content the node produced itself (not a file a person dropped in) through the same pipeline as
     /// <see cref="ImportAsync">ImportAsync</see>, by staging it in Pending first. A failed import leaves no staged copy behind.
     /// </summary>
-    /// <param name="householdId">The owning household.</param>
     /// <param name="subjectId">The person the content is about; the caller must already be authorized.</param>
     /// <param name="provider">The organization that produced the records.</param>
     /// <param name="fileName">A new file name, without a path.</param>
@@ -178,14 +284,15 @@ public class HealthImporter(
     /// <param name="notes">Notes kept on the source document.</param>
     /// <param name="sourceKind">portal, document, or user.</param>
     /// <returns>What the import stored.</returns>
+    /// <param name="requestedSensitivity">The lowest sensitivity tier to store the records with.</param>
     public async Task<ImportResult> StageAndImportAsync(
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         string fileName,
         byte[] content,
         string? notes = null,
-        string sourceKind = "document"
+        string sourceKind = "document",
+        string requestedSensitivity = Sensitivity.Standard
     )
     {
         var pending = Path.Combine(root, "Pending");
@@ -195,10 +302,9 @@ public class HealthImporter(
         try
         {
             return await ImportAsync(
-                householdId,
                 subjectId,
                 provider,
-                Sensitivity.Standard,
+                requestedSensitivity,
                 fileName,
                 notes,
                 sourceKind
@@ -245,8 +351,15 @@ public class HealthImporter(
         }
     }
 
+    /// <summary>Imports a file from the pending folder as one person's records from one provider.</summary>
+    /// <param name="subjectId">The person the records are about.</param>
+    /// <param name="provider">The provider they came from.</param>
+    /// <param name="requestedSensitivity">The lowest sensitivity tier to store them with.</param>
+    /// <param name="fileName">The name of the file in the pending folder.</param>
+    /// <param name="notes">Free-text notes stored with the document.</param>
+    /// <param name="sourceKind">portal, document, or user.</param>
+    /// <returns>What the import stored.</returns>
     public async Task<ImportResult> ImportAsync(
-        Guid householdId,
         Guid subjectId,
         Provider provider,
         string requestedSensitivity,
@@ -268,9 +381,9 @@ public class HealthImporter(
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var claimDb = await coreFactory.CreateDbContextAsync();
 
-        // --== Source document (deduplicated per household; never shared across people) ==-- //
+        // --== Source document (deduplicated; never shared across people) ==-- //
         var doc = await db.SourceDocuments.FirstOrDefaultAsync(d =>
-            d.HouseholdId == householdId && d.Sha256 == file.Sha256
+            d.Sha256 == file.Sha256
         );
         var alreadyImported = doc is not null;
         if (doc is not null && doc.SubjectId != subjectId)
@@ -287,7 +400,6 @@ public class HealthImporter(
             await _files.WriteAsync(destination, file.Bytes, file.Sha256);
             doc = new SourceDocument
             {
-                HouseholdId = householdId,
                 SubjectId = subjectId,
                 Domain = AccessService.Domain,
                 FileName = file.FileName,
@@ -302,7 +414,6 @@ public class HealthImporter(
 
         var run = new IngestRun
         {
-            HouseholdId = householdId,
             SubjectId = subjectId,
             ProviderId = provider.Id,
             SourceDocumentId = doc.Id,
@@ -317,6 +428,22 @@ public class HealthImporter(
             skipped = 0,
             unsupported = 0;
         var seen = new HashSet<string>();
+        // Set by any entry in the sensitive tier; the file's own document entry then takes the same tier.
+        var holdsSensitive = false;
+        var docRefHash = Convert
+            .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")));
+        // A file once imported as sensitive as a whole stays so, including entries a newer mapper adds.
+        if (
+            alreadyImported
+            && await db
+                .Resources.AsNoTracking()
+                .Where(r => r.SubjectId == subjectId && r.ContentHash == docRefHash)
+                .Select(r => r.Resource)
+                .FirstOrDefaultAsync()
+                is { } storedDocument
+            && JsonNode.Parse(storedDocument)!.AsObject().ContainsKey("securityLabel")
+        )
+            baseSensitivity = Sensitivity.Sensitive;
 
         async Task Upsert(
             JsonElement resource,
@@ -345,8 +472,13 @@ public class HealthImporter(
                     $"FHIR R4 validation reported {validation.Errors} errors and {validation.Warnings} warnings for a {type} resource. The imported record was retained."
                 );
             var hash = Convert
-                .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
-                .ToLowerInvariant();
+                .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
+            var classified = FhirFields.ClassifySensitivity(
+                type,
+                resource,
+                sensitiveHint ? Sensitivity.Sensitive : Sensitivity.Standard
+            );
+            holdsSensitive |= classified == Sensitivity.Sensitive;
             if (
                 !seen.Add(hash)
                 || await db.Resources.AnyAsync(r =>
@@ -354,6 +486,20 @@ public class HealthImporter(
                 )
             )
             {
+                var copies = await db
+                    .Resources.Where(r => r.SubjectId == subjectId && r.ContentHash == hash)
+                    .ToListAsync();
+                if (
+                    baseSensitivity == Sensitivity.Sensitive
+                    || classified == Sensitivity.Sensitive
+                )
+                {
+                    foreach (var copy in copies)
+                        await RaiseAllVersionsAsync(db, copy);
+                    await db.SaveChangesAsync();
+                }
+                // A stored copy may have been marked sensitive by hand or by its provider.
+                holdsSensitive |= copies.Any(r => r.Sensitivity == Sensitivity.Sensitive);
                 skipped++;
                 return;
             }
@@ -365,13 +511,7 @@ public class HealthImporter(
                     ? s
                     : "h-" + hash[..16];
             var (system, code, display) = FhirFields.Coding(resource, type);
-            var sensitivity = FhirFields.ClassifySensitivity(
-                type,
-                system,
-                code,
-                display,
-                sensitiveHint ? Sensitivity.Sensitive : Sensitivity.Standard
-            );
+            var sensitivity = classified;
             var current = await db.Resources.FirstOrDefaultAsync(r =>
                 r.SubjectId == subjectId
                 && r.ProviderId == provider.Id
@@ -391,7 +531,6 @@ public class HealthImporter(
 
             var healthResource = new HealthResource
             {
-                HouseholdId = householdId,
                 SubjectId = subjectId,
                 ResourceType = type,
                 FhirId = fhirId,
@@ -443,7 +582,6 @@ public class HealthImporter(
                 }
                 var assertion = await FactClaims.AssertAsync(
                     claimDb,
-                    householdId,
                     subjectId,
                     "health",
                     factKey,
@@ -488,8 +626,11 @@ public class HealthImporter(
                     healthResource = replayedResource;
                 }
             }
+            holdsSensitive |= healthResource.Sensitivity == Sensitivity.Sensitive;
             if (db.Entry(healthResource).State == EntityState.Detached)
                 db.Resources.Add(healthResource);
+            if (healthResource.Sensitivity == Sensitivity.Sensitive && type != "Provenance")
+                await RaiseAllVersionsAsync(db, healthResource);
             await db.SaveChangesAsync();
             // Count only after the save succeeds, so a failed run reports what was actually kept.
             if (isUpdate)
@@ -586,6 +727,9 @@ public class HealthImporter(
                     if (CcdaConverter.IsClinicalDocument(file.Bytes))
                     {
                         var converted = CcdaConverter.Convert(file.Bytes);
+                        // A restricted or sensitive document covers everything read from it.
+                        if (converted.SensitiveDocument)
+                            baseSensitivity = Sensitivity.Sensitive;
                         foreach (var r in converted.Resources)
                         {
                             using var parsed = JsonDocument.Parse(r.Json);
@@ -630,39 +774,60 @@ public class HealthImporter(
                     warnings.Add(
                         $"FHIR R4 validation reported {validation.Errors} errors and {validation.Warnings} warnings for a DocumentReference resource. The imported record was retained."
                     );
-                var hash = Convert
-                    .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(doc.Sha256 + ":docref")))
-                    .ToLowerInvariant();
-                if (
-                    await db.Resources.AnyAsync(r =>
-                        r.SubjectId == subjectId && r.ContentHash == hash
-                    )
-                )
+                var wholeFile = baseSensitivity == Sensitivity.Sensitive;
+                if (wholeFile)
                 {
+                    // Everything already read from this file takes the file's tier.
+                    var earlier = await db
+                        .Resources.Where(r =>
+                            r.SubjectId == subjectId
+                            && r.SourceDocumentId == doc.Id
+                            && r.Sensitivity == Sensitivity.Standard
+                        )
+                        .ToListAsync();
+                    foreach (var record in earlier)
+                        await RaiseAllVersionsAsync(db, record);
+                    await db.SaveChangesAsync();
+                }
+                var stored = await db.Resources.FirstOrDefaultAsync(r =>
+                    r.SubjectId == subjectId && r.ContentHash == docRefHash
+                );
+                if (stored is not null)
+                {
+                    if (holdsSensitive || wholeFile)
+                    {
+                        Raise(db, stored);
+                        if (wholeFile)
+                            LabelWholeFile(stored);
+                        await db.SaveChangesAsync();
+                    }
                     skipped++;
                     return;
                 }
-                db.Resources.Add(
+                var entry =
                     new HealthResource
                     {
-                        HouseholdId = householdId,
                         SubjectId = subjectId,
                         ResourceType = "DocumentReference",
                         FhirId = doc.Id.ToString(),
                         Resource = el.GetRawText(),
                         EffectiveAt = DateTimeOffset.UtcNow,
                         Display = file.FileName,
-                        Sensitivity = baseSensitivity,
+                        Sensitivity =
+                            holdsSensitive || wholeFile ? Sensitivity.Sensitive : baseSensitivity,
                         ProviderId = provider.Id,
-                        SourceKind = sourceKind,
+                        SourceKind = "provider",
+                        SourceType = sourceKind,
                         AssertedAt = doc.ImportedAt,
                         SourceDocumentId = doc.Id,
                         IngestRunId = run.Id,
                         SourceRecordId = doc.Id.ToString(),
-                        ContentHash = hash,
+                        ContentHash = docRefHash,
                         MappingVersion = MapperVersion,
-                    }
-                );
+                    };
+                if (wholeFile)
+                    LabelWholeFile(entry);
+                db.Resources.Add(entry);
                 await db.SaveChangesAsync();
                 added++;
             }
@@ -797,28 +962,27 @@ public static class FhirFields
             ? status.GetString()
             : null;
 
-    /// <summary>Returns the strongest sensitivity required by a provider hint and the coded resource content.</summary>
+    /// <summary>Returns the strongest sensitivity required by a hint and the resource's content.</summary>
     /// <param name="type">FHIR resource type.</param>
-    /// <param name="system">Coding system, when present.</param>
-    /// <param name="code">Coded value, when present.</param>
-    /// <param name="display">Human-readable coded value, when present.</param>
-    /// <param name="minimum">Existing or provider-imposed sensitivity tier.</param>
-    /// <returns>The stronger of the supplied tier and automatic classification.</returns>
+    /// <param name="resource">The root of the FHIR resource.</param>
+    /// <param name="minimum">Existing, requested or provider-imposed sensitivity tier.</param>
+    /// <returns>The stronger of the supplied tier and <see cref="SensitivityRules">automatic classification</see>.</returns>
     public static string ClassifySensitivity(
         string type,
-        string? system,
-        string? code,
-        string? display,
+        JsonElement resource,
         string minimum = Sensitivity.Standard
-    )
-    {
-        var automatic =
-            LooksSensitive(system, code) || LooksSensitiveMedication(type, display)
+    ) =>
+        Sensitivity.Max(
+            minimum,
+            SensitivityRules.IsSensitive(type, resource)
                 ? Sensitivity.Sensitive
-                : Sensitivity.Standard;
-        return Sensitivity.Max(minimum, automatic);
-    }
+                : Sensitivity.Standard
+        );
 
+    /// <summary>The main code of a FHIR resource.</summary>
+    /// <param name="r">The resource's JSON.</param>
+    /// <param name="type">The resource type.</param>
+    /// <returns>The code system, code and readable name, each null when absent.</returns>
     public static (string? System, string? Code, string? Display) Coding(JsonElement r, string type)
     {
         var path = type switch
@@ -868,6 +1032,10 @@ public static class FhirFields
         return (null, null, text);
     }
 
+    /// <summary>The clinical date of a FHIR resource.</summary>
+    /// <param name="r">The resource's JSON.</param>
+    /// <param name="type">The resource type.</param>
+    /// <returns>The date, or null when the resource has none that can be read.</returns>
     public static DateTimeOffset? Effective(JsonElement r, string type)
     {
         string[] names = type switch
@@ -901,6 +1069,9 @@ public static class FhirFields
         return null;
     }
 
+    /// <summary>Parses a FHIR date or date-time, including a year or year and month alone.</summary>
+    /// <param name="s">The text to parse.</param>
+    /// <returns>The date, or null when it cannot be parsed.</returns>
     public static DateTimeOffset? ParseFhirDate(string? s)
     {
         if (string.IsNullOrWhiteSpace(s))
@@ -1005,17 +1176,75 @@ public static class FhirFields
         "suboxone",
         "disulfiram",
         "acamprosate",
+        "methadone",
+        "methadose",
+        // HIV treatment and prevention (WHO ATC J05A). Ritonavir alone is left out: it is also part of a COVID treatment.
+        "abacavir",
+        "atazanavir",
+        "bictegravir",
+        "cabotegravir",
+        "darunavir",
+        "dolutegravir",
+        "doravirine",
+        "efavirenz",
+        "elvitegravir",
+        "emtricitabine",
+        "enfuvirtide",
+        "etravirine",
+        "fosamprenavir",
+        "fostemsavir",
+        "ibalizumab",
+        "lamivudine",
+        "lenacapavir",
+        "lopinavir",
+        "maraviroc",
+        "nevirapine",
+        "raltegravir",
+        "rilpivirine",
+        "tenofovir",
+        "tipranavir",
+        "zidovudine",
+        "apretude",
+        "atripla",
+        "biktarvy",
+        "cabenuva",
+        "complera",
+        "descovy",
+        "dovato",
+        "genvoya",
+        "isentress",
+        "juluca",
+        "odefsey",
+        "prezista",
+        "stribild",
+        "sunlenca",
+        "symtuza",
+        "tivicay",
+        "triumeq",
+        "truvada",
+        // Contraceptives (WHO ATC G03A).
+        "ethinyl estradiol",
+        "levonorgestrel",
+        "norethindrone",
+        "norgestimate",
+        "norelgestromin",
+        "desogestrel",
+        "etonogestrel",
+        "drospirenone",
+        "medroxyprogesterone",
+        "ulipristal",
+        "depo-provera",
+        "nexplanon",
+        "mirena",
+        "nuvaring",
     ];
 
+    /// <summary>Whether a medication resource's name suggests it should be treated as sensitive.</summary>
+    /// <param name="type">The resource type.</param>
+    /// <param name="display">The medication's name.</param>
+    /// <returns>Whether it matches a sensitive medication.</returns>
     public static bool LooksSensitiveMedication(string type, string? display) =>
         MedicationTypes.Contains(type)
         && display is { Length: > 0 }
         && SensitiveMedications.Any(m => display.Contains(m, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>A conservative automatic flag: ICD-10 chapter F (mental and behavioural disorders). Providers can carry a broader default.</summary>
-    public static bool LooksSensitive(string? system, string? code) =>
-        system is not null
-        && system.Contains("icd-10", StringComparison.OrdinalIgnoreCase)
-        && code is { Length: > 0 }
-        && (code[0] == 'F' || code[0] == 'f');
 }

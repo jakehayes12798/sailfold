@@ -2,14 +2,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Data;
 
-/// <summary>GuardianEye's own copy of a photo a member attached to a record or directly to a subject (ADR-0012).</summary>
+/// <summary>Sailfold's own copy of a photo a member attached to a record or directly to a subject (ADR-0012).</summary>
 public sealed class Attachment
 {
     /// <summary>The attachment's id.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person or pet the record is about.</summary>
     public Guid SubjectId { get; set; }
@@ -57,8 +55,6 @@ public sealed class AttachmentAuditEntry
     /// <summary>When it happened.</summary>
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>The owning household.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The attachment.</summary>
     public Guid AttachmentId { get; set; }
@@ -112,7 +108,6 @@ public static class AttachmentModel
             // The same photo on the same record is stored once, however often the upload is retried.
             e.HasIndex(x => new
                 {
-                    x.HouseholdId,
                     x.RecordKind,
                     x.RecordId,
                     x.Sha256,
@@ -120,10 +115,6 @@ public static class AttachmentModel
                 .IsUnique();
             e.HasIndex(x => x.SubjectId);
             e.HasIndex(x => x.Sha256);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<DataSubject>()
                 .WithMany()
                 .HasForeignKey(x => x.SubjectId)
@@ -145,11 +136,6 @@ public static class AttachmentModel
             e.Property(x => x.RequestId).IsRequired().HasMaxLength(100);
             e.HasIndex(x => x.AttachmentId);
             e.HasIndex(x => x.SubjectId);
-            e.HasIndex(x => x.HouseholdId);
-            e.HasOne<Household>()
-                .WithMany()
-                .HasForeignKey(x => x.HouseholdId)
-                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

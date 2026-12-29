@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sailfold.Core;
 using Sailfold.Data;
 using Sailfold.Lens.Finance.Models;
 using Sailfold.Lens.Finance.Services;
@@ -96,7 +97,7 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task Backfills_matches_deduplicates_and_removes_only_the_deleted_reports_observations()
     {
         var owner = fx.NewPerson();
-        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-100);
+        var date = TimeProvider.System.Today().AddDays(-100);
         var old = await SeedReportAsync(owner.Id, date, "Fixture Education", "0176", "500");
         using var caller = DbFixture.As(owner.Login);
         using var first = JsonDocument.Parse(await Tools.ListAsync());
@@ -137,7 +138,7 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task Reused_mask_waits_for_explicit_resolution_without_collapsing_accounts()
     {
         var owner = fx.NewPerson();
-        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-15);
+        var date = TimeProvider.System.Today().AddDays(-15);
         await SeedReportAsync(
             owner.Id,
             date,
@@ -186,7 +187,7 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
         var standard = fx.NewPerson();
         var sensitive = fx.NewPerson();
         var outsider = fx.NewPerson();
-        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        var date = TimeProvider.System.Today().AddDays(-1);
         await SeedReportAsync(owner.Id, date, "Fixture Private Creditor", "0482", "650");
         await using (var core = fx.Core())
         {
@@ -200,7 +201,6 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
                 core.AccessGrants.Add(
                     new AccessGrant
                     {
-                        HouseholdId = fx.HouseholdId,
                         SubjectId = owner.Id,
                         GranteeId = granteeId,
                         Domain = AccessService.Domain,
@@ -268,7 +268,6 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var report = new CreditReport
         {
-            HouseholdId = fx.HouseholdId,
             SubjectId = personId,
             Bureau = CreditReportBureaus.Experian,
             ReportDate = date,
@@ -297,15 +296,20 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
         using (DbFixture.As(login))
             (url, _, _) = await flow.StartAsync("me");
         var token = url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..];
+        Guid person;
+        await using (var core = fx.Core())
+            person = (await core.PersonAccounts.SingleAsync(a => a.Login == login)).PersonId;
         var preview = await flow.PreviewAsync(
             token,
-            CreditReportPdfParserTests.SyntheticPdf(Lines(date, creditor, ending, balance))
+            CreditReportPdfParserTests.SyntheticPdf(Lines(date, creditor, ending, balance)),
+            person
         );
         return await flow.ConfirmAsync(
             preview.DraftToken,
             CreditReportBureaus.Experian,
             date,
-            preview.Pages
+            preview.Pages,
+            person
         );
     }
 

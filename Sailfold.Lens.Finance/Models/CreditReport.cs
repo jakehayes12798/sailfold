@@ -3,11 +3,9 @@ namespace Sailfold.Lens.Finance.Models;
 /// <summary>One reviewed, user-supplied credit-report snapshot.</summary>
 public class CreditReport
 {
-    /// <summary>GuardianEye's identifier for this report.</summary>
+    /// <summary>Sailfold's identifier for this report.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>The household that owns this report.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>The person whose report was uploaded.</summary>
     public Guid SubjectId { get; set; }
@@ -51,14 +49,6 @@ public static class CreditReportBureaus
 
     /// <summary>TransUnion.</summary>
     public const string TransUnion = "TransUnion";
-
-    /// <summary>Returns whether a bureau name is supported.</summary>
-    /// <param name="bureau">The bureau name to check.</param>
-    /// <returns><see langword="true"/> when the name matches a supported bureau.</returns>
-    public static bool IsSupported(string? bureau) =>
-        string.Equals(bureau, Equifax, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(bureau, Experian, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(bureau, TransUnion, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns the canonical spelling of a supported bureau name.</summary>
     /// <param name="bureau">The bureau name to normalize.</param>

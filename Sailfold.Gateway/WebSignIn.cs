@@ -25,13 +25,13 @@ internal sealed class CsrfExemptMetadata;
 internal static class WebSignIn
 {
     /// <summary>The authentication scheme of a signed-in browser session.</summary>
-    internal const string SessionScheme = "GuardianEye.Web";
+    internal const string SessionScheme = "Sailfold.Web";
 
-    private const string OidcScheme = "GuardianEye.WebOidc";
-    private const string SelectorScheme = "GuardianEye.Selector";
+    private const string OidcScheme = "Sailfold.WebOidc";
+    private const string SelectorScheme = "Sailfold.Selector";
 
-    internal const string CookieName = "__Host-ge-session";
-    internal const string CsrfHeader = "GuardianEye-CSRF";
+    internal const string CookieName = "__Host-sailfold-session";
+    internal const string CsrfHeader = "Sailfold-CSRF";
     private const string CsrfClaim = "ge:csrf";
 
     internal const string CallbackPath = "/web/signin-callback";
@@ -122,11 +122,7 @@ internal static class WebSignIn
 
         string? ReadFromVault(string secretId)
         {
-            BwsAccessToken.Apply(configuration);
-            const string key = "Gateway:Web:ResolvedClientSecret";
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(secretId, key)])
-                .Build()[key];
+            return SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
         }
     }
 
@@ -329,7 +325,7 @@ internal static class WebSignIn
 
     /// <summary>
     /// Refuses a request authenticated by the browser cookie unless it comes from the web app: the same origin and the session's CSRF
-    /// token in the <c>GuardianEye-CSRF</c> header. Bearer requests pass untouched.
+    /// token in the <c>Sailfold-CSRF</c> header. Bearer requests pass untouched.
     /// </summary>
     /// <param name="app">The application pipeline, after authentication.</param>
     /// <param name="options">The bound Gateway options.</param>

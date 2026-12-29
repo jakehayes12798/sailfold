@@ -6,7 +6,12 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # A dependency joins the first group that matches it, so the pairs that must move together come first, majors included.
     groups:
+      skiasharp:
+        patterns: ["SkiaSharp*"]
+      xunit:
+        patterns: ["xunit*"]
       nuget-minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
@@ -24,6 +29,10 @@ updates:
       interval: weekly
       day: monday
     groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      vite:
+        patterns: ["vite", "@vitejs/*"]
       web-minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
@@ -31,3 +40,45 @@ updates:
       # @types/node follows the runtime pinned in web/.node-version, so a new major comes with a Node upgrade.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: "/mobile"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      expo:
+        patterns: ["expo", "expo-*", "@expo/*", "@expo-google-fonts/*"]
+      mobile-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    ignore:
+      # The Expo SDK decides these versions (expo/bundledNativeModules.json), so they move with an SDK upgrade, not alone.
+      - dependency-name: "react"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-svg"
+      - dependency-name: "react-native-safe-area-context"
+      - dependency-name: "react-test-renderer"
+      - dependency-name: "@types/react"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: "expo"
+        update-types: [version-update:semver-major]
+      - dependency-name: "expo-*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: "/packages/shared"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      shared-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+  # The hash-pinned requirements CI installs.
+  - package-ecosystem: pip
+    directory: "/.github/scripts"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      ci-python:
+        patterns: ["*"]

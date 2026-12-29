@@ -19,11 +19,12 @@ public partial class HealthTools
     /// <param name="person">A person name or <c>me</c>.</param>
     /// <param name="documentId">The record id of the original report from <c>list_health_documents</c>.</param>
     /// <param name="confirm">False previews without writing; true saves what the preview showed.</param>
+    /// <param name="sensitive">True keeps every row, and the linked report, in the sensitive tier.</param>
     /// <returns>What each row does, and the counts stored when confirmed.</returns>
     [
         McpServerTool(Name = "import_lab_results"),
         Description(
-            "Imports lab results a person downloaded from their own account (for example a Function Health PDF) after they review them. resultsJson is an array of rows: test, value, unit, referenceRange, flag, collectedOn and reportedOn (yyyy-MM-dd), panel, performingLab, sourceRecordId, loinc (only if printed), comment, enteredInError. Copy laboratory results exactly as printed; never include a service's commentary, scores or recommendations, and never fill a missing field. First call with confirm=false, show every row to the person, and call with confirm=true only after they approve. Resubmitting a corrected row replaces the earlier value and keeps history; enteredInError=true withdraws it. documentId links the original report already imported with import_health_file."
+            "Imports lab results a person downloaded from their own account (for example a Function Health PDF) after they review them. resultsJson is an array of rows: test, value, unit, referenceRange, flag, collectedOn and reportedOn (yyyy-MM-dd), panel, performingLab, sourceRecordId, loinc (only if printed), comment, enteredInError. Copy laboratory results exactly as printed; never include a service's commentary, scores or recommendations, and never fill a missing field. First call with confirm=false, show every row to the person, and call with confirm=true only after they approve. Resubmitting a corrected row replaces the earlier value and keeps history; enteredInError=true withdraws it. documentId links the original report already imported with import_health_file. Set sensitive=true when the person wants these results kept out of standard shares; some sensitive tests are recognised automatically, but not all."
         )
     ]
     public Task<string> ImportLabResults(
@@ -31,7 +32,8 @@ public partial class HealthTools
         string provider,
         string? person = null,
         string? documentId = null,
-        bool confirm = false
+        bool confirm = false,
+        bool sensitive = false
     ) =>
         ToolErrors.RunAsync("import_lab_results", async () =>
         {
@@ -44,9 +46,8 @@ public partial class HealthTools
                     "Only the person or their active guardian can import their lab results."
                 );
             }
-            var householdId = await access.HouseholdIdAsync();
             await using var db = await dbFactory.CreateDbContextAsync();
-            var source = await ProviderLookup.RequireAsync(db, householdId, provider);
+            var source = await ProviderLookup.RequireAsync(db, provider);
             var document = await OriginalReportAsync(db, subject.Id, documentId);
             var existing = await db
                 .Resources.AsNoTracking()
@@ -137,15 +138,17 @@ public partial class HealthTools
                     ["entry"] = entries,
                 };
                 saved = await importer.StageAndImportAsync(
-                    householdId,
                     subject.Id,
                     source,
                     $"reviewed-lab-results-{Guid.NewGuid():N}.json",
                     Encoding.UTF8.GetBytes(bundle.ToJsonString()),
                     "Lab results transcribed from the person's report and confirmed before saving.",
-                    "user"
+                    "user",
+                    sensitive ? Sensitivity.Sensitive : Sensitivity.Standard
                 );
             }
+            if (confirm)
+                await RaiseLabRecordsAsync(db, subject.Id, source.Id, rows, document, sensitive);
             return Ser(
                 new
                 {
@@ -160,6 +163,46 @@ public partial class HealthTools
                 }
             );
         });
+
+    // Rows already stored are not imported again, so a requested mark is applied to them here. The linked report is
+    // raised too when any of its rows is sensitive.
+    private static async Task RaiseLabRecordsAsync(
+        HealthDbContext db,
+        Guid subjectId,
+        Guid providerId,
+        IReadOnlyList<LabResultRow> rows,
+        string? document,
+        bool sensitive
+    )
+    {
+        var ids = rows.Select(LabResultRows.Id).ToList();
+        var stored = await db
+            .Resources.Where(r =>
+                r.SubjectId == subjectId
+                && r.ProviderId == providerId
+                && r.ResourceType == "Observation"
+                && ids.Contains(r.FhirId)
+            )
+            .ToListAsync();
+        if (sensitive)
+            foreach (var record in stored)
+                await HealthImporter.RaiseAllVersionsAsync(db, record);
+        if (
+            document is not null
+            && (sensitive || stored.Any(r => r.Sensitivity == Sensitivity.Sensitive))
+        )
+            foreach (
+                var reference in await db
+                    .Resources.Where(r =>
+                        r.SubjectId == subjectId
+                        && r.ResourceType == "DocumentReference"
+                        && r.FhirId == document
+                    )
+                    .ToListAsync()
+            )
+                HealthImporter.Raise(db, reference);
+        await db.SaveChangesAsync();
+    }
 
     private static async Task<string?> OriginalReportAsync(
         HealthDbContext db,

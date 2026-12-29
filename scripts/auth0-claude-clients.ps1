@@ -26,22 +26,24 @@
                                                        (authorized for the Management API with read:clients and delete:clients)
   Reading from Bitwarden needs BWS_ACCESS_TOKEN and the bws CLI, as for the other scripts.
 
-.PARAMETER Domain  The tenant domain, such as your-tenant.us.auth0.com. Defaults to $env:GUARDIANEYE_AUTH0_DOMAIN.
+.PARAMETER Domain  The tenant domain, such as your-tenant.us.auth0.com. Defaults to $env:SAILFOLD_AUTH0_DOMAIN.
 .PARAMETER Prune   Client ids to delete. Each must appear in the Claude list.
 .PARAMETER Limit   The tenant's application limit (10 on the free plan).
 .PARAMETER CheckRegistrationRefused  Verify that the tenant refuses Dynamic Client Registration. Needs no credential.
 .PARAMETER RegistrationResponseJsonPath  Judge a saved {"status":403,"body":"...","issuer":"https://<domain>/"} response instead of calling the tenant (for testing).
+.PARAMETER MetadataJsonPath  Report on a saved copy of the tenant's public metadata instead of fetching it (for testing).
 .PARAMETER ClientsJsonPath  Read the application list from a JSON file instead of the API (for testing the selection logic).
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
 param(
-    [string]$Domain = $env:GUARDIANEYE_AUTH0_DOMAIN,
+    [string]$Domain = $env:SAILFOLD_AUTH0_DOMAIN,
     [string]$TokenSecretId,
     [string]$ClientIdSecretId,
     [string]$ClientSecretSecretId,
     [string[]]$Prune = @(),
     [int]$Limit = 10,
     [string]$ClientsJsonPath,
+    [string]$MetadataJsonPath,
     [switch]$CheckRegistrationRefused,
     [string]$RegistrationResponseJsonPath
 )
@@ -50,12 +52,12 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Get-VaultValue([string]$id) {
-    if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH.' }
-    if (-not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set in this session.' }
+    if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH. Install the Bitwarden Secrets Manager CLI, add it to PATH and run this script again.' }
+    if (-not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set in this session. Set it from your password manager and run this script again.' }
     $out = & bws secret get $id 2>$null | Out-String
-    if ($LASTEXITCODE -ne 0) { throw "Could not read Bitwarden secret '$id'." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not read Bitwarden secret '$id' (bws exit $LASTEXITCODE). Check that BWS_ACCESS_TOKEN is current and can read this secret, then run this script again." }
     $value = ($out | ConvertFrom-Json).value
-    if (-not $value) { throw "Bitwarden secret '$id' has no value." }
+    if (-not $value) { throw "Bitwarden secret '$id' has no value. Set its value in Secrets Manager, then run this script again." }
     return [string]$value
 }
 
@@ -79,7 +81,7 @@ function Assert-TenantIssuer([string]$issuer) {
 function Assert-RegistrationRefused([int]$status, [string]$body) {
     if ($status -ge 200 -and $status -lt 300) {
         $id = try { ($body | ConvertFrom-Json).client_id } catch { $null }
-        throw "Open registration is still ON: the tenant accepted an unknown client (HTTP $status) and created application '$id'. Delete that application in Applications, turn off Dynamic Client Registration (docs/configuration.md, 'Close open connector registration',), then run this check again."
+        throw "Open registration is still ON: the tenant accepted an unknown client (HTTP $status) and created application '$id'. Delete that application in Applications, turn off Dynamic Client Registration (docs/configuration.md, 'Close open connector registration'), then run this check again."
     }
     if ($status -in 400, 401, 403, 404 -and $body -match '(?i)dynamic (client |application )?registration[^.]{0,40}(not (enabled|allowed|available|supported)|disabled)') {
         Write-SailfoldHost "Unknown client registration refused (HTTP $status)."
@@ -117,7 +119,7 @@ if ($RegistrationResponseJsonPath) {
     return
 }
 if ($CheckRegistrationRefused) {
-    if (-not $Domain) { throw 'Give -Domain (or set GUARDIANEYE_AUTH0_DOMAIN) to check that registration is refused.' }
+    if (-not $Domain) { throw 'Give -Domain (or set SAILFOLD_AUTH0_DOMAIN) to check that registration is refused.' }
     if ($PSVersionTable.PSVersion.Major -lt 7) { throw "-CheckRegistrationRefused needs PowerShell 7 or later (this is $($PSVersionTable.PSVersion)). Run the script with pwsh." }
     if (-not $PSCmdlet.ShouldProcess('the Auth0 tenant', 'Attempt to register a throwaway application (created only if registration is still open)')) { return }
     try {
@@ -126,22 +128,37 @@ if ($CheckRegistrationRefused) {
         throw "Could not tell whether registration is refused: reading https://$Domain/.well-known/openid-configuration failed: $($_.Exception.Message) This is not a pass. Check -Domain and the network, then run the check again."
     }
     Assert-TenantIssuer $issuer
-    $request = @{ client_name = 'GuardianEye refusal check'; redirect_uris = @('https://client.example.invalid/callback'); token_endpoint_auth_method = 'none' }
+    $request = @{ client_name = 'Sailfold refusal check'; redirect_uris = @('https://client.example.invalid/callback'); token_endpoint_auth_method = 'none' }
     $response = Invoke-WebRequest -Method Post -Uri "https://$Domain/oidc/register" -ContentType 'application/json' -Body ($request | ConvertTo-Json) -SkipHttpErrorCheck
     Assert-RegistrationRefused $response.StatusCode $response.Content
     return
 }
 
+# Claude uses its published identity only when the tenant advertises CIMD and accepts public clients ("none").
+function Write-MetadataReport($meta) {
+    $cimd = [bool]$meta.client_id_metadata_document_supported
+    $methods = @($meta.token_endpoint_auth_methods_supported)
+    $public = $methods -contains 'none'
+    Write-SailfoldHost ("CIMD advertised:  " + $(if ($cimd) { 'yes' } else { 'no (not enabled, or not advertised under this name)' }))
+    Write-SailfoldHost ("Public clients:   " + $(if ($public) { 'yes' } else { 'no ("none" is not in token_endpoint_auth_methods_supported)' }))
+    Write-SailfoldHost ("Claude identity:  " + $(if ($cimd -and $public) { 'yes (Claude normally uses its published identity)' } else { 'no (Claude normally falls back to DCR, so keep DCR on)' }))
+    if ($methods -contains 'private_key_jwt') {
+        Write-SailfoldHost 'private_key_jwt is listed, so Claude can instead present https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client. If a sign-in fails with that client id, import it as well.'
+    }
+    Write-SailfoldHost ("DCR endpoint:     " + $(if ($meta.registration_endpoint) { 'present' } else { 'absent' }))
+}
+
 # --== 1. Public metadata (no credential) ==-- #
+if ($MetadataJsonPath) {
+    Write-MetadataReport (Get-Content $MetadataJsonPath -Raw | ConvertFrom-Json)
+    return
+}
 if ($Domain -or $ClientsJsonPath) {
     if ($Domain) {
-        $meta = Invoke-RestMethod -Uri "https://$Domain/.well-known/openid-configuration"
-        $cimd = $meta.PSObject.Properties['client_id_metadata_document_supported']
-        Write-SailfoldHost ("CIMD advertised:  " + $(if ($cimd -and $cimd.Value) { 'yes' } else { 'no (not enabled, or not advertised under this name)' }))
-        Write-SailfoldHost ("DCR endpoint:     " + $(if ($meta.registration_endpoint) { 'present' } else { 'absent' }))
+        Write-MetadataReport (Invoke-RestMethod -Uri "https://$Domain/.well-known/openid-configuration")
     }
 } else {
-    throw 'Give -Domain (or set GUARDIANEYE_AUTH0_DOMAIN).'
+    throw 'Give -Domain (or set SAILFOLD_AUTH0_DOMAIN).'
 }
 
 # --== 2. Applications (needs a credential, or a file) ==-- #

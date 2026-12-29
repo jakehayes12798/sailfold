@@ -1,9 +1,10 @@
 import { message } from '@sailfold/shared/client';
-import { PawPrint } from 'lucide-react';
+import { PawPrint, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, Failed, Icon, Note } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
 import { useAnswer } from '../results.tsx';
+import { useSend } from '../useSend.ts';
 import { contentPath, photoAccept, photoRejection, photos, type Photo } from './model.ts';
 import './photos.css';
 
@@ -11,18 +12,32 @@ import './photos.css';
  * The one profile photo of a pet or person, with set, replace and remove. The Gateway checks every request; a refused
  * replacement leaves the previous photo in place.
  */
-export function ProfilePhoto({ gateway, subjectId }: { gateway: WebGateway; subjectId: string }) {
+export function ProfilePhoto({
+  gateway,
+  subjectId,
+  name,
+  icon = PawPrint,
+  canManage = true,
+}: {
+  gateway: WebGateway;
+  subjectId: string;
+  /** Whose photo it is, where a page shows more than one. */
+  name?: string;
+  /** Shown when there is no photo. */
+  icon?: LucideIcon;
+  /** False when the member may only look. */
+  canManage?: boolean;
+}) {
   const [refresh, setRefresh] = useState(0);
   const [file, setFile] = useState<File>();
-  const [problem, setProblem] = useState('');
+  const { run, busy: sending, problem, setProblem } = useSend();
   const [done, setDone] = useState('');
-  const [sending, setSending] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [broken, setBroken] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const busy = useRef(false);
   const list = useAnswer(gateway, 'list_attachments', { subjectId }, refresh);
-  const write = gateway.has('set_attachment_caption');
+  const write = canManage && gateway.has('set_attachment_caption');
+  const label = name ? `Profile photo of ${name}` : 'Profile photo';
 
   let current: Photo | undefined;
   let error = list.error;
@@ -32,25 +47,21 @@ export function ProfilePhoto({ gateway, subjectId }: { gateway: WebGateway; subj
     error = message(cause);
   }
 
-  async function change(work: () => Promise<string>, failed: string) {
-    if (busy.current) return;
-    busy.current = true;
-    setSending(true);
-    setProblem('');
-    setDone('');
-    try {
-      setDone(await work());
-      setFile(undefined);
-      setRemoving(false);
-      if (input.current) input.current.value = '';
-    } catch (cause) {
-      setProblem(`${failed} ${message(cause)}`);
-    } finally {
-      busy.current = false;
-      setSending(false);
-      setRefresh((count) => count + 1);
-    }
-  }
+  const change = (work: () => Promise<string>, failed: string) =>
+    run(
+      async () => {
+        setDone('');
+        try {
+          setDone(await work());
+          setFile(undefined);
+          setRemoving(false);
+          if (input.current) input.current.value = '';
+        } finally {
+          setRefresh((count) => count + 1);
+        }
+      },
+      (cause) => `${failed} ${cause}`,
+    );
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -67,12 +78,12 @@ export function ProfilePhoto({ gateway, subjectId }: { gateway: WebGateway; subj
 
   const shown = current && current.id !== broken ? current : undefined;
   return (
-    <section className="profile-photo" aria-label="Profile photo">
+    <section className="profile-photo" aria-label={label}>
       {shown ? (
-        <img src={contentPath(shown.id)} alt="Profile photo" onError={() => setBroken(shown.id)} />
+        <img src={contentPath(shown.id)} alt={label} onError={() => setBroken(shown.id)} />
       ) : (
         <div className="profile-photo-empty">
-          <Icon of={PawPrint} />
+          <Icon of={icon} />
           <span className="small">
             {current ? 'This photo cannot be shown here' : list.items || error ? 'No profile photo' : 'Loading photo…'}
           </span>

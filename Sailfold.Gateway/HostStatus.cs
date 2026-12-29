@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sailfold.Core.Logging;
 using Sailfold.Data;
 
 namespace Sailfold.Gateway;
@@ -36,6 +37,7 @@ internal sealed record BackupStatus(DateTimeOffset? LastSuccess, bool Stale);
 /// <param name="FoldersCheckedAt">When folder sizes were added up, or null before the first scan.</param>
 /// <param name="Folders">Top-level folder sizes.</param>
 /// <param name="Problems">What the check could not read, with the next step.</param>
+/// <param name="MediaServerRunning">Whether the media server answered, or null when it is not checked.</param>
 internal sealed record HostSnapshot(
     DateTimeOffset CheckedAt,
     IReadOnlyList<DriveStatus> Drives,
@@ -43,7 +45,8 @@ internal sealed record HostSnapshot(
     BackupStatus? Backup,
     DateTimeOffset? FoldersCheckedAt,
     IReadOnlyList<FolderUsage>? Folders,
-    IReadOnlyList<string>? Problems
+    IReadOnlyList<string>? Problems,
+    bool? MediaServerRunning = null
 );
 
 /// <summary>Reads the status file and turns it into alert conditions.</summary>
@@ -60,12 +63,21 @@ internal static class HostStatus
     internal static string PathFrom(IConfiguration configuration) =>
         configuration["Gateway:HostWatch:StatusPath"] is { Length: > 0 } configured
             ? configured
-            : Path.Combine(
-                Path.GetDirectoryName(
-                    configuration["GuardianEye:Logging:FilePath"] ?? "C:/Dev/logs/guardianeye-gateway.log"
-                ) ?? "",
-                "host-status.json"
-            );
+            : BesideLog(configuration, "host-status.json");
+
+    /// <summary>A file in the folder the Gateway log is written to.</summary>
+    /// <param name="configuration">The Gateway's configuration.</param>
+    /// <param name="fileName">The file's name.</param>
+    /// <returns>The path.</returns>
+    internal static string BesideLog(IConfiguration configuration, string fileName) =>
+        Path.Combine(
+            Path.GetDirectoryName(
+                SerilogSetup.ResolveLogPath(
+                    configuration["Sailfold:Logging:FilePath"] ?? SerilogSetup.DefaultGatewayLogPath
+                )
+            ) ?? "",
+            fileName
+        );
 
     /// <summary>Reads the status file.</summary>
     /// <param name="path">The file.</param>
@@ -138,6 +150,15 @@ internal static class HostStatus
                     backup.Stale,
                     "Home server: the off-site backup is out of date.",
                     "Home server: the off-site backup is up to date again."
+                )
+            );
+        if (snapshot.MediaServerRunning is { } running)
+            conditions.Add(
+                (
+                    "media-server",
+                    !running,
+                    "Home server: the media server is not answering.",
+                    "Home server: the media server is answering again."
                 )
             );
         return conditions;

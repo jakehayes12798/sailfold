@@ -18,16 +18,16 @@ public sealed class ApiProblemTests
 
     /// <summary>An error with no body of its own, as authorization and routing give, gets the status's stable code.</summary>
     [Theory]
-    [InlineData(400, "validation_failed", "urn:guardianeye:problem:validation-error")]
-    [InlineData(401, "authentication_required", "urn:guardianeye:problem:authentication-required")]
-    [InlineData(403, "access_denied", "urn:guardianeye:problem:access-denied")]
-    [InlineData(404, "not_found", "urn:guardianeye:problem:not-found")]
-    [InlineData(409, "conflict", "urn:guardianeye:problem:conflict")]
-    [InlineData(413, "payload_too_large", "urn:guardianeye:problem:payload-too-large")]
-    [InlineData(415, "unsupported_media_type", "urn:guardianeye:problem:unsupported-media-type")]
-    [InlineData(418, "request_rejected", "urn:guardianeye:problem:request-rejected")]
-    [InlineData(502, "internal_error", "urn:guardianeye:problem:internal-error")]
-    [InlineData(503, "service_unavailable", "urn:guardianeye:problem:service-unavailable")]
+    [InlineData(400, "validation_failed", "urn:sailfold:problem:validation-error")]
+    [InlineData(401, "authentication_required", "urn:sailfold:problem:authentication-required")]
+    [InlineData(403, "access_denied", "urn:sailfold:problem:access-denied")]
+    [InlineData(404, "not_found", "urn:sailfold:problem:not-found")]
+    [InlineData(409, "conflict", "urn:sailfold:problem:conflict")]
+    [InlineData(413, "payload_too_large", "urn:sailfold:problem:payload-too-large")]
+    [InlineData(415, "unsupported_media_type", "urn:sailfold:problem:unsupported-media-type")]
+    [InlineData(418, "request_rejected", "urn:sailfold:problem:request-rejected")]
+    [InlineData(502, "internal_error", "urn:sailfold:problem:internal-error")]
+    [InlineData(503, "service_unavailable", "urn:sailfold:problem:service-unavailable")]
     public async Task A_bare_error_status_becomes_problem_details(int status, string code, string type)
     {
         await using var api = await Api.StartAsync();
@@ -60,7 +60,7 @@ public sealed class ApiProblemTests
         var missing = await api.Client.GetAsync($"/mobile/{Secret}");
         Assert.DoesNotContain(Secret, await missing.Content.ReadAsStringAsync());
         var body = await Problem(missing, 404, "not_found");
-        Assert.StartsWith("urn:guardianeye:request:", body.GetProperty("instance").GetString());
+        Assert.StartsWith("urn:sailfold:request:", body.GetProperty("instance").GetString());
 
         await Problem(await api.Client.DeleteAsync("/web/refused"), 405, "method_not_allowed");
     }
@@ -189,6 +189,63 @@ public sealed class ApiProblemTests
         Assert.All(ProblemCodes.All, c => Assert.Contains($"| `{c.Key}` |", standard));
     }
 
+    /// <summary>
+    /// A feature the owner has not set up answers with the whole problem shape, naming the setting and no secret.
+    /// </summary>
+    [Theory]
+    [InlineData("/web/signout", "Gateway:Web:ClientId")]
+    [InlineData("/api/v1/web/signout", "Gateway:Web:ClientId")]
+    [InlineData("/web/push/subscription", "Sailfold:WebPush:VapidKeySecretId")]
+    [InlineData("/api/v1/web/push/subscription", "Sailfold:WebPush:VapidKeySecretId")]
+    public async Task A_feature_that_is_not_set_up_is_problem_details(string path, string setting)
+    {
+        var push = path.Contains("push", StringComparison.Ordinal);
+        await using var host = await WebAppTests.Host.StartAsync(signIn: push, pushKey: null);
+        var csrf = push ? await host.SignIn("google-oauth2|alex") : null;
+        var cookies = host.Cookies.Values.ToList();
+
+        var response = await host.Request(
+            HttpMethod.Post,
+            path,
+            push ? new { endpoint = "https://fcm.googleapis.com/fcm/send/" + Secret, keys = new { p256dh = Secret, auth = Secret } } : null,
+            csrf
+        );
+
+        var body = await Problem(response, 503, "not_configured");
+        Assert.Contains(setting, body.GetProperty("detail").GetString());
+        NothingSecret(body, [Secret, "synthetic-secret", csrf, .. cookies]);
+    }
+
+    /// <summary>A browser request without its proof answers with the whole problem shape and repeats none of the proof.</summary>
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(Secret, null, null)]
+    [InlineData(null, "Origin", "https://attacker.example")]
+    [InlineData(null, "Sec-Fetch-Site", "cross-site")]
+    public async Task A_refused_browser_request_is_problem_details(string? sent, string? header, string? value)
+    {
+        await using var host = await WebAppTests.Host.StartAsync();
+        var csrf = await host.SignIn("google-oauth2|alex");
+        var cookies = host.Cookies.Values.ToList();
+        // A cross-site request is refused even with the right token.
+        var proof = header is null ? sent : csrf;
+
+        var response = await host.Send(
+            HttpMethod.Post,
+            "/api/v1/web/signout",
+            proof,
+            header is null ? [] : [(header, value!)]
+        );
+
+        var body = await Problem(response, 403, "csrf_rejected");
+        Assert.Contains("Reload the page and try again.", body.GetProperty("detail").GetString());
+        NothingSecret(body, [Secret, "synthetic-secret", csrf, .. cookies]);
+        Assert.True((await host.Session()).GetProperty("signedIn").GetBoolean(), "A refused sign-out keeps the session.");
+    }
+
+    private static void NothingSecret(JsonElement body, IEnumerable<string?> secrets) =>
+        Assert.All(secrets.OfType<string>(), secret => Assert.DoesNotContain(secret, body.GetRawText()));
+
     private static async Task<JsonElement> Problem(HttpResponseMessage response, int status, string code)
     {
         Assert.Equal(status, (int)response.StatusCode);
@@ -196,7 +253,9 @@ public sealed class ApiProblemTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(status, body.GetProperty("status").GetInt32());
         Assert.Equal(code, body.GetProperty("code").GetString());
-        Assert.NotEmpty(body.GetProperty("title").GetString()!);
+        var (slug, title) = ProblemCodes.All[code];
+        Assert.Equal("urn:sailfold:problem:" + slug, body.GetProperty("type").GetString());
+        Assert.Equal(title, body.GetProperty("title").GetString());
         Assert.NotEmpty(body.GetProperty("detail").GetString()!);
         Assert.Equal(
             Assert.Single(response.Headers.GetValues(ApiProblem.CorrelationHeader)),

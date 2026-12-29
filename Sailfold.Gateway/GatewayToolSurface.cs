@@ -82,7 +82,7 @@ internal static class GatewayToolSurface
             typeof(SetupVerification),
         };
         if (smartHomeEnabled)
-            types.Add(typeof(SmartHomeTools));
+            types.AddRange([typeof(SmartHomeTools), typeof(SmartHomeControlTools)]);
         return types;
     }
 

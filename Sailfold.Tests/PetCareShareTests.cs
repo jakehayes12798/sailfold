@@ -179,15 +179,52 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         var audits = await pets.ChangeLog.Where(a => a.Kind == "care_share").ToListAsync();
         Assert.Single(audits, a => a.RecordId == live.ShareId && a.Action == "read");
         Assert.Single(audits, a => a.RecordId == revoked.ShareId && a.Action == "revoke");
+        Assert.Single(audits, a => a.RecordId == live.ShareId && a.Action == "denied");
+        Assert.Single(audits, a => a.RecordId == revoked.ShareId && a.Action == "denied");
+        // Requests that match no share add nothing, and a repeat within the hour adds no second row.
+        var total = await pets.ChangeLog.CountAsync(a => a.Kind == "care_share");
+        foreach (var repeat in new[] { new string('y', 43), "malformed", revoked.Credential })
+            Assert.Null(await shares.ReadAsync(repeat));
+        Assert.Null(await shares.ReadAsync(null));
+        Assert.Equal(total, await pets.ChangeLog.CountAsync(a => a.Kind == "care_share"));
         Assert.DoesNotContain(live.Credential, JsonSerializer.Serialize(audits));
         Assert.DoesNotContain(revoked.Credential, JsonSerializer.Serialize(audits));
         var hash = await pets
             .Database.SqlQuery<string>(
-                $"""SELECT "CredentialHash" AS "Value" FROM pets.care_share WHERE "Id" = {live.ShareId}"""
+                $"""SELECT credential_hash AS "Value" FROM pets.care_share WHERE id = {live.ShareId}"""
             )
             .SingleAsync();
         Assert.NotEqual(live.Credential, hash);
         Assert.Matches("^[a-f0-9]{64}$", hash);
+    }
+
+    /// <summary>A medication stays on a shared summary through the household's last day of it.</summary>
+    [DbFact]
+    public async Task A_medication_ending_on_the_households_day_is_still_shared()
+    {
+        var owner = fx.NewPerson();
+        using var _ = DbFixture.As(owner.Login);
+        var name = "Pet-share-test-" + Guid.NewGuid().ToString("N");
+        var pet = await AddPet(name);
+        await using (var db = fx.Pets())
+        {
+            db.Medications.Add(
+                new Medication
+                {
+                    PetId = pet,
+                    Name = "Synthetic last-day medication",
+                    EndedOn = new DateOnly(2030, 3, 1),
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+        // Already 2 March in UTC, still the evening of 1 March five hours west.
+        var shares = Service(new HouseholdTestClock("2030-03-02T02:00:00Z", -5));
+        var share = await shares.CreateAsync(owner.Login, [name], 1);
+
+        var summary = await shares.ReadAsync(share.Credential);
+
+        Assert.Single(Assert.Single(summary!.Pets).Medications);
     }
 
     /// <summary>The configured write owner is the only caller allowed to create or revoke links.</summary>

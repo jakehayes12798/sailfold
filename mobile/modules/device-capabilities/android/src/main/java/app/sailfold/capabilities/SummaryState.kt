@@ -36,11 +36,11 @@ internal enum class HealthKind(val id: String, val version: String) {
   WORKOUT("workout", "mobile-workout-1");
 
   /** The preference file holding this kind's retry checkpoints. */
-  val checkpointStore: String get() = "guardianeye_health_$id"
+  val checkpointStore: String get() = "sailfold_health_$id"
 
   /** The preference file holding this kind's queued uploads. Steps keeps its original name. */
   val queueStore: String
-    get() = "guardianeye_health_upload_queue" + if (this == STEPS) "" else "_$id"
+    get() = "sailfold_health_upload_queue" + if (this == STEPS) "" else "_$id"
 
   companion object {
     /**
@@ -150,6 +150,17 @@ internal class SummaryCheckpoints(
   }
 }
 
+/**
+ * Claims the phone's data for [member], then pins the window to read. Health Connect access is per app,
+ * not per member, so nothing may be read or saved for anyone but the phone's owner.
+ *
+ * @throws PhoneOtherAccount when another member owns the phone.
+ */
+internal fun openOwnedCheckpoint(device: UsageDevice, checkpoints: SummaryCheckpoints, member: String): String {
+  device.claimOwner(member)
+  return checkpoints.open(member)
+}
+
 /** The text of one kind's batches that are waiting to be uploaded. */
 internal class SummaryUploadQueue(private val store: TextStore) {
   /** Returns the saved upload queue text for the member, or null when nothing is waiting. */
@@ -189,7 +200,7 @@ internal inline fun stepItems(
 internal inline fun dailyItems(
   window: SummaryWindow,
   item: (date: LocalDate, from: ZonedDateTime, through: ZonedDateTime) -> Map<String, Any>?,
-): List<Map<String, Any>> = (7 downTo 1).mapNotNull { index ->
+): List<Map<String, Any>> = (days downTo 1).mapNotNull { index ->
   val date = window.end.minusDays(index.toLong())
   val from = date.atStartOfDay(window.zone)
   val through = date.plusDays(1).atStartOfDay(window.zone)
@@ -201,7 +212,7 @@ internal fun stepItem(date: LocalDate, from: ZonedDateTime, through: ZonedDateTi
   mapOf(
     "kind" to "steps",
     "sourceKey" to "steps:$date",
-    "dataOrigin" to "app.guardianeye.mobile",
+    "dataOrigin" to "app.sailfold.mobile",
     "start" to from.format(timestamp),
     "end" to through.format(timestamp),
     "total" to mapOf("value" to count, "unit" to "steps"),
@@ -230,7 +241,7 @@ internal inline fun heartRateItems(
   if (present.isEmpty()) null else linkedMapOf<String, Any>(
     "kind" to HealthKind.HEART_RATE.id,
     "sourceKey" to "heart_rate:$date",
-    "dataOrigin" to "app.guardianeye.mobile",
+    "dataOrigin" to "app.sailfold.mobile",
     "start" to from.format(timestamp),
     "end" to through.format(timestamp),
   ) + present
@@ -268,7 +279,7 @@ internal fun <T> sessionItems(
     !value.end.isBefore(window.from) && value.end.isBefore(window.through) &&
       value.start.truncatedTo(ChronoUnit.SECONDS).isBefore(value.end.truncatedTo(ChronoUnit.SECONDS))
   }.sortedWith(compareBy({ session(it).end }, { session(it).origin }, { session(it).id }))
-  if (included.size > 500) throw TooManyRecords()
+  if (included.size > maxSessions) throw TooManyRecords()
   return included.map {
     val value = session(it)
     val start = value.start.truncatedTo(ChronoUnit.SECONDS)

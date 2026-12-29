@@ -78,6 +78,7 @@ internal sealed class FakeSecrets : ISecretStore
 internal sealed class FakeGmail : IGmailMcp
 {
     public List<string> Calls { get; } = [];
+    public List<IReadOnlyDictionary<string, object?>> Arguments { get; } = [];
 
     public Task<JsonElement> CallAsync(
         string accessToken,
@@ -87,6 +88,7 @@ internal sealed class FakeGmail : IGmailMcp
     )
     {
         Calls.Add(tool);
+        Arguments.Add(arguments);
         return Task.FromResult(
             JsonSerializer.SerializeToElement(new { threads = Array.Empty<object>() })
         );
@@ -176,12 +178,14 @@ public class MailboxProtocolTests
                 "family",
                 shared,
                 "https://accounts.google.com/x?a=1&b=2"
-            )
+            ),
+            "<a href=\"next\">next</a>"
         );
 
         Assert.Contains(expected, page);
         Assert.DoesNotContain("<script>", page);
-        Assert.Contains("a=1&amp;b=2", page);
+        // The page before the button holds no Google address; only the requester's browser is given it.
+        Assert.DoesNotContain("accounts.google.com", page);
     }
 }
 
@@ -218,7 +222,7 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
         return new(service, secrets, google, gmail);
     }
 
-    // Aliases are unique per test so that shared mailboxes left by other runs do not collide.
+    // Aliases are unique per test so that shared mailboxes added by other tests in this class do not collide.
     private static string Alias() => "m-" + Guid.NewGuid().ToString("N")[..12];
 
     private static async Task<string> ConnectAsync(
@@ -279,7 +283,6 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
             core.Guardianships.Add(
                 new Guardianship
                 {
-                    HouseholdId = fx.HouseholdId,
                     GuardianId = parent.Id,
                     ChildId = child.Id,
                     StartsOn = new DateOnly(2020, 1, 1),
@@ -333,6 +336,28 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Empty(h.Google.Revoked);
     }
 
+    /// <summary>A browser that is not the requester's connects nothing and leaves no token behind.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_sign_in_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var h = NewHarness();
+        var owner = fx.NewPerson();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+        string state;
+        using (DbFixture.As(owner.Login))
+            state = (await h.Service.StartAsync(Alias(), false)).Url.Split("state=")[1];
+
+        var (connected, message) = await h.Service.CompleteAsync(state, "synthetic-code", null, browser);
+
+        Assert.False(connected);
+        Assert.Contains("not signed in as the person who asked", message);
+        Assert.DoesNotContain(h.Secrets.Values.Values, v => v.StartsWith("synthetic-refresh-", StringComparison.Ordinal));
+        await using var core = fx.Core();
+        Assert.False(await core.ConnectedMailboxes.AnyAsync(m => m.OwnerPersonId == owner.Id));
+    }
+
     [DbFact]
     public async Task A_declined_or_refused_sign_in_stores_nothing()
     {
@@ -380,5 +405,33 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
                 e.Tool == "disconnect_mailbox" && e.SubjectId == owner.Id
             )
         );
+    }
+
+    [DbFact]
+    public async Task The_mail_tools_pass_each_argument_to_its_place()
+    {
+        var h = NewHarness();
+        var tools = new MailTools(h.Service);
+        var owner = fx.NewPerson();
+        var alias = Alias();
+        using var _ = DbFixture.As(owner.Login);
+
+        using var started = JsonDocument.Parse(await tools.StartMailboxConnection(alias, shared: true));
+        var state = started.RootElement.GetProperty("url").GetString()!.Split("state=")[1];
+        Assert.True((await h.Service.CompleteAsync(state, "synthetic-code", null)).Connected);
+        Assert.Contains(await h.Service.ListAsync(), m => m.Account == alias && m.Shared);
+        Assert.Contains(alias, await tools.ListMailboxes());
+
+        await tools.SearchEmail(alias, "newer_than:1d", 7);
+        await tools.GetEmailMessage(alias, "synthetic-id");
+
+        Assert.Equal(["search_threads", "get_message"], h.Gmail.Calls);
+        Assert.Equal("newer_than:1d", h.Gmail.Arguments[0]["query"]);
+        Assert.Equal(7, h.Gmail.Arguments[0]["pageSize"]);
+        Assert.Equal("synthetic-id", h.Gmail.Arguments[1]["messageId"]);
+
+        using var disconnected = JsonDocument.Parse(await tools.DisconnectMailbox(alias));
+        Assert.Equal(alias, disconnected.RootElement.GetProperty("disconnected").GetString());
+        Assert.DoesNotContain(alias, await tools.ListMailboxes());
     }
 }

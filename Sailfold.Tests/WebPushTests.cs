@@ -81,7 +81,7 @@ public sealed class WebPushTests
 
         var header = vapid.Authorization(
             new Uri("https://fcm.googleapis.com/fcm/send/synthetic"),
-            "https://guardianeye.example.ts.net",
+            "https://sailfold.example.ts.net",
             now
         );
 
@@ -98,7 +98,7 @@ public sealed class WebPushTests
         Assert.Equal("ES256", JsonDocument.Parse(Bytes(token[0])).RootElement.GetProperty("alg").GetString());
         var claims = JsonDocument.Parse(Bytes(token[1])).RootElement;
         Assert.Equal("https://fcm.googleapis.com", claims.GetProperty("aud").GetString());
-        Assert.Equal("https://guardianeye.example.ts.net", claims.GetProperty("sub").GetString());
+        Assert.Equal("https://sailfold.example.ts.net", claims.GetProperty("sub").GetString());
         Assert.InRange(claims.GetProperty("exp").GetInt64() - now.ToUnixTimeSeconds(), 1, 86400);
     }
 
@@ -182,7 +182,7 @@ public sealed class WebPushTests
         var provider = new WebPushProvider(
             new HttpClient(service),
             vapid,
-            "https://guardianeye.example.ts.net",
+            "https://sailfold.example.ts.net",
             TimeProvider.System,
             NullLogger<WebPushProvider>.Instance
         );
@@ -205,7 +205,7 @@ public sealed class WebPushTests
         var web = new WebPushProvider(
             new HttpClient(service),
             vapid,
-            "https://guardianeye.example.ts.net",
+            "https://sailfold.example.ts.net",
             TimeProvider.System,
             NullLogger<WebPushProvider>.Instance
         );
@@ -267,8 +267,8 @@ public sealed class WebPushDispatchTests(DbFixture fx) : IClassFixture<DbFixture
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.activity_notification_preference ("AccountId","PersonId","HouseholdId","CareReminders","TimeZone")
-            VALUES ({session.AccountId},{session.PersonId},{fx.HouseholdId},true,'UTC')
+            INSERT INTO notifications.activity_preference (account_id,person_id,care_reminders,time_zone)
+            VALUES ({session.AccountId},{session.PersonId},true,'UTC')
             """
         );
         return new(person.Id, person.Login, session);
@@ -285,7 +285,6 @@ public sealed class WebPushDispatchTests(DbFixture fx) : IClassFixture<DbFixture
             await fx.Get<CareReminderService>()
                 .EnsureAsync(
                     new(
-                        fx.HouseholdId,
                         personId,
                         "health",
                         $"synthetic-web-push-{Guid.NewGuid():N}",

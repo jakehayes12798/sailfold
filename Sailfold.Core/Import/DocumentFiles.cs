@@ -9,9 +9,23 @@ namespace Sailfold.Core.Import;
 /// <summary>Reads and writes content-addressed document payloads, with optional authenticated encryption.</summary>
 public sealed partial class DocumentFiles
 {
-    private const string SecretId = "GuardianEye:Documents:EncryptionKeySecretId";
+    /// <summary>The setting that names the folder imported documents are stored under.</summary>
+    public const string RootKey = "Sailfold:Documents:Root";
+
+    /// <summary>The documents folder when <see cref="RootKey">RootKey</see> is not set.</summary>
+    public const string DefaultRoot = "C:/Dev/sailfold-documents";
+
+    /// <summary>The documents folder the configuration names.</summary>
+    /// <param name="configuration">The app's configuration.</param>
+    /// <returns>The configured folder, or <see cref="DefaultRoot">the default</see> when the setting is absent.</returns>
+    public static string RootFrom(IConfiguration configuration) => configuration[RootKey] ?? DefaultRoot;
+
+    private const string SecretId = "Sailfold:Documents:EncryptionKeySecretId";
+    // Compatibility: the settings key before the rename. Read only to refuse to start, never to load a key.
+    private const string RetiredSecretId = "GuardianEye:Documents:EncryptionKeySecretId";
     private const int NonceSize = 12;
     private const int TagSize = 16;
+    // Compatibility: the header of every encrypted file already stored or backed up. It keeps the old product name; do not rename it.
     private static ReadOnlySpan<byte> Magic => "GuardianEyeDocument\x01"u8;
     private readonly byte[]? _key;
 
@@ -98,16 +112,22 @@ public sealed partial class DocumentFiles
         );
 
     /// <summary>Loads the encryption key through the configured Bitwarden secret reference.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The key is only named by the settings key from before the rename, or the referenced secret does not hold a usable key.
+    /// </exception>
     public static DocumentFiles FromConfiguration(IConfiguration configuration)
     {
         var secretId = configuration[SecretId];
         if (string.IsNullOrWhiteSpace(secretId))
+        {
+            // Carrying on would write new files unencrypted on a host that had encryption turned on.
+            if (!string.IsNullOrWhiteSpace(configuration[RetiredSecretId]))
+                throw new InvalidOperationException(
+                    $"Document encryption is set under the old name {RetiredSecretId} and {SecretId} is not set, so files would be stored unencrypted. Rename the setting to {SecretId}, keeping its value (docs/rename-to-sailfold.md), then restart."
+                );
             return new();
-        BwsAccessToken.Apply(configuration);
-
-        var encoded = new ConfigurationBuilder()
-            .AddSecretsManager([new SecretMapping(secretId, "Key")])
-            .Build()["Key"];
+        }
+        var encoded = SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
         Span<byte> key = stackalloc byte[32];
         try
         {
@@ -385,4 +405,11 @@ public sealed partial class DocumentFiles
 /// <summary>A document-store failure with an operator-safe cause and remediation message.</summary>
 public sealed class DocumentFileException(string message, Exception? innerException = null)
     : IOException(message, innerException),
-        ICallerFacingException;
+        ICallerFacingException
+{
+    /// <summary>The part of a failure that a caller may see.</summary>
+    /// <param name="ex">The failure from reading, writing or removing a document.</param>
+    /// <returns>The message of a <see cref="DocumentFileException">DocumentFileException</see>, or else only the exception type.</returns>
+    public static string SafeCause(Exception ex) =>
+        ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+}

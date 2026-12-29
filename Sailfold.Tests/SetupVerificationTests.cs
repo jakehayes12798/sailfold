@@ -1,3 +1,4 @@
+using Sailfold.Lens.Bills;
 using Sailfold.Core.Configuration;
 using Sailfold.Gateway;
 using Sailfold.Lens.Finance;
@@ -32,7 +33,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
     [InlineData("read", false)]
     [InlineData("write", true)]
     public void ToolRequiresWriteLevelGatewayAccess(string? access, bool expected) =>
-        Assert.Equal(expected, GatewayPolicy.Allows(access, "verify_guardianeye_setup"));
+        Assert.Equal(expected, GatewayPolicy.Allows(access, "verify_sailfold_setup"));
 
     [Fact]
     public async Task MalformedConnectionDoesNotExposeValueOrAbortIndependentChecks()
@@ -53,6 +54,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         services.AddSmartHomeLens(invalid, configuration);
         services.AddVehiclesLens(invalid);
         services.AddWellnessLens(invalid);
+        services.AddRemoteBillHistory(invalid);
         await using var provider = services.BuildServiceProvider();
         var verification = new SetupVerification(
             configuration,
@@ -63,7 +65,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         var checks = await verification.CheckAsync();
         Assert.Contains(checks, c => c.Check == "gateway build" && c.Passed);
         var migrations = checks.Where(c => c.Check.EndsWith("migrations")).ToArray();
-        Assert.Equal(7, migrations.Length);
+        Assert.Equal(8, migrations.Length);
         Assert.All(migrations, c =>
         {
             Assert.False(c.Passed);
@@ -80,7 +82,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
                 new Dictionary<string, string?>
                 {
                     [DatabaseConnection.ConnectionStringKey] = "synthetic-placeholder",
-                    ["GuardianEye:Documents:Root"] = fixture.DocumentRoot,
+                    ["Sailfold:Documents:Root"] = fixture.DocumentRoot,
                 }
             )
             .Build();
@@ -108,7 +110,6 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         {
             var child = new Sailfold.Data.DataSubject
             {
-                HouseholdId = fixture.HouseholdId,
                 Kind = Sailfold.Data.DataSubjectKind.Person,
                 DisplayName = $"Synthetic dependent {Guid.NewGuid():N}",
             };
@@ -117,7 +118,6 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
                 .Add(
                     new()
                     {
-                        HouseholdId = fixture.HouseholdId,
                         GuardianId = guardian.Id,
                         ChildId = child.Id,
                         StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),

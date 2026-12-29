@@ -14,8 +14,6 @@ internal sealed record PushSweepResult(int Events, int Sent, int QuietHours, int
 /// Periodically offers recently changed or newly unsnoozed care reminders to <see cref="PushDispatcher">PushDispatcher</see>.
 /// Polling covers every writer of the reminder table, including the Lenses' own processes, and it delivers events held
 /// by quiet hours on the first pass after they end. The delivery ledger keeps repeated passes from notifying twice.
-/// Every database read goes through the context factory, whose connection interceptor sets the household id that
-/// row-level security requires.
 /// </summary>
 internal sealed class PushDispatchWorker(
     IDbContextFactory<CoreDbContext> factory,
@@ -45,12 +43,12 @@ internal sealed class PushDispatchWorker(
                 .Database.SqlQuery<bool>(
                     $"""
                     SELECT EXISTS (
-                        SELECT 1 FROM core.push_registration r
-                        LEFT JOIN core.mobile_session s ON s."Id" = r."SessionId"
-                        JOIN core.activity_notification_preference p ON p."AccountId" = r."AccountId"
-                        WHERE r."PermissionGranted" AND p."CareReminders"
-                          AND (CASE WHEN r."Provider"={PushDispatcher.WebPush} THEN r."SignedInAt" > {signedInAfter}
-                               ELSE s."Id" IS NOT NULL AND s."RevokedAt" IS NULL END)
+                        SELECT 1 FROM notifications.push_registration r
+                        LEFT JOIN mobile.session s ON s.id = r.session_id
+                        JOIN notifications.activity_preference p ON p.account_id = r.account_id
+                        WHERE r.permission_granted AND p.care_reminders
+                          AND (CASE WHEN r.provider={PushDispatcher.WebPush} THEN r.signed_in_at > {signedInAfter}
+                               ELSE s.id IS NOT NULL AND s.revoked_at IS NULL END)
                     ) AS "Value"
                     """
                 )
@@ -67,9 +65,9 @@ internal sealed class PushDispatchWorker(
             var woken = await db
                 .Database.SqlQuery<Guid>(
                     $"""
-                    SELECT DISTINCT e."Id" AS "Value" FROM core.activity_snooze z
-                    JOIN core.care_reminder e ON e."Id" = z."EventId"
-                    WHERE e."Status" = {CareReminder.Active} AND z."Until" >= {since} AND z."Until" <= {now}
+                    SELECT DISTINCT e.id AS "Value" FROM notifications.activity_snooze z
+                    JOIN core.care_reminder e ON e.id = z.event_id
+                    WHERE e.status = {CareReminder.Active} AND z.until >= {since} AND z.until <= {now}
                     """
                 )
                 .ToListAsync(cancellationToken);
@@ -94,7 +92,7 @@ internal sealed class PushDispatchWorker(
                 failed++;
                 logger.LogError(
                     ex,
-                    "Push dispatch of care reminder {EventId} failed. Check the database connection and the Gateway role's grants on core.push_delivery and core.push_registration; it is retried on the next pass.",
+                    "Push dispatch of care reminder {EventId} failed. Check the database connection and the Gateway role's grants on notifications.push_delivery and notifications.push_registration; it is retried on the next pass.",
                     eventId
                 );
             }

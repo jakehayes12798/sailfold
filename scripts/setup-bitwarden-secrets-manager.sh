@@ -25,7 +25,6 @@ TOTAL_STAGES=0
 _STAGE_INDEX=0
 ENV_FILE="${ENV_FILE:-.env}"
 WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
-WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
 # _clear — wipe the terminal so only the current step is on screen. No-op when
@@ -138,40 +137,11 @@ write_env() {
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
-# set_secret NAME VALUE — set a GitHub Actions repo secret via gh. Falls back
-# to a warning (and records it) if gh is unavailable or unauthenticated.
-set_secret() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
-      WRITTEN_SECRET+=("$name")
-      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
-  warn "skipped GitHub secret $name — gh not ready; set it later"
-}
-
-# set_var NAME VALUE — set a GitHub Actions repo variable (non-secret).
-set_var() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub variable $name")
-  warn "skipped GitHub variable $name — gh not ready; set it later"
-}
-
 # finish — clear, then a closing summary of everything configured.
 finish() {
   _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
-  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
   if (( ${#SKIPPED[@]} )); then
     printf '\n'; warn "still to do by hand:"
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
@@ -188,7 +158,7 @@ ENV_FILE="$REPO_DIR/.env"
 
 TOTAL_STAGES=7
 
-banner "Bitwarden Secrets Manager setup for GuardianEye"
+banner "Bitwarden Secrets Manager setup for Sailfold"
 
 # ── Stage 1: organization + enable Secrets Manager ────────────────────────
 stage "Bitwarden organization"
@@ -200,19 +170,19 @@ step "Otherwise: New organization → Plans → Free → name it (e.g. \"Example
 step "Inside the organization, open the Secrets Manager tab in the left nav. If it offers to"
 step "  enable/subscribe Secrets Manager for this org (still free tier), do that now."
 note "Reference: https://bitwarden.com/help/secrets-manager-overview/ if the UI looks different."
-confirm "Secrets Manager is enabled for an organization you'll use for GuardianEye?" || warn "come back to this stage once it's enabled"
+confirm "Secrets Manager is enabled for an organization you'll use for Sailfold?" || warn "come back to this stage once it's enabled"
 
 # ── Stage 2: project ────────────────────────────────────────────────────────
-stage "Create the GuardianEye project"
+stage "Create the Sailfold project"
 say "Projects group secrets and control which machine accounts can read them."
 open_url "https://bitwarden.com/help/secrets-manager-projects/"
 step "In Secrets Manager → Projects, click New project."
-step "Name it exactly: GuardianEye"
+step "Name it exactly: Sailfold"
 pause "Created the project?"
 
 # ── Stage 3: the bill-credential secrets ───────────────────────────────────
 stage "Create the Bills Lens secrets"
-say "Four secrets, inside the GuardianEye project. For each: New secret → set the"
+say "Four secrets, inside the Sailfold project. For each: New secret → set the"
 say "name exactly as shown → paste in the real credential value → Save."
 say "The secret's VALUE never needs to come back to this script or this machine's"
 say "shell history — type it straight into Bitwarden's web form."
@@ -237,19 +207,24 @@ write_env FAMILYMOBILE_PASSWORD_SECRET_ID "$FAMILYMOBILE_PASSWORD_SECRET_ID"
 
 # ── Stage 4: machine account + access token ────────────────────────────────
 stage "Machine account + access token"
-say "This is what GuardianEye's host authenticates as — no personal vault unlock"
+say "This is what Sailfold's host authenticates as — no personal vault unlock"
 say "involved, per docs/adr/0004-secrets-stay-on-the-host.md."
 open_url "https://bitwarden.com/help/machine-accounts/"
 step "Secrets Manager → Machine accounts → New machine account."
-step "Name it: guardianeye-host"
-step "Grant it access to the GuardianEye project (read is enough for now)."
+step "Name it: sailfold-host"
+step "Grant it access to the Sailfold project (read is enough for now)."
 step "Open the machine account → Access tokens → New access token."
 step "Name it anything (e.g. \"host\"). Leave it never-expiring unless you want otherwise."
 step "Copy the token the instant it's shown — Bitwarden will not show it again."
+session_token="${BWS_ACCESS_TOKEN:-}"
 ask_secret BWS_ACCESS_TOKEN "Paste the access token:"
-write_env BWS_ACCESS_TOKEN "$BWS_ACCESS_TOKEN"
+BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-$session_token}"
 export BWS_ACCESS_TOKEN
-note "Saved to $ENV_FILE as a local backup copy (that file is .gitignore'd)."
+note "The token is not written to any file. Keep your own copy in your password manager."
+if grep -q '^BWS_ACCESS_TOKEN=' "$ENV_FILE" 2>/dev/null; then
+  warn "$ENV_FILE still holds a BWS_ACCESS_TOKEN line from an earlier run."
+  warn "Delete that line. If anything else could have read the file, replace the token in Bitwarden."
+fi
 
 # ── Stage 5: install the bws CLI ───────────────────────────────────────────
 stage "Install the bws CLI"
@@ -272,48 +247,36 @@ say "to it. This sets it as a persistent Windows user environment variable inste
 # Passed via the already-exported env var (read as $env:BWS_ACCESS_TOKEN on the
 # PowerShell side), not interpolated into the command string — a token containing
 # quotes or other special characters would otherwise corrupt or inject into it.
-if powershell.exe -NoProfile -Command \
+if [[ -z "$BWS_ACCESS_TOKEN" ]]; then
+  # Setting the variable to an empty value would delete one saved by an earlier run.
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — no token was entered; re-run this wizard with it")
+  warn "no access token was entered, so the Windows User environment variable is left as it is"
+elif powershell.exe -NoProfile -Command \
     '[Environment]::SetEnvironmentVariable("BWS_ACCESS_TOKEN", $env:BWS_ACCESS_TOKEN, "User")' \
     >/dev/null 2>&1; then
   note "✓ set BWS_ACCESS_TOKEN as a persistent Windows User environment variable"
 else
-  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — set it by hand: setx BWS_ACCESS_TOKEN \"<token>\"")
-  warn "couldn't set it automatically — run this yourself: setx BWS_ACCESS_TOKEN \"<token>\""
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — add it under 'Edit environment variables for your account'")
+  warn "couldn't set it automatically — add BWS_ACCESS_TOKEN under 'Edit environment variables for your account'"
 fi
 warn "Windows apps only pick up new user env vars at their NEXT launch —"
 warn "fully quit and reopen Claude Desktop / Codex (not just close the window)"
 warn "before Sailfold.Lens.Bills will see this token."
 
-# ── Stage 7: verify + save the secret IDs ─────────────────────
-stage "Verify bws output shape, then save the secret IDs"
-say "Sailfold.Core/Configuration/SecretsManagerConfigurationProvider.cs assumes"
-say "'bws secret get <id>' prints a JSON object with a \"value\" field. Let's check"
-say "that against a real call before trusting it."
-say ""
-RAW_OUTPUT=$(bws secret get "$FIRSTENERGY_USERNAME_SECRET_ID" 2>&1) || true
-printf '  %sraw output of: bws secret get %s%s\n' "$DIM" "$FIRSTENERGY_USERNAME_SECRET_ID" "$RESET"
-printf '  ---\n%s\n  ---\n' "$RAW_OUTPUT"
-if printf '%s' "$RAW_OUTPUT" | grep -q '"value"'; then
-  note "looks like the JSON-with-\"value\"-field assumption holds — no code change needed."
-else
-  warn "output doesn't look like {\"value\": ...} JSON — SecretsManagerConfigurationProvider.cs's"
-  warn "TryGetSecret parsing will need updating to match the shape printed above."
-  SKIPPED+=("update SecretsManagerConfigurationProvider.cs's TryGetSecret parsing to match the real bws output shown above")
-fi
-
-say ""
+# ── Stage 7: save the secret IDs ──────────────────────────────
+stage "Save the secret IDs"
 if confirm "Save the secret IDs to .NET User Secrets for Sailfold.Lens.Bills (keeps them out of source control)?"; then
   BILLS_PROJECT="$REPO_DIR/Sailfold.Lens.Bills"
-  if dotnet user-secrets set "GuardianEye:Lens:Bills:SecretIds:FirstEnergy.Username" "$FIRSTENERGY_USERNAME_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \
-    && dotnet user-secrets set "GuardianEye:Lens:Bills:SecretIds:FirstEnergy.Password" "$FIRSTENERGY_PASSWORD_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \
-    && dotnet user-secrets set "GuardianEye:Lens:Bills:SecretIds:FamilyMobile.PhoneNumber" "$FAMILYMOBILE_PHONENUMBER_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \
-    && dotnet user-secrets set "GuardianEye:Lens:Bills:SecretIds:FamilyMobile.Password" "$FAMILYMOBILE_PASSWORD_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null; then
+  if dotnet user-secrets set "Sailfold:Lens:Bills:SecretIds:FirstEnergy.Username" "$FIRSTENERGY_USERNAME_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \
+    && dotnet user-secrets set "Sailfold:Lens:Bills:SecretIds:FirstEnergy.Password" "$FIRSTENERGY_PASSWORD_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \
+    && dotnet user-secrets set "Sailfold:Lens:Bills:SecretIds:FamilyMobile.PhoneNumber" "$FAMILYMOBILE_PHONENUMBER_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null \
+    && dotnet user-secrets set "Sailfold:Lens:Bills:SecretIds:FamilyMobile.Password" "$FAMILYMOBILE_PASSWORD_SECRET_ID" --project "$BILLS_PROJECT" >/dev/null; then
     note "✓ saved 4 secret IDs to User Secrets for Sailfold.Lens.Bills"
   else
-    SKIPPED+=("save the 4 secret IDs recorded in $ENV_FILE to User Secrets (key pattern GuardianEye:Lens:Bills:SecretIds:<Section>.<Name>)")
+    SKIPPED+=("save the 4 secret IDs recorded in $ENV_FILE to User Secrets (key pattern Sailfold:Lens:Bills:SecretIds:<Section>.<Name>)")
   fi
 else
-  SKIPPED+=("save the 4 secret IDs recorded in $ENV_FILE to User Secrets (key pattern GuardianEye:Lens:Bills:SecretIds:<Section>.<Name>)")
+  SKIPPED+=("save the 4 secret IDs recorded in $ENV_FILE to User Secrets (key pattern Sailfold:Lens:Bills:SecretIds:<Section>.<Name>)")
 fi
 
 finish

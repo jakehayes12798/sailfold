@@ -6,8 +6,6 @@ public sealed class CareReminder
     /// <summary>Gets or sets the stable reminder identifier.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Gets or sets the owning household identifier.</summary>
-    public Guid HouseholdId { get; set; }
 
     /// <summary>Gets or sets the data subject the due event belongs to.</summary>
     public Guid SubjectId { get; set; }
@@ -58,7 +56,6 @@ public sealed class CareReminder
 }
 
 /// <summary>Domain-specific due event data passed into the shared reminder store.</summary>
-/// <param name="HouseholdId">The household that owns the source record.</param>
 /// <param name="SubjectId">The pet or person the source record belongs to.</param>
 /// <param name="Domain">The source Lens name.</param>
 /// <param name="EventKey">A stable source record identity.</param>
@@ -66,7 +63,6 @@ public sealed class CareReminder
 /// <param name="ItemDisplay">The source item name.</param>
 /// <param name="DueOn">The explicit due date, if recorded.</param>
 public sealed record CareDueEvent(
-    Guid HouseholdId,
     Guid SubjectId,
     string Domain,
     string EventKey,

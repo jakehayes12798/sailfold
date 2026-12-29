@@ -118,11 +118,10 @@ public sealed class PetDocumentExtraction(
                 "Give exactly one of fileName (a PDF in the Pending folder) or documentId (a PDF already imported; see list_documents), then retry."
             );
         await using var db = await dbFactory.CreateDbContextAsync();
-        var household = await PetLookup.HouseholdAsync(db);
         var petRow = await PetLookup.FindPetAsync(db, pet);
         var document = string.IsNullOrWhiteSpace(fileName)
             ? await FindDocumentAsync(db, petRow, documentId!)
-            : await ImportPdfAsync(household.Id, petRow, fileName, notes);
+            : await ImportPdfAsync(petRow, fileName, notes);
 
         var pages = ReadPdf(await documents.ReadAsync(document), document);
         var names = petRow
@@ -245,7 +244,6 @@ public sealed class PetDocumentExtraction(
     }
 
     private async Task<SourceDocument> ImportPdfAsync(
-        Guid householdId,
         Pet pet,
         string fileName,
         string? notes
@@ -258,7 +256,6 @@ public sealed class PetDocumentExtraction(
         try
         {
             var (document, _) = await documents.ImportAsync(
-                householdId,
                 pet.SubjectId,
                 "pets",
                 fileName,
@@ -679,10 +676,8 @@ public sealed class PetDocumentExtraction(
         try
         {
             await using var core = await coreFactory.CreateDbContextAsync();
-            var subject = await core.DataSubjects.FirstAsync(s => s.Id == pet.SubjectId);
             await PetFactClaims.AssertAsync(
                 core,
-                subject.HouseholdId,
                 pet.SubjectId,
                 recordId,
                 record,
@@ -714,7 +709,7 @@ public sealed class PetDocumentExtraction(
         var candidate = await FindCandidateAsync(db, id);
         if (candidate.Status == ExtractionStatus.Approved)
             throw new ToolException(
-                $"Candidate {id} was already approved and saved as record {candidate.RecordId}, so it cannot be rejected. To remove the record, use the matching delete_* tool."
+                $"Candidate {id} was already approved and saved as record {candidate.RecordId}, so it cannot be rejected. To remove the record, call delete_record on the host with kind \"{candidate.Kind}\" and id {candidate.RecordId}."
             );
         if (candidate.Status != ExtractionStatus.Rejected)
         {

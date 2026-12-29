@@ -40,7 +40,7 @@ foreach ($recreate in $true, $false) {
 }
 
 # Names the run must not touch are refused before any statement runs.
-foreach ($name in 'guardianeye', '', 'Synthetic_Test', 'test; drop database guardianeye', '1test', ('test' + 'x' * 60)) {
+foreach ($name in 'sailfold', '', 'Synthetic_Test', 'test; drop database sailfold', '1test', ('test' + 'x' * 60)) {
     $result = Invoke-Reset @{ TestDb = $name; Exists = $true; Recreate = $true }
     Assert-That ($result.Statements.Count -eq 0 -and $result.Message -like '*Nothing was changed*-TestDb*') "The name '$name' was not refused with a next step before touching the database."
 }
@@ -103,7 +103,7 @@ foreach ($case in @(@{ Found = ''; Verb = 'create' }, @{ Found = '1'; Verb = 'al
     $result = Invoke-Role { param($p) Initialize-SailfoldTestRole -Role $role -Psql $p } -Found $case.Found
     Assert-That (-not $result.Message -and $result.Statements[1] -ceq "$($case.Verb) role $role login createdb nosuperuser nocreaterole nobypassrls") "The test role was not set up by '$($case.Verb)' with only the right to create databases."
 }
-$result = Invoke-Role { param($p) Initialize-SailfoldTestRole -Role 'guardianeye' -Psql $p }
+$result = Invoke-Role { param($p) Initialize-SailfoldTestRole -Role 'sailfold' -Psql $p }
 Assert-That ($result.Statements.Count -eq 0 -and $result.Message -like '*Nothing was changed*') "The application's role name was not refused."
 
 $result = Invoke-Role { param($p) Set-SailfoldTestRolePassword -Role $role -Password 'abc123' -Psql $p }
@@ -128,6 +128,29 @@ $connection = Get-SailfoldTestConnection -ConnectionString 'Host=localhost;Datab
 $check = New-Object System.Data.Common.DbConnectionStringBuilder
 $check.set_ConnectionString($connection.TestConnectionString)
 Assert-That ($check['Username'] -ceq $role -and $check['Password'] -ceq 'abc123' -and -not $check.ContainsKey('User ID') -and -not $check.ContainsKey('PWD')) "The application's sign-in survived in the test connection string."
+
+# The restore test drops its scratch database, so it refuses the live one's name before downloading or asking for anything.
+$restoreTest = Join-Path $PSScriptRoot '../scripts/restore-test.ps1'
+$savedSecretId = $env:Sailfold__Database__ConnectionStringSecretId
+$savedToken = $env:BWS_ACCESS_TOKEN
+try {
+    $env:Sailfold__Database__ConnectionStringSecretId = '00000000-0000-0000-0000-000000000001'
+    $env:BWS_ACCESS_TOKEN = 'synthetic-token'
+    function global:bws {
+        '{"value":"Host=localhost;Username=synthetic_app;Database=synthetic_test_live"}'
+        $global:LASTEXITCODE = 0
+    }
+    foreach ($case in @{ Scratch = 'synthetic_test_live'; Expected = '*connection string uses that database*-Scratch*' },
+        @{ Scratch = 'sailfold'; Expected = "*must contain 'test'*-Scratch*" }) {
+        $message = $null
+        try { & $restoreTest -Scratch $case.Scratch -PgBin 'synthetic-bin' 6>$null } catch { $message = $_.Exception.Message }
+        Assert-That ($message -like $case.Expected) "The restore test did not refuse the scratch name '$($case.Scratch)': $message"
+    }
+} finally {
+    Remove-Item Function:\bws -ErrorAction SilentlyContinue
+    $env:Sailfold__Database__ConnectionStringSecretId = $savedSecretId
+    $env:BWS_ACCESS_TOKEN = $savedToken
+}
 
 if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Error $_ -ErrorAction Continue }

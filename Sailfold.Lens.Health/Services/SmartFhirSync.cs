@@ -10,20 +10,32 @@ namespace Sailfold.Lens.Health.Services;
 /// <summary>PKCE (RFC 7636) helpers for the SMART standalone launch.</summary>
 public static class Pkce
 {
+    /// <summary>A new random PKCE code verifier.</summary>
+    /// <returns>The verifier.</returns>
     public static string NewVerifier() => Base64Url(RandomNumberGenerator.GetBytes(48));
 
+    /// <summary>The PKCE S256 code challenge for a verifier.</summary>
+    /// <param name="verifier">The code verifier.</param>
+    /// <returns>The challenge.</returns>
     public static string Challenge(string verifier) =>
         Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
 
+    /// <summary>Encodes bytes as unpadded base64url.</summary>
+    /// <param name="bytes">The bytes to encode.</param>
+    /// <returns>The encoded text.</returns>
     public static string Base64Url(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        System.Buffers.Text.Base64Url.EncodeToString(bytes);
 }
 
 /// <summary>A clinical document (C-CDA XML) downloaded from a DocumentReference's Binary link.</summary>
 public sealed record SmartFhirDocument(string Id, byte[] Bytes);
 
+/// <summary>What one read of a patient's record returned.</summary>
 /// <param name="SearchesRun">How many record searches were made (document downloads are not counted).</param>
 /// <param name="SearchesFailed">How many of those searches failed. A search that succeeded with nothing in it is not a failure.</param>
+/// <param name="Resources">The FHIR resources that were read.</param>
+/// <param name="Notes">Notes about what could not be read.</param>
+/// <param name="Documents">Downloaded C-CDA documents.</param>
 public sealed record SmartFhirFetch(
     IReadOnlyList<JsonElement> Resources,
     IReadOnlyList<string> Notes,
@@ -37,7 +49,7 @@ public sealed record SmartFhirFetch(
 }
 
 /// <summary>
-/// Reads a patient's own record from a health system�s FHIR R4 endpoint using the SMART standalone launch with PKCE (a public
+/// Reads a patient's own record from a health system's FHIR R4 endpoint using the SMART standalone launch with PKCE (a public
 /// client: no secret). The person signs in on the health system's own page; this code never sees their password. The
 /// access token lives in memory for this one run and is never logged or written. Everything fetched is read-only.
 /// </summary>
@@ -46,13 +58,14 @@ public static class SmartFhirSync
     /// <summary>SMART authorization metadata discovered for a FHIR system.</summary>
     /// <param name="AuthorizationEndpoint">The validated OAuth authorization endpoint.</param>
     /// <param name="TokenEndpoint">The validated OAuth token endpoint.</param>
-    /// <param name="ScopesSupported">Advertised scopes when the server describes patient resource scopes; otherwise <see langword="null"/> to preserve legacy Epic behavior.</param>
+    /// <param name="ScopesSupported">Advertised scopes when the server describes patient resource scopes; otherwise <see langword="null"/> to request the default scopes.</param>
     public sealed record SmartConfiguration(
         string AuthorizationEndpoint,
         string TokenEndpoint,
         IReadOnlySet<string>? ScopesSupported
     );
 
+    /// <summary>The SMART scopes requested at sign-in.</summary>
     public static readonly string[] Scopes =
     [
         "openid",
@@ -110,6 +123,7 @@ public static class SmartFhirSync
     /// <summary>The server rejected a refresh token (revoked, expired or already used): the person has to sign in again.</summary>
     public sealed class HealthReconnectRequiredException(string message) : Exception(message);
 
+    /// <summary>Signs a person in through the browser and reads their record once.</summary>
     public static async Task<SmartFhirFetch> RunAsync(
         HttpClient http,
         string fhirBase,
@@ -118,29 +132,41 @@ public static class SmartFhirSync
         Action<string> say,
         CancellationToken ct,
         bool probeRefresh = false,
-        string? clientSecret = null
+        string? clientSecret = null,
+        string? trustedAuthorizationHost = null
     )
     {
         fhirBase = fhirBase.TrimEnd('/');
-        var (_, tokenUrl) = await DiscoverAsync(http, fhirBase, ct);
+        var smart = await DiscoverDetailsAsync(http, fhirBase, ct, trustedAuthorizationHost);
         var tokens = await SignInAsync(
             http,
+            smart,
             fhirBase,
             clientId,
             port,
             say,
             ct,
             probeRefresh,
-            clientSecret
+            clientSecret,
+            null
         );
         if (probeRefresh)
-            await ProbeRefreshAsync(http, tokenUrl, clientId, clientSecret, tokens.Raw, say, ct);
+            await ProbeRefreshAsync(
+                http,
+                smart.TokenEndpoint,
+                clientId,
+                clientSecret,
+                tokens.Raw,
+                say,
+                ct
+            );
         return await FetchAsync(
             http,
             fhirBase,
             tokens.Access,
             tokens.Patient ?? throw new InvalidOperationException("The response had no 'patient'."),
-            ct
+            ct,
+            smart.ScopesSupported
         );
     }
 
@@ -254,7 +280,10 @@ public static class SmartFhirSync
         return uri;
     }
 
-    /// <summary>Signs in on the health system's own page and exchanges the code for tokens. <paramref name="offlineAccess"/> asks for a refresh token.</summary>
+    /// <summary>
+    /// Signs in on the health system's own page and exchanges the code for tokens. <paramref name="offlineAccess"/> asks for a refresh token.
+    /// The system's advertised scopes are requested, and <paramref name="trustedAuthorizationHost"/> allows a separate sign-in host, as from chat.
+    /// </summary>
     public static async Task<SmartTokens> SignInAsync(
         HttpClient http,
         string fhirBase,
@@ -264,11 +293,40 @@ public static class SmartFhirSync
         CancellationToken ct,
         bool offlineAccess = false,
         string? clientSecret = null,
-        string? redirectUri = null
+        string? redirectUri = null,
+        string? trustedAuthorizationHost = null
     )
     {
         fhirBase = fhirBase.TrimEnd('/');
-        var (authorize, tokenUrl) = await DiscoverAsync(http, fhirBase, ct);
+        var smart = await DiscoverDetailsAsync(http, fhirBase, ct, trustedAuthorizationHost);
+        return await SignInAsync(
+            http,
+            smart,
+            fhirBase,
+            clientId,
+            port,
+            say,
+            ct,
+            offlineAccess,
+            clientSecret,
+            redirectUri
+        );
+    }
+
+    private static async Task<SmartTokens> SignInAsync(
+        HttpClient http,
+        SmartConfiguration smart,
+        string fhirBase,
+        string clientId,
+        int port,
+        Action<string> say,
+        CancellationToken ct,
+        bool offlineAccess,
+        string? clientSecret,
+        string? redirectUri
+    )
+    {
+        var tokenUrl = smart.TokenEndpoint;
 
         // --== Sign in on the health system's own page ==-- //
         // A registered https address (the gateway's /health-systems/callback) can stand in for the local one: it forwards the browser to localhost.
@@ -276,13 +334,14 @@ public static class SmartFhirSync
         var verifier = Pkce.NewVerifier();
         var state = NewState();
         var url = BuildAuthorizeUrl(
-            authorize,
+            smart.AuthorizationEndpoint,
             fhirBase,
             clientId,
             redirect,
             state,
             verifier,
-            offlineAccess
+            offlineAccess,
+            supportedScopes: smart.ScopesSupported
         );
 
         using var listener = new HttpListener();
@@ -429,8 +488,8 @@ public static class SmartFhirSync
 
     /// <summary>
     /// Trades a refresh token for a new access token with no sign-in. A portal can rotate refresh tokens, so the caller must keep
-    /// <see cref="SmartTokens.Refresh"/> from the result and discard the one it sent. An invalid_grant answer means the token
-    /// is no longer good and raises <see cref="HealthReconnectRequiredException"/>; any other failure is transient.
+    /// <see cref="SmartTokens.Refresh">SmartTokens.Refresh</see> from the result and discard the one it sent. An invalid_grant answer means the token
+    /// is no longer good and raises <see cref="HealthReconnectRequiredException">HealthReconnectRequiredException</see>; any other failure is transient.
     /// </summary>
     public static async Task<SmartTokens> RefreshAsync(
         HttpClient http,
@@ -487,6 +546,11 @@ public static class SmartFhirSync
 
     /// <summary>Reads the patient's record with an access token, read-only, including downloadable C-CDA documents.</summary>
     /// <param name="supportedScopes">Authoritative SMART patient scopes, or <see langword="null"/> to run the legacy full search set.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="access">The access token.</param>
+    /// <param name="patient">The patient's id on the server.</param>
+    /// <param name="ct">Cancellation.</param>
     public static async Task<SmartFhirFetch> FetchAsync(
         HttpClient http,
         string fhirBase,
@@ -586,10 +650,11 @@ public static class SmartFhirSync
     }
 
     /// <summary>
-    /// Turns Epic's lists into the dated snapshots the current-list tool reads. Epic's problem and allergy lists are already
-    /// current; they only lack a date, so they get the time of this fetch and the standard section code. Epic has no current
-    /// medication list (only retired per-encounter ones), so one is built from the active MedicationRequests, but only when
-    /// that search succeeded, since an empty list built from a failed search would claim the person takes nothing.
+    /// Turns a health system's lists into the dated snapshots the current-list tool reads. Problem and allergy lists are taken as
+    /// current; they only lack a date, so they get the time of this fetch and the standard section code. No current
+    /// medication list is read (Epic has only retired per-encounter ones), so one is built from the active MedicationRequests, but only
+    /// when that search succeeded, since an empty list built from a failed search would claim the person takes nothing. The
+    /// snapshot ids start with <c>epic-current-</c> for every vendor, because stored records already use them.
     /// </summary>
     /// <param name="resources">FHIR resources returned by completed searches.</param>
     /// <param name="notes">Errors reported by searches or document downloads.</param>
@@ -950,10 +1015,20 @@ public static class SmartFhirSync
 
     /// <summary>
     /// Downloads the XML attachments of the fetched DocumentReferences (Epic's generated C-CDA documents) so the file importer's
-    /// converter can read them. HTML and PDF notes are left as DocumentReference records. Only Binary links on the health
-    /// system's own host are followed, and anything that is not a C-CDA ClinicalDocument is dropped with a note.
+    /// converter can read them. HTML and PDF notes are left as DocumentReference records. Attachments that are not XML, have
+    /// no usable link, point somewhere other than HTTPS on the health system's own host, or repeat an earlier link are skipped
+    /// without a note. A note is added when a download fails, times out or is too large, when the file is not a C-CDA
+    /// ClinicalDocument, and once when only the newest documents up to the limit are kept.
     /// </summary>
     /// <param name="supportedScopes">Authoritative SMART patient scopes, or <see langword="null"/> to allow document retrieval as before.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="origin">The FHIR server's address; only links on its host are followed.</param>
+    /// <param name="access">The access token.</param>
+    /// <param name="resources">The fetched resources.</param>
+    /// <param name="notes">Receives the notes about skipped documents described in the summary.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="perDocumentTimeout">The longest one download may take.</param>
     public static async Task<List<SmartFhirDocument>> DownloadDocumentsAsync(
         HttpClient http,
         string fhirBase,

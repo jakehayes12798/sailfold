@@ -10,7 +10,7 @@ public static class WeatherServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the weather service. The household database (<see cref="CoreDbContext">CoreDbContext</see>) must already be
-    /// registered. No key or account is needed. <c>GuardianEye:Weather:UserAgent</c> optionally replaces the generic client name sent
+    /// registered. No key or account is needed. <c>Sailfold:Weather:UserAgent</c> optionally replaces the generic client name sent
     /// to the National Weather Service.
     /// </summary>
     /// <param name="services">The services.</param>
@@ -29,7 +29,7 @@ public static class WeatherServiceCollectionExtensions
             Timeout = TimeSpan.FromSeconds(20),
             MaxResponseContentBufferSize = 4 * 1024 * 1024,
         };
-        var client = new NwsClient(http, config["GuardianEye:Weather:UserAgent"]);
+        var client = new NwsClient(http, config["Sailfold:Weather:UserAgent"]);
         services.AddSingleton(sp => new WeatherService(
             sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
             client,

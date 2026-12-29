@@ -12,7 +12,7 @@ const quick = { timeout: 200, interval: 5 };
 
 function page(html: string) {
   const dom = new JSDOM(`<body>${html}</body>`, { url: base, runScripts: 'outside-only' });
-  (dom.window as unknown as Record<string, unknown>).__GUARDIANEYE_TEST__ = true;
+  (dom.window as unknown as Record<string, unknown>).__SAILFOLD_TEST__ = true;
   dom.window.eval(code);
   return { document: dom.window.document, sync: (dom.window as unknown as { ShepherdSync: any }).ShepherdSync };
 }
@@ -78,7 +78,7 @@ test('one run reads every pet and everything behind Load more, in the shape the 
 
 test('the preview lists every record that would be saved', () => {
   const lines: string[] = page('').sync.preview(expected);
-  assert.ok(lines.includes('Synthetic Biscuit: 2 visits, 2 weights, 1 vaccinations'));
+  assert.ok(lines.includes('Synthetic Biscuit: 2 visits, 2 weights, 1 vaccination'));
   assert.ok(lines.includes('  weight 2025-01-15, 52.5 lbs'));
   assert.ok(lines.includes('  vaccination 2026-02-03, Rabies, next due 2027-02-03'));
 });
@@ -141,4 +141,14 @@ test('the page outline shows structure and none of the records', () => {
   const outline: string = sync.outline(document.body).join('\n');
   assert.match(outline, /section/);
   assert.doesNotMatch(outline, /Biscuit|Rabies|55|Exam/);
+});
+
+test('the page outline leaves out class names and attribute values built from records', () => {
+  const { document, sync } = page(
+    '<div class="pet-biscuit visit-4821" data-testid="pet-biscuit" id="pet-4821" role="biscuit"><h2 role="heading" aria-label="Biscuit">Weight</h2></div>',
+  );
+  const outline: string = sync.outline(document.body).join('\n');
+  assert.match(outline, /div\[data-testid\]/);
+  assert.match(outline, /h2\[role=heading\]/);
+  assert.doesNotMatch(outline, /biscuit|4821/i);
 });

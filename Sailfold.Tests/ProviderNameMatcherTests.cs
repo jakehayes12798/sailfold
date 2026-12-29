@@ -31,7 +31,7 @@ public class ProviderNameMatcherTests
     }
 
     /// <summary>
-    /// Leftover providers with the same words fill the capped list when the typed name does not carry the run's tag, which is why the
+    /// Other providers with the same words fill the capped list when the typed name does not carry the test's tag, which is why the
     /// database tests type the tag. Typing it must rank that provider first among more look-alikes than the cap allows.
     /// </summary>
     [Fact]

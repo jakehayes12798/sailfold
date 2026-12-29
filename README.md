@@ -2,7 +2,7 @@
 
 Sailfold is a private record keeper a household runs for itself. It keeps health, pet, finance, vehicle and other household records in one place, with each person's access decided on the household's own machine. You reach it from a web app, an Android app, or an AI assistant through the Model Context Protocol (MCP).
 
-Sailfold was called GuardianEye. Settings keys, database names, access scopes and built program names still use the old name.
+Sailfold was called GuardianEye. A few identifiers that stored files and the identity provider depend on keep the old name; see [Moving a host to the Sailfold names](docs/rename-to-sailfold.md).
 
 It is a personal project, built in the open and source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). No real household data is stored in this repository.
 
@@ -21,7 +21,8 @@ One Gateway serves the web app, the mobile app and MCP, and hosts the Lenses, on
 | Goals and Coordination | Personal goals and habits, and household commitments |
 | Digital Wellness | Screen time uploaded from a member's Android phone |
 | Weather | Forecasts and alerts from the US National Weather Service |
-| Smart Home | Optional, read-only Home Assistant states; not verified against a real hub |
+| Smart Home | Optional Home Assistant states, read-only unless the owner turns on confirmed control of a light or plug; not verified against a real hub |
+| Media | A shared household watch list |
 | Call recordings | Encrypted audio kept with the person or pet it concerns, with local transcription |
 
 [The MCP tool surface](docs/mcp-tools.md) lists every tool and where it can be called. [The capability matrix](docs/capability-matrix.md) shows what the web, Android and iOS apps offer. iOS code is shared with Android and has not been verified on a device.
@@ -37,7 +38,7 @@ flowchart TD
 
     subgraph GatewayProcess["Sailfold.Gateway process"]
         Gateway["Authenticated Gateway"]
-        Lenses["Pets, Health, Finance, Mail, Goals, Vehicles,\nCoordination, Wellness and Weather Lenses"]
+        Lenses["Pets, Health, Finance, Mail, Goals, Vehicles,\nCoordination, Wellness, Weather and Media Lenses"]
         SmartHome["Optional Smart Home Lens"]
         BillHistory["Bill history"]
         Gateway --> Lenses
@@ -49,7 +50,7 @@ flowchart TD
     BillHistory --> PostgreSQL
     SmartHome --> PostgreSQL
     Lenses --> External["Bank, health system, mail and weather services"]
-    SmartHome -->|"read-only"| HomeAssistant["Home Assistant"]
+    SmartHome -->|"REST and WebSocket reads; opt-in light and plug control"| HomeAssistant["Home Assistant"]
     BillsClient["Local MCP client"] -->|"stdio"| Bills["Standalone Bills Lens"]
     Bills --> BillHistory
     Bills --> Providers["Bill provider websites"]
