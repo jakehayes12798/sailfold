@@ -142,3 +142,13 @@ test('the page outline shows structure and none of the records', () => {
   assert.match(outline, /section/);
   assert.doesNotMatch(outline, /Biscuit|Rabies|55|Exam/);
 });
+
+test('the page outline leaves out class names and attribute values built from records', () => {
+  const { document, sync } = page(
+    '<div class="pet-biscuit visit-4821" data-testid="pet-biscuit" id="pet-4821" role="biscuit"><h2 role="heading" aria-label="Biscuit">Weight</h2></div>',
+  );
+  const outline: string = sync.outline(document.body).join('\n');
+  assert.match(outline, /div\[data-testid\]/);
+  assert.match(outline, /h2\[role=heading\]/);
+  assert.doesNotMatch(outline, /biscuit|4821/i);
+});

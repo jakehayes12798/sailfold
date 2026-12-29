@@ -42,6 +42,22 @@ if ((Snap $root) -ne $before -or (Snap (Join-Path $root 'a.txt')) -ne $beforeFil
 try { Set-SailfoldPrivateFolderAcl -Path (Join-Path $root 'nope') -InteractiveAccount $me; Fail 'missing folder did not throw' } catch { Write-SailfoldHost ("missing folder: ok (" + $_.Exception.Message.Length + " chars)") }
 $f = Join-Path $root 'log.txt'; Set-Content $f 'l'
 Set-SailfoldPrivateFileAcl -Path $f -InteractiveAccount $me -InteractiveAccess M; Check $f 'file helper'
+# a parent that a broad group can write to is closed to it, keeping the owner's access and read access for Users
+$parent = Join-Path $root 'parent'; $leaf = Join-Path $parent 'mid\leaf'
+New-Item -ItemType Directory -Force $leaf | Out-Null
+icacls $parent /grant '*S-1-5-11:(OI)(CI)M' | Out-Null
+function OpenTo($p) { @((Get-Acl -LiteralPath $p).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and (Test-SailfoldBroadWriteRight -Sid $_.IdentityReference.Value -Rights ([int]$_.FileSystemRights)) }).Count }
+Protect-SailfoldFolderPath -Path $leaf -InteractiveAccount $me 3>$null
+foreach ($p in $parent, (Join-Path $parent 'mid'), $leaf) { if (OpenTo $p) { Fail "$p is still writable by a broad group" }; if ((Sids $p) -notcontains $meSid.Value) { Fail "$p lost the owner" } }
+if ((Sids $parent) -notcontains 'S-1-5-32-545') { Fail 'Users lost read access to the parent' }
+$before = Snap $parent; Protect-SailfoldFolderPath -Path $leaf -InteractiveAccount $me 3>$null
+if ((Snap $parent) -ne $before) { Fail 'second run changed the parent ACL' } else { Write-SailfoldHost 'parent folders: checked' }
+# a folder owned by someone else is refused
+try { Assert-SailfoldTrustedOwner -Path $env:SystemRoot -InteractiveAccount $me } catch { Fail "TrustedInstaller ownership refused: $($_.Exception.Message)" }
+function Get-Acl { $acl = New-Object Security.AccessControl.DirectorySecurity; $acl.SetOwner((New-Object Security.Principal.SecurityIdentifier 'S-1-5-21-1-2-3-1001')); $acl }
+try { Protect-SailfoldFolderPath -Path $leaf -InteractiveAccount $me; Fail 'a folder owned by another account was accepted' }
+catch { if ($_.Exception.Message -notmatch 'owned by' -or $_.Exception.Message -notmatch 'setowner') { Fail 'owner error lacks the cause or next step' } else { Write-SailfoldHost 'foreign owner refused: ok' } }
+Remove-Item Function:Get-Acl
 icacls $root /reset /T /C | Out-Null; Remove-Item -Recurse -Force $root
 Write-SailfoldHost ("RESULT " + $(if ($bad) { 'FAILED' } else { 'PASSED' }) + " under PS " + $PSVersionTable.PSVersion)
 if ($bad) { exit 1 }

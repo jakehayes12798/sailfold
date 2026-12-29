@@ -96,6 +96,7 @@ internal object HealthConnect {
     val available = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     val granted = available && permission(kind) in HealthConnectClient.getOrCreate(context)
       .permissionController.getGrantedPermissions()
+    AppUsage.device(context).migrate(member)
     return mapOf(
       "available" to available,
       "granted" to granted,
@@ -106,6 +107,8 @@ internal object HealthConnect {
   suspend fun prepare(context: Context, kind: HealthKind, member: String): Map<String, Any> {
     val client = HealthConnectClient.getOrCreate(context)
     requireAccess(client, kind)
+    // Health Connect access is per app, not per member, so the data is bound to the phone's owner.
+    AppUsage.device(context).claimOwner(member)
     val checkpoints = checkpoints(context, kind)
     val checkpoint = checkpoints.open(member)
     val window = checkpoints.window(checkpoint)

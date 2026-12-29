@@ -69,5 +69,32 @@ public class ToolErrorsTests
         Assert.Equal("done", await ToolErrors.RunAsync("a_tool", () => Task.FromResult("done")));
     }
 
+    /// <summary>Only messages Sailfold wrote are passed on; the runtime's own go to the log.</summary>
+    [Fact]
+    public async Task A_message_the_runtime_wrote_is_not_shown_to_the_caller()
+    {
+        var folder = Directory.CreateTempSubdirectory("synthetic-tool-error-");
+        try
+        {
+            // Opening a folder as a file is the .NET "Access to the path '...' is denied" failure.
+            var denied = await Assert.ThrowsAsync<McpException>(() =>
+                ToolErrors.RunAsync("a_tool", () => Task.FromResult(File.ReadAllBytes(folder.FullName)))
+            );
+            var argument = await Assert.ThrowsAsync<McpException>(() =>
+                ToolErrors.RunAsync("a_tool", () => Task.FromResult(Path.GetFullPath(folder.FullName + "\0")))
+            );
+
+            foreach (var error in new[] { denied, argument })
+            {
+                Assert.DoesNotContain(folder.Name, error.Message);
+                Assert.Contains("under reference", error.Message);
+            }
+        }
+        finally
+        {
+            folder.Delete();
+        }
+    }
+
     private sealed class CallerFacing(string message) : Exception(message), ICallerFacingException;
 }
