@@ -351,7 +351,7 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
     [Fact]
     public void Installer_lets_the_service_only_append_to_commitment_history()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        var root = TestRepository.Root();
         var roleSql = File.ReadAllText(Path.Combine(root, "scripts", "sql", "gateway-role.sql"));
 
         Assert.Contains("'commitments.event',", roleSql, StringComparison.Ordinal);

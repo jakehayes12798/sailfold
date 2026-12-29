@@ -10,9 +10,7 @@ public sealed class GatewayRolePermissionTests
     [Fact]
     public void Installer_grants_delete_on_credit_reports_after_restricting_table_privileges()
     {
-        var repositoryRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-        );
+        var repositoryRoot = TestRepository.Root();
         var installer = RoleSql(repositoryRoot);
         const string grant = "GRANT DELETE ON finance.credit_report TO __ROLE__;";
 
@@ -45,9 +43,7 @@ public sealed class GatewayRolePermissionTests
     [Fact]
     public void Installer_lets_the_service_delete_recordings_but_only_append_to_their_audit()
     {
-        var repositoryRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-        );
+        var repositoryRoot = TestRepository.Root();
         var installer = RoleSql(repositoryRoot);
         const string grant = "GRANT DELETE ON calls.recording TO __ROLE__;";
 
@@ -70,9 +66,7 @@ public sealed class GatewayRolePermissionTests
     [Fact]
     public void Installer_grants_both_accounts_modify_access_to_the_recordings_folder()
     {
-        var repositoryRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-        );
+        var repositoryRoot = TestRepository.Root();
         var scripts = Path.Combine(repositoryRoot, "scripts");
         var installer = File.ReadAllText(Path.Combine(scripts, "install-gateway-service.ps1"));
         var documentAcl = File.ReadAllText(Path.Combine(scripts, "gateway-document-acl.ps1"));
@@ -90,9 +84,7 @@ public sealed class GatewayRolePermissionTests
     [Fact]
     public void Installer_lets_the_service_prune_only_through_the_function()
     {
-        var repositoryRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-        );
+        var repositoryRoot = TestRepository.Root();
         var installer = RoleSql(repositoryRoot);
 
         Assert.Contains("GRANT EXECUTE ON FUNCTION core.prune_old_records(text) TO __ROLE__;", installer, StringComparison.Ordinal);
@@ -108,9 +100,7 @@ public sealed class GatewayRolePermissionTests
     [InlineData("wellness.usage_day, wellness.usage_app")]
     public void Installer_grants_the_push_deletes_dispatch_and_enrollment_need(string table)
     {
-        var repositoryRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-        );
+        var repositoryRoot = TestRepository.Root();
         var installer = RoleSql(repositoryRoot);
 
         var revokeIndex = installer.IndexOf(
@@ -129,9 +119,7 @@ public sealed class GatewayRolePermissionTests
     [Fact]
     public void Installer_gives_the_service_read_only_access_to_bills()
     {
-        var repositoryRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-        );
+        var repositoryRoot = TestRepository.Root();
         var statements = RoleSql(repositoryRoot)
             .Split('\n')
             .Select(line => line.Trim())

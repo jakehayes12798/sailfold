@@ -14,7 +14,7 @@ public sealed class SailfoldContrastTests
     [
         ("ink", "canvas", Text), ("ink", "surface", Text), ("ink", "sunk", Text), ("ink", "accentSoft", Text),
         ("muted", "canvas", Text), ("muted", "surface", Text), ("muted", "sunk", Text),
-        ("accent", "canvas", Text), ("accent", "surface", Text), ("accent", "accentSoft", Text),
+        ("accent", "canvas", Text), ("accent", "surface", Text), ("accent", "accentSoft", Text), ("accent", "sunk", Text),
         ("onAccent", "accent", Text),
         ("attention", "canvas", Text), ("attention", "surface", Text), ("attention", "attentionSoft", Text),
         ("success", "canvas", Text), ("success", "surface", Text), ("success", "successSoft", Text),
@@ -62,18 +62,5 @@ public sealed class SailfoldContrastTests
         return (0.2126 * Channel(1)) + (0.7152 * Channel(3)) + (0.0722 * Channel(5));
     }
 
-    private static string TokenFile()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            var path = Path.Combine(directory.FullName, "docs", "brand", "sailfold", "tokens.json");
-            if (File.Exists(path))
-            {
-                return path;
-            }
-        }
-
-        throw new FileNotFoundException(
-            $"docs/brand/sailfold/tokens.json was not found above {AppContext.BaseDirectory}. Run the tests from a repository checkout.");
-    }
+    private static string TokenFile() => Path.Combine(TestRepository.Root(), "docs", "brand", "sailfold", "tokens.json");
 }

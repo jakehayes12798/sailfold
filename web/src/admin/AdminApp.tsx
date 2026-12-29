@@ -3,7 +3,6 @@ import {
   adminClient,
   columnGroup,
   followKey,
-  formatJson,
   matchingTables,
   recordRequest,
   type AdminClient,
@@ -14,6 +13,7 @@ import {
   type RowsRequest,
   type Table,
 } from './api.ts';
+import { formatJson } from '../json.ts';
 import './admin.css';
 
 type View = { kind: 'home' } | { kind: 'rows'; request: RowsRequest } | { kind: 'record'; request: RowsRequest } | { kind: 'schema'; table: string };

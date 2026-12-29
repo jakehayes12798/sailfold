@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Sailfold.Data;
 using Sailfold.Gateway;
 using Sailfold.Gateway.Admin;
@@ -211,6 +212,20 @@ public sealed class AdminExplorerGateTests
         Assert.Contains(AdminColumnPolicy.Redacted, AdminColumnPolicy.ScrubJson("{not json"));
     }
 
+    /// <summary>Whatever the scrubber would change is something the explorer will not match on.</summary>
+    [Theory]
+    [InlineData("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.c2lnbmF0dXJl")]
+    [InlineData("Bearer synthetic-bearer-value-0000")]
+    [InlineData("access-sandbox-0000aaaa-1111-2222-3333-444455556666")]
+    [InlineData("-----BEGIN PRIVATE KEY-----\nsynthetic")]
+    [InlineData("https://x.test/a?ACCESS_TOKEN=synthetic-c")]
+    [InlineData("https://x.test/a#authSig=synthetic")]
+    public void Every_scrubbed_value_is_left_out_of_matching(string value)
+    {
+        Assert.NotEqual(value, AdminColumnPolicy.ScrubText(value));
+        Assert.Matches(new Regex(AdminColumnPolicy.SecretHint, RegexOptions.IgnoreCase), value);
+    }
+
     /// <summary>A column whose name suggests a credential may be shown only if it is named here with the reason it is not one.</summary>
     [Fact]
     public void No_visible_column_has_a_credential_name()
@@ -282,6 +297,36 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             new("mail.mailbox", Filters: [new("token_secret_id", "contains", "synthetic")]),
         })
             await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().RowsAsync(request, default));
+    }
+
+    /// <summary>Text the explorer redacts takes no part in filtering, search or sorting.</summary>
+    [DbFact]
+    public async Task Redacted_text_takes_no_part_in_matching_or_sorting()
+    {
+        var (person, login, _) = fx.NewPerson("Owner");
+        var tail = Guid.NewGuid().ToString("N")[..8];
+        await using (var core = fx.Core())
+        {
+            core.ConnectedMailboxes.Add(new ConnectedMailbox { OwnerPersonId = person, Alias = $"a-{tail}?token=zz{tail}", TokenSecretId = "synthetic" });
+            core.ConnectedMailboxes.Add(new ConnectedMailbox { OwnerPersonId = person, Alias = $"b-{tail}", TokenSecretId = "synthetic" });
+            await core.SaveChangesAsync();
+        }
+        using var caller = DbFixture.As(login);
+        AdminFilter mine = new("owner_person_id", "eq", person.ToString());
+        async Task<long> Total(AdminRowsRequest request) => Json(await Explorer().RowsAsync(request, default)).GetProperty("total").GetInt64();
+
+        foreach (var (op, value) in new[] { ("contains", "token=zz"), ("eq", $"a-{tail}?token=zz{tail}"), ("gt", "a"), ("lt", "b") })
+            Assert.Equal(op == "gt" ? 1 : 0, await Total(new("mail.mailbox", Filters: [mine, new("alias", op, value)])));
+        Assert.Equal(0, await Total(new("mail.mailbox", Search: $"zz{tail}")));
+        Assert.Equal(1, await Total(new("mail.mailbox", Search: $"b-{tail}")));
+
+        // Sorting treats the redacted value as empty, which comes last ascending, and pages still cover every row once.
+        var query = new AdminRowsQuery("mail.mailbox", Limit: 1, Sort: "alias", Filters: [mine]);
+        var first = Json(await Explorer().PageAsync(query, login, default));
+        Assert.Equal($"b-{tail}", first.GetProperty("items")[0].GetProperty("alias").GetString());
+        var second = Json(await Explorer().PageAsync(query with { Cursor = first.GetProperty("nextCursor").GetString() }, login, default));
+        Assert.Contains(AdminColumnPolicy.Redacted, second.GetProperty("items")[0].GetProperty("alias").GetString());
+        Assert.False(second.GetProperty("hasMore").GetBoolean());
     }
 
     /// <summary>Unknown names, injection attempts and out-of-range values are refused with the cause.</summary>

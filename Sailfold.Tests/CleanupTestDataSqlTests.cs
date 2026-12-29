@@ -20,9 +20,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
 {
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 
-    private static readonly string Root = Path.GetFullPath(
-        Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..")
-    );
+    private static readonly string Root = TestRepository.Root();
 
     private static readonly string Sql = File.ReadAllText(
         Path.Combine(Root, "scripts", "sql", "cleanup-test-data.sql")

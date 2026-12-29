@@ -2,7 +2,7 @@
 
 What the web, Android and iOS apps offer, and why they differ. Parity between web and mobile is the default; a
 difference must come from a device or operating system limit, consent or approval semantics, or an
-improvement that only suits one surface. Draft: each difference still needs the owner's review (issue 482).
+improvement that only suits one surface. Draft: each difference still needs the owner's review.
 
 The entries are kept by hand: no app screen reads them yet, so the tests do not show that a screen exists. iOS
 "Yes" means the code is shared with Android; it has not been verified on an iOS device.
@@ -37,7 +37,7 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Sync Health Connect summaries | No | Yes | No | web: Health Connect is an Android service. ios: No HealthKit collector is built. |
 | Save a call recording shared from the phone | No | Yes | No | web: Recordings arrive through the Android share sheet. ios: No iOS share extension is built. |
 | Play saved call recordings | Yes | Yes | No | ios: No iOS player is built. |
-| Appearance and pinned Home card | Planned (#487) | Yes | Yes | web: The web app pins Home cards but has no appearance setting yet. |
+| Appearance and pinned Home card | Planned (#121) | Yes | Yes | web: The web app pins Home cards but has no appearance setting yet. |
 | Restore the session with the device unlock | No | Yes | No | web: The web app signs in with a Gateway session cookie, not a stored phone credential. ios: The unlock restore is built for Android only. |
 | Block screenshots of private screens | No | Yes | Yes | web: A browser cannot block screenshots or screen recording. |
 

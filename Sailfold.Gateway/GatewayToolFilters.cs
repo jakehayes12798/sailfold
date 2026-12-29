@@ -13,10 +13,20 @@ namespace Sailfold.Gateway;
 /// </summary>
 internal static class GatewayToolFilters
 {
+    // Tools whose links are finished only in the requester's web session.
+    private static readonly HashSet<string> RequesterLinkTools = new(StringComparer.Ordinal)
+    {
+        "start_plaid_link",
+        "start_credit_report_import",
+        "start_health_connection",
+        "start_mailbox_connection",
+    };
+
     /// <summary>Adds the permission, audit and argument checks to an MCP server.</summary>
     /// <param name="f">The server's request filters.</param>
     /// <param name="options">The Gateway settings.</param>
-    internal static void Add(IMcpRequestFilterBuilder f, GatewayOptions options)
+    /// <param name="webSignIn">Whether web sign-in works. Without it, tools whose links need a web session are refused.</param>
+    internal static void Add(IMcpRequestFilterBuilder f, GatewayOptions options, bool webSignIn = true)
     {
 
         f.AddListToolsFilter(next =>
@@ -54,6 +64,11 @@ internal static class GatewayToolFilters
                             },
                         ],
                     };
+                }
+                if (LinkRefusal(tool, webSignIn) is { } refusal)
+                {
+                    Log.Warning("Tool {Tool} refused because web sign-in is not set up, so its link could not be finished.", tool);
+                    return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = refusal }] };
                 }
                 using var auditScope = AuditContext.Begin(
                     who,
@@ -99,6 +114,15 @@ internal static class GatewayToolFilters
         // Added last so it runs inside the audit filter above, which then records the rejection like any other tool error.
         f.AddCallToolFilter(ToolArgumentErrors.Filter);
     }
+
+    /// <summary>Why a tool that makes a sign-in or import link is refused on a server without web sign-in.</summary>
+    /// <param name="tool">The tool being called.</param>
+    /// <param name="webSignIn">Whether web sign-in works.</param>
+    /// <returns>The message for the caller, or <see langword="null"/> when the tool may run.</returns>
+    internal static string? LinkRefusal(string tool, bool webSignIn) =>
+        !webSignIn && RequesterLinkTools.Contains(tool)
+            ? $"{tool} made no link, because this server has no web sign-in and the link could only be finished in the Sailfold web app. The household administrator sets Gateway:Web:ClientId and Gateway:Web:ClientSecretSecretId (docs/web-app.md), then restarts the gateway."
+            : null;
 
     /// <summary>The caller's identity as audit records and access rules name it.</summary>
     /// <param name="http">The current request, or <see langword="null"/> outside a request.</param>
