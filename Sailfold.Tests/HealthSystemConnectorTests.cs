@@ -33,7 +33,7 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         public Task WriteAsync(string secretId, string value, CancellationToken ct)
         {
             if (FailWrites)
-                throw new InvalidOperationException("vault unavailable");
+                throw new InvalidOperationException(@"bws stderr at C:\synthetic\host\path");
             Values[secretId] = value;
             return Task.CompletedTask;
         }
@@ -142,6 +142,16 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
             fx.DocumentRoot,
             store
         );
+
+    /// <summary>The message names what could not be read and where to look, and repeats nothing the secrets reader said.</summary>
+    private static void AssertNoSecretsDetail(string? message)
+    {
+        Assert.NotNull(message);
+        Assert.Contains("Secrets Manager", message);
+        Assert.Contains("reference", message);
+        Assert.DoesNotContain("synthetic", message);
+        Assert.DoesNotContain("stderr", message);
+    }
 
     /// <summary>A reconnect that signs in another patient leaves the saved token and connection as they were.</summary>
     [DbFact]
@@ -336,7 +346,10 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         );
 
         Assert.False(r.Succeeded);
-        Assert.Equal(HealthConnection.NeedsReconnect, (await Reload(conn.Id)).Status);
+        var row = await Reload(conn.Id);
+        Assert.Equal(HealthConnection.NeedsReconnect, row.Status);
+        AssertNoSecretsDetail(row.LastError);
+        AssertNoSecretsDetail(r.Message);
         await using var db = fx.Health();
         Assert.False(await db.Resources.AnyAsync(x => x.SubjectId == person));
     }
@@ -639,12 +652,15 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
             .SyncAllAsync(new HttpClient(epic), "c", null, default, (id, _) =>
                 id is null
                     ? Task.FromResult<string?>("default")
-                    : throw new InvalidOperationException("vault unavailable")
+                    : throw new InvalidOperationException(@"bws stderr at C:\synthetic\host\path")
             );
 
         Assert.Single(results, r => r.Succeeded);
-        Assert.Single(results, r => !r.Succeeded);
-        Assert.Equal(HealthConnection.Active, (await Reload(broken.Id)).Status);
+        var failed = Assert.Single(results, r => !r.Succeeded);
+        AssertNoSecretsDetail(failed.Message);
+        var row = await Reload(broken.Id);
+        Assert.Equal(HealthConnection.Active, row.Status);
+        AssertNoSecretsDetail(row.LastError);
         Assert.Single(epic.TokenRequests); // the unreadable one never reached Epic, and its saved token was not spent
         Assert.Equal("r-broken", store.Values[broken.RefreshTokenSecretId]);
     }
@@ -713,11 +729,11 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         var results = await Connector(store)
             .SyncAllAsync(new HttpClient(epic), "c", null, default, (id, _) =>
                 id is null
-                    ? throw new InvalidOperationException("default secret missing")
+                    ? throw new InvalidOperationException(@"bws stderr at C:\synthetic\host\path")
                     : Task.FromResult<string?>("own")
             );
 
         Assert.Single(results, r => r.Succeeded);
-        Assert.Single(results, r => !r.Succeeded && r.Message.Contains("default secret missing"));
+        AssertNoSecretsDetail(Assert.Single(results, r => !r.Succeeded).Message);
     }
 }

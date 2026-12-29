@@ -786,7 +786,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Empty(setup.Server.TokenRequests);
     }
 
-    /// <summary>An unreadable BWS client ID stops sign-in before endpoint discovery or pending-state creation.</summary>
+    /// <summary>An unreadable BWS client ID stops sign-in before endpoint discovery, and the caller sees no host detail.</summary>
     [DbFact]
     public async Task An_unreadable_BWS_client_id_prevents_sign_in_creation()
     {
@@ -797,17 +797,24 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
             defaultClientIdSecretId: "synthetic-unreadable-client-id-item",
             secretReader: _ =>
                 Task.FromException<string?>(
-                    new InvalidOperationException("synthetic vault read failure")
+                    new InvalidOperationException(
+                        @"Could not start bws (no file at C:\synthetic\host\path). stderr: synthetic-stderr-text"
+                    )
                 ),
             publicClient: true
         );
         using var _ = DbFixture.As(login);
 
-        var error = await Assert.ThrowsAsync<ToolException>(() =>
+        var error = await Assert.ThrowsAnyAsync<ToolException>(() =>
             setup.Web.StartAsync("me", provider.Name, "example-health")
         );
 
-        Assert.Equal("synthetic vault read failure", error.Message);
+        Assert.Contains("OAuth client ID for Example Health", error.Message);
+        Assert.Contains("reference", error.Message);
+        Assert.Contains("Next step", error.Message);
+        Assert.DoesNotContain("synthetic-stderr-text", error.Message);
+        Assert.DoesNotContain(@"C:\synthetic", error.Message);
+        Assert.DoesNotContain("synthetic-unreadable-client-id-item", error.Message);
         Assert.Equal(["synthetic-unreadable-client-id-item"], setup.SecretReads);
         Assert.Equal(["OAuth client ID for Example Health"], setup.SecretPurposes);
         Assert.Equal(0, setup.Server.DiscoveryRequests);

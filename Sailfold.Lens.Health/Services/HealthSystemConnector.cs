@@ -344,13 +344,19 @@ public sealed class HealthSystemConnector(
             var clientSecret =
                 conn.PublicClient ? null
                 : secretFor is null ? defaultSecret
-                : await secretFor(conn.ClientSecretId is { Length: > 0 } own ? own : null, ct);
+                : await SecretCalls.RunAsync(
+                    $"OAuth client secret for {providerName}",
+                    () => secretFor(conn.ClientSecretId is { Length: > 0 } own ? own : null, ct)
+                );
             var connectionClientId = conn.ClientId ?? clientId;
             if (string.IsNullOrWhiteSpace(connectionClientId))
                 throw new InvalidOperationException(
                     $"No OAuth client id is configured for {providerName}; set it on the connection's health system or configure the default Sailfold:HealthSystems:ClientId."
                 );
-            var saved = await store.ReadAsync(conn.RefreshTokenSecretId, ct);
+            var saved = await SecretCalls.RunAsync(
+                $"saved sign-in for {providerName}",
+                () => store.ReadAsync(conn.RefreshTokenSecretId, ct)
+            );
             var tokens = await SmartFhirSync.RefreshAsync(
                 http,
                 smart.TokenEndpoint,
@@ -367,13 +373,20 @@ public sealed class HealthSystemConnector(
             {
                 try
                 {
-                    await store.WriteAsync(conn.RefreshTokenSecretId, next, ct);
+                    await SecretCalls.RunAsync(
+                        $"new sign-in for {providerName}",
+                        async () =>
+                        {
+                            await store.WriteAsync(conn.RefreshTokenSecretId, next, ct);
+                            return true;
+                        }
+                    );
                 }
                 catch (Exception ex)
                 {
                     // Some servers retire the old token when rotating it, so a token that cannot be saved means signing in again.
                     throw new SmartFhirSync.HealthReconnectRequiredException(
-                        $"The new sign-in could not be saved ({ex.Message}); connect again."
+                        $"The new sign-in could not be saved, so connect again. {(ex is SecretsUnavailableException ? ex.Message : "The save was cancelled.")}"
                     );
                 }
             }

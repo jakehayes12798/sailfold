@@ -573,7 +573,12 @@ public sealed class HealthSystemSignIn(
         string clientId;
         try
         {
-            clientId = await options.ResolveClientIdAsync(systemSlug, system, readSecret, ct);
+            clientId = await options.ResolveClientIdAsync(
+                systemSlug,
+                system,
+                (id, what, token) => SecretCalls.RunAsync(what, () => readSecret(id, what, token)),
+                ct
+            );
         }
         catch (InvalidOperationException ex)
         {
