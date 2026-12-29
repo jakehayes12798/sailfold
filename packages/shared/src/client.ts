@@ -2,7 +2,7 @@ import { AccessError, GatewayError, problemText, RequestOutcomeUnknown, SessionE
 import { malformed, object, rows } from "./validation.ts";
 
 export * from "./errors.ts";
-export { object, rows } from "./validation.ts";
+export { emptyId, isId, object, rows } from "./validation.ts";
 
 /**
  * How a client proves who the member is. The Gateway decides what that member may do either way.

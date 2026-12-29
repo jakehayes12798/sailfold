@@ -13,7 +13,6 @@ public sealed class HostedPetModel
     internal const int MaxResponseBytes = 64 * 1024;
     internal const int MaxAnswerChars = 4000;
     private const string SettingsPath = "Sailfold:HostedPetAsk";
-    private const string ResolvedKey = "HostedPetAsk:ResolvedKey";
     private readonly HttpClient http;
     private readonly Uri endpoint;
     private readonly string model;

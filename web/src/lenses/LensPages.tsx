@@ -29,10 +29,10 @@ const columns: Record<string, Columns> = {
   list_pets: { title: 'Pet', detail: 'Species, breed and status' },
 };
 
-// What a Lens does elsewhere in Sailfold and not here. The capability matrix says why.
-const elsewhere: Record<Lens['id'], readonly string[]> = {
-  health: ['health-sharing', 'portal-connections', 'health-connect-sync'],
-  finance: ['bank-connections', 'credit-report-import'],
+/** What a Lens does elsewhere in Sailfold and not here. The capability matrix says why. */
+export const elsewhere: Record<Lens['id'], readonly string[]> = {
+  health: ['health-connect-sync'],
+  finance: [],
   pets: ['pet-hosted-ask'],
 };
 
@@ -46,6 +46,7 @@ function offeredViews(gateway: GatewayClient, lens: Lens): View[] {
 function NotHere({ lens }: { lens: Lens }) {
   const missing = elsewhere[lens.id].flatMap((id) => {
     const { title, support } = capability(id);
+    // A capability that reaches the web later leaves the list by itself; the lenses test then asks for its id to go too.
     return support.web.status === 'available' ? [] : [{ id, title, reason: support.web.reason }];
   });
   if (!missing.length) return null;

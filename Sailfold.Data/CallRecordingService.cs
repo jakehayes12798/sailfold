@@ -653,17 +653,20 @@ public sealed class CallRecordingService(
 
         var summary = Summarize(recording, subject.DisplayName);
         // Remove the file first. A failure here changes nothing, and if the database step then fails the call can simply be repeated.
-        var path = DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath);
         try
         {
-            DocumentFiles.Remove(path);
+            DocumentFiles.Remove(DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // The full detail is for the operator, in the log.
             Log.Warning(ex, "A call recording's audio file could not be removed.");
+            // A document-store refusal already names its cause and next step, without a host path.
+            var cause = ex is DocumentFileException
+                ? ex.Message
+                : $"Its audio file could not be removed ({ex.GetType().Name}). Close anything using the file under the document store's recordings folder and try again.";
             throw new ToolException(
-                $"The recording was not deleted because its audio file could not be removed ({ex.GetType().Name}). Close anything using the file under the document store's recordings folder and try again; the server log has the detail.",
+                $"The recording was not deleted. {cause} The server log has the detail.",
                 ex
             );
         }

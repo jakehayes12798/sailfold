@@ -676,7 +676,6 @@ public sealed class PetDocumentExtraction(
         try
         {
             await using var core = await coreFactory.CreateDbContextAsync();
-            var subject = await core.DataSubjects.FirstAsync(s => s.Id == pet.SubjectId);
             await PetFactClaims.AssertAsync(
                 core,
                 pet.SubjectId,

@@ -33,7 +33,30 @@ internal sealed class PetExistingRecords
             _measurements = await db.Measurements.Where(x => x.PetId == petId).ToListAsync(),
         };
 
-    /// <summary>Checks proposed values against the saved records with the same matching rules the portal import uses.</summary>
+    /// <summary>Adds a record about to be saved, so a later proposal in the same batch is checked against it too.</summary>
+    /// <param name="record">A visit, vaccination or measurement.</param>
+    internal void Add(object record)
+    {
+        switch (record)
+        {
+            case Visit visit:
+                _visits.Add(visit);
+                break;
+            case Vaccination vaccination:
+                _vaccinations.Add(vaccination);
+                break;
+            case Measurement measurement:
+                _measurements.Add(measurement);
+                break;
+            default:
+                throw new ArgumentException(
+                    $"{record.GetType().Name} cannot be added to a portal import batch.",
+                    nameof(record)
+                );
+        }
+    }
+
+    /// <summary>Checks proposed values against the saved records; the portal import and the PDF extraction share these rules.</summary>
     /// <param name="kind">The record kind.</param>
     /// <param name="values">The values to check, already normalized by <see cref="PetCandidateSchema.Normalize">Normalize</see>.</param>
     /// <returns>The duplicate (preferred) or conflicting record, or <see langword="null"/> when nothing matches.</returns>

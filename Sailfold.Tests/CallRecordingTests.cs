@@ -461,7 +461,7 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("unknown", none.Recording.ConsentNote);
     }
 
-    /// <summary>A stored file that cannot be removed leaves the recording in place, and the message names the error type, not the host path.</summary>
+    /// <summary>A stored file that cannot be removed leaves the recording in place, and the message gives the cause, not the host path.</summary>
     [DbFact]
     public async Task Delete_that_cannot_remove_the_audio_file_changes_nothing()
     {
@@ -478,7 +478,9 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         var error = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(id));
 
         Assert.Contains("was not deleted", error.Message);
-        Assert.Contains(error.InnerException!.GetType().Name, error.Message);
+        var cause = Assert.IsType<DocumentFileException>(error.InnerException);
+        Assert.Contains("points at a folder", cause.Message);
+        Assert.Contains(cause.Message, error.Message);
         Assert.Contains("server log", error.Message);
         Assert.DoesNotContain(root, error.Message);
         Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
