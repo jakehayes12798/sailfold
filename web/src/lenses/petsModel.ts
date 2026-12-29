@@ -1,3 +1,4 @@
+import { daysUntil, openReminders } from '@sailfold/shared/attention';
 import { object, rows } from '@sailfold/shared/client';
 import { field, parts } from '@sailfold/shared/lensViews';
 
@@ -16,10 +17,7 @@ export function pets(data: unknown): Pet[] {
 
 /** The open, dated reminders of an answer of `get_upcoming_due`, earliest first. `now` is the member's local time. */
 export function care(data: unknown, now: Date): Care[] {
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return rows(data)
-    .filter((row) => !['completed', 'dismissed'].includes(field(row.status).toLowerCase()))
-    .filter((row) => /^\d{4}-\d{2}-\d{2}/.test(field(row.dueOn)))
+  return openReminders(data)
     .map((row) => {
       const dueOn = field(row.dueOn).slice(0, 10);
       return {
@@ -27,7 +25,7 @@ export function care(data: unknown, now: Date): Care[] {
         petId: field(row.petId).toLowerCase(),
         item: field(row.item, 'Care reminder'),
         dueOn,
-        days: Math.round((Date.parse(dueOn) - today) / 86_400_000),
+        days: daysUntil(dueOn, now),
       };
     })
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.item.localeCompare(b.item));
