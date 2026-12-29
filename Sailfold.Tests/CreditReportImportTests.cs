@@ -283,7 +283,12 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         var (nextLink, _) = await Start();
         var draft = await flow.PreviewAsync(
             nextLink,
-            CreditReportPdfParserTests.SyntheticPdf("Experian Credit Report"),
+            CreditReportPdfParserTests.SyntheticPdf(
+                "Experian Credit Report",
+                "Report Date: 12/29/2019",
+                "Creditor: Example Student Loan",
+                "Account Status: Open"
+            ),
             person.Id
         );
         clock.Now = draft.ExpiresAt.AddTicks(-1);
