@@ -25,8 +25,6 @@ Current owner-reported operating-cost estimate (December 2026):
 - Combined baseline: approximately $45/year; budget roughly $50/year to allow for small variations.
 - The owner considers this cost worthwhile for Sailfold's utility and security.
 
-GitHub Actions: the included monthly Actions minutes were exhausted in December 2026. No additional paid usage was enabled; CI was intentionally allowed to fail rather than incur extra usage. Before re-enabling workflows or increasing minutes, review the repository's included quota and billing limits. This is a current operating note, not a guarantee of future pricing or quota.
-
 ## Scripts
 
 Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.ps1`) lists its options.

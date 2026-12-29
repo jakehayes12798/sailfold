@@ -126,22 +126,23 @@ public sealed class CreditReportPdfParserTests
             )
         );
 
-        Assert.Contains(parsed.Sections, section =>
+        var sections = CreditReportPdfParser.ExtractSections(parsed.Pages);
+        Assert.Contains(sections, section =>
             section.Category == "personal_information"
             && section.Fields.Any(field => field.Label == "Name" && field.Value == "Example Person")
         );
-        Assert.Contains(parsed.Sections, section =>
+        Assert.Contains(sections, section =>
             section.Category == "scores"
             && section.Fields.Any(field => field.Label == "FICO Score" && field.Value == "720")
         );
-        Assert.Contains(parsed.Sections, section =>
+        Assert.Contains(sections, section =>
             section.Category == "tradelines"
             && section.Fields.Any(field => field.Label == "Balance" && field.Value == "$12,345")
         );
-        Assert.Contains(parsed.Sections, section => section.Category == "collections");
-        Assert.Contains(parsed.Sections, section => section.Category == "inquiries");
-        Assert.Contains(parsed.Sections, section => section.Category == "public_records");
-        Assert.Contains(parsed.Sections.SelectMany(section => section.Fields), field =>
+        Assert.Contains(sections, section => section.Category == "collections");
+        Assert.Contains(sections, section => section.Category == "inquiries");
+        Assert.Contains(sections, section => section.Category == "public_records");
+        Assert.Contains(sections.SelectMany(section => section.Fields), field =>
             field.Label == "Bankruptcy" && field.Value == "None"
         );
     }

@@ -760,12 +760,36 @@ public sealed class PlaidWebLink(
 
     private const string SyncFailureMessageKey = "Sailfold.Plaid.SyncFailureMessage";
 
-    internal static bool HasRecordedSyncFailure(Exception ex) =>
-        ex is not OperationCanceledException && ex.Data.Contains(SyncFailureMessageKey);
+    /// <summary>
+    /// The text about a failed sync that is safe to show or log. A failure <see cref="SyncAsync">SyncAsync</see> recorded keeps its stored
+    /// reason. One thrown before the attempt began (no database context, or the item could not be read) is logged here with its exception
+    /// under a new reference, so the reference in the returned text can always be found in the Gateway log.
+    /// </summary>
+    /// <param name="ex">The exception the sync threw.</param>
+    /// <param name="investments">Whether the item holds investments, or null when the caller does not know.</param>
+    /// <returns>The reason, ending in the reference to look up.</returns>
+    internal static string GetSafeSyncFailure(Exception ex, bool? investments = null)
+    {
+        if (ex.Data[SyncFailureMessageKey] is string recorded)
+            return recorded;
 
-    internal static string GetSafeSyncFailure(Exception ex) =>
-        ex.Data[SyncFailureMessageKey] as string
-        ?? $"Transaction sync could not start ({DescribeSyncFailure(ex)}). Check the Gateway log and database access before retrying.";
+        var subject = investments switch
+        {
+            true => "Holdings",
+            false => "Transaction",
+            null => "Plaid",
+        };
+        var reference = Guid.NewGuid();
+        var reason =
+            $"{subject} sync could not start ({DescribeSyncFailure(ex)}). Check database connectivity and access, then retry with sync_finance_item. Reference {reference:D} in the Gateway log.";
+        Log.Warning(
+            ex,
+            "Plaid sync attempt {SyncAttemptId} could not start: {Reason}",
+            reference,
+            reason
+        );
+        return reason;
+    }
 
     private static string DescribeSyncFailure(Exception ex)
     {
@@ -840,7 +864,7 @@ public sealed class PlaidWebLink(
                         0,
                         "failed",
                         item.Investments,
-                        GetSafeSyncFailure(ex)
+                        GetSafeSyncFailure(ex, item.Investments)
                     )
                 );
             }
@@ -900,7 +924,7 @@ public sealed class PlaidWebLink(
                         Log.Warning(
                             "Webhook-triggered sync failed for item {ItemId}: {Reason}",
                             id,
-                            GetSafeSyncFailure(ex)
+                            GetSafeSyncFailure(ex, item.Investments)
                         );
                     }
                 });

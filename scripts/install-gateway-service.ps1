@@ -12,9 +12,10 @@
        by SYSTEM, Administrators and the service. When document encryption, Plaid or a health portal is configured, the file also carries the GATEWAY'S OWN Secrets Manager
        token (a separate machine account limited to the gateway project): -GatewayBwsAccessToken or SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN. The host's broad token is never
        written there, and the installer refuses to run without a gateway token instead of falling back to it (see -UseHostBwsToken).
-    3. Creates a least-privilege Postgres role (sailfold_gateway): it can read, insert and update, but cannot
-       delete (except pet aliases), cannot change the schema, and can only append to the change log. A new random
-       password goes into the settings file and nowhere else. The Pets Lens you run locally keeps its own connection.
+    3. Creates a least-privilege Postgres role (sailfold_gateway) with the grants in scripts/sql/gateway-role.sql: it cannot
+       change the schema, can only append to the audit and change logs, can only read bill history, the household,
+       sign-in links and guardianships, and can delete from the tables the script names. A new random password goes
+       into the settings file and nowhere else. The Pets Lens you run locally keeps its own connection.
     4. Creates the service 'SailfoldGateway' (delayed auto-start, depends on PostgreSQL, restarts on failure)
        running as NT SERVICE\SailfoldGateway, and grants that account only the folder access it needs.
     5. Starts it and checks /healthz.
