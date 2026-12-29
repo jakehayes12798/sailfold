@@ -41,7 +41,7 @@ Access depends on each health system enabling patient apps. A vendor's public ca
 
 ## Disconnect a health system
 
-The person, or their active guardian, can remove one connection that is wrong or stuck with `disconnect_health_connection` (never someone holding only a share). Call it first without `confirm` to see the effect and get a `previewCode`; the phone and web apps use `prepare_sailfold_action` with the `connectionId` from `list_health_providers`, then `confirm_sailfold_action`.
+The person, or their active guardian, can remove one connection that is wrong or stuck with `disconnect_health_connection` (never someone holding only a share). Call it first without `confirm` to see the effect and get a `previewCode`; the phone and web apps use `prepare_sailfold_action` with the `connectionId` from `list_health_providers`, then `confirm_sailfold_action`. In those apps, choose **Disconnect** beside the connection (the web app's Health Lens, or Connections on the phone). The button is shown only where `list_health_providers` says `canDisconnect`.
 
 Disconnecting destroys the saved sign-in, removes the connection and cancels pending sign-in links for it. It is refused while a sync runs. If the sign-in cannot be destroyed, the connection shows `disconnecting` and is no longer synced; repeat the call to finish. Imported records, documents, reminders, the provider and the history stay, and only `delete_health_data` removes records. Sailfold does not revoke access at the health system, so also remove it in the patient portal. A new connection afterwards may name any patient.
 

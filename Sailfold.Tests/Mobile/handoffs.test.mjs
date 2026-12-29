@@ -86,6 +86,11 @@ test("Health says an unfinished disconnection needs repeating, not another sync"
     false,
   );
   assert.match(stuck.value, /Disconnecting did not finish.*disconnect it again/);
+  const [own] = connections(
+    { connections: [{ status: "disconnecting", connectionId: "id", canDisconnect: true }] },
+    false,
+  );
+  assert.match(own.value, /Choose Disconnect to finish/);
   assert.doesNotMatch(stuck.value, /next sync|private/);
 });
 

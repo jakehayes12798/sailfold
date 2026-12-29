@@ -135,6 +135,40 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     [DbFact]
+    public async Task Only_the_person_or_their_guardian_is_told_they_can_disconnect()
+    {
+        var child = fx.NewPerson();
+        var parent = fx.NewPerson();
+        var friend = fx.NewPerson();
+        var provider = await NewProvider();
+        await Connect(child.Id, provider);
+        await using (var core = fx.Core())
+        {
+            core.Guardianships.Add(new Guardianship { GuardianId = parent.Id, ChildId = child.Id });
+            core.AccessGrants.Add(
+                new AccessGrant
+                {
+                    SubjectId = child.Id,
+                    GranteeId = friend.Id,
+                    Domain = AccessService.Domain,
+                    IncludesSensitive = true,
+                }
+            );
+            await core.SaveChangesAsync();
+        }
+
+        foreach (var (login, expected) in new[] { (child.Login, true), (parent.Login, true), (friend.Login, false) })
+        {
+            using var _ = DbFixture.As(login);
+            var row = Assert.Single(
+                (await Directory().ListAsync(AllProviders)).Connections,
+                c => c.Provider == provider.Name
+            );
+            Assert.Equal(expected, row.CanDisconnect);
+        }
+    }
+
+    [DbFact]
     public async Task A_login_not_linked_to_a_person_sees_nothing()
     {
         await NewProvider();

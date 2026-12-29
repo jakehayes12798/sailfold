@@ -10,6 +10,18 @@ export type Proposal = {
   effect: string;
 };
 
+const approvalTools = ["prepare_sailfold_action", "confirm_sailfold_action", "deny_sailfold_action"];
+
+/** Whether this member can approve actions in an app. An app never falls back to calling an action directly. */
+export function canApprove(gateway: Pick<GatewayClient, "has">): boolean {
+  return approvalTools.every((tool) => gateway.has(tool));
+}
+
+/** Records that the member refused a proposal. Nothing runs without an approval, whether or not this succeeds. */
+export async function denyAction(gateway: Pick<GatewayClient, "call">, proposal: Proposal): Promise<void> {
+  await gateway.call("deny_sailfold_action", { proposalId: proposal.proposalId });
+}
+
 // The gateway's two-step flow for actions a registered native session may not call directly.
 export async function prepareAction(
   gateway: Pick<GatewayClient, "call">,

@@ -1,0 +1,127 @@
+import React, { useEffect, useRef, useState } from "react";
+import { denyAction, type Proposal } from "@sailfold/shared/actions";
+import {
+  confirmHealthDisconnect,
+  healthConfirmHint,
+  healthDisconnectText,
+  healthPrepareHint,
+  prepareHealthDisconnect,
+} from "@sailfold/shared/healthConnections";
+import { type Gateway, message } from "./gateway";
+import { Action, DecisionModal, Label } from "./ui";
+
+type Step =
+  | { at: "preparing" }
+  /** Nothing was approved, so there is only the reason to read. */
+  | { at: "stopped"; problem: string }
+  | { at: "review"; proposal: Proposal; busy?: boolean }
+  /** The approval was sent but no answer came back. */
+  | { at: "unknown"; proposal: Proposal; busy?: boolean; problem: string };
+
+/**
+ * One health system disconnection: the Gateway's exact effect, then the member's approval or refusal.
+ * `finish` runs once, with what happened when something was decided, so the screen can read the list again.
+ */
+export function HealthDisconnect({
+  gateway,
+  connectionId,
+  name,
+  finish,
+}: {
+  gateway: Gateway;
+  connectionId: string;
+  name: string;
+  finish: (result?: string) => void;
+}) {
+  const [step, setStep] = useState<Step>({ at: "preparing" });
+  const pending = useRef(false);
+  const alive = useRef(true);
+
+  function show(next: Step) {
+    if (alive.current) setStep(next);
+  }
+
+  useEffect(() => {
+    alive.current = true;
+    prepareHealthDisconnect(gateway, connectionId).then(
+      (proposal) => show({ at: "review", proposal }),
+      (cause) =>
+        show({ at: "stopped", problem: "Nothing was changed. " + message(cause) + " " + healthPrepareHint }),
+    );
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  // One send at a time, so a double tap cannot approve or refuse twice.
+  async function once(send: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      await send();
+    } finally {
+      pending.current = false;
+    }
+  }
+
+  const confirm = (proposal: Proposal) =>
+    once(async () => {
+      setStep((before) =>
+        before.at === "unknown" ? { ...before, busy: true } : { at: "review", proposal, busy: true },
+      );
+      try {
+        const outcome = await confirmHealthDisconnect(gateway, proposal);
+        if (alive.current) finish(healthDisconnectText(outcome));
+      } catch (cause) {
+        show({ at: "unknown", proposal, problem: message(cause) + " " + healthConfirmHint });
+      }
+    });
+
+  const cancel = (proposal: Proposal) =>
+    once(async () => {
+      setStep({ at: "review", proposal, busy: true });
+      try {
+        await denyAction(gateway, proposal);
+        if (alive.current) finish(healthDisconnectText("denied"));
+      } catch (cause) {
+        show({
+          at: "stopped",
+          problem:
+            "The refusal was not recorded, and nothing runs without your approval. " + message(cause),
+        });
+      }
+    });
+
+  const busy = (step.at === "review" || step.at === "unknown") && !!step.busy;
+  const dismiss = () => {
+    if (step.at === "review") void cancel(step.proposal);
+    else finish();
+  };
+
+  return (
+    <DecisionModal title={"Disconnect " + name + "?"} busy={busy} dismiss={dismiss}>
+      {step.at === "preparing" && <Label kind="status">Reading what disconnecting would do…</Label>}
+      {step.at === "review" && <Label>{step.proposal.effect}</Label>}
+      {busy && <Label kind="status">Sending your answer…</Label>}
+      {step.at === "stopped" && <Label kind="alert">{step.problem}</Label>}
+      {step.at === "unknown" && (
+        <Label kind="alert">
+          {"The result is not known. " +
+            step.problem +
+            " Sending the same approval again reads the result and never runs the action twice."}
+        </Label>
+      )}
+      {step.at === "review" && (
+        <Action title="Disconnect" primary disabled={busy} onPress={() => void confirm(step.proposal)} />
+      )}
+      {step.at === "unknown" && (
+        <Action title="Send the approval again" primary disabled={busy} onPress={() => void confirm(step.proposal)} />
+      )}
+      <Action
+        title={step.at === "review" || step.at === "preparing" ? "Cancel" : "Close"}
+        disabled={busy}
+        onPress={dismiss}
+      />
+    </DecisionModal>
+  );
+}
