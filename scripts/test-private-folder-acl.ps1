@@ -39,7 +39,7 @@ $before = Snap $root; $beforeFile = Snap (Join-Path $root 'a.txt')
 try { Set-SailfoldPrivateFolderAcl -Path $root -InteractiveAccount $me -ServiceAccount 'NT SERVICE\NoSuchSvcXyz' -ServiceAccess R; Fail 'bad account did not throw' }
 catch { $m = $_.Exception.Message; Write-SailfoldHost ("threw (first 330 chars): " + $m.Substring(0, [Math]::Min(330, $m.Length))); if ($m -notmatch '1332' -or $m -notmatch 'icacls') { Fail 'error lacks the exit code or command' } }
 if ((Snap $root) -ne $before -or (Snap (Join-Path $root 'a.txt')) -ne $beforeFile) { Fail 'failed call changed permissions' } else { Write-SailfoldHost 'failed call left permissions untouched: ok' }
-try { Set-SailfoldPrivateFolderAcl -Path (Join-Path $root 'nope') -InteractiveAccount $me } catch { Write-SailfoldHost ("missing folder: ok (" + $_.Exception.Message.Length + " chars)") }
+try { Set-SailfoldPrivateFolderAcl -Path (Join-Path $root 'nope') -InteractiveAccount $me; Fail 'missing folder did not throw' } catch { Write-SailfoldHost ("missing folder: ok (" + $_.Exception.Message.Length + " chars)") }
 $f = Join-Path $root 'log.txt'; Set-Content $f 'l'
 Set-SailfoldPrivateFileAcl -Path $f -InteractiveAccount $me -InteractiveAccess M; Check $f 'file helper'
 # a parent that a broad group can write to is closed to it, keeping the owner's access and read access for Users

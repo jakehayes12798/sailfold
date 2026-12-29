@@ -211,7 +211,7 @@ function failsOnce(then: Route): Route {
 test('a table list that cannot be read shows why and loads again on request', async () => {
   explorer({ tables: failsOnce(() => ({ body: { tables: [visit] } })) });
   await open('/dashboard/admin');
-  await until(() => alert() === 'Synthetic failure, reference 123.', 'the reason');
+  await until(() => alert() === 'The explorer request failed with status 500. Synthetic failure, reference 123.', 'the reason');
   assert.equal(button('pets.visit'), undefined);
   await click('Try again');
   await until(() => button('pets.visit'), 'the tables');
@@ -228,7 +228,7 @@ test('rows that cannot be read show why, keep no stale rows and load again on re
   });
   await openTable();
   await click('Next');
-  await until(() => alert() === 'Synthetic timeout.', 'the reason');
+  await until(() => alert() === 'The explorer request failed with status 503. Synthetic timeout.', 'the reason');
   assert.ok(!text().includes('Synthetic reason'));
   await click('Try again');
   await until(() => text().includes('Synthetic reason 26'), 'the second page');
@@ -238,7 +238,7 @@ test('rows that cannot be read show why, keep no stale rows and load again on re
 test('a status or search that cannot be read shows why beside the rest of the page', async () => {
   explorer({ status: failsOnce(() => ({ body: noStatus })), find: () => ({ status: 429, body: {} }) });
   await open('/dashboard/admin');
-  await until(() => alert() === 'Synthetic failure, reference 123.', 'the reason');
+  await until(() => alert() === 'The explorer request failed with status 500. Synthetic failure, reference 123.', 'the reason');
   assert.ok(button('pets.visit'), 'the table list still works');
   await click('Try again');
   await until(() => text().includes('No record holds an error.'), 'the status');

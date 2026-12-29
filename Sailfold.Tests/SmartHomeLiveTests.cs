@@ -35,6 +35,13 @@ public sealed partial class SmartHomeTests
         }
     }
 
+    // The worker has reloaded since the count was taken and found nothing to subscribe to.
+    private Task IdleAfterAsync(int count) =>
+        EventuallyAsync(
+            () => Task.FromResult(Get<SmartHomeLive>().IdleSessions > count),
+            "the live worker to find nothing to read"
+        );
+
     private Task SubscribedAsync() =>
         EventuallyAsync(() => Task.FromResult(_hub.Subscribers == 1), "one subscription");
 
@@ -155,11 +162,12 @@ public sealed partial class SmartHomeTests
         _hub.Set(second, "1", Ago(60));
         await ConnectAsync();
         _hub.Requests.Clear();
+        var idle = Get<SmartHomeLive>().IdleSessions;
         var worker = await StartLiveAsync();
         try
         {
             // Nothing is allowlisted, so the hub is not asked for anything.
-            await Task.Delay(300);
+            await IdleAfterAsync(idle);
             Assert.DoesNotContain(_hub.Requests, r => r.PathAndQuery == "/api/websocket");
 
             await AllowAsync(first, "household");
@@ -183,15 +191,16 @@ public sealed partial class SmartHomeTests
                 "the removed entity to be reported missing"
             );
 
+            idle = Get<SmartHomeLive>().IdleSessions;
             using (DbFixture.As(_owner.Login))
                 await Get<SmartHomeConnections>().DisconnectAsync();
             await EventuallyAsync(
                 () => Task.FromResult(_hub.Subscribers == 0),
                 "disconnecting to close the subscription"
             );
+            await IdleAfterAsync(idle);
             _hub.Requests.Clear();
             _hub.Set(first, "9", DateTimeOffset.UtcNow);
-            await Task.Delay(300);
             Assert.Equal(0, _hub.Subscribers);
             Assert.Empty(_hub.Requests);
             Assert.DoesNotContain("9", await StoredAsync(first));

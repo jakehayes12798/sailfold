@@ -281,7 +281,7 @@ public sealed class CallRecordingService(
         catch (IOException ex)
         {
             throw new ToolException(
-                $"The encrypted audio could not be read ({ex.GetType().Name}). Ask the operator to check the recording store and try playback again.",
+                $"The encrypted audio could not be read. {DocumentFileException.SafeCause(ex)} Ask the operator to check the recording store and try playback again.",
                 ex
             );
         }
@@ -526,7 +526,7 @@ public sealed class CallRecordingService(
             catch (IOException ex)
             {
                 throw new ToolException(
-                    $"The encrypted recording file could not be read ({ex.GetType().Name}). Ask the operator to verify the recordings folder and retry.",
+                    $"The encrypted recording file could not be read. {DocumentFileException.SafeCause(ex)} Ask the operator to verify the recordings folder and retry.",
                     ex
                 );
             }

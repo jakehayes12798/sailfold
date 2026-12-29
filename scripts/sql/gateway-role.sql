@@ -19,6 +19,9 @@ DO $$ DECLARE t record; BEGIN
     IF t.schemaname || '.' || t.tablename IN ('core.access_log', 'core.attachment_audit', 'core.call_recording_audit',
         'core.commitment_event', 'core.grant_event', 'core.monitor_event', 'finance.change_log', 'health.change_log', 'pets.change_log') THEN
       EXECUTE format('GRANT SELECT, INSERT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
+    -- Who the household's people are, how they sign in and who their guardians are is set only from the host CLI.
+    ELSIF t.schemaname || '.' || t.tablename IN ('core.guardianship', 'core.household', 'core.person_account') THEN
+      EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
     ELSE
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
     END IF;
@@ -35,6 +38,9 @@ DO $$ DECLARE t record; BEGIN
     END LOOP;
   END IF;
 END $$;
+-- The gateway locks a sign-in link while it changes that member's reminder monitor (SELECT ... FOR UPDATE), which needs UPDATE
+-- on one column. The timestamp changes neither who signs in nor who they are.
+GRANT UPDATE (updated_at) ON core.person_account TO __ROLE__;
 GRANT DELETE ON pets.pet_alias TO __ROLE__;
 GRANT DELETE ON finance.credit_report TO __ROLE__;
 GRANT DELETE ON finance.liability TO __ROLE__;

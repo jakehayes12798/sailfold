@@ -202,6 +202,38 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         }
     }
 
+    /// <summary>A damaged recording names the document store's cause on playback and transcription, with a next step.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task A_damaged_recording_says_why_it_could_not_be_read()
+    {
+        var worker = new StubTranscriber(
+            (_, _, _) => throw new InvalidOperationException("The damaged audio must not reach the worker.")
+        );
+        var (svc, root) = NewService(transcriber: worker);
+        var owner = fx.NewPerson();
+        using var caller = DbFixture.As(owner.Login);
+        var id = (
+            await svc.ImportAsync(Req("me", Stage(root, "fixture-damaged.wav", SyntheticAudio.Wav(2))))
+        )
+            .Recording
+            .Id;
+        await using var core = fx.Core();
+        var row = await core.CallRecordings.AsNoTracking().SingleAsync(r => r.Id == id);
+        await File.WriteAllBytesAsync(
+            DocumentFiles.ResolveStoredPath(root, row.StoragePath),
+            [1, 2, 3]
+        );
+
+        foreach (var read in new Func<Task>[] { () => svc.ReadAudioAsync(id), () => svc.TranscribeAsync(id) })
+        {
+            var failed = await Assert.ThrowsAsync<ToolException>(read);
+            var cause = Assert.IsType<DocumentFileException>(failed.InnerException);
+            Assert.Contains(cause.Message, failed.Message);
+            Assert.Contains("Ask the operator", failed.Message);
+        }
+    }
+
     /// <summary>A failed inference does not alter source audio, and invalid search input has an actionable error.</summary>
     [DbFact]
     public async Task Transcript_worker_failure_leaves_source_and_no_transcript()

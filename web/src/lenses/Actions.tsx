@@ -15,6 +15,7 @@ import { HealthShares } from '../activity.tsx';
 import { Approval, canApprove } from '../approval.tsx';
 import { Button, ButtonLink, Note } from '../components.tsx';
 import { Results } from '../results.tsx';
+import { useSend } from '../useSend.ts';
 import type { Lens } from './routes.ts';
 
 type Flow = HandoffTarget & { title: string };
@@ -38,7 +39,7 @@ type Step =
  */
 function BrowserHandoff({ gateway, flow, onClose, onChecked }: { gateway: GatewayClient; flow: Flow; onClose: () => void; onChecked?: () => void }) {
   const [step, setStep] = useState<Step>({ at: 'confirm' });
-  const sending = useRef(false);
+  const { run } = useSend();
   const panel = useRef<HTMLDivElement>(null);
   // The button that opened this can be far down a list, so bring the panel to the keyboard and into view.
   useEffect(() => panel.current?.focus(), []);
@@ -48,22 +49,19 @@ function BrowserHandoff({ gateway, flow, onClose, onChecked }: { gateway: Gatewa
 
   const read = async () => connectionRows(await gateway.call(readTool, flow.kind === 'bank' ? { person: 'me' } : {}));
 
-  async function create() {
-    if (sending.current) return;
-    sending.current = true;
-    setStep({ at: 'creating' });
-    try {
-      const args = await handoffArguments(gateway, flow);
-      // Without a list from before, the outcome is reported as unconfirmed.
-      before.current = flow.kind === 'bank' && canCheck ? await read().catch(() => undefined) : undefined;
-      const result = await gateway.call(handoffTools[flow.kind], args);
-      setStep({ at: 'open', url: handoff(result, location.origin, flow.kind, flow.portal) });
-    } catch (cause) {
-      setStep({ at: 'confirm', problem: message(cause) });
-    } finally {
-      sending.current = false;
-    }
-  }
+  const create = () =>
+    run(async () => {
+      setStep({ at: 'creating' });
+      try {
+        const args = await handoffArguments(gateway, flow);
+        // Without a list from before, the outcome is reported as unconfirmed.
+        before.current = flow.kind === 'bank' && canCheck ? await read().catch(() => undefined) : undefined;
+        const result = await gateway.call(handoffTools[flow.kind], args);
+        setStep({ at: 'open', url: handoff(result, location.origin, flow.kind, flow.portal) });
+      } catch (cause) {
+        setStep({ at: 'confirm', problem: message(cause) });
+      }
+    });
 
   async function check(url: string) {
     setStep({ at: 'open', url, checking: true });

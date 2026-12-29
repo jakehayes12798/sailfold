@@ -282,6 +282,8 @@ public sealed class PlaidWebLink(
             );
 
         using var scope = AuditContext.Begin(pending.Login, "remote", Guid.NewGuid().ToString("N"));
+        // True once the connection is saved, so a later failure never tells the person to link the bank again.
+        var linked = false;
         try
         {
             await using (var core = await coreFactory.CreateDbContextAsync(ct))
@@ -308,6 +310,7 @@ public sealed class PlaidWebLink(
                         ct
                     )
                     ?? throw new ToolException("The connection being repaired no longer exists.");
+                linked = true;
                 // The sync sets the item back to active on success, and keeps it flagged if the login still does not work.
                 var sync = await SyncAsync(broken.Id, ct);
                 if (PlaidItem.BlocksSyncAndReconnect(sync.Status))
@@ -375,6 +378,7 @@ public sealed class PlaidWebLink(
             }
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            linked = true;
             var linkedSync = await SyncAsync(item.Id, ct);
             if (PlaidItem.BlocksSyncAndReconnect(linkedSync.Status))
                 return new PlaidCallbackResult(
@@ -391,9 +395,13 @@ public sealed class PlaidWebLink(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warning("Plaid link could not be completed: {Reason}", ex.Message);
+            // Our own refusals already say what happened; anything else is reduced to a caller-safe description.
+            var cause = ex is ToolException ? ex.Message : $"Cause: {DescribeSyncFailure(ex)}.";
             return new PlaidCallbackResult(
                 PlaidCallbackKind.Failed,
-                $"Linking did not finish ({DescribeSyncFailure(ex)}). Start again with a new link; if it repeats, check the Gateway log."
+                linked
+                    ? $"Your bank is linked, but its sync did not finish. {GetSafeSyncFailure(ex)} Do not link it again; ask your assistant to run sync_finance_item."
+                    : $"Linking did not finish. {cause} Start again with a new link; if it repeats, check the Gateway log."
             );
         }
     }

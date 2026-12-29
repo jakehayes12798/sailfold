@@ -11,9 +11,9 @@ using Sailfold.Lens.Pets.Tools;
 namespace Sailfold.Tests;
 
 /// <summary>
-/// The solution compiles with runtime-native async (<c>runtime-async=on</c>, set once in <c>Directory.Build.props</c>) so a debugger,
+/// The solution compiles with runtime-native async (<c>runtime-async=on</c>, set once in <c>Directory.Build.targets</c>) so a debugger,
 /// profiler or stack dump sees an async method's own frames instead of compiler-generated state-machine frames. A project that
-/// overrides <c>Features</c>, or an edit that removes the shared setting, would turn it off without any build error, so this guard
+/// opts out, or an edit that removes the shared setting, would turn it off without any build error, so this guard
 /// fails when a shipped assembly contains no method the compiler marked as runtime-async. Pure, no database.
 /// </summary>
 public class RuntimeAsyncTests
@@ -60,8 +60,8 @@ public class RuntimeAsyncTests
             withoutRuntimeAsync.Count == 0,
             "These assemblies contain no runtime-async method, so runtime-async is off for them: "
                 + string.Join(", ", withoutRuntimeAsync)
-                + ". Next step: check that Directory.Build.props sets <Features>$(Features);runtime-async=on</Features> and that the "
-                + "project does not set UseRuntimeAsync to false or overwrite Features."
+                + ". Next step: check that Directory.Build.targets sets <Features>$(Features);runtime-async=on</Features> and that the "
+                + "project does not set UseRuntimeAsync to false."
         );
     }
 }

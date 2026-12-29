@@ -19,11 +19,12 @@ jobs:
   # The quick checks share one job, because each job is billed at least one minute. It also decides which other jobs
   # this change needs.
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       code: ${{ steps.areas.outputs.code }}
       dotnet: ${{ steps.areas.outputs.dotnet }}
+      windows: ${{ steps.areas.outputs.windows }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,7 +55,7 @@ jobs:
       - name: Check discussion and issue form templates
         run: python3 .github/scripts/check_github_forms.py
 
-      - name: Test staged testing transitions and repository settings
+      - name: Test staged testing transitions, repository settings and release decisions
         run: python3 -m unittest discover -s Sailfold.Tests -p "test_*.py"
 
   mobile:
@@ -116,14 +117,11 @@ jobs:
           echo "$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile
 
-      - name: Type check shared package and its browser consumer
+      - name: Type check shared package
         run: pnpm check
 
       - name: Test shared contracts and capability matrix
         run: pnpm test
-
-      - name: Build the browser consumer
-        run: pnpm build
 
   web:
     needs: checks
@@ -155,7 +153,7 @@ jobs:
   openapi:
     needs: checks
     if: needs.checks.outputs.dotnet == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       OASDIFF_VERSION: 1.46.0
@@ -252,7 +250,7 @@ jobs:
     name: .NET tests, part ${{ matrix.shard }} of ${{ strategy.job-total }}${{ matrix.shard == 1 && ' + script tests' || '' }}
     needs: checks
     if: needs.checks.outputs.dotnet == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -296,7 +294,7 @@ jobs:
           container_id="${{ job.services.postgres.id }}"
           test -n "$container_id"
           docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE sailfold LOGIN PASSWORD 'sailfold' CREATEDB NOSUPERUSER NOBYPASSRLS"
+            -c "CREATE ROLE sailfold LOGIN PASSWORD 'sailfold' CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS"
           docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
             -c "ALTER DATABASE sailfold_test OWNER TO sailfold"
           # The database is thrown away after the job, so skip the disk flushes that only protect against a crash.
@@ -317,6 +315,7 @@ jobs:
         run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container '${{ job.services.postgres.id }}'
 
       - name: Test script messages show where they come from
+        if: matrix.shard == 1
         shell: pwsh
         run: ./Sailfold.Tests/ScriptSourceTags.Tests.ps1
 
@@ -358,6 +357,7 @@ jobs:
         run: ./Sailfold.Tests/BackupScript.Tests.ps1
 
       - name: Test the gateway document folder access
+        if: matrix.shard == 1
         shell: pwsh
         run: ./Sailfold.Tests/GatewayDocumentAcl.Tests.ps1
 
@@ -424,29 +424,62 @@ jobs:
           path: "**/TestResults/*.trx"
           if-no-files-found: ignore
 
-  # The one check to require on main is named build-and-test, so this job reports the result of the quick checks, all
-  # the shards and the OpenAPI checks. Those last two may be skipped only when the change cannot affect them.
+  # Script tests that need Windows, where the host scripts run: folder permissions, and both PowerShell editions.
+  windows-scripts:
+    needs: checks
+    if: needs.checks.outputs.windows == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the health system secret conversion
+        shell: pwsh
+        run: ./scripts/test-convert-health-system-secrets.ps1
+
+      - name: Test private folder permissions (PowerShell 7)
+        shell: pwsh
+        run: ./scripts/test-private-folder-acl.ps1
+
+      - name: Test private folder permissions (Windows PowerShell)
+        shell: powershell
+        run: ./scripts/test-private-folder-acl.ps1
+
+  # The one check to require on main is named build-and-test, so this job reports the result of every other job. A job
+  # may be skipped only when the change cannot affect it.
   build-and-test:
-    needs: [checks, test-shard, openapi]
+    needs: [checks, mobile, shared, web, openapi, test-shard, windows-scripts]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Require the checks this change needs to pass
         env:
-          CHECKS: ${{ needs.checks.result }}
+          CODE: ${{ needs.checks.outputs.code }}
           DOTNET: ${{ needs.checks.outputs.dotnet }}
+          WINDOWS: ${{ needs.checks.outputs.windows }}
+          CHECKS: ${{ needs.checks.result }}
+          MOBILE: ${{ needs.mobile.result }}
+          SHARED: ${{ needs.shared.result }}
+          WEB: ${{ needs.web.result }}
           OPENAPI: ${{ needs.openapi.result }}
           SHARDS: ${{ needs.test-shard.result }}
+          WINDOWS_SCRIPTS: ${{ needs.windows-scripts.result }}
         run: |
           failed=0
+          # require <job> <result> <whether the change needs the job>. Only "false" excuses a skipped job.
           require() {
-            if [[ "$2" != success && ! ( "$2" == skipped && "$DOTNET" == false ) ]]; then
+            if [[ "$2" != success && ! ( "$2" == skipped && "$3" == false ) ]]; then
               echo "::error::The $1 job finished as '$2'. Open it in this run, fix what it names and rerun."
               failed=1
             fi
           }
-          require checks "$CHECKS"
-          require openapi "$OPENAPI"
-          require test-shard "$SHARDS"
+          require checks "$CHECKS" true
+          require mobile "$MOBILE" "$CODE"
+          require shared "$SHARED" "$CODE"
+          require web "$WEB" "$CODE"
+          require openapi "$OPENAPI" "$DOTNET"
+          require test-shard "$SHARDS" "$DOTNET"
+          require windows-scripts "$WINDOWS_SCRIPTS" "$WINDOWS"
           exit "$failed"

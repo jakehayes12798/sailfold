@@ -13,13 +13,14 @@ import { grants } from '@sailfold/shared/grants';
 import { appEventLabel, appEvents } from '@sailfold/shared/webhooks';
 import { history } from '@sailfold/shared/history';
 import { parts, timestamp } from '@sailfold/shared/lensViews';
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Approval, canApprove } from './approval.tsx';
 import { Button, Chip, Empty, Note, PageHeader, type Tone } from './components.tsx';
 import { lensPath } from './lenses/routes.ts';
 import { notifiedReminder, NotifiedReminder, PushCard } from './PushCard.tsx';
 import { ReminderChecks } from './reminders.tsx';
 import { AppLink, Results, useAnswer, type Item, type Navigate } from './results.tsx';
+import { useSend } from './useSend.ts';
 
 /** A row of pressed/not pressed buttons that narrows a list. */
 function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: readonly T[]; value: T; onChange: (value: T) => void }) {
@@ -38,26 +39,20 @@ function CareActivity({ gateway, navigate }: { gateway: GatewayClient; navigate:
   const [lens, setLens] = useState<'All' | 'Health' | 'Pets'>('All');
   const [show, setShow] = useState<'Everything' | 'Unread'>('Everything');
   const [refresh, setRefresh] = useState(0);
-  const [failure, setFailure] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
+  const { run, busy, problem } = useSend();
 
-  async function change(tool: string, args: Arguments) {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setFailure('');
-    try {
-      await gateway.call(tool, args);
-    } catch (cause) {
-      setFailure(`${message(cause)} The list below was read again; check it before retrying.`);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-      // Read again even after a failure: an interrupted change may have been saved.
-      setRefresh((count) => count + 1);
-    }
-  }
+  const change = (tool: string, args: Arguments) =>
+    run(
+      async () => {
+        try {
+          await gateway.call(tool, args);
+        } finally {
+          // Read again even after a failure: an interrupted change may have been saved.
+          setRefresh((count) => count + 1);
+        }
+      },
+      (cause) => `${cause} The list below was read again; check it before retrying.`,
+    );
 
   const row = (event: CareEvent): Item => ({
     id: event.id,
@@ -103,7 +98,7 @@ function CareActivity({ gateway, navigate }: { gateway: GatewayClient; navigate:
       <h2>Care activity</h2>
       <Choice label="Lens" options={['All', 'Health', 'Pets'] as const} value={lens} onChange={setLens} />
       <Choice label="Read state" options={['Everything', 'Unread'] as const} value={show} onChange={setShow} />
-      {failure && <Note tone="danger">{failure}</Note>}
+      {problem && <Note tone="danger">{problem}</Note>}
       <Results
         gateway={gateway}
         tool="list_activity_events"
@@ -273,9 +268,8 @@ export function HealthShares({ gateway, onSettled }: { gateway: GatewayClient; o
 function NotificationChoices({ gateway }: { gateway: GatewayClient }) {
   const query = useAnswer(gateway, 'get_activity_notification_preferences');
   const [edited, setEdited] = useState<Preferences>();
-  const [status, setStatus] = useState<{ tone: 'success' | 'danger'; text: string }>();
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
+  const [saved, setSaved] = useState(false);
+  const { run, busy, problem, setProblem } = useSend();
   const canSave = gateway.has('set_activity_notification_preferences');
 
   let preferences = edited;
@@ -287,27 +281,21 @@ function NotificationChoices({ gateway }: { gateway: GatewayClient }) {
   }
 
   function edit(change: Partial<Preferences>) {
-    setStatus(undefined);
+    setSaved(false);
+    setProblem('');
     setEdited({ ...preferences!, ...change });
   }
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!preferences || pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setStatus(undefined);
-    try {
+    if (!preferences) return;
+    await run(async () => {
+      setSaved(false);
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      const saved = await gateway.call('set_activity_notification_preferences', preferenceArguments(preferences, timeZone));
-      setEdited(readPreferences(saved));
-      setStatus({ tone: 'success', text: 'Notification preferences saved.' });
-    } catch (cause) {
-      setStatus({ tone: 'danger', text: message(cause) });
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
+      const answer = await gateway.call('set_activity_notification_preferences', preferenceArguments(preferences, timeZone));
+      setEdited(readPreferences(answer));
+      setSaved(true);
+    });
   }
 
   const field = (label: string, key: 'quietStart' | 'quietEnd' | 'dailyLimit') => (
@@ -349,7 +337,8 @@ function NotificationChoices({ gateway }: { gateway: GatewayClient }) {
               {busy ? 'Saving…' : 'Save'}
             </button>
           )}
-          {status && <Note tone={status.tone}>{status.text}</Note>}
+          {saved && <Note tone="success">Notification preferences saved.</Note>}
+          {problem && <Note tone="danger">{problem}</Note>}
         </form>
       )}
     </details>

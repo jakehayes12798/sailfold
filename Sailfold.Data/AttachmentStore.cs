@@ -649,7 +649,7 @@ public sealed class AttachmentStore(
         catch (Exception ex)
             when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"Attachment {removed.Id} was removed, but its stored file could not be deleted. {cause} Ask the household administrator to delete {removed.StoragePath} from the folder set by {RootKey}.",
                 ex
@@ -734,7 +734,7 @@ public sealed class AttachmentStore(
         catch (Exception ex)
             when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"The attachment folder could not be changed, so nothing was saved. {cause} Check the folder set by {RootKey}, its permissions and free space, then retry.",
                 ex

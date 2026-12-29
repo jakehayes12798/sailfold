@@ -451,7 +451,7 @@ public sealed class HealthDataDeletionService(
             );
             if (committing)
                 return await ResolveUnknownCommitAsync(deletion, ex);
-            var cause = ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+            var cause = DocumentFileException.SafeCause(ex);
             throw new ToolException(
                 $"{Intact} The deletion was rolled back. Cause: {cause} Retry; if it keeps failing, give the household administrator the time of the call and ask them to read the server log. A permission error there means scripts/install-gateway-service.ps1 has to be run again.",
                 ex
