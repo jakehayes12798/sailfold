@@ -6,6 +6,7 @@ namespace Sailfold.Tests;
 
 public class BillHistoryTests
 {
+    /// <summary>Migration deletes the demonstration source's saved bills and keeps every other source's.</summary>
     [DbFact]
     public async Task MigrationRemovesOnlyTheDemonstrationSourcesBills()
     {

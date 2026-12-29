@@ -266,6 +266,7 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
         Assert.Equal("failed", results[1].Status);
     }
 
+    /// <summary>A sync where one bank fails still reports the other bank and a failure reference without provider detail.</summary>
     [DbFact]
     public async Task A_failing_bank_does_not_stop_the_other_banks_or_hide_their_results()
     {

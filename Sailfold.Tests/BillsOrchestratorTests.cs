@@ -87,6 +87,7 @@ public class BillsOrchestratorTests
         Assert.DoesNotContain(logger.Messages, line => line.Contains("synthetic-sensitive"));
     }
 
+    /// <summary>Only real bill providers are registered, and their names and stored history keys do not change.</summary>
     [Fact]
     public void OnlyRealProvidersShipAndTheyKeepTheirStoredHistoryKeys()
     {
