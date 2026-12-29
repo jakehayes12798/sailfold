@@ -668,29 +668,13 @@ public sealed class HealthDataDeletionService(
         return (waiting, cause);
     }
 
-    /// <summary>Destroys a saved sign-in. One that is already gone counts as destroyed.</summary>
-    private async Task DestroySecretAsync(string secretId)
-    {
-        try
-        {
-            // Overwrite first: the token stops being usable even if this account may not delete secrets.
-            await tokens.WriteAsync(secretId, "deleted", CancellationToken.None);
-            await tokens.DeleteAsync(secretId, CancellationToken.None);
-        }
-        catch (InvalidOperationException ex)
-            when (ex.Message.Contains("404", StringComparison.Ordinal))
-        {
-            Log.Information("A saved sign-in was already gone from Secrets Manager");
-        }
-    }
-
     /// <summary>Removes one file or saved sign-in, unless something stored since the deletion now uses it.</summary>
     private async Task RemoveAsync(HealthDbContext db, Leftover item)
     {
         if (item.Kind == SecretKind)
         {
             if (!await db.HealthConnections.AnyAsync(c => c.RefreshTokenSecretId == item.Value))
-                await DestroySecretAsync(item.Value);
+                await tokens.DestroyAsync(item.Value);
             return;
         }
         if (item.Kind == AttachmentKind)

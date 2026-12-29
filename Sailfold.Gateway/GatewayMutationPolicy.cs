@@ -106,6 +106,8 @@ internal static class GatewayMutationPolicy
             ["delete_call_recording"] = GatewayMutationKind.DestructiveOrRevocation,
             ["delete_usage_device"] = GatewayMutationKind.DestructiveOrRevocation,
             [HealthDataDeletionService.ToolName] = GatewayMutationKind.DestructiveOrRevocation,
+            [HealthConnectionDisconnectService.ToolName] =
+                GatewayMutationKind.DestructiveOrRevocation,
             [MonitorTools.ChangeTool] = GatewayMutationKind.VersionedConsent,
             [MonitorTools.RunTool] = GatewayMutationKind.VersionedConsent,
         }.ToFrozenDictionary(StringComparer.Ordinal);
@@ -138,7 +140,7 @@ internal static class GatewayMutationPolicy
             A current confirmation is an explicit instruction from the signed-in person in this request for the exact operation, target and effect.
             Ask again if any part is unclear or changes, if the person previously approved a different operation, or if the preparation expires.
             The confirmation policy below guides clients. Legacy writes still enforce their existing server authorization and validation.
-            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_sailfold_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report or delete_health_data and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name) as target, followed by confirm_sailfold_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection or delete_health_data without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
+            Use a server prepare/confirm flow wherever the tool supports it. In the phone or web app, use prepare_sailfold_action with action revoke_health_share, disconnect_bank_connection, delete_credit_report, delete_health_data or disconnect_health_connection and its exact ID (for disconnect_bank_connection: the itemId; for delete_health_data: me or the child's name; for disconnect_health_connection: the connectionId from list_health_providers) as target, followed by confirm_sailfold_action after approval. The direct tools are refused in those app sessions. Elsewhere, call disconnect_bank_connection, delete_health_data or disconnect_health_connection without confirm first, show what it returns, and only after approval call it with confirm=true and that previewCode. Do not interpret a tool annotation or the presence of a tool as approval.
             """
         + "\n"
         + string.Join(

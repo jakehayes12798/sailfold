@@ -281,6 +281,9 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, PendingHealthSignIn> _pending = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _spent = new();
+    // Sign-ins the portal has returned but that may still be finishing, so a disconnection can still stop them.
+    private readonly ConcurrentDictionary<string, PendingHealthSignIn> _taken = new();
+    private readonly ConcurrentDictionary<string, bool> _cancelled = new();
 
     /// <summary>Starts a sign-in and returns it. Any earlier one for the same person and provider is dropped. Fails when too many are waiting.</summary>
     public PendingHealthSignIn Add(
@@ -361,8 +364,26 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
             return null;
         var now = _clock.GetUtcNow();
         _spent[state] = now + Remembered;
+        _taken[state] = entry;
         return entry.ExpiresAt > now ? entry : null;
     }
+
+    /// <summary>Stops every sign-in for one person and provider, including one the portal has already returned.</summary>
+    /// <param name="subjectId">The person.</param>
+    /// <param name="providerId">The provider.</param>
+    public void Cancel(Guid subjectId, Guid providerId)
+    {
+        var now = _clock.GetUtcNow();
+        foreach (var p in _pending.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
+            Spend(p.State, now);
+        foreach (var p in _taken.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
+            _cancelled[p.State] = true;
+    }
+
+    /// <summary>Whether a sign-in that was already taken has since been cancelled.</summary>
+    /// <param name="state">The sign-in's state value.</param>
+    /// <returns><see langword="true"/> when it must not be finished.</returns>
+    public bool IsCancelled(string state) => _cancelled.ContainsKey(state);
 
     private void Spend(string state, DateTimeOffset now)
     {
@@ -377,7 +398,11 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
                 Spend(state, now);
         foreach (var (state, until) in _spent)
             if (until <= now)
+            {
                 _spent.TryRemove(state, out _);
+                _taken.TryRemove(state, out _);
+                _cancelled.TryRemove(state, out _);
+            }
     }
 }
 
@@ -790,6 +815,12 @@ public sealed class HealthSystemSignIn(
                 "Another refresh is running. Ask your assistant to start again in a minute."
             );
         }
+        // Checked under the sync lock, which a disconnection also holds.
+        if (store.IsCancelled(pending.State))
+            return new HealthCallbackResult(
+                HealthCallbackKind.Failed,
+                "Nothing was connected, because this connection was disconnected while you were signing in. Ask your assistant for a new link if you still want to connect it."
+            );
         try
         {
             var secretId = pending.ClientSecretId;

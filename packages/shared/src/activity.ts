@@ -129,6 +129,7 @@ const actionNames: Record<string, string> = {
   disconnect_bank_connection: "Disconnect a bank",
   delete_credit_report: "Delete a credit report",
   delete_health_data: "Delete health data",
+  disconnect_health_connection: "Disconnect a health system",
   pause_personal_reminder_monitor: "Pause reminder checks",
 };
 
