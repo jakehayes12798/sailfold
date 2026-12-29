@@ -20,7 +20,8 @@ public class FinanceTools(
     AccessService access,
     PlaidWebLink link,
     CreditReportImportFlow creditReportImport,
-    BankDisconnectService disconnect
+    BankDisconnectService disconnect,
+    TimeProvider? clock = null
 )
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -754,7 +755,7 @@ public class FinanceTools(
                 .ToListAsync();
             await access.LogReadAsync(caller, subject.Id, "list_credit_reports", reports.Count);
             var latest = reports.FirstOrDefault();
-            var reminder = CreditReportFreshness.ReminderFor(latest?.ReportDate);
+            var reminder = CreditReportFreshness.ReminderFor(latest?.ReportDate, clock);
             return Ser(
                 new
                 {
@@ -974,7 +975,7 @@ public class FinanceTools(
         return sections;
     }
 
-    private static async Task<object> CreditReportFreshnessAsync(
+    private async Task<object> CreditReportFreshnessAsync(
         FinanceDbContext db,
         Guid subjectId,
         bool canSeeReports
@@ -988,6 +989,6 @@ public class FinanceTools(
                 message = "Credit-report freshness is not included in this finance share.",
             };
         var latest = await CreditReportFreshness.LatestDateAsync(db, subjectId);
-        return CreditReportFreshness.ReminderFor(latest);
+        return CreditReportFreshness.ReminderFor(latest, clock);
     }
 }

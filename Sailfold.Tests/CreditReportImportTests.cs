@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Sailfold.Core;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
 using Sailfold.Lens.Finance.Models;
@@ -523,7 +524,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
                 {
                     SubjectId = person.Id,
                     Bureau = "Equifax",
-                    ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-90),
+                    ReportDate = TimeProvider.System.Today().AddDays(-90),
                     PageCount = 1,
                     ContentHash = Guid.NewGuid().ToString("N").PadRight(64, '0'),
                     ExtractedPages = JsonSerializer.Serialize(new[] { "Synthetic report text" }),
@@ -546,7 +547,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         await using (var db = fx.Finance())
         {
             var report = await db.CreditReports.SingleAsync(item => item.SubjectId == person.Id);
-            report.ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-89);
+            report.ReportDate = TimeProvider.System.Today().AddDays(-89);
             report.ImportedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync();
         }

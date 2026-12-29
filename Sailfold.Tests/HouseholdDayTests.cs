@@ -4,7 +4,9 @@ using Sailfold.Core;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
+using Sailfold.Lens.Finance.Models;
 using Sailfold.Lens.Finance.Services;
+using Sailfold.Lens.Finance.Tools;
 using Sailfold.Lens.Health.Services;
 using Sailfold.Lens.Health.Tools;
 using Sailfold.Lens.Pets.Models;
@@ -47,6 +49,7 @@ public sealed class HouseholdDayRuleTests
     // Already 2 March in UTC, still the evening of 1 March five hours west.
     private static readonly HouseholdTestClock Evening = new("2030-03-02T02:00:00Z", -5);
 
+    /// <summary>Today and the date of an instant follow the clock's zone, not UTC.</summary>
     [Fact]
     public void Today_is_the_date_in_the_clocks_own_zone()
     {
@@ -61,6 +64,7 @@ public sealed class HouseholdDayRuleTests
         );
     }
 
+    /// <summary>A recording's expiry date must be after the household's day.</summary>
     [Fact]
     public async Task A_recording_cannot_expire_on_the_households_current_day()
     {
@@ -91,6 +95,7 @@ public sealed class HouseholdDayRuleTests
         Assert.Contains("is not in the future", error.Message);
     }
 
+    /// <summary>A credit report's age is counted in household days and the reminder is due at 90.</summary>
     [Fact]
     public void A_credit_report_is_due_for_refresh_on_its_90th_household_day()
     {
@@ -108,12 +113,14 @@ public sealed class HouseholdDayRuleTests
                 .GetBoolean();
     }
 
+    /// <summary>Development, or an unnamed environment, falls back to the loopback address.</summary>
     [Theory]
     [InlineData(null)]
     [InlineData("Development")]
     public void A_missing_public_address_is_loopback_only_for_development(string? environment) =>
         Assert.Equal(GatewayAddress.Local, GatewayAddress.PublicUrl(Config(environment)));
 
+    /// <summary>Elsewhere a missing address fails with an error naming the setting and environment.</summary>
     [Fact]
     public void A_missing_public_address_outside_development_names_the_setting()
     {
@@ -125,6 +132,7 @@ public sealed class HouseholdDayRuleTests
         Assert.Contains("Production", error.Message);
     }
 
+    /// <summary>Exported FHIR dates use the Gregorian calendar whatever the host's culture.</summary>
     [Fact]
     public void Exported_pet_dates_ignore_the_hosts_calendar()
     {
@@ -177,6 +185,7 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
 
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
 
+    /// <summary>A one-day guardianship is in effect, and a new one starts, on the household's day.</summary>
     [DbFact]
     public async Task A_guardianship_starts_and_ends_on_the_households_day()
     {
@@ -214,6 +223,7 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(new DateOnly(2030, 3, 1), added.StartsOn);
     }
 
+    /// <summary>The odometer's one-day allowance for future dates counts from the household's day.</summary>
     [DbFact]
     public async Task A_reading_more_than_a_day_after_the_households_day_is_refused()
     {
@@ -237,6 +247,41 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("in the future", error.Message);
     }
 
+    /// <summary>The Finance tools age a credit report by the injected clock's household day.</summary>
+    [DbFact]
+    public async Task Finance_tools_age_a_credit_report_by_the_households_day()
+    {
+        var owner = fx.NewPerson("Credit");
+        using var _ = DbFixture.As(owner.Login);
+        await using (var finance = fx.Finance())
+        {
+            finance.CreditReports.Add(
+                new CreditReport
+                {
+                    SubjectId = owner.Id,
+                    Bureau = "Equifax",
+                    ReportDate = new DateOnly(2029, 12, 1),
+                    PageCount = 1,
+                    ContentHash = Guid.NewGuid().ToString("N").PadRight(64, '0'),
+                    ExtractedPages = JsonSerializer.Serialize(new[] { "Synthetic report text" }),
+                }
+            );
+            await finance.SaveChangesAsync();
+        }
+        var reports = ActivatorUtilities.CreateInstance<FinanceTools>(fx.Services!, Evening);
+        var liabilities = ActivatorUtilities.CreateInstance<LiabilityTools>(fx.Services!, Evening);
+
+        foreach (
+            var json in new[]
+            {
+                await reports.ListCreditReports("me"),
+                await liabilities.ListAsync("me"),
+            }
+        )
+            Assert.Equal(90, Parse(json).GetProperty("reminder").GetProperty("ageDays").GetInt32());
+    }
+
+    /// <summary>A screen time query with no end date ends on the household's day.</summary>
     [DbFact]
     public async Task Screen_time_defaults_to_the_households_day()
     {
@@ -249,6 +294,7 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("2030-03-01", result.GetProperty("to").GetString());
     }
 
+    /// <summary>A pet vaccine becomes overdue the household day after it is due.</summary>
     [DbFact]
     public async Task A_vaccine_due_on_the_households_day_is_not_yet_overdue()
     {
@@ -291,6 +337,7 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("overdue", tomorrow);
     }
 
+    /// <summary>Health reminders and lab orders are late only once the household's day passes the due date.</summary>
     [DbFact]
     public async Task Health_reminders_and_lab_orders_are_late_only_after_the_households_day()
     {

@@ -111,7 +111,7 @@ public sealed class MonitorTools(
             return JsonSerializer.Serialize(
                 new
                 {
-                    scope = "Health · my opted-in care reminders due today (UTC) or overdue.",
+                    scope = "Health · my opted-in care reminders due today (the household's day) or overdue.",
                     trigger = "When I open Home. Only show a count here. No messages or record changes.",
                     version = latest?.Version ?? Guid.Empty,
                     state = latest?.State ?? "off",

@@ -55,6 +55,7 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
         return (await Service().ListAsync(includeClosed: true)).SingleOrDefault(c => c.Id == id);
     }
 
+    /// <summary>A commitment becomes overdue when the household's day, not the UTC day, passes its due date.</summary>
     [DbFact]
     public async Task A_commitment_is_overdue_from_the_households_next_day()
     {

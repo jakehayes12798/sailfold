@@ -15,10 +15,10 @@ internal static class CreditReportFreshness
             .Select(report => (DateOnly?)report.ReportDate)
             .FirstOrDefaultAsync();
 
-    internal static int AgeDays(DateOnly date, TimeProvider? clock = null) =>
+    internal static int AgeDays(DateOnly date, TimeProvider? clock) =>
         clock.Today().DayNumber - date.DayNumber;
 
-    internal static object ReminderFor(DateOnly? latest, TimeProvider? clock = null)
+    internal static object ReminderFor(DateOnly? latest, TimeProvider? clock)
     {
         if (latest is null)
             return new
