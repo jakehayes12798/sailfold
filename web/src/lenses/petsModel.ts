@@ -55,7 +55,7 @@ export function byUrgency(list: Pet[], reminders: Care[]): Pet[] {
 const shownAtMost = 7;
 
 /** Who the switcher shows and who it tucks away. The pet on the page is always shown. */
-export function switcherSplit(list: Pet[], current: string): { shown: Pet[]; hidden: Pet[] } {
+export function switcherSplit<T extends { id: string }>(list: T[], current: string): { shown: T[]; hidden: T[] } {
   if (list.length <= shownAtMost) return { shown: list, hidden: [] };
   const shown = list.slice(0, shownAtMost - 1);
   const mine = list.find((pet) => pet.id === current);

@@ -42,6 +42,7 @@ Bank, patient portal, mailbox and credit report links open a Gateway page that s
 - A person or pet has at most one profile photo. A pet's is shared by the household; a person's is visible to them, their guardians and people they share with. Both apps show and change a person's photo under Household; a person who only shared with you is shown without change controls. MCP can list, view and remove one.
 - `/dashboard/recordings` plays call recordings you may access, with no upload, delete, share or transcript. Every request rechecks access and is logged. Audio already downloaded cannot be taken back after a share is revoked.
 - Lenses has a page each for Health, Finance and Pets, limited to what your login offers, and says what that Lens does only elsewhere.
+- Health shows one person at a time, with a switcher when your login can see more than one. The chosen name is not put in the address.
 - Finance connects a bank (and reconnects or disconnects one) and imports a credit report, for your own account. Health connects a patient portal. Each sign-in or upload finishes on a separate page opened from a one-use link.
 - Services, in the header, opens the household's other apps. Its settings page (`/dashboard/services`) adds, edits, orders and disables them, and sets up [events from those apps](webhooks.md), which Activity lists under "From your apps".
 
