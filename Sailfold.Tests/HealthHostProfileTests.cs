@@ -16,6 +16,7 @@ public class HealthHostProfileTests
     private static Task<string?> Read(string? id, string what, CancellationToken ct) =>
         Task.FromResult<string?>("value-of-" + id);
 
+    /// <summary>A configured public client's own settings are used for its address, with no secret.</summary>
     [Fact]
     public async Task A_configured_public_client_supplies_its_own_settings_and_no_secret()
     {
@@ -43,6 +44,7 @@ public class HealthHostProfileTests
         );
     }
 
+    /// <summary>A confidential system reads its configured secret, and a secret id passed by the caller replaces it.</summary>
     [Theory]
     [InlineData(null, "own-secret-id")]
     [InlineData("given-secret-id", "given-secret-id")]
@@ -72,6 +74,7 @@ public class HealthHostProfileTests
         Assert.Equal("value-of-" + expected, profile.ClientSecret);
     }
 
+    /// <summary>An address with no configured system uses the shared client, and names the missing setting when there is none.</summary>
     [Fact]
     public async Task An_unconfigured_address_uses_the_shared_settings_or_says_what_to_set()
     {

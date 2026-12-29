@@ -151,6 +151,7 @@ public class PetPortalImportTests(DbFixture fx) : IClassFixture<DbFixture>
         }
     }
 
+    /// <summary>A portal vaccination that differs from the saved next due date is not imported and is listed as differing.</summary>
     [DbFact]
     public async Task A_vaccination_with_a_different_next_due_date_is_skipped_and_reported()
     {
@@ -165,6 +166,7 @@ public class PetPortalImportTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("2029-02-03", differs.GetString());
     }
 
+    /// <summary>When recording claims fails the imported records stay, and importing again records the claims without duplicates.</summary>
     [DbFact]
     public async Task A_failed_claim_keeps_the_records_and_a_repeat_import_records_the_claims()
     {
