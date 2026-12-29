@@ -323,47 +323,86 @@ input[type='file'] {
   font-weight: 600;
 }
 
-/* "Needs you first": at most one on a page. */
-.feature {
-  margin-top: 24px;
-  padding: 24px;
-  border-radius: var(--sf-radius-band);
+/* The sail header. Its curve is filled with the page color. */
+.band {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 28px 56px;
+  border-radius: var(--sf-radius-band) var(--sf-radius-band) 0 0;
   background: var(--sf-feature);
   color: var(--sf-on-feature);
 }
 
-.feature h2 {
-  margin: 12px 0 8px;
-  font-size: 1.875rem;
-  line-height: 1.2;
+.band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.feature .muted {
+.band-head > div:first-child {
+  min-width: min(16rem, 100%);
+}
+
+.band h2 {
+  margin: 24px 0 4px;
+}
+
+.band .muted {
   color: var(--sf-on-feature-muted);
 }
 
-.feature .actions {
-  margin-top: 20px;
+.band a:not(.button) {
+  color: var(--sf-on-feature);
 }
 
-.feature .button {
+.band .button {
   border-color: var(--sf-on-feature);
-  background: var(--sf-on-feature);
-  color: var(--sf-feature);
-}
-
-.feature .button ~ .button {
   background: transparent;
   color: var(--sf-on-feature);
 }
 
-.feature .button:hover:not(:disabled) {
-  filter: brightness(1.07);
+.band .button-primary {
+  background: var(--sf-on-feature);
+  color: var(--sf-feature);
+}
+
+.band .button:hover:not(:disabled) {
+  filter: brightness(1.2);
 }
 
 /* The accent ring does not reach 3:1 on the feature color. */
-.feature :focus-visible {
+.band :focus-visible {
   outline-color: var(--sf-on-feature);
+}
+
+.band-sail {
+  position: absolute;
+  inset: auto 0 -1px;
+  width: 100%;
+  height: 32px;
+  fill: var(--sf-canvas);
+}
+
+.needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.needs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(127 127 160 / 0.4);
+}
+
+.needs .row-text {
+  flex: 1;
+  min-width: min(14rem, 100%);
 }
 
 /* Shell */
@@ -579,7 +618,7 @@ p.small > a:only-child {
 }
 
 .page {
-  max-width: 1080px;
+  max-width: 1144px;
   margin: 0 auto;
   padding: 40px 28px 48px;
 }
@@ -647,23 +686,25 @@ p.small > a:only-child {
   min-width: 0;
 }
 
-/* Tablets and narrow windows: the menu takes a row of its own under the lockup and the account. */
-@media (min-width: 601px) and (max-width: 1100px) {
-  .topbar {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .topbar .nav {
-    order: 3;
-    justify-content: center;
-    width: 100%;
+/* Narrower windows drop the name beside the account, then the menu's words; the names stay for screen readers. */
+@media (max-width: 1100px) {
+  .account-name {
+    display: none;
   }
 }
 
-@media (max-width: 800px) {
-  .account-name {
-    display: none;
+@media (min-width: 601px) and (max-width: 960px) {
+  .nav a {
+    min-width: 2.75rem;
+  }
+
+  .nav a span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -677,8 +718,8 @@ p.small > a:only-child {
     font-size: 1.875rem;
   }
 
-  .feature h2 {
-    font-size: 1.5625rem;
+  .band {
+    padding: 20px 16px 48px;
   }
 
   input,

@@ -107,10 +107,16 @@ test('nothing is called urgent or clear until the reminders are known', async ()
     render('dashboard/Cards.tsx', 'Attention', { view: reminders, answer, navigate: () => {}, now });
   assert.equal(await show(), '');
   assert.equal(await show({ error: 'Synthetic failure.' }), '');
-  assert.match(await show({ items: [[]], error: '' }), /You have nothing due/);
-  const overdue = await show({ items: [[{ item: 'Synthetic vaccine', dueOn: '2026-12-22' }]], error: '' });
-  assert.match(overdue, /Overdue by 1 day</);
-  assert.match(overdue, /Synthetic vaccine was due Tuesday, December 22/);
+  assert.match(await show({ items: [[]], error: '' }), /Nothing needs you today/);
+  const later = await show({ items: [[{ item: 'Synthetic refill', dueOn: '2026-12-28' }]], error: '' });
+  assert.match(later, /Nothing needs you today/);
+  assert.match(later, /Next: Synthetic refill, Monday, December 28\./);
+  const many = [1, 2, 3, 4].map((n) => ({ item: `Synthetic vaccine ${n}`, dueOn: `2026-12-${18 + n}` }));
+  const overdue = await show({ items: [[...many, { item: 'Synthetic check', dueOn: '2026-12-23' }]], error: '' });
+  assert.match(overdue, /5 need you/);
+  assert.match(overdue, /Overdue by 4 days/);
+  assert.match(overdue, /and (<!-- -->)?2(<!-- -->)? more/);
+  assert.doesNotMatch(overdue, /Synthetic vaccine 4/);
 });
 
 test('a pin is kept per member and perspective, and only the tool name is stored', () => {

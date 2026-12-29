@@ -86,7 +86,7 @@ The app colors are for app icons, faces and 16 px marks only: Watch `#3A4A8C`, R
 
 ## "Needs you first" card
 
-This is the mobile Home, and the web Home until [Issue #124](https://github.com/jakehayes12798/sailfold/issues/124) replaces it with the list in the [web design system](../../design/web-design-system.md#urgency).
+This is the mobile Home. The web Home lists everything due today or overdue instead, as the [web design system](../../design/web-design-system.md#urgency) describes.
 
 Home shows at most one feature card above the list: the single most urgent item, never repeated in the list below. It has a state chip with icon and words, a title that says what and when, one line saying where it came from and who can see it, and at most two actions. The states are due ("Needs you first"), overdue ("Overdue by 3 days") and all clear ("Nothing needs you today", with what is next). Never invent urgency to fill it.
 

@@ -1,4 +1,3 @@
-import { featureLabel, type FeatureState } from '@sailfold/shared/attention';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
@@ -152,25 +151,34 @@ export function Lockup() {
 }
 
 /**
- * The single most urgent item on Home. The title says what and when, the detail where it came from and who can see it.
- * When nothing is urgent, use the clear state and say what comes next. Never show more than one on a page.
+ * The page header as a sail: whose page this is, its title and, under them, what needs the member. The curve is drawn
+ * here so it follows the theme.
  */
-export function FeatureCard({
+export function Band({
   title,
-  detail,
-  actions = [],
-  ...item
-}: FeatureState & { title: string; detail: string; actions?: [ReactNode?, ReactNode?] }) {
+  context,
+  actions,
+  children,
+}: {
+  title: string;
+  context?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <section className="feature">
-      <Chip tone={item.state === 'clear' ? 'success' : 'attention'}>
-        <Icon of={item.state === 'clear' ? CircleCheck : CircleAlert} />
-        {featureLabel(item)}
-      </Chip>
-      <h2>{title}</h2>
-      <p className="muted">{detail}</p>
-      {actions.length > 0 && <div className="actions">{actions}</div>}
-    </section>
+    <header className="band">
+      <div className="band-head">
+        <div>
+          {context && <p className="muted">{context}</p>}
+          <h1>{title}</h1>
+        </div>
+        {actions}
+      </div>
+      {children}
+      <svg className="band-sail" viewBox="0 0 800 40" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 40V6Q200 44 400 24T800 2V40Z" />
+      </svg>
+    </header>
   );
 }
 

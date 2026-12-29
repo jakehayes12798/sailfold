@@ -52,6 +52,7 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 
 ## Common jobs
 
+- A failed install: the gateway installers stop before touching the service when a migration has not been applied, and name it. The role script runs in one transaction; if it fails, the previous service is started again and the message names the failed statement.
 - After a new migration: run `republish-all.ps1`, or `dotnet run --project Sailfold.Gateway -- --migrate` followed by `install-gateway-service.ps1 -SkipPublish` so the service role gets grants on new tables.
 - After adding or renaming a tool: start a new chat or toggle the connector, because clients cache the tool list.
 - After a reboot: check `Get-Service SailfoldGateway` and the public `/healthz`.

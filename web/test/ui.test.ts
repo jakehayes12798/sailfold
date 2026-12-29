@@ -45,16 +45,12 @@ test('without web sign-in set up there is no sign-in button', async () => {
   assert.doesNotMatch(await render('Welcome.tsx', 'Welcome', {}), /Sign in with Google/);
 });
 
-test('the feature card names its state in words', async () => {
-  const card = { title: 'Synthetic vaccine is due Monday', detail: 'From a synthetic record.' };
-  const due = await render('components.tsx', 'FeatureCard', { ...card, state: 'due' });
-  assert.match(due, /Needs you first/);
+test('the sail header holds the page title and keeps its curve out of the way of screen readers', async () => {
+  const band = await render('components.tsx', 'Band', { title: 'Synthetic title', context: 'Synthetic context' });
+  assert.match(band, /<h1>Synthetic title<\/h1>/);
+  assert.match(band, /<svg class="band-sail"[^>]*aria-hidden="true"/);
   // The style guide keeps the brand art off results and health figures.
-  assert.doesNotMatch(due, /watermark|class="mark"/);
-  assert.doesNotMatch(due, /class="actions"/);
-  assert.match(await render('components.tsx', 'FeatureCard', { ...card, state: 'overdue', daysOverdue: 1 }), /Overdue by 1 day</);
-  assert.match(await render('components.tsx', 'FeatureCard', { ...card, state: 'overdue', daysOverdue: 3 }), /Overdue by 3 days</);
-  assert.match(await render('components.tsx', 'FeatureCard', { ...card, state: 'clear' }), /Nothing needs you today/);
+  assert.doesNotMatch(band, /watermark|class="mark"/);
 });
 
 test('failures are announced at once, other notes politely', async () => {
