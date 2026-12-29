@@ -25,8 +25,6 @@ Current owner-reported operating-cost estimate (December 2026):
 - Combined baseline: approximately $45/year; budget roughly $50/year to allow for small variations.
 - The owner considers this cost worthwhile for Sailfold's utility and security.
 
-GitHub Actions: the included monthly Actions minutes were exhausted in December 2026. No additional paid usage was enabled; CI was intentionally allowed to fail rather than incur extra usage. Before re-enabling workflows or increasing minutes, review the repository's included quota and billing limits. This is a current operating note, not a guarantee of future pricing or quota.
-
 ## Scripts
 
 Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.ps1`) lists its options.
@@ -94,7 +92,7 @@ The list, which covers only the integrations you have set up:
 | Auth0 web application | New callback URL (`/web/signin-callback`) and logout URL |
 | Google, health systems, Plaid | New redirect URIs at each provider. Linked banks keep the old webhook address until linked again. |
 | MCP clients | Remove the connector and add the new `/mcp` URL |
-| Android app | **Server address** on the sign-in screen ([mobile setup](mobile-setup.md#change-the-server-address)) |
+| Android app | **Server address** on the sign-in screen ([mobile setup](mobile-setup.md#change-the-server-address)). A build whose audience is not `<address>/mcp` needs a new build instead |
 | Web notifications, webhook senders, links already sent | Turn notifications on again, update sender URLs, create links again |
 | Anything else naming the old address | Bookmarks, scheduled health checks, other apps' `.env` files, domain redirects |
 
@@ -111,7 +109,7 @@ One-time rclone setup: install rclone, create a `drive` remote and a `crypt` rem
 .\scripts\restore-test.ps1                   # expect RESTORE TEST PASSED
 ```
 
-Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days.
+Each run dumps the database, checks the dump with `pg_restore --list`, keeps the last 14 dumps locally, copies the dump, documents and attached media to the encrypted remote with `copy` (a local deletion never erases the off-site copy), and prunes off-site dumps older than 30 days. It uploads nothing unless `-Remote` names an rclone `crypt` remote. Without `-DocumentRoot` the run copies the folder in the Gateway's `Sailfold:Documents:Root` User Secret, else the default; pass `-DocumentRoot` if you installed the Gateway with it. If the folder is missing, or the default is passed while the secret names another folder, the run copies the rest and is reported failed.
 
 The first run of each month to get that far also keeps its dump in the remote's `db-monthly` folder, and copies there older than 12 months are removed. If that upload fails the run is reported failed and the next run tries again. Data deleted from Sailfold can therefore remain in backups for 12 months. Google Drive also holds removed files in its trash for up to 30 more days unless you empty it.
 

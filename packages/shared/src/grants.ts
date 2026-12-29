@@ -1,4 +1,4 @@
-import { GatewayError, object, rows, type GatewayClient } from "./client.ts";
+import { GatewayError, isId, object, rows, type GatewayClient } from "./client.ts";
 import { field, parts, timestamp } from "./lensViews.ts";
 import { confirmAction, prepareAction } from "./actions.ts";
 
@@ -37,7 +37,7 @@ export async function shareActive(gateway: Pick<GatewayClient, "call">, id: stri
 }
 
 export async function revoke(gateway: Pick<GatewayClient, "call" | "has">, id: string) {
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
+  if (!isId(id))
     throw new GatewayError(
       "The share identifier is missing or invalid. Refresh sharing before trying again.",
     );

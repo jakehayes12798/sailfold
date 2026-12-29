@@ -3,6 +3,7 @@ import { approvalStatus } from '@sailfold/shared/activity';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Note } from './components.tsx';
+import { useSend } from './useSend.ts';
 
 /** Whether this member can approve actions here. The browser never falls back to calling an action directly. */
 export function canApprove(gateway: Pick<GatewayClient, 'has'>): boolean {
@@ -41,23 +42,13 @@ export function Approval({
   onSettled?: (outcome?: string) => void;
 }) {
   const [state, setState] = useState<State>({ step: 'idle' });
-  // A ref, not state: two clicks in one frame must still send once.
-  const sending = useRef(false);
+  // Each step shows its own failure, so only the one-send-at-a-time guard is used.
+  const { run: once } = useSend();
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (state.step === 'review' || state.step === 'unknown') panel.current?.focus();
   }, [state.step]);
-
-  async function once(work: () => Promise<void>) {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      await work();
-    } finally {
-      sending.current = false;
-    }
-  }
 
   const prepare = () =>
     once(async () => {

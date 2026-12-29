@@ -9,7 +9,7 @@ Sailfold is source-available under the [PolyForm Noncommercial License 1.0.0](LI
 ## Before you start
 
 - Read [CONTEXT.md](CONTEXT.md) (terms) and the [decision records](docs/adr/README.md). A change that contradicts an accepted record needs a new one that supersedes it.
-- Follow the [.NET naming standard](docs/standards/dotnet-naming-and-code-organization.md) the [database standard](docs/standards/database.md) for tables and columns, and, for JSON endpoints, the [HTTP API standard](docs/standards/http-api-guidelines.md).
+- Follow the [.NET naming standard](docs/standards/dotnet-naming-and-code-organization.md), the [database standard](docs/standards/database.md) for tables and columns, and, for JSON endpoints, the [HTTP API standard](docs/standards/http-api-guidelines.md).
 - For anything beyond a small fix, open an issue first so the approach can be agreed.
 - To suggest an integration, search existing Discussions and Issues (including alternate service names), then start a discussion in Integrations. Discussions are exploratory; accepted ideas become Issues.
 - Report security problems privately; see [SECURITY.md](SECURITY.md).
@@ -28,7 +28,7 @@ dotnet build Sailfold.slnx
 
 To run the Gateway without any outside account, see [Run it locally](docs/quickstart-local.md).
 
-Database tests run against a scratch database named by the `SAILFOLD_TEST_DB` connection string; without it they are skipped. `scripts\create-test-database.ps1 -Run` recreates one empty and runs the tests (`-Reuse` keeps its contents). Each test class runs in its own database cloned from a migrated template, so the role needs `CREATEDB` and not `SUPERUSER`. Use `IClassFixture<DbFixture>` for a new database test class, and do not give it rows another class wrote. The database name must contain `test`, because the tests create synthetic records that cannot be cleaned out of a real store.
+Database tests run against a scratch database named by the `SAILFOLD_TEST_DB` connection string; without it they are skipped. `scripts\create-test-database.ps1 -Run` recreates one empty and runs the tests (`-Reuse` keeps its contents). Each test class runs in its own database cloned from a migrated template, so the role needs `CREATEDB` and not `SUPERUSER`. `GatewayRoleGrantTests` also needs `CREATEROLE` and is skipped locally without it; CI runs it. Use `IClassFixture<DbFixture>` for a new database test class, and do not give it rows another class wrote. The database name must contain `test`, because the tests create synthetic records that cannot be cleaned out of a real store.
 
 The web app (`web/`) uses `npm ci`, `npm test` and `npm run build`. The [mobile app](mobile/README.md) and [shared package](packages/shared/README.md) use pnpm.
 
@@ -38,7 +38,7 @@ The repository does not register MCP servers for coding assistants. Register any
 
 ## Code rules
 
-Runtime async: every project compiles with `runtime-async=on`, set in `Directory.Build.props`. To opt a project out, set `<UseRuntimeAsync>false</UseRuntimeAsync>` and say why in the pull request. A project that sets `Features` must append to it (`$(Features);...`). `RuntimeAsyncTests` fails when a shipped assembly has no runtime-async method.
+Runtime async: every project compiles with `runtime-async=on`, set in `Directory.Build.targets`. To opt a project out, set `<UseRuntimeAsync>false</UseRuntimeAsync>` in its project file and say why in the pull request. `RuntimeAsyncTests` fails when a shipped assembly has no runtime-async method.
 
 Tool errors: the MCP library hides every exception message except `McpException`. Run every `[McpServerTool]` body through `ToolErrors.RunAsync("tool_name", ...)` (`Sailfold.Core.Tools`). Throw `ToolException` for a failure the caller can act on, with what failed, the cause and the next step, and no secret or personal data. Register `ToolArgumentErrors.Filter` on any new MCP server. Tests fail otherwise.
 
@@ -101,10 +101,12 @@ Check a task only after its condition passes. A maintainer with write access mus
 
 The reconciler changes only the Project Status field. It also returns a Done item that is still open when a test fails or is unchecked. Issue body edits trigger it, and a daily scan picks up missed events and Status changes made in the Project.
 
+It covers `sailfold` and `sailfold-security` Issues on the same Project. This repository's Actions logs are public, so a run only counts `sailfold-security` outcomes and never names those Issues. Their edits cannot trigger the workflow, so the daily scan or a manual scan picks them up. To see which private Issues a run would move, run the script locally with `--show-private`.
+
 ### Automation setup
 
 1. Create the Status options in the order above. Disable or retarget built-in Project workflows that write Status or close Issues and could bypass verification.
-2. Save a classic personal access token with the `project` scope as the `SAILFOLD_PROJECT_TOKEN` Actions secret, from an account that can update the roadmap and check collaborator access.
+2. Save a classic personal access token with the `project` scope as the `SAILFOLD_PROJECT_TOKEN` Actions secret, from an account that can update the roadmap and check collaborator access. Reading `sailfold-security` needs access to that private repository as well, which for a classic token means the `repo` scope; that scope grants write access to every repository of the account. Without it, those items are skipped and the run says how many it could not read.
 3. Check that the owner, repository and project number in `.github/scripts/reconcile_staged_testing.py` and `.github/workflows/staged-testing.yml` match this repository.
 4. Run the Reconcile staged testing workflow with Apply transitions unchecked, review the log, then set the Actions variable `SAILFOLD_STAGED_TESTING_ENABLED` to `true`.
 

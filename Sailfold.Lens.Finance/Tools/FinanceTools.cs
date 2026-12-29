@@ -18,9 +18,9 @@ namespace Sailfold.Lens.Finance.Tools;
 public class FinanceTools(
     IDbContextFactory<FinanceDbContext> dbFactory,
     AccessService access,
-    PlaidWebLink? link = null,
-    CreditReportImportFlow? creditReportImport = null,
-    BankDisconnectService? disconnect = null
+    PlaidWebLink link,
+    CreditReportImportFlow creditReportImport,
+    BankDisconnectService disconnect
 )
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -136,10 +136,6 @@ public class FinanceTools(
         CancellationToken ct = default
     ) => ToolErrors.RunAsync(BankDisconnectService.Tool, async () =>
         {
-            if (disconnect is null)
-                throw new ToolException(
-                    "Bank disconnection is not available on this server. Ask the household owner to check that the Finance lens is configured."
-                );
             if (string.IsNullOrWhiteSpace(itemId))
                 throw new ArgumentException(
                     "Choose the bank connection to disconnect: pass its itemId from list_plaid_connections."
@@ -388,7 +384,7 @@ public class FinanceTools(
             ? "A disconnect is unfinished. Prepare a new disconnect proposal to finish it."
         : item.Status == PlaidItem.NeedsReconnect
             ? $"Sign in again with start_plaid_link and reconnectItemId {item.ItemId}."
-        : link is { InvestmentsEnabled: false }
+        : !link.InvestmentsEnabled
             ? "Investments is turned off on this server, so this snapshot is not being refreshed. See Sailfold:Plaid:InvestmentsEnabled in docs/operations.md."
         : item.LastError is not null || item.LastSyncedAt is null ? "Retry with sync_finance_item."
         : null;
@@ -651,8 +647,6 @@ public class FinanceTools(
         string? institution = null
     ) => ToolErrors.RunAsync("sync_finance_item", async () =>
         {
-            if (link is null)
-                throw new ToolException("Syncing is not available on this server.");
             List<SyncSummary> results;
             try
             {
@@ -682,7 +676,7 @@ public class FinanceTools(
     [
         McpServerTool(Name = "start_plaid_link"),
         Description(
-            "Use this to link a person's bank so their accounts and transactions refresh on their own, or to reconnect one that list_plaid_connections shows as needs-reconnect (pass that connection's itemId as reconnectItemId). person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person. Only the person themself, or a guardian of a child, can link. Confirm whose bank to link or reconnect, and which existing connection to reconnect when applicable. It returns a sign-in link and nothing secret: give the link to the person, who opens it on any device and signs in to their bank through Plaid, then sees a confirmation. The link works once and expires in about 10 minutes. You never see a bank password, token or secret. Afterwards list_plaid_connections shows the connection. Set investments to true only when the person asks to link a brokerage or retirement account and agrees to share its holdings: it is off unless the server has turned it on, and each such link uses one of the Plaid plan's limited connections."
+            "Use this to link a person's bank so their accounts and transactions refresh on their own, or to reconnect one that list_plaid_connections shows as needs-reconnect (pass that connection's itemId as reconnectItemId). person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person. Only the person themself, or a guardian of a child, can link. Confirm whose bank to link or reconnect, and which existing connection to reconnect when applicable. It returns a sign-in link and nothing secret. Give the link only to the person who asked: they open it in a browser signed in to the Sailfold web app as themself and sign in to the bank through Plaid there. A link opened by anyone else links nothing. The link works once and expires in about 10 minutes. You never see a bank password, token or secret. Afterwards list_plaid_connections shows the connection. Set investments to true only when the person asks to link a brokerage or retirement account and agrees to share its holdings: it is off unless the server has turned it on, and each such link uses one of the Plaid plan's limited connections."
         )
     ]
     public Task<string> StartPlaidLink(
@@ -697,10 +691,6 @@ public class FinanceTools(
             bool investments = false
     ) => ToolErrors.RunAsync("start_plaid_link", async () =>
         {
-            if (link is null)
-                throw new ToolException(
-                    "Linking a bank from chat is not set up on this server (see docs/operations.md)."
-                );
             var (url, name, expires) = await link.StartAsync(
                 person,
                 reconnectItemId,
@@ -720,7 +710,7 @@ public class FinanceTools(
     [
         McpServerTool(Name = "start_credit_report_import"),
         Description(
-            "Use this to import a manually obtained credit report for a person (person is a name or 'me'). Only the person or their active guardian may start an import. Returns a one-use upload link that expires in about 15 minutes; give it to the person, who opens it on any device, selects a text-based PDF from Equifax, Experian, or TransUnion, reviews the extracted text, and confirms or discards it. Guide them to the official AnnualCreditReport.com for free weekly reports; checking their own report is a soft inquiry and does not affect their credit score. Sailfold never asks for bureau credentials or stores the uploaded PDF."
+            "Use this to import a manually obtained credit report for a person (person is a name or 'me'). Only the person or their active guardian may start an import. Returns a one-use upload link that expires in about 15 minutes; give it only to the person who asked, who opens it in a browser signed in to the Sailfold web app as themself, selects a text-based PDF from Equifax, Experian, or TransUnion, reviews the extracted text, and confirms or discards it. Guide them to the official AnnualCreditReport.com for free weekly reports; checking their own report is a soft inquiry and does not affect their credit score. Sailfold never asks for bureau credentials or stores the uploaded PDF."
         )
     ]
     /// <summary>Starts a user-authorized credit-report upload and review flow.</summary>
@@ -729,10 +719,6 @@ public class FinanceTools(
     public Task<string> StartCreditReportImport(string? person = null) =>
         ToolErrors.RunAsync("start_credit_report_import", async () =>
         {
-            if (creditReportImport is null)
-                throw new ToolException(
-                    "Credit-report imports are not configured on this server. Configure the Gateway public URL and restart the service."
-                );
             var (url, name, expires) = await creditReportImport.StartAsync(person);
             return Ser(
                 new
@@ -944,10 +930,6 @@ public class FinanceTools(
     public Task<string> DeleteCreditReport(string reportId, string? person = null) =>
         ToolErrors.RunAsync("delete_credit_report", async () =>
         {
-            if (creditReportImport is null)
-                throw new ToolException(
-                    "Credit-report deletion is not configured on this server. Configure the Gateway public URL and restart the service."
-                );
             var name = await creditReportImport.DeleteAsync(person, reportId);
             return Ser(new { person = name, deleted = true });
         });
