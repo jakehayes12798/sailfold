@@ -66,8 +66,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
                 await SendTextAsync(socket, text);
             }
             // The client is expected to hang up on what it refuses, possibly before all of it is sent.
-            catch (Exception ex)
-                when (ex is WebSocketException or ObjectDisposedException or IOException) { }
+            catch (Exception ex) when (HungUp(ex)) { }
             finally
             {
                 sending.Release();
@@ -77,6 +76,18 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
 
     /// <summary>How many live subscriptions are open now.</summary>
     public int Subscribers => _subscribers.Count;
+
+    /// <summary>Adds a socket to those that messages are sent to.</summary>
+    public void Subscribe(WebSocket socket) => _subscribers[socket] = new SemaphoreSlim(1, 1);
+
+    // What a send throws once the client has gone. It is OperationCanceledException when the connection is aborted
+    // while the send is still writing.
+    private static bool HungUp(Exception ex) =>
+        ex
+            is WebSocketException
+                or ObjectDisposedException
+                or IOException
+                or OperationCanceledException;
 
     private sealed record Record(
         string State,
@@ -163,7 +174,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
             {
                 SendAsync(socket, message).GetAwaiter().GetResult();
             }
-            catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException)
+            catch (Exception ex) when (HungUp(ex))
             {
                 _subscribers.TryRemove(socket, out _);
             }
@@ -250,7 +261,7 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
                 success = true,
             };
             if (await ReplyAsync(socket, "subscribe", result))
-                _subscribers[socket] = new SemaphoreSlim(1, 1);
+                Subscribe(socket);
             await DrainAsync(socket, c.RequestAborted);
         }
         catch (Exception ex)
