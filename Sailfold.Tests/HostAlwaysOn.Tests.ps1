@@ -1,9 +1,10 @@
 # Self-test for host-always-on-settings.ps1. Needs no elevation and changes nothing: every system command it would use
 # (powercfg, sc.exe, tailscale, the service and registry cmdlets) is replaced by a stand-in over a pretend PC.
-# Run: powershell -NoProfile -File scripts\test-host-always-on.ps1   (and again with pwsh)
-. (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+# Run: powershell -NoProfile -File Sailfold.Tests\HostAlwaysOn.Tests.ps1   (and again with pwsh)
+$scripts = (Resolve-Path (Join-Path $PSScriptRoot '../scripts')).Path
+. (Join-Path $scripts 'sailfold-console.ps1')
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'host-always-on-settings.ps1')
+. (Join-Path $scripts 'host-always-on-settings.ps1')
 
 function Assert-True([bool]$Condition, [string]$Message) { if (-not $Condition) { throw "Assertion failed: $Message" } }
 
@@ -117,7 +118,7 @@ Assert-True ($pc.changes.Count -eq 0) "a second apply changes nothing: $($pc.cha
 Reset-Pc -Right
 $results = @(Invoke-SailfoldAlwaysOn)
 Assert-True (@($results | Where-Object Status -ne 'OK').Count -eq 0) "a configured PC passes: $($results | Out-String)"
-$entry = Join-Path $PSScriptRoot 'set-host-always-on.ps1'
+$entry = Join-Path $scripts 'set-host-always-on.ps1'
 $output = @(& $entry 6>&1) -join "`n"
 Assert-True ($LASTEXITCODE -eq 0 -and $output -like '*All 13 items are right*') "the script passes a configured PC (exit $LASTEXITCODE): $output"
 $pc.power.STANDBYIDLE = 600

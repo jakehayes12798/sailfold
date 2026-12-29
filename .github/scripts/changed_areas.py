@@ -20,7 +20,7 @@ TESTED_DOCUMENTS = (
     "docs/standards/http-api-guidelines.md",
 )
 # What the Windows job tests, and the job itself.
-WINDOWS_TESTED = ("scripts/", ".github/workflows/ci.yml")
+WINDOWS_TESTED = ("scripts/", "Sailfold.Tests/HostAlwaysOn.Tests.ps1", ".github/workflows/ci.yml")
 # Folders only the JavaScript jobs read. No .NET test or project reads them.
 JAVASCRIPT_ONLY = ("web/", "mobile/", "packages/", "Sailfold.Tests/Mobile/", "Sailfold.Tests/Shared/")
 # Read only by the `checks` job, which always runs, or by another workflow.

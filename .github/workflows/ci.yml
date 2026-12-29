@@ -451,11 +451,11 @@ jobs:
 
       - name: Test the always-on host settings (PowerShell 7)
         shell: pwsh
-        run: ./scripts/test-host-always-on.ps1
+        run: ./Sailfold.Tests/HostAlwaysOn.Tests.ps1
 
       - name: Test the always-on host settings (Windows PowerShell)
         shell: powershell
-        run: ./scripts/test-host-always-on.ps1
+        run: ./Sailfold.Tests/HostAlwaysOn.Tests.ps1
 
   # The one check to require on main is named build-and-test, so this job reports the result of every other job. A job
   # may be skipped only when the change cannot affect it.
