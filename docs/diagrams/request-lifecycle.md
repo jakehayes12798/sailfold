@@ -24,9 +24,9 @@ sequenceDiagram
     GW-->>Phone: 429
   else No valid token
     GW-->>Phone: 401
-  else Not on the member list, or token lacks the read scope
+  else Not on the member list, or member has read-only access
     GW-->>Phone: 403
-  else Known user
+  else Known member with write access
     GW->>DB: Check the phone session and its person link
     alt Session missing, revoked or unlinked
       GW-->>Phone: 401
