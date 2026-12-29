@@ -12,7 +12,7 @@ namespace Sailfold.Lens.Bills.Tools;
 [McpServerToolType]
 public class BillsTool(BillsOrchestrator orchestrator)
 {
-    private static readonly JsonSerializerOptions Json = ToolJson.DeclaredNames;
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>
     /// Runs every configured bill source and returns a consolidated, JSON-encoded list of bills: name, amount
@@ -21,7 +21,7 @@ public class BillsTool(BillsOrchestrator orchestrator)
     [
         McpServerTool(Name = "get_all_bills", ReadOnly = true),
         Description(
-            "Runs every configured bill source and returns a consolidated, JSON-encoded list of bills: name, amount due, due date, payment URL, and success/error status for each. If a refresh fails, the last stored values are marked IsCached and FetchedAt gives their age."
+            "Runs every configured bill source and returns a consolidated, JSON-encoded list of bills: name, amount due, due date, payment URL, and success/error status for each. If a refresh fails, the last stored values are marked isCached and fetchedAt gives their age."
         )
     ]
     public Task<string> GetAllBillsAsync() => ToolErrors.RunAsync("get_all_bills", async () =>

@@ -32,7 +32,7 @@ public sealed class SetupVerification(
         WriteIndented = true,
     };
 
-    /// <summary>Formats setup checks for the console and MCP tool.</summary>
+    /// <summary>Formats setup checks, indented, for the console.</summary>
     public static string FormatReport(IReadOnlyList<SetupCheck> checks) =>
         JsonSerializer.Serialize(checks, Json);
 
@@ -43,7 +43,7 @@ public sealed class SetupVerification(
     )]
     public Task<string> VerifyAsync(CancellationToken cancellationToken = default) =>
         ToolErrors.RunAsync("verify_sailfold_setup", async () =>
-            FormatReport(await CheckAsync(cancellationToken))
+            JsonSerializer.Serialize(await CheckAsync(cancellationToken), ToolJson.Options)
         );
 
     /// <summary>Returns the individual setup results to the console entry point.</summary>

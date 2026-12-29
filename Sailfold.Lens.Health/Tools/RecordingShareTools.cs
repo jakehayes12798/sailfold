@@ -93,7 +93,8 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             }
             await transaction.CommitAsync();
             return JsonSerializer.Serialize(
-                new { shareId = grant.Id, recipient = recipient.DisplayName }
+                new { shareId = grant.Id, recipient = recipient.DisplayName },
+                ToolJson.Options
             );
         });
 
@@ -127,7 +128,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                     expiresAt = g.ExpiresAt,
                 }
             ).ToListAsync();
-            return JsonSerializer.Serialize(new { shares });
+            return JsonSerializer.Serialize(new { shares }, ToolJson.Options);
         });
 
     /// <summary>Revokes a recording share created by the caller for their own recordings.</summary>
@@ -162,7 +163,7 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
                 await core.SaveChangesAsync();
             }
             await transaction.CommitAsync();
-            return JsonSerializer.Serialize(new { revoked = grant.Id, at = grant.RevokedAt });
+            return JsonSerializer.Serialize(new { revoked = grant.Id, at = grant.RevokedAt }, ToolJson.Options);
         });
 
     private static IQueryable<AccessGrant> GrantsFor(CoreDbContext core, DataSubject person) =>

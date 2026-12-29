@@ -8,6 +8,10 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 - **Host only** tools are served over stdio on the household PC and are never remote. The Pets and Health stdio servers also serve their Lens's remote tools.
 - `get_sailfold_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Media, Bills (stored history only), and Smart Home when enabled.
 
+Every tool that replies with JSON writes it compactly, with camelCase property names.
+
+**Breaking change for older clients.** `list_pets`, `get_pet_record`, the other Pets tools, the bill tools, call recordings, commitments and mailboxes used to reply with PascalCase names such as `Id`, `Species` and `FetchedAt`. They now reply with `id`, `species` and `fetchedAt`, and the old names are not sent. Update the web app and the mobile app together with the server: an installed client built before this change shows these fields as missing until it is updated. A script that reads these replies must read the new names.
+
 ## Gateway
 
 | Tool | Availability | Purpose |

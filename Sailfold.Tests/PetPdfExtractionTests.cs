@@ -706,7 +706,7 @@ public class PetPdfExtractionTests(DbFixture fx) : IClassFixture<DbFixture>
                     pet
                 )
             )
-            .RootElement.GetProperty("Id")
+            .RootElement.GetProperty("id")
             .GetString()!;
 
         var owned = await FailureOf(() =>
@@ -737,21 +737,21 @@ public class PetPdfExtractionTests(DbFixture fx) : IClassFixture<DbFixture>
             )
             .RootElement;
 
-        Assert.Equal(6, staged.GetProperty("Candidates").GetArrayLength());
-        var first = staged.GetProperty("Candidates")[0];
-        Assert.True(first.GetProperty("Source").GetProperty("Page").GetInt32() >= 1);
+        Assert.Equal(6, staged.GetProperty("candidates").GetArrayLength());
+        var first = staged.GetProperty("candidates")[0];
+        Assert.True(first.GetProperty("source").GetProperty("page").GetInt32() >= 1);
         Assert.False(
             string.IsNullOrWhiteSpace(
-                first.GetProperty("Source").GetProperty("Excerpt").GetString()
+                first.GetProperty("source").GetProperty("excerpt").GetString()
             )
         );
-        Assert.Equal("Pending", first.GetProperty("Status").GetString());
+        Assert.Equal("Pending", first.GetProperty("status").GetString());
 
-        var id = first.GetProperty("Id").GetString()!;
+        var id = first.GetProperty("id").GetString()!;
         var approved = JsonDocument
             .Parse(await tools.ApprovePetExtractionCandidate(id))
             .RootElement;
-        Assert.NotEqual(Guid.Empty, approved.GetProperty("RecordId").GetGuid());
+        Assert.NotEqual(Guid.Empty, approved.GetProperty("recordId").GetGuid());
         var listed = JsonDocument
             .Parse(await tools.ListPetExtractionCandidates(pet, status: "Approved"))
             .RootElement;

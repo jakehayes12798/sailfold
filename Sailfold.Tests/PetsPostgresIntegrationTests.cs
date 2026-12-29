@@ -117,14 +117,14 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
             3m,
             catRecord
                 .RootElement.GetProperty("latestMeasurements")[0]
-                .GetProperty("Value")
+                .GetProperty("value")
                 .GetDecimal()
         );
         Assert.Equal(
             12m,
             dogRecord
                 .RootElement.GetProperty("latestMeasurements")[0]
-                .GetProperty("Value")
+                .GetProperty("value")
                 .GetDecimal()
         );
         var unknown = await Assert.ThrowsAsync<McpException>(() =>
@@ -141,7 +141,7 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         await Tools.AddPet(name, "Cat");
         var summary = new string('a', PetRecordReply.MaxSummaryChars) + " synthetic end of visit text";
         static Guid Id(string json) =>
-            JsonDocument.Parse(json).RootElement.GetProperty("Id").GetGuid();
+            JsonDocument.Parse(json).RootElement.GetProperty("id").GetGuid();
         var visitId = Id(await Tools.RecordVisit(name, "2026-02-10", summary: summary));
         var weightId = Id(
             await Tools.RecordMeasurement(
@@ -171,25 +171,25 @@ public class PetsPostgresIntegrationTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.False(root.GetProperty("profile").TryGetProperty("aliases", out _));
         Assert.Equal(0, root.GetProperty("medications").GetArrayLength());
         var visit = root.GetProperty("visits")[0];
-        Assert.Equal(visitId, visit.GetProperty("Id").GetGuid());
-        Assert.EndsWith("…", visit.GetProperty("Summary").GetString());
+        Assert.Equal(visitId, visit.GetProperty("id").GetGuid());
+        Assert.EndsWith("…", visit.GetProperty("summary").GetString());
         var weight = Assert.Single(root.GetProperty("latestMeasurements").EnumerateArray());
-        Assert.Equal(weightId, weight.GetProperty("Id").GetGuid());
-        Assert.Equal(4.25m, weight.GetProperty("Value").GetDecimal());
+        Assert.Equal(weightId, weight.GetProperty("id").GetGuid());
+        Assert.Equal(4.25m, weight.GetProperty("value").GetDecimal());
 
         using var full = JsonDocument.Parse(await Tools.GetPetRecord(name, full: true));
         var everything = full.RootElement;
-        Assert.Equal(summary, everything.GetProperty("visits")[0].GetProperty("Summary").GetString());
+        Assert.Equal(summary, everything.GetProperty("visits")[0].GetProperty("summary").GetString());
         Assert.Equal(
             JsonValueKind.Null,
-            everything.GetProperty("visits")[0].GetProperty("Clinic").ValueKind
+            everything.GetProperty("visits")[0].GetProperty("clinic").ValueKind
         );
         var lab = everything
             .GetProperty("latestMeasurements")
             .EnumerateArray()
-            .Single(m => m.GetProperty("Kind").GetString() == "Creatinine");
-        Assert.Equal(labId, lab.GetProperty("Id").GetGuid());
-        Assert.Equal(1.375m, lab.GetProperty("Value").GetDecimal());
+            .Single(m => m.GetProperty("kind").GetString() == "Creatinine");
+        Assert.Equal(labId, lab.GetProperty("id").GetGuid());
+        Assert.Equal(1.375m, lab.GetProperty("value").GetDecimal());
         Assert.False(everything.TryGetProperty("moreAvailable", out _));
     }
 

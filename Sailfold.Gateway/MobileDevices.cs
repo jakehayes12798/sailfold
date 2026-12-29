@@ -131,7 +131,8 @@ public sealed class MobileDevices(
                     platform = d.Platform,
                     lastSeen = d.LastSeen,
                     current = d.Id == caller.Id,
-                })
+                }),
+                ToolJson.Options
             );
         });
 
@@ -187,7 +188,7 @@ public sealed class MobileDevices(
 
     private static string Result(Guid id, int changed) =>
         changed == 1
-            ? JsonSerializer.Serialize(new { id })
+            ? JsonSerializer.Serialize(new { id }, ToolJson.Options)
             : throw new UnauthorizedAccessException(
                 "This device is not active under this account. Refresh your device list."
             );

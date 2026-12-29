@@ -220,7 +220,7 @@ test("pet and record rows open photos only when the server lists them", async ()
   const visitId = "22222222-2222-4222-8222-222222222222";
   const data = {
     profile: { id: petId, name: "Fixture cat" },
-    visits: [{ Id: visitId, Date: "2030-01-01" }],
+    visits: [{ id: visitId, date: "2030-01-01" }],
     vaccinations: [],
     latestMeasurements: [],
   };

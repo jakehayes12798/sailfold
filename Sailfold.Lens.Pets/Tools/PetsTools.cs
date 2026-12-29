@@ -24,7 +24,7 @@ public partial class PetsTools(
     PetDocumentExtraction extraction
 )
 {
-    private static readonly JsonSerializerOptions Json = ToolJson.DeclaredNames;
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private static string ConditionStatus(string? status) =>
         PetRecordMatching.NormalizeConditionStatus(status)
@@ -443,8 +443,7 @@ public partial class PetsTools(
                     name = p.Subject!.DisplayName,
                     profile = p,
                     aliases = p.Aliases.Select(a => a.Alias).ToArray(),
-                },
-                Json
+                }
             );
             if (removeAliases is { Length: > 0 })
             {

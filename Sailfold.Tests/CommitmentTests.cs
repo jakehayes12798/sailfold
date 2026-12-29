@@ -331,7 +331,7 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
         var added = JsonDocument.Parse(await tools.AddCommitment("Synthetic tool chore"));
         var error = await Assert.ThrowsAnyAsync<Exception>(() => tools.AddCommitment(""));
 
-        Assert.True(added.RootElement.GetProperty("Created").GetBoolean());
+        Assert.True(added.RootElement.GetProperty("created").GetBoolean());
         Assert.Contains("title", error.Message);
     }
 

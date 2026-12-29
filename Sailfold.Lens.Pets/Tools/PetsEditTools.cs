@@ -66,7 +66,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var v = await Find(db.Visits, G(id)!.Value, "visit");
-            var before = JsonSerializer.SerializeToElement(v, Json);
+            var before = JsonSerializer.SerializeToElement(v);
             if (date is not null)
                 v.Date = D(date) ?? throw new ArgumentException("A visit needs a date.");
             v.Clinic = S(v.Clinic, clinic);
@@ -108,7 +108,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var v = await Find(db.Vaccinations, G(id)!.Value, "vaccination");
-            var before = JsonSerializer.SerializeToElement(v, Json);
+            var before = JsonSerializer.SerializeToElement(v);
             if (!string.IsNullOrWhiteSpace(vaccine))
                 v.Vaccine = vaccine;
             if (administeredOn is not null)
@@ -158,7 +158,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var m = await Find(db.Medications, G(id)!.Value, "medication");
-            var before = JsonSerializer.SerializeToElement(m, Json);
+            var before = JsonSerializer.SerializeToElement(m);
             if (!string.IsNullOrWhiteSpace(name))
                 m.Name = name;
             m.Dose = S(m.Dose, dose);
@@ -193,7 +193,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var c = await Find(db.Conditions, G(id)!.Value, "condition");
-            var before = JsonSerializer.SerializeToElement(c, Json);
+            var before = JsonSerializer.SerializeToElement(c);
             if (!string.IsNullOrWhiteSpace(name))
                 c.Name = name;
             if (status is not null)
@@ -228,7 +228,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var m = await Find(db.Measurements, G(id)!.Value, "measurement");
-            var before = JsonSerializer.SerializeToElement(m, Json);
+            var before = JsonSerializer.SerializeToElement(m);
             if (!string.IsNullOrWhiteSpace(kind))
                 m.Kind = kind;
             if (value is not null)

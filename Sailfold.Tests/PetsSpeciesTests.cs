@@ -57,8 +57,8 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
         var dog = await RecordFor("Dog", "Dog-" + Tag(), "Beagle");
         var cat = await RecordFor("Cat", "Cat-" + Tag(), "Domestic shorthair");
 
-        Assert.Equal("Dog", dog.GetProperty("profile").GetProperty("Species").GetString());
-        Assert.Equal("Beagle", dog.GetProperty("profile").GetProperty("Breed").GetString());
+        Assert.Equal("Dog", dog.GetProperty("profile").GetProperty("species").GetString());
+        Assert.Equal("Beagle", dog.GetProperty("profile").GetProperty("breed").GetString());
         foreach (
             var section in new[]
             {
@@ -78,7 +78,7 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
         }
         Assert.Equal(
             "Rabies",
-            dog.GetProperty("vaccinations")[0].GetProperty("Vaccine").GetString()
+            dog.GetProperty("vaccinations")[0].GetProperty("vaccine").GetString()
         );
     }
 
@@ -87,8 +87,8 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var name = "Ferret-" + Tag();
         var record = await RecordFor("Ferret", name, null);
-        Assert.Equal("Ferret", record.GetProperty("profile").GetProperty("Species").GetString());
-        Assert.False(record.GetProperty("profile").TryGetProperty("SpeciesCode", out _));
+        Assert.Equal("Ferret", record.GetProperty("profile").GetProperty("species").GetString());
+        Assert.False(record.GetProperty("profile").TryGetProperty("speciesCode", out _));
     }
 
     /// <summary>Checks that add_pet saves verified codes and keeps the original species and breed text.</summary>
@@ -103,10 +103,10 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
         using var record = JsonDocument.Parse(await tools.GetPetRecord(name));
         var profile = record.RootElement.GetProperty("profile");
 
-        Assert.Equal("Cat", profile.GetProperty("Species").GetString());
-        Assert.Equal("448169003", profile.GetProperty("SpeciesCode").GetString());
-        Assert.Equal("Siamese cat", profile.GetProperty("Breed").GetString());
-        Assert.Equal("65694005", profile.GetProperty("BreedCode").GetString());
+        Assert.Equal("Cat", profile.GetProperty("species").GetString());
+        Assert.Equal("448169003", profile.GetProperty("speciesCode").GetString());
+        Assert.Equal("Siamese cat", profile.GetProperty("breed").GetString());
+        Assert.Equal("65694005", profile.GetProperty("breedCode").GetString());
     }
 
     /// <summary>Checks that an explicit breed code survives a casing edit but clears when the breed changes.</summary>
@@ -121,13 +121,13 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
         await tools.UpdatePet(name, breed: "unlisted BREED");
         using var unchanged = JsonDocument.Parse(await tools.GetPetRecord(name));
         var unchangedProfile = unchanged.RootElement.GetProperty("profile");
-        Assert.Equal("unlisted BREED", unchangedProfile.GetProperty("Breed").GetString());
-        Assert.Equal("EXPLICIT-TEST-CODE", unchangedProfile.GetProperty("BreedCode").GetString());
+        Assert.Equal("unlisted BREED", unchangedProfile.GetProperty("breed").GetString());
+        Assert.Equal("EXPLICIT-TEST-CODE", unchangedProfile.GetProperty("breedCode").GetString());
 
         await tools.UpdatePet(name, breed: "Different unlisted breed");
         using var changed = JsonDocument.Parse(await tools.GetPetRecord(name));
         var changedProfile = changed.RootElement.GetProperty("profile");
-        Assert.False(changedProfile.TryGetProperty("BreedCode", out var ignored));
+        Assert.False(changedProfile.TryGetProperty("breedCode", out var ignored));
     }
 
     [DbFact]
@@ -151,7 +151,7 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
             await tools.AddPet(name, "Dog");
             var recordId = JsonDocument
                 .Parse(await tools.RecordMedication(name, "Synthetic course", dose: "5 mg"))
-                .RootElement.GetProperty("Id")
+                .RootElement.GetProperty("id")
                 .GetGuid();
 
             Guid originalClaimId;
@@ -200,7 +200,7 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             await tools.AddPet(name, "Dog");
             static Guid Id(string json) =>
-                JsonDocument.Parse(json).RootElement.GetProperty("Id").GetGuid();
+                JsonDocument.Parse(json).RootElement.GetProperty("id").GetGuid();
 
             var ids = new Dictionary<string, Guid>
             {

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Sailfold.Core.Tools;
 using Sailfold.Gateway;
 using Sailfold.Lens.Bills.Tools;
@@ -46,13 +47,13 @@ public class ToolConsistencyTests(DbFixture fx) : IClassFixture<DbFixture>
             .Where(t => t.IsDefined(typeof(McpServerToolTypeAttribute))),
     ];
 
-    /// <summary>Every tool's serializer writes compact camelCase, except the two that keep the names clients already read.</summary>
+    /// <summary>Every tool's serializer field writes compact camelCase.</summary>
     [Fact]
-    public void Tool_replies_share_one_shape()
+    public void Tool_serializer_fields_write_compact_camel_case()
     {
-        // The setup report is also the console output of the host's verify command, so it stays indented.
+        // The setup report's field formats the console output of the host's verify command, so it stays indented.
         var fields = ToolTypes
-            .Where(t => t.Name != "SetupVerification")
+            .Where(t => t != typeof(SetupVerification))
             .SelectMany(t => t.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
             .Where(f => f.FieldType == typeof(JsonSerializerOptions))
             .ToList();
@@ -61,13 +62,89 @@ public class ToolConsistencyTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.All(fields, field =>
         {
             var options = (JsonSerializerOptions)field.GetValue(null)!;
-            var type = field.DeclaringType!;
-            Assert.False(options.WriteIndented, type.Name);
-            if (type == typeof(PetsTools) || type == typeof(BillsTool))
-                Assert.Same(ToolJson.DeclaredNames, options);
-            else
-                Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
+            Assert.False(options.WriteIndented, field.DeclaringType!.Name);
+            Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
         });
+    }
+
+    /// <summary>
+    /// A serializer call without options writes PascalCase, which no field check sees. So every such call in a file
+    /// that declares tools must name the shared options, unless it writes an audit row's <c>before</c> or <c>after</c>.
+    /// </summary>
+    [Fact]
+    public void Tool_files_never_serialize_without_options()
+    {
+        var root = TestRepository.Root();
+        var files = Directory
+            .EnumerateDirectories(root, "Sailfold.*")
+            .Where(folder => !folder.EndsWith(".Tests", StringComparison.Ordinal))
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+            .Select(path => (Path: path, Text: File.ReadAllText(path)))
+            .Where(file => file.Text.Contains("[McpServerToolType]") || file.Path.EndsWith("PetRecordReply.cs"))
+            .ToList();
+        Assert.NotEmpty(files);
+
+        var bare = files
+            .SelectMany(file =>
+                SerializerCall
+                    .Matches(file.Text)
+                    .Where(call => !NamesOptions.IsMatch(call.Groups["arguments"].Value))
+                    .Where(call => !AuditValue.IsMatch(file.Text[..call.Index]))
+                    .Select(call =>
+                        $"{Path.GetRelativePath(root, file.Path)}:{file.Text[..call.Index].Count(c => c == '\n') + 1}"
+                    )
+            )
+            .ToList();
+
+        Assert.True(
+            bare.Count == 0,
+            "These tool files serialize without options, so the reply is PascalCase. Pass ToolJson.Options: "
+                + string.Join(", ", bare)
+        );
+    }
+
+    // The arguments of a call, with its parentheses balanced.
+    private static readonly Regex SerializerCall = new(
+        @"JsonSerializer\s*\.\s*Serialize(ToNode)?\s*\((?<arguments>(?>[^()]+|\((?<depth>)|\)(?<-depth>))*(?(depth)(?!)))\)"
+    );
+
+    private static readonly Regex NamesOptions = new(@",\s*(ToolJson\.Options|Json|Options)\s*$");
+
+    private static readonly Regex AuditValue = new(@"(Before\s*=|After\s*=|var before\s*=)\s*$");
+
+    /// <summary>Real replies, including those built from records and JSON nodes, name every property in camelCase.</summary>
+    [DbFact]
+    public async Task Replies_name_every_property_in_camel_case()
+    {
+        var tools = fx.Get<PetsTools>();
+        using var _ = DbFixture.As("https://test.example/|test|shape-" + Guid.NewGuid().ToString("N"));
+        var pet = "Pet-" + Guid.NewGuid().ToString("N")[..8];
+        AssertCamelCase(await tools.AddPet(pet, "Cat"));
+        AssertCamelCase(await tools.RecordVisit(pet, "2026-01-02", reason: "Synthetic checkup"));
+
+        AssertCamelCase(await tools.ListPets());
+        AssertCamelCase(await tools.GetPetRecord(pet));
+        AssertCamelCase(await tools.GetPetRecord(pet, full: true));
+    }
+
+    private static void AssertCamelCase(string reply)
+    {
+        using var document = JsonDocument.Parse(reply);
+        Check(document.RootElement);
+
+        static void Check(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Array)
+                foreach (var item in element.EnumerateArray())
+                    Check(item);
+            if (element.ValueKind != JsonValueKind.Object)
+                return;
+            foreach (var property in element.EnumerateObject())
+            {
+                Assert.True(char.IsLower(property.Name[0]), $"\"{property.Name}\" is not camelCase.");
+                Check(property.Value);
+            }
+        }
     }
 
     /// <summary>A renamed or removed tool must not leave a session restriction behind that names nothing.</summary>
@@ -119,7 +196,7 @@ public class ToolConsistencyTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("Active, Chronic or Resolved", error.Message);
 
         var added = await tools.RecordCondition(pet, "Test condition", status: " chronic ");
-        var id = JsonDocument.Parse(added).RootElement.GetProperty("Id").GetString()!;
+        var id = JsonDocument.Parse(added).RootElement.GetProperty("id").GetString()!;
         Assert.Equal("Chronic", await StoredStatus(tools, pet));
 
         await Assert.ThrowsAsync<McpException>(() => tools.UpdateCondition(id, status: "cured"));
@@ -131,6 +208,6 @@ public class ToolConsistencyTests(DbFixture fx) : IClassFixture<DbFixture>
         JsonDocument
             .Parse(await tools.GetPetRecord(pet, full: true))
             .RootElement.GetProperty("conditions")[0]
-            .GetProperty("Status")
+            .GetProperty("status")
             .GetString();
 }

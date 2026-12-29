@@ -19,7 +19,7 @@ test("capabilities drive each view, personal reads use me and never guess a subj
 test("Lens adapters preserve provenance and order due items by date", () => {
   const project = (tool) => views.find((view) => view.tool === tool).project;
   assert.equal(
-    project("list_pets")([{ name: "Example", Species: "Canine" }])[0].detail,
+    project("list_pets")([{ name: "Example", species: "Canine" }])[0].detail,
     "Canine",
   );
   assert.match(
