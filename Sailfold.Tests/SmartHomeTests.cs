@@ -176,6 +176,7 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
         Assert.DoesNotContain(rows, r => r.Contains(FakeHomeAssistant.Token));
     }
 
+    /// <summary>Sync and browsing send the hub nothing for a saved http connection, and say to connect again.</summary>
     [DbFact]
     public async Task A_connection_saved_over_http_sends_nothing_and_says_to_connect_again()
     {

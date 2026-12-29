@@ -92,6 +92,9 @@ public sealed class SmartHomeClientTests
         Assert.Contains("tailscale serve", startup.Message);
     }
 
+    /// <summary>Only an address a hub can have may be contacted.</summary>
+    /// <param name="address">The resolved address.</param>
+    /// <param name="allowed">Whether a connection may be opened.</param>
     [Theory]
     [InlineData("127.0.0.1", true)]
     [InlineData("192.168.56.10", true)]
@@ -129,6 +132,7 @@ public sealed class SmartHomeClientTests
         Assert.DoesNotContain(FakeHomeAssistant.Token, ex.ToString());
     }
 
+    /// <summary>A saved http connection is told to connect again, and a withdrawn https one that it is not approved.</summary>
     [Fact]
     public void A_saved_http_connection_is_told_to_connect_again_not_to_change_the_setting()
     {
