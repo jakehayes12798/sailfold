@@ -131,8 +131,9 @@ public class HouseholdPeopleTests(DbFixture fx) : IClassFixture<DbFixture>
             );
             Assert.Contains("--link-existing-person", refused.Message);
         }
+        // Lower case always differs: the name starts with "P-", while the random part may be all digits.
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            people.OnboardMemberAsync(login, existing.Name.ToUpperInvariant(), linkExisting: true)
+            people.OnboardMemberAsync(login, existing.Name.ToLowerInvariant(), linkExisting: true)
         );
         Assert.False(await core.PersonAccounts.AnyAsync(a => a.Login == login));
 
