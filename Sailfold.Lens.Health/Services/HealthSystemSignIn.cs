@@ -254,6 +254,12 @@ public sealed record PendingHealthSignIn(
 
     /// <summary>The portal's sign-in address, given only to the requester's browser.</summary>
     public string AuthorizeUrl { get; init; } = "";
+
+    /// <summary>The connection the person already had to this provider when the sign-in started, if any.</summary>
+    public Guid? ExistingConnectionId { get; init; }
+
+    /// <summary>Whether that connection's disconnection had already started, so that signing in is meant to restore it.</summary>
+    public bool ExistingWasDisconnecting { get; init; }
 }
 
 /// <summary>What became of a state value that came back from the portal.</summary>
@@ -336,10 +342,24 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     /// <param name="personName">Whose record it connects.</param>
     /// <param name="providerName">The provider.</param>
     /// <param name="authorizeUrl">The portal's sign-in address.</param>
-    public void Present(PendingHealthSignIn pending, string personName, string providerName, string authorizeUrl) =>
+    /// <param name="existing">The connection the person already has to the provider, or <see langword="null"/>.</param>
+    public void Present(
+        PendingHealthSignIn pending,
+        string personName,
+        string providerName,
+        string authorizeUrl,
+        HealthConnection? existing = null
+    ) =>
         _pending.TryUpdate(
             pending.State,
-            pending with { PersonName = personName, ProviderName = providerName, AuthorizeUrl = authorizeUrl },
+            pending with
+            {
+                PersonName = personName,
+                ProviderName = providerName,
+                AuthorizeUrl = authorizeUrl,
+                ExistingConnectionId = existing?.Id,
+                ExistingWasDisconnecting = existing?.Status == HealthConnection.Disconnecting,
+            },
             pending
         );
 
@@ -617,8 +637,14 @@ public sealed class HealthSystemSignIn(
             }
 
         Provider provider;
+        HealthConnection? existing;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
+        {
             provider = await ProviderLookup.RequireAsync(db, providerName, ct);
+            existing = await db
+                .HealthConnections.AsNoTracking()
+                .SingleOrDefaultAsync(c => c.SubjectId == subject.Id && c.ProviderId == provider.Id, ct);
+        }
 
         var origin = system.FhirBase.TrimEnd('/');
         string clientId;
@@ -693,7 +719,7 @@ public sealed class HealthSystemSignIn(
             offlineAccess: true,
             supportedScopes: smart.ScopesSupported
         );
-        store.Present(pending, subject.Name, provider.Name, url);
+        store.Present(pending, subject.Name, provider.Name, url, existing);
         await access.LogAsync(caller, subject.Id, "start_health_connection", "allowed", 0);
         // The caller gets Sailfold's own page, never the portal address: that page requires the requester's web session.
         var page = new Uri(options.RedirectUri!).GetLeftPart(UriPartial.Authority);
@@ -826,13 +852,25 @@ public sealed class HealthSystemSignIn(
             );
         }
         // Checked under the sync lock, which a disconnection also holds.
+        const string Disconnected =
+            "Nothing was connected, because this connection was disconnected while you were signing in. Ask your assistant for a new link if you still want to connect it.";
         if (store.IsCancelled(pending.State))
-            return new HealthCallbackResult(
-                HealthCallbackKind.Failed,
-                "Nothing was connected, because this connection was disconnected while you were signing in. Ask your assistant for a new link if you still want to connect it."
-            );
+            return new HealthCallbackResult(HealthCallbackKind.Failed, Disconnected);
         try
         {
+            // Another process, such as the local Health Lens, cannot reach this store, so the database has the last word.
+            if (pending.ExistingConnectionId is { } existingId)
+            {
+                await using var db = await healthFactory.CreateDbContextAsync(ct);
+                var current = await db
+                    .HealthConnections.AsNoTracking()
+                    .SingleOrDefaultAsync(c => c.Id == existingId, ct);
+                if (
+                    current is null
+                    || current.Status == HealthConnection.Disconnecting && !pending.ExistingWasDisconnecting
+                )
+                    return new HealthCallbackResult(HealthCallbackKind.Failed, Disconnected);
+            }
             var secretId = pending.ClientSecretId;
             await connector.CompleteConnectionAsync(
                 http,

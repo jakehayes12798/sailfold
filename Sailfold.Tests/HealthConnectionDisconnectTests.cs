@@ -272,4 +272,29 @@ public partial class HealthSystemSignInTests
         Assert.Contains("disconnected while you were signing in", result.Message);
         Assert.Null(await Connection(c.Person, c.Provider.Id));
     }
+
+    /// <summary>A disconnection made by a process that cannot reach the waiting sign-ins still stops them from reconnecting.</summary>
+    /// <returns>A task that completes when the checks have run.</returns>
+    [DbFact]
+    public async Task A_sign_in_is_not_finished_after_another_process_disconnected()
+    {
+        var c = await ConnectedPerson();
+        using var _ = DbFixture.As(c.Login);
+        var state = Query((await c.Setup.Web.StartAsync("me", c.Provider.Name, "example-health")).Url)["state"];
+        var elsewhere = new HealthConnectionDisconnectService(
+            fx.Get<IDbContextFactory<HealthDbContext>>(),
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            fx.Get<AccessService>(),
+            c.Setup.Tokens,
+            new HealthSyncGate("Local\\Sailfold.Test." + Guid.NewGuid().ToString("N"))
+        );
+        var code = (await elsewhere.PreviewAsync(c.Person, c.Provider.Name))!.Code;
+        await elsewhere.DisconnectAsync(c.Person, c.Provider.Name, code);
+
+        var result = await c.Setup.Web.CompleteAsync(state, "c", null);
+
+        Assert.Equal(HealthCallbackKind.Failed, result.Kind);
+        Assert.Contains("disconnected while you were signing in", result.Message);
+        Assert.Null(await Connection(c.Person, c.Provider.Id));
+    }
 }
