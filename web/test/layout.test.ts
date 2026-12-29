@@ -122,6 +122,10 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
     await vite.listen();
     origin = vite.resolvedUrls!.local[0].replace(/\/$/, '');
     page = await launch(browserPath!);
+    // The first load makes Vite compile the whole app, which can outlast a screen's wait on a slow runner or leave the
+    // page blank. Load Home once first; the tests below load it again and report any real failure.
+    await page.send('Page.navigate', { url: origin + '/dashboard' });
+    await page.until(screens[0].ready, 'the first load').catch(() => {});
   });
   after(async () => {
     await page?.close();

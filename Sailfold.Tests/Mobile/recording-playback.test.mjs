@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { act, mobileModule, mount } from "./screen.mjs";
 
 const React = createRequire(new URL("../../mobile/package.json", import.meta.url))("react");
-const recordings = [{ Id: "synthetic-recording", Counterparty: "Synthetic Caller" }];
+const recordings = [{ id: "synthetic-recording", counterparty: "Synthetic Caller" }];
 
 /** The playback screen with a synthetic player, a lock that can be changed and the list's actions rendered. */
 async function playback(source = async (id) => ({ uri: "https://gateway.example.test/" + id })) {
