@@ -6,6 +6,9 @@
   To test a backup made before the rename, pass -Remote gdrive-crypt:guardianeye-backups. Its row counts are not expected to
   match the live database.
 
+.PARAMETER Scratch
+  The database to create and drop. Its name must contain 'test' and must not be the live database's.
+
 .DESCRIPTION
   Needs a PostgreSQL superuser (default "postgres") to create and drop the scratch database; the password is asked
   once and never stored. The live database is only read (as the superuser). Works in Windows PowerShell 5.1 and PowerShell 7.
@@ -25,6 +28,7 @@ if (-not $SecretsProject) { $SecretsProject = Join-Path (Split-Path -Parent $PSC
 
 . "$PSScriptRoot\sailfold-secret-helpers.ps1"
 . "$PSScriptRoot\sailfold-backup-dump.ps1"
+. "$PSScriptRoot\sailfold-test-run.ps1"
 
 function Get-RowCounts([string]$dbUser, [string]$password, [string]$db) {
     $env:PGPASSWORD = $password
@@ -39,6 +43,13 @@ function Get-RowCounts([string]$dbUser, [string]$password, [string]$db) {
 $exeSuffix = if (Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue) { '' } else { '.exe' }
 $psql = Join-Path $PgBin "psql$exeSuffix"
 $pgRestore = Join-Path $PgBin "pg_restore$exeSuffix"
+
+# The live database's name comes from the app login in Bitwarden. The scratch database is dropped, so check its name first.
+. "$PSScriptRoot\guardianeye-database-secret.ps1"
+$cs = Get-SailfoldDatabaseConnectionString @($SecretsProject, (Join-Path (Split-Path -Parent $PSCommandPath) '../Sailfold.Lens.Pets'))
+$liveDb = (Get-SailfoldTestConnection -ConnectionString $cs -TestDb $Scratch).Database
+if (-not $liveDb) { throw "The application's connection string names no database, so the scratch database '$Scratch' cannot be checked against it. Nothing was changed. Add Database= to the stored connection string, then run the restore test again." }
+Assert-SailfoldScratchDatabaseName -TestDb $Scratch -RealDatabase $liveDb -ParameterName '-Scratch'
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('sailfold-restore-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $work | Out-Null
@@ -58,12 +69,7 @@ try {
     $dump = Join-Path $work $name
     if (-not (Test-Path $dump)) { throw 'Download failed.' }
 
-    # Credentials: live app login from Bitwarden, superuser from a prompt.
-    . "$PSScriptRoot\guardianeye-database-secret.ps1"
-    $cs = Get-SailfoldDatabaseConnectionString @($SecretsProject, (Join-Path (Split-Path -Parent $PSCommandPath) '../Sailfold.Lens.Pets'))
-    . "$PSScriptRoot\connection-string.ps1"
-    $parts = ConvertFrom-SailfoldConnectionString $cs
-    $liveDb = $parts['Database']
+    # Superuser from a prompt.
     $adminPass = ConvertTo-SailfoldPlainText (Read-Host (Add-SailfoldSourceTag "Password for PostgreSQL user '$PostgresAdmin'") -AsSecureString)
 
     $env:PGPASSWORD = $adminPass

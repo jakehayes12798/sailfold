@@ -82,20 +82,23 @@ function Assert-SailfoldScratchDatabaseName {
       The scratch database name. It must contain 'test' and be a plain lower-case PostgreSQL identifier, because it goes into SQL.
     .PARAMETER RealDatabase
       The database named by the application's connection string. It is never accepted, whatever it is called.
+    .PARAMETER ParameterName
+      The caller's parameter for the scratch name, named in the messages.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$TestDb,
-        [string]$RealDatabase
+        [string]$RealDatabase,
+        [string]$ParameterName = '-TestDb'
     )
     if ($TestDb -cnotmatch '^[a-z_][a-z0-9_]{0,62}$') {
-        throw "Refusing the database name '$TestDb': it must be 1 to 63 characters of lower-case letters, digits and underscores, not starting with a digit. Nothing was changed. Pass a name such as -TestDb sailfold_test."
+        throw "Refusing the database name '$TestDb': it must be 1 to 63 characters of lower-case letters, digits and underscores, not starting with a digit. Nothing was changed. Pass a name such as $ParameterName sailfold_test."
     }
     if ($TestDb -notlike '*test*') {
-        throw "Refusing the database name '$TestDb': a test run drops and recreates its database, so the name must contain 'test'. Nothing was changed. Pass a name such as -TestDb sailfold_test."
+        throw "Refusing the database name '$TestDb': a test run drops and recreates its database, so the name must contain 'test'. Nothing was changed. Pass a name such as $ParameterName sailfold_test."
     }
     if ($RealDatabase -and $TestDb -eq $RealDatabase) {
-        throw "Refusing the database name '$TestDb': the application's connection string uses that database. Nothing was changed. Pass a different scratch name with -TestDb."
+        throw "Refusing the database name '$TestDb': the application's connection string uses that database. Nothing was changed. Pass a different scratch name with $ParameterName."
     }
 }
 

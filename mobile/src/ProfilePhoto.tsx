@@ -70,6 +70,12 @@ export function ProfilePhoto({
     [],
   );
 
+  // Leaving the screen or a changed session drops the photo, as access may have changed since.
+  useEffect(() => {
+    setPhoto(undefined);
+    setStatus("Loading photo…");
+  }, [ready, revision]);
+
   useEffect(() => {
     if (!ready) return;
     let current = true;
@@ -82,6 +88,7 @@ export function ProfilePhoto({
       })
       .catch((reason) => {
         if (!current) return;
+        setPhoto(undefined);
         setStatus("Photo unavailable");
         setLoadError("The profile photo could not load. " + cause(reason));
       });
