@@ -26,7 +26,9 @@ export function connections(
         ? field(row.institution, "Bank")
         : parts(row.person, row.provider),
       value: parts(
-        needsAuth
+        row.status === "disconnecting"
+          ? "Disconnecting did not finish, so this connection no longer syncs. Ask your assistant to disconnect it again."
+          : needsAuth
           ? reconnect
             ? "Sign-in needed. Use Reconnect to sign in again."
             : "Sign-in needed. Ask your home server operator to check this connection."

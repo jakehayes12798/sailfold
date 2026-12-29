@@ -50,7 +50,8 @@ public sealed record ConnectionEntry(
     DateTimeOffset? LastSyncedAt,
     string? LastError,
     bool PartialSync = false,
-    Guid ProviderId = default
+    Guid ProviderId = default,
+    Guid ConnectionId = default
 );
 
 /// <summary>The providers and connections a caller may see, with the paging details of the provider list.</summary>
@@ -148,7 +149,8 @@ public sealed class ProviderDirectory(
                     c.LastSyncedAt,
                     LastErrorForCaller(c),
                     PartialSync(c),
-                    provider.Id
+                    provider.Id,
+                    c.Id
                 )
             );
             connectedIds.Add(provider.Id);
@@ -202,11 +204,13 @@ public sealed class ProviderDirectory(
     }
 
     private static bool PartialSync(HealthConnection connection) =>
-        connection.Status != HealthConnection.NeedsReconnect
+        connection.Status == HealthConnection.Active
         && connection.LastError?.StartsWith("Partial sync:", StringComparison.Ordinal) == true;
 
     private static string? LastErrorForCaller(HealthConnection connection)
     {
+        if (connection.Status == HealthConnection.Disconnecting)
+            return $"Disconnecting did not finish, so this connection no longer syncs. Next step: call {HealthConnectionDisconnectService.ToolName} again to finish.";
         var detail = string.IsNullOrWhiteSpace(connection.LastError)
             ? ""
             : $" Details: {connection.LastError}";

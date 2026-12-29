@@ -34,6 +34,7 @@ Run from the repository folder. Each script's help (`Get-Help .\scripts\<name>.p
 | `setup-sailfold.ps1` | Guided first setup |
 | `setup-pets-database.ps1` | Once: creates the database and app role |
 | `install-gateway-service.ps1` | After Gateway code, settings or migration changes. `-SkipPublish` for settings only, `-DryRun` to preview, `-Uninstall` removes the service |
+| `set-host-always-on.ps1` | [Keep the host available](quickstart.md#keep-the-host-available): checks power, services, Tailscale and update settings; `-Apply` sets them |
 | `set-gateway-address.ps1` | [Change the gateway's address](#change-the-gateways-address) |
 | `republish-all.ps1` | Full release: build, stop, migrate every schema, publish Gateway and local Lenses, restart |
 | `publish-pets-lens.ps1`, `publish-health-lens.ps1` | Republish one local Lens (stop it first) |
@@ -51,6 +52,7 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 
 ## Common jobs
 
+- A failed install: the gateway installers stop before touching the service when a migration has not been applied, and name it. The role script runs in one transaction; if it fails, the previous service is started again and the message names the failed statement.
 - After a new migration: run `republish-all.ps1`, or `dotnet run --project Sailfold.Gateway -- --migrate` followed by `install-gateway-service.ps1 -SkipPublish` so the service role gets grants on new tables.
 - After adding or renaming a tool: start a new chat or toggle the connector, because clients cache the tool list.
 - After a reboot: check `Get-Service SailfoldGateway` and the public `/healthz`.

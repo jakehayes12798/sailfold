@@ -1,10 +1,10 @@
 # Contributing
 
-Sailfold is a personal project made public. Issues and pull requests are welcome, but it is built for households that run it themselves and the maintainer decides what fits.
+Sailfold is a personal project, public for portfolio review. It does not accept outside contributions. The rest of this page records how the maintainer builds and tests it.
 
-## License of contributions
+## License
 
-Sailfold is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). By submitting a contribution you confirm that you have the right to submit it, you license it under the same terms, and you grant the maintainer a perpetual, worldwide, royalty-free right to use, modify, sublicense and relicense it, including commercially. If you cannot agree, do not submit it.
+All rights are reserved. See [LICENSE](LICENSE).
 
 ## Before you start
 

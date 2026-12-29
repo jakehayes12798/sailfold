@@ -56,6 +56,14 @@ public static class HealthServiceCollectionExtensions
             sp.GetRequiredService<IRefreshTokenStore>(),
             sp.GetRequiredService<HealthSyncGate>()
         ));
+        services.AddSingleton(sp => new HealthConnectionDisconnectService(
+            sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
+            sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
+            sp.GetRequiredService<AccessService>(),
+            sp.GetRequiredService<IRefreshTokenStore>(),
+            sp.GetRequiredService<HealthSyncGate>(),
+            sp.GetService<HealthSignInStore>()
+        ));
         services.AddSingleton(sp => new HealthImporter(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),

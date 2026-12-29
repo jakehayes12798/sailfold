@@ -32,7 +32,8 @@ public partial class HealthTools(
     HealthSystemSignIn? healthSignIn = null,
     CareReminderService? reminders = null,
     HealthDataDeletionService? deletion = null,
-    TimeProvider? clock = null
+    TimeProvider? clock = null,
+    HealthConnectionDisconnectService? disconnection = null
 )
 {
     private static readonly JsonSerializerOptions Json = new(ToolJson.Options)
