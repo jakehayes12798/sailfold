@@ -151,10 +151,14 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             await using var transaction = await core.Database.BeginTransactionAsync();
             await LockOwnerAsync(core, owner.Id);
             var grant = await GrantsFor(core, owner)
-                .SingleOrDefaultAsync(g => g.Id == id && g.SubjectId == owner.Id)
-                ?? throw new ToolException(
+                .SingleOrDefaultAsync(g => g.Id == id && g.SubjectId == owner.Id);
+            if (grant is null)
+            {
+                await LogRefusedRevokeAsync(id);
+                throw new ToolException(
                     "No recording share with that ID is owned by your account. Call list_call_recording_shares and copy an owned share ID, then retry."
                 );
+            }
             if (grant.RevokedAt is null)
             {
                 grant.RevokedAt = DateTimeOffset.UtcNow;
@@ -165,6 +169,29 @@ public sealed class RecordingShareTools(IDbContextFactory<CoreDbContext> coreFac
             await transaction.CommitAsync();
             return JsonSerializer.Serialize(new { revoked = grant.Id, at = grant.RevokedAt }, ToolJson.Options);
         });
+
+    // Names the person whose recordings the share covers, so they can see the attempt. A separate context, so the entry is
+    // kept when the caller's transaction is not committed.
+    private async Task LogRefusedRevokeAsync(Guid shareId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        var subject = await core
+            .AccessGrants.Where(g => g.Id == shareId && g.Domain == CallRecordingService.Domain)
+            .Select(g => (Guid?)g.SubjectId)
+            .SingleOrDefaultAsync();
+        if (subject is null)
+            return;
+        var caller = await HouseholdAccess.ResolveCallerAsync(core);
+        await HouseholdAccess.WriteAccessLogAsync(
+            core,
+            caller,
+            subject,
+            CallRecordingService.Domain,
+            RevokeTool,
+            "denied",
+            0
+        );
+    }
 
     private static IQueryable<AccessGrant> GrantsFor(CoreDbContext core, DataSubject person) =>
         core.AccessGrants.Where(g =>

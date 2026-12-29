@@ -387,6 +387,14 @@ public sealed class AttachmentStore(
         {
             await transaction.RollbackAsync();
             await DeleteUnusedFileAsync(core, row);
+            // A record that still exists is one the caller lost access to while the file was arriving.
+            if (await LensOf(target.RecordKind)!.DescribeForAccessLogAsync(target.RecordKind, target.RecordId) is { } refused)
+            {
+                await LogRefusalAsync(core, caller, refused.SubjectId, refused.Domain, "add_attachment");
+                throw new ToolException(
+                    $"The {Named(target.RecordKind)} is no longer available to you, so '{fileName}' was not saved. Ask the person it is about, or their guardian, to check your access, then open the list again."
+                );
+            }
             throw new ToolException(
                 $"The {Named(target.RecordKind)} was deleted while '{fileName}' was uploading, so nothing was saved. Open the list again and choose a current record."
             );

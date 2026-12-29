@@ -278,7 +278,7 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
         );
     }
 
-    private static async Task<AccessGrant> FindRevocableGrantAsync(
+    private async Task<AccessGrant> FindRevocableGrantAsync(
         CoreDbContext core,
         Caller caller,
         Guid grantId
@@ -293,7 +293,10 @@ public class AccessService(IDbContextFactory<CoreDbContext> coreFactory)
                 "No health share with that id exists. Call list_health_shares for the current share ids and retry."
             );
         if (grant.GranteeId != me && !await CanManageAsync(core, me, grant.SubjectId))
+        {
+            await LogAsync(caller, grant.SubjectId, "revoke_health_share", "denied", 0);
             throw new UnauthorizedAccessException("You cannot change that share.");
+        }
         return grant;
     }
 
