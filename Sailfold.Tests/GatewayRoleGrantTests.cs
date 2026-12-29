@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Sailfold.Data;
 using Npgsql;
 
 namespace Sailfold.Tests;
@@ -7,12 +8,12 @@ namespace Sailfold.Tests;
 public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<DbFixture>
 {
     private static readonly string[] Schemas =
-        ["bills", "core", "finance", "health", "pets", "smarthome", "vehicles", "wellness"];
+        [.. DatabaseSchemas.GatewayGranted.Order(StringComparer.Ordinal)];
 
     private static readonly string[] AppendOnly =
     [
-        "core.access_log", "core.attachment_audit", "core.call_recording_audit", "core.commitment_event", "core.grant_event",
-        "core.monitor_event", "finance.change_log", "health.change_log", "pets.change_log",
+        "calls.audit", "commitments.event", "core.access_log", "core.attachment_audit", "core.grant_event",
+        "finance.change_log", "health.change_log", "mobile.monitor_event", "pets.change_log",
     ];
 
     private static readonly string[] ReadOnly =
@@ -20,11 +21,11 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
 
     private static readonly string[] Deletable =
     [
-        "core.access_grant", "core.attachment", "core.call_recording", "core.care_reminder", "core.connected_mailbox",
-        "core.fact_claim", "core.fact_conflict", "core.host_alert_delivery", "core.named_location", "core.push_delivery",
-        "core.push_registration", "core.source_document", "core.watch_list_entry", "finance.credit_report",
-        "finance.liability", "health.connection", "health.ingest_run", "health.provider", "health.resource", "pets.pet_alias",
-        "vehicles.vehicle_driver", "wellness.usage_app", "wellness.usage_day",
+        "calls.recording", "core.access_grant", "core.attachment", "core.care_reminder", "core.fact_claim", "core.fact_conflict",
+        "core.source_document", "finance.credit_report", "finance.liability", "health.connection", "health.ingest_run",
+        "health.provider", "health.resource", "mail.mailbox", "media.watch_list_entry", "notifications.host_alert_delivery",
+        "notifications.push_delivery", "notifications.push_registration", "pets.pet_alias", "vehicles.vehicle_driver",
+        "weather.location", "wellness.usage_app", "wellness.usage_day",
     ];
 
     private static readonly string[] Functions =
@@ -51,7 +52,7 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
         try
         {
             var script = File.ReadAllText(
-                Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "scripts", "sql", "gateway-role.sql")
+                Path.Combine(TestRepository.Root(), "scripts", "sql", "gateway-role.sql")
             );
             // Only a superuser may run the statement that resets the role's attributes and password.
             Assert.Single(PasswordStatement().Matches(script));

@@ -912,12 +912,12 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         using var core = fx.Core();
         var update = await Assert.ThrowsAnyAsync<Exception>(() =>
             core.Database.ExecuteSqlAsync(
-                $"UPDATE core.call_recording_audit SET actor = 'x' WHERE recording_id = {imported.Recording.Id}"
+                $"UPDATE calls.audit SET actor = 'x' WHERE recording_id = {imported.Recording.Id}"
             )
         );
         var delete = await Assert.ThrowsAnyAsync<Exception>(() =>
             core.Database.ExecuteSqlAsync(
-                $"DELETE FROM core.call_recording_audit WHERE recording_id = {imported.Recording.Id}"
+                $"DELETE FROM calls.audit WHERE recording_id = {imported.Recording.Id}"
             )
         );
 

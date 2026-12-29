@@ -79,7 +79,7 @@ public sealed class ActivityTools(
             var account = await ResolveAccount(db, session, ct);
             var receipts = db.Database.SqlQuery<Guid>(
                 $"""
-                SELECT receipt.event_id AS "Value" FROM core.activity_read_receipt receipt
+                SELECT receipt.event_id AS "Value" FROM notifications.activity_read_receipt receipt
                 JOIN core.care_reminder current ON current.id = receipt.event_id
                 WHERE receipt.account_id={account.Id} AND receipt.person_id={account.PersonId}
                   AND receipt.revision=current.updated_at
@@ -110,7 +110,7 @@ public sealed class ActivityTools(
             var snoozes = await db
                 .Database.SqlQuery<Snooze>(
                     $"""
-                    SELECT event_id AS "EventId",until AS "Until" FROM core.activity_snooze
+                    SELECT event_id AS "EventId",until AS "Until" FROM notifications.activity_snooze
                     WHERE account_id={account.Id} AND person_id={account.PersonId} AND until > now()
                     """
                 )
@@ -253,7 +253,7 @@ public sealed class ActivityTools(
             var until = DateTimeOffset.UtcNow.AddHours(hours);
             var stored = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_snooze (account_id,person_id,event_id,until)
+                INSERT INTO notifications.activity_snooze (account_id,person_id,event_id,until)
                 VALUES ({account.Id},{account.PersonId},{eventId},{until})
                 ON CONFLICT (account_id,event_id) DO UPDATE SET until=EXCLUDED.until
                 WHERE activity_snooze.person_id=EXCLUDED.person_id
@@ -303,7 +303,7 @@ public sealed class ActivityTools(
 
             var stored = await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_read_receipt (account_id,person_id,event_id,revision)
+                INSERT INTO notifications.activity_read_receipt (account_id,person_id,event_id,revision)
                 SELECT {account.Id},{account.PersonId},event.id,event.updated_at
                 FROM core.care_reminder event WHERE event.id={eventId} AND event.updated_at={revision}
                 ON CONFLICT (account_id,event_id) DO UPDATE SET revision=EXCLUDED.revision
@@ -350,7 +350,7 @@ public sealed class ActivityTools(
                 .Database.SqlQuery<NotificationPreferences>(
                     $"""
                     SELECT care_reminders AS "CareReminders",quiet_start AS "QuietStart",quiet_end AS "QuietEnd",time_zone AS "TimeZone",daily_limit AS "DailyLimit"
-                    FROM core.activity_notification_preference
+                    FROM notifications.activity_preference
                     WHERE account_id={account.Id} AND person_id={account.PersonId}
                     """
                 )
@@ -416,14 +416,14 @@ public sealed class ActivityTools(
             var stored = await db
                 .Database.SqlQuery<NotificationPreferences>(
                     $"""
-                    INSERT INTO core.activity_notification_preference
+                    INSERT INTO notifications.activity_preference
                         (account_id,person_id,care_reminders,quiet_start,quiet_end,time_zone,daily_limit)
                     VALUES ({account.Id},{account.PersonId},{careReminders},{quietStart},{quietEnd},{timeZone},NULLIF({dailyLimit}::integer,0))
                     ON CONFLICT (account_id) DO UPDATE SET care_reminders=EXCLUDED.care_reminders,
                         quiet_start=EXCLUDED.quiet_start, quiet_end=EXCLUDED.quiet_end, time_zone=EXCLUDED.time_zone,
                         daily_limit=CASE WHEN {dailyLimit}::integer IS NULL
-                            THEN activity_notification_preference.daily_limit ELSE EXCLUDED.daily_limit END
-                    WHERE activity_notification_preference.person_id=EXCLUDED.person_id
+                            THEN activity_preference.daily_limit ELSE EXCLUDED.daily_limit END
+                    WHERE activity_preference.person_id=EXCLUDED.person_id
                     RETURNING care_reminders AS "CareReminders",quiet_start AS "QuietStart",quiet_end AS "QuietEnd",time_zone AS "TimeZone",daily_limit AS "DailyLimit"
                     """
                 )

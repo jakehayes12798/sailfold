@@ -28,9 +28,9 @@ public sealed class RecordPruning(IDbContextFactory<CoreDbContext> coreFactory)
         "finance.ingest_run",
         "health.ingest_run",
         "smarthome.sync_run",
-        "core.inbound_event",
+        "integrations.inbound_event",
         "core.access_log",
-        "core.monitor_event",
+        "mobile.monitor_event",
     ];
 
     /// <summary>Prunes every table, each in its own transaction, so one failure does not hold back the others.</summary>

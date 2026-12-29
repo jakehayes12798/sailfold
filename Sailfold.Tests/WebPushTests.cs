@@ -267,7 +267,7 @@ public sealed class WebPushDispatchTests(DbFixture fx) : IClassFixture<DbFixture
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.activity_notification_preference (account_id,person_id,care_reminders,time_zone)
+            INSERT INTO notifications.activity_preference (account_id,person_id,care_reminders,time_zone)
             VALUES ({session.AccountId},{session.PersonId},true,'UTC')
             """
         );

@@ -213,7 +213,7 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Core();
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.push_registration (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,signed_in_at)
+            INSERT INTO notifications.push_registration (id,person_id,account_id,provider,token,permission_granted,updated_at,p256dh,auth,signed_in_at)
             SELECT {Guid.NewGuid()},a.person_id,a.id,'webpush',{token},true,now(),'synthetic-key','synthetic-auth',{Noon}
             FROM core.person_account a WHERE a.login={person.Login}
             """
@@ -293,7 +293,7 @@ public sealed class HostAlertTests(DbFixture fx) : IClassFixture<DbFixture>
         await using (var db = fx.Core())
             await db.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO core.activity_notification_preference (account_id,person_id,care_reminders,quiet_start,quiet_end,time_zone)
+                INSERT INTO notifications.activity_preference (account_id,person_id,care_reminders,quiet_start,quiet_end,time_zone)
                 SELECT id,person_id,false,660,780,'UTC' FROM core.person_account WHERE login={admin.Login}
                 """
             );

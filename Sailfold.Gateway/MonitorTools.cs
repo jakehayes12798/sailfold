@@ -39,7 +39,7 @@ public sealed class MonitorTools(
         db.Database.SqlQuery<Entry>(
             $"""
             SELECT version AS "Version",state AS "State",operation AS "Operation",interval_days AS "IntervalDays",created_at AS "At",last_check AS "LastCheck"
-            FROM core.monitor_event WHERE account_id={owner.AccountId} AND person_id={owner.PersonId}
+            FROM mobile.monitor_event WHERE account_id={owner.AccountId} AND person_id={owner.PersonId}
             ORDER BY sequence DESC LIMIT 20
             """
         );
@@ -81,7 +81,7 @@ public sealed class MonitorTools(
     ) =>
         db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO core.monitor_event (version,person_id,account_id,session_id,state,operation,interval_days,created_at,last_check)
+            INSERT INTO mobile.monitor_event (version,person_id,account_id,session_id,state,operation,interval_days,created_at,last_check)
             VALUES ({entry.Version},{caller.PersonId},{caller.AccountId},{caller.Id},{entry.State},{entry.Operation},{entry.IntervalDays},{entry.At},{entry.LastCheck})
             """,
             ct

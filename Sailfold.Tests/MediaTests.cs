@@ -185,7 +185,7 @@ public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
             );
             Assert.Equal(
                 ["backup"],
-                await core.Database.SqlQuery<string>($"""SELECT key AS "Value" FROM core.host_alert""").ToListAsync()
+                await core.Database.SqlQuery<string>($"""SELECT key AS "Value" FROM notifications.host_alert""").ToListAsync()
             );
             Assert.Equal("Beacon Harbor", Assert.Single(await core.WatchList.AsNoTracking().ToListAsync()).Title);
         }

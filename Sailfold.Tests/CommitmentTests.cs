@@ -375,6 +375,6 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
         var root = TestRepository.Root();
         var roleSql = File.ReadAllText(Path.Combine(root, "scripts", "sql", "gateway-role.sql"));
 
-        Assert.Contains("'core.commitment_event',", roleSql, StringComparison.Ordinal);
+        Assert.Contains("'commitments.event',", roleSql, StringComparison.Ordinal);
     }
 }

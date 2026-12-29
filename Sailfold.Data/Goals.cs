@@ -161,7 +161,7 @@ public static class GoalsModel
     {
         b.Entity<Goal>(e =>
         {
-            e.ToTable("goal", CoreModel.Schema);
+            e.ToTable("goal", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.Property(x => x.Title).IsRequired().HasMaxLength(200);
             e.Property(x => x.TitleKey).IsRequired().HasMaxLength(200);
@@ -185,7 +185,7 @@ public static class GoalsModel
         });
         b.Entity<GoalPause>(e =>
         {
-            e.ToTable("goal_pause", CoreModel.Schema);
+            e.ToTable("pause", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.GoalId);
             e.HasOne<Goal>()
@@ -195,7 +195,7 @@ public static class GoalsModel
         });
         b.Entity<GoalCheckIn>(e =>
         {
-            e.ToTable("goal_check_in", CoreModel.Schema);
+            e.ToTable("check_in", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.Property(x => x.Amount).HasPrecision(18, 4);
             e.Property(x => x.Note).HasMaxLength(1000);
@@ -224,7 +224,7 @@ public static class GoalsModel
         });
         b.Entity<GoalShare>(e =>
         {
-            e.ToTable("goal_share", CoreModel.Schema);
+            e.ToTable("share", DatabaseSchemas.Goals);
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.GoalId, x.GranteePersonId })
                 .IsUnique()
