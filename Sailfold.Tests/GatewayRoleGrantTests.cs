@@ -86,7 +86,7 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
         }
     }
 
-    private static async Task RequireCreateRole(NpgsqlConnection connection)
+    internal static async Task RequireCreateRole(NpgsqlConnection connection)
     {
         var canCreate = await Scalar(connection, "SELECT rolcreaterole OR rolsuper FROM pg_roles WHERE rolname = current_user");
         var message =
