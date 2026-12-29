@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Core.Auditing;
 using Microsoft.EntityFrameworkCore;
 
@@ -59,10 +60,14 @@ public static class HouseholdAccess
 
     /// <summary>Returns the guardianships that are in effect today.</summary>
     /// <param name="core">The core database context.</param>
+    /// <param name="clock">The clock that decides the household's day; the system clock when null.</param>
     /// <returns>A no-tracking query of active guardianships.</returns>
-    public static IQueryable<Guardianship> ActiveGuardianships(CoreDbContext core)
+    public static IQueryable<Guardianship> ActiveGuardianships(
+        CoreDbContext core,
+        TimeProvider? clock = null
+    )
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = clock.Today();
         return core
             .Guardianships.AsNoTracking()
             .Where(g => g.StartsOn <= today && (g.EndsOn == null || g.EndsOn >= today));

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Going.Plaid;
 using Sailfold.Core.Configuration;
 using Sailfold.Data;
@@ -43,7 +44,8 @@ public static class FinanceServiceCollectionExtensions
             sp.GetRequiredService<IMemoryCache>(),
             sp.GetRequiredService<CreditReportPdfParser>(),
             sp.GetRequiredService<LiabilityLedger>(),
-            config["Gateway:PublicUrl"] ?? "http://127.0.0.1:5180"
+            GatewayAddress.PublicUrl(config),
+            sp.GetService<TimeProvider>()
         ));
 
         // The service has no user profile to hold the machine-account token, so a locked-down settings file carries the gateway's own token into this process.

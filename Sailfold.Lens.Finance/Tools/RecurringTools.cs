@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -19,7 +20,8 @@ namespace Sailfold.Lens.Finance.Tools;
 [McpServerToolType]
 public sealed class RecurringTools(
     IDbContextFactory<FinanceDbContext> dbFactory,
-    AccessService access
+    AccessService access,
+    TimeProvider? clock = null
 )
 {
     private const string ListTool = "list_recurring_charges";
@@ -55,9 +57,9 @@ public sealed class RecurringTools(
             var (subject, caller) = await access.ResolveAsync(person, ListTool);
             await using var db = await dbFactory.CreateDbContextAsync();
             var (series, decisions, accounts) = await LoadAsync(db, subject.Id);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = clock.Today();
             var items = series
-                .Select(s => Build(s, decisions, accounts, today))
+                .Select(s => Build(s, decisions, accounts, today, clock))
                 .OfType<Item>()
                 .ToList();
             var duplicated = items
@@ -112,7 +114,8 @@ public sealed class RecurringTools(
                 found,
                 decisions,
                 accounts,
-                DateOnly.FromDateTime(DateTime.UtcNow)
+                clock.Today(),
+                clock
             );
             return JsonSerializer.Serialize(
                 new
@@ -181,7 +184,7 @@ public sealed class RecurringTools(
                 throw new ToolException(
                     "edit needs a name or a cadence. Pass at least one of them."
                 );
-            var cancelled = DateOnly.FromDateTime(DateTime.UtcNow);
+            var cancelled = clock.Today();
             if (
                 !string.IsNullOrWhiteSpace(cancelledOn)
                 && !DateOnly.TryParseExact(
@@ -391,7 +394,8 @@ public sealed class RecurringTools(
         ChargeSeries series,
         IReadOnlyDictionary<string, RecurringDecision> decisions,
         Dictionary<Guid, AccountState> accounts,
-        DateOnly today
+        DateOnly today,
+        TimeProvider? clock
     )
     {
         var decision = decisions.GetValueOrDefault(series.SeriesId);
@@ -411,7 +415,7 @@ public sealed class RecurringTools(
         var account = accounts[latest.AccountId];
         // Without a sync there is nothing to say a charge is missing.
         var asOf = account.LastSyncedAt is { } synced
-            ? DateOnly.FromDateTime(synced.UtcDateTime)
+            ? clock.DateOf(synced)
             : latest.Date;
         DateOnly? next = null;
         var state = "unknown";

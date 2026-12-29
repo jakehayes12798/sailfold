@@ -13,11 +13,13 @@ namespace Sailfold.Lens.Finance.Tools;
 /// <param name="dbFactory">The Finance Lens context factory.</param>
 /// <param name="access">The Finance access policy.</param>
 /// <param name="ledger">The ledger for confirmed report observations.</param>
+/// <param name="clock">The clock that decides the household's day; the system clock when null.</param>
 [McpServerToolType]
 public sealed class LiabilityTools(
     IDbContextFactory<FinanceDbContext> dbFactory,
     AccessService access,
-    LiabilityLedger ledger
+    LiabilityLedger ledger,
+    TimeProvider? clock = null
 )
 {
     private const string ListTool = "list_liabilities";
@@ -73,7 +75,7 @@ public sealed class LiabilityTools(
                 new
                 {
                     person = subject.Name,
-                    reminder = CreditReportFreshness.ReminderFor(latest),
+                    reminder = CreditReportFreshness.ReminderFor(latest, clock),
                     note = "Figures come from reviewed reports as of the stated report dates. Null values were unavailable.",
                     liabilities,
                     pending,
@@ -116,7 +118,7 @@ public sealed class LiabilityTools(
                 {
                     person = subject.Name,
                     liabilityId = id,
-                    reminder = CreditReportFreshness.ReminderFor(latest),
+                    reminder = CreditReportFreshness.ReminderFor(latest, clock),
                     observations = observations.Select(entry => View(entry)),
                 },
                 Json
@@ -232,7 +234,7 @@ public sealed class LiabilityTools(
                 row.Report.ImportedAt
             ));
 
-    private static object View(HistoryEntry entry)
+    private object View(HistoryEntry entry)
     {
         var row = entry.Observation;
         var value = row.Values;
@@ -256,7 +258,7 @@ public sealed class LiabilityTools(
                 snapshotId = row.CreditReportId,
                 entry.Bureau,
                 entry.ReportDate,
-                ageDays = CreditReportFreshness.AgeDays(entry.ReportDate),
+                ageDays = CreditReportFreshness.AgeDays(entry.ReportDate, clock),
                 entry.ImportedAt,
             },
         };

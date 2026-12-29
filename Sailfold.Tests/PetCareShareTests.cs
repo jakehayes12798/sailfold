@@ -198,6 +198,35 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Matches("^[a-f0-9]{64}$", hash);
     }
 
+    /// <summary>A medication stays on a shared summary through the household's last day of it.</summary>
+    [DbFact]
+    public async Task A_medication_ending_on_the_households_day_is_still_shared()
+    {
+        var owner = fx.NewPerson();
+        using var _ = DbFixture.As(owner.Login);
+        var name = "Pet-share-test-" + Guid.NewGuid().ToString("N");
+        var pet = await AddPet(name);
+        await using (var db = fx.Pets())
+        {
+            db.Medications.Add(
+                new Medication
+                {
+                    PetId = pet,
+                    Name = "Synthetic last-day medication",
+                    EndedOn = new DateOnly(2030, 3, 1),
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+        // Already 2 March in UTC, still the evening of 1 March five hours west.
+        var shares = Service(new HouseholdTestClock("2030-03-02T02:00:00Z", -5));
+        var share = await shares.CreateAsync(owner.Login, [name], 1);
+
+        var summary = await shares.ReadAsync(share.Credential);
+
+        Assert.Single(Assert.Single(summary!.Pets).Medications);
+    }
+
     /// <summary>The configured write owner is the only caller allowed to create or revoke links.</summary>
     [DbFact]
     public async Task Management_requires_the_configured_owner_and_valid_selection()

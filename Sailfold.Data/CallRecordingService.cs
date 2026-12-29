@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
@@ -111,7 +112,8 @@ public sealed class CallRecordingService(
     string documentRoot,
     DocumentFiles documentFiles,
     ILocalRecordingTranscriber? transcriber = null,
-    string? attachmentRoot = null
+    string? attachmentRoot = null,
+    TimeProvider? clock = null
 )
 {
     /// <summary>The access domain recordings are shared under. It is separate from <c>health</c> on purpose.</summary>
@@ -767,7 +769,7 @@ public sealed class CallRecordingService(
         }
     }
 
-    private static (
+    private (
         string Direction,
         string CapturedHow,
         string ConsentNote,
@@ -776,7 +778,7 @@ public sealed class CallRecordingService(
         string? Notes
     ) Validate(RecordingImport r)
     {
-        if (r.ExpiresOn is { } expires && expires <= DateOnly.FromDateTime(DateTime.UtcNow))
+        if (r.ExpiresOn is { } expires && expires <= clock.Today())
             throw new ToolException(
                 $"The expiry date {expires:yyyy-MM-dd} is not in the future. Choose a later date, or leave it out to keep the recording until you delete it."
             );
@@ -985,7 +987,7 @@ public sealed class CallRecordingService(
         };
     }
 
-    private static RecordingSummary Summarize(CallRecording r, string subjectName) =>
+    private RecordingSummary Summarize(CallRecording r, string subjectName) =>
         new(
             r.Id,
             r.SubjectId,
@@ -1002,7 +1004,7 @@ public sealed class CallRecordingService(
             r.ConsentNote,
             r.Notes,
             r.ExpiresOn,
-            r.ExpiresOn is { } expires && expires < DateOnly.FromDateTime(DateTime.UtcNow),
+            r.ExpiresOn is { } expires && expires < clock.Today(),
             r.ImportedAt
         );
 }

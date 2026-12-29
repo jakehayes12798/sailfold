@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Sailfold.Core;
 using Sailfold.Core.Auditing;
 using Sailfold.Data;
 using Sailfold.Lens.Finance.Models;
@@ -241,6 +242,63 @@ public sealed class CreditReportPdfParserTests
 
 public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<DbFixture>
 {
+    private sealed class ImportClock : TimeProvider
+    {
+        internal DateTimeOffset Now { get; set; } = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Upload links and review drafts expire at the instant reported by the injected clock.</summary>
+    [DbFact]
+    public async Task Upload_and_review_expire_on_the_injected_clock()
+    {
+        var person = fx.NewPerson();
+        var clock = new ImportClock();
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(
+            new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()
+        );
+        var flow = new CreditReportImportFlow(
+            fx.Get<Microsoft.EntityFrameworkCore.IDbContextFactory<Sailfold.Lens.Finance.FinanceDbContext>>(),
+            fx.Get<AccessService>(),
+            cache,
+            fx.Get<CreditReportPdfParser>(),
+            fx.Get<LiabilityLedger>(),
+            "https://gateway.example.invalid",
+            clock
+        );
+
+        async Task<(string Token, DateTimeOffset ExpiresAt)> Start()
+        {
+            using var identity = DbFixture.As(person.Login);
+            var (url, _, expiresAt) = await flow.StartAsync("me");
+            return (url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..], expiresAt);
+        }
+
+        var (link, expiresAt) = await Start();
+        clock.Now = expiresAt.AddTicks(-1);
+        flow.RequireActiveUploadLink(link, person.Id);
+        clock.Now = expiresAt;
+        Assert.Throws<CreditReportImportException>(() => flow.RequireActiveUploadLink(link, person.Id));
+
+        var (nextLink, _) = await Start();
+        var draft = await flow.PreviewAsync(
+            nextLink,
+            CreditReportPdfParserTests.SyntheticPdf(
+                "Experian Credit Report",
+                "Report Date: 12/29/2019",
+                "Creditor: Example Student Loan",
+                "Account Status: Open"
+            ),
+            person.Id
+        );
+        clock.Now = draft.ExpiresAt.AddTicks(-1);
+        flow.RequireActiveReviewDraft(draft.DraftToken, person.Id);
+        clock.Now = draft.ExpiresAt;
+        Assert.Throws<CreditReportImportException>(() =>
+            flow.RequireActiveReviewDraft(draft.DraftToken, person.Id)
+        );
+    }
+
     [DbFact]
     public async Task Concurrent_confirmations_from_independent_drafts_save_one_duplicate_report()
     {
@@ -526,7 +584,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
                 {
                     SubjectId = person.Id,
                     Bureau = "Equifax",
-                    ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-90),
+                    ReportDate = TimeProvider.System.Today().AddDays(-90),
                     PageCount = 1,
                     ContentHash = Guid.NewGuid().ToString("N").PadRight(64, '0'),
                     ExtractedPages = JsonSerializer.Serialize(new[] { "Synthetic report text" }),
@@ -549,7 +607,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         await using (var db = fx.Finance())
         {
             var report = await db.CreditReports.SingleAsync(item => item.SubjectId == person.Id);
-            report.ReportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-89);
+            report.ReportDate = TimeProvider.System.Today().AddDays(-89);
             report.ImportedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync();
         }

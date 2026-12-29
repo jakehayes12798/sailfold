@@ -16,6 +16,8 @@ Secrets, sign-in and integrations. Settings live in .NET User Secrets on the hos
 | `Gateway:Admin:*` | [Admin database explorer](web-app.md#admin-database-explorer) |
 | `Gateway:DevSigningKey` | Development only; refused elsewhere |
 
+The household's day, which decides what is due, overdue, expired or in effect "today", is the date in the host computer's time zone. Set that time zone to where the household lives; a Linux host left on UTC changes days at UTC midnight. Goals keep the time zone set on each goal.
+
 Provider return addresses (`Sailfold:Plaid:PublicUrl`, `Sailfold:HealthSystems:RedirectUri` and `Sailfold:Google:RedirectUri`) must use the same host as `Gateway:PublicUrl`. Bank, patient portal, mailbox and credit report links are finished in the requester's web session ([web app](web-app.md)), and a browser sends its cookies only to the host that set them. The Gateway logs a warning at startup for a setting on another host. Without web sign-in, the tools that make these links are refused.
 
 ## Secrets

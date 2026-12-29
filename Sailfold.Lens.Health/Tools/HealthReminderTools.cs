@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -38,7 +39,7 @@ public partial class HealthTools
                 resources.Select(r => ToDueEvent(r, ExplicitDueDate(r.Resource))),
                 await MayStoreRemindersAsync(caller, subject)
             );
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = clock.Today();
             var horizon = today.AddDays(days);
             var visible = rows.Where(r => r.DueOn is { } due && due <= horizon)
                 .ToList();

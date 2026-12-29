@@ -121,7 +121,7 @@ On a Mac with Xcode, run `pnpm exec expo prebuild --platform ios` and `pnpm ios 
 
 ## Foreground automation
 
-With native registration enabled, Household shows the personal Health monitor and the last 20 decisions and outcomes for this login. Apply the core migration and rerun gateway role provisioning first. Prepare a daily or weekly schedule and approve that exact proposal within ten minutes. On the next personal Home visit the gateway counts active, opted-in Health reminders due by today (UTC). The frequency limit spans devices and survives a pause or schedule change. A failed source check pauses the monitor. Review Health access and sources before approving a fresh proposal.
+With native registration enabled, Household shows the personal Health monitor and the last 20 decisions and outcomes for this login. Apply the core migration and rerun gateway role provisioning first. Prepare a daily or weekly schedule and approve that exact proposal within ten minutes. On the next personal Home visit the gateway counts active, opted-in Health reminders due by today (the household's day). The frequency limit spans devices and survives a pause or schedule change. A failed source check pauses the monitor. Review Health access and sources before approving a fresh proposal.
 
 Emergency pause stops new checks for this login on every device, including when the displayed version is stale. It cannot interrupt a check already running. Consent covers only the foreground count. It confers no rights over other people, background work, notifications, external actions or edits. Other action approvals and event delivery depend on #22 and #58. Verify denial, expiry, simultaneous Home visits, emergency pause and isolation with two test accounts after deployment.
 

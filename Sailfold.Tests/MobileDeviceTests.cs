@@ -8,6 +8,7 @@ using Sailfold.Lens.Finance.Services;
 using Sailfold.Lens.Health.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 
 namespace Sailfold.Tests;
@@ -1059,5 +1060,33 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.DoesNotContain(owner.Name, history);
         http.HttpContext.Features.Set<MobileSession>(null);
         await Assert.ThrowsAsync<McpException>(() => tools.Check(default));
+    }
+
+    /// <summary>A reminder counts as due from the household's day, which can be ahead of the UTC date.</summary>
+    [DbFact]
+    public async Task A_monitor_check_counts_reminders_due_on_the_households_day()
+    {
+        var owner = fx.NewPerson();
+        var session = Assert.IsType<MobileSession>(await Check(owner.Login, "monitor-day"));
+        // Still 28 February in UTC, already 1 March five hours east.
+        var clock = new HouseholdTestClock("2030-02-28T22:00:00Z", 5);
+        var health = ActivatorUtilities.CreateInstance<HealthTools>(fx.Services!, clock);
+        var monitor = new MonitorTools(
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            ContextFor(session),
+            health,
+            clock
+        );
+        using var scope = DbFixture.As(owner.Login);
+        await health.AddSelfReportedHealthFact(
+            """{"resourceType":"ServiceRequest","status":"active","occurrenceDateTime":"2030-03-01","code":{"text":"Synthetic monitored panel"}}"""
+        );
+        using var reminders = JsonDocument.Parse(await health.GetHealthReminders("me"));
+        var id = Assert.Single(reminders.RootElement.EnumerateArray()).GetProperty("id").GetString()!;
+        await health.SetHealthReminderOptIn(id, true, "me");
+        var version = Version(await monitor.Change("daily", Guid.Empty, default));
+        await monitor.Change("approve", version, default);
+
+        Assert.Contains("\"due\":1", await monitor.Check(default));
     }
 }
