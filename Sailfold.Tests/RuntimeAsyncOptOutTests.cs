@@ -9,6 +9,7 @@ namespace Sailfold.Tests;
 /// </summary>
 public class RuntimeAsyncOptOutTests
 {
+    /// <summary>Runtime async is on by default and off when a project opts out; unrelated <c>Features</c> values keep it on.</summary>
     [Theory]
     [InlineData("", true)]
     [InlineData("<UseRuntimeAsync>false</UseRuntimeAsync>", false)]
