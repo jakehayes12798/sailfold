@@ -76,7 +76,7 @@ public class HealthConnection
     public DateTimeOffset ConnectedAt { get; set; } = DateTimeOffset.UtcNow;
     /// <summary>When the last successful sync finished.</summary>
     public DateTimeOffset? LastSyncedAt { get; set; }
-    /// <summary>Why the last sync failed, or null after a success.</summary>
+    /// <summary>Why the last sync failed or was only partial, or null after a complete success.</summary>
     public string? LastError { get; set; }
 }
 
@@ -108,7 +108,7 @@ public class HealthResource
     /// <summary>When this source asserted the resource, independent of clinical effective time.</summary>
     public DateTimeOffset AssertedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Current or stopped; stopping creates a new version and keeps prior assertions.</summary>
+    /// <summary>Current or stopped; stopping updates this row and adds a new claim, so the earlier claim is kept.</summary>
     public string ClaimStatus { get; set; } = "current";
 
     /// <summary>Shared core claim row for this assertion.</summary>

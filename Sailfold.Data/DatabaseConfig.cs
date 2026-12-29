@@ -36,7 +36,7 @@ public static class DatabaseConfig
 /// <summary>Builds a <see cref="CoreDbContext">CoreDbContext</see> for the EF Core command-line tools.</summary>
 public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>
 {
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public CoreDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<CoreDbContext>().UseSailfoldPostgres(

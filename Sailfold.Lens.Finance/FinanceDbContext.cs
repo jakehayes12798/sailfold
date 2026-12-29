@@ -51,7 +51,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
         return rows.SingleOrDefault();
     }
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables belong to CoreDbContext's migrations; mapped here only for references.
@@ -293,7 +293,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
 /// <summary>Builds a <see cref="FinanceDbContext">FinanceDbContext</see> for the EF Core command-line tools.</summary>
 public class FinanceDesignTimeFactory : IDesignTimeDbContextFactory<FinanceDbContext>
 {
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public FinanceDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<FinanceDbContext>().UseSailfoldPostgres(

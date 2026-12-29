@@ -5,7 +5,7 @@ public static class FinanceInstructions
 {
     /// <summary>The instructions the Finance server sends to MCP clients.</summary>
     public const string Text =
-        "Finance tools (list_plaid_connections, list_finance_accounts, get_account_balances, list_investment_holdings, get_transactions, get_spending_summary, sync_finance_item, start_plaid_link, "
+        "Finance tools (list_finance_shares, list_plaid_connections, list_finance_accounts, get_account_balances, list_investment_holdings, get_transactions, get_spending_summary, sync_finance_item, start_plaid_link, disconnect_bank_connection, "
         + "start_credit_report_import, list_credit_reports, get_credit_report_data, search_credit_report_data, delete_credit_report, list_liabilities, get_liability_history, resolve_liability_match, list_recurring_charges, get_recurring_charge_history, update_recurring_charge) "
         + "hold the household's private bank accounts and transactions, linked through Plaid. Use them for any question about a person's accounts, balances or spending, "
         + "without being told the app's name. Financial records are private to each person: only look at the signed-in person's own accounts unless they ask about "

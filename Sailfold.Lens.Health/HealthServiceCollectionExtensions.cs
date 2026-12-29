@@ -73,7 +73,7 @@ public static class HealthServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers connecting an Epic record from chat (ADR-0014). Only the gateway calls this: it serves the /health-systems/callback route the
+    /// Registers connecting a SMART on FHIR health record from chat (ADR-0014). Only the gateway calls this: it serves the /health-systems/callback route the
     /// sign-in returns to, so a process without that route must not offer the tool. Needs <c>bws</c> and <c>BWS_ACCESS_TOKEN</c>.
     /// </summary>
     public static IServiceCollection AddHealthSystemSignIn(
@@ -88,7 +88,6 @@ public static class HealthServiceCollectionExtensions
         var options = HealthSystemOptions.From(config);
         services.AddSingleton(options);
         services.AddSingleton<HealthSignInStore>();
-        services.AddSingleton<HealthSyncGate>();
         services.AddSingleton(sp => new HealthSystemConnector(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<HealthImporter>(),

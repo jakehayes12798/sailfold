@@ -16,12 +16,10 @@ public sealed record CcdaResource(string Type, string Json, bool Sensitive);
 /// <summary>What converting one C-CDA document produced.</summary>
 /// <param name="Resources">The converted resources.</param>
 /// <param name="SkippedEntries">How many entries were not converted.</param>
-/// <param name="Warnings">Problems met during conversion.</param>
 /// <param name="SensitiveDocument">Whether the document as a whole is treated as sensitive.</param>
 public sealed record CcdaResult(
     IReadOnlyList<CcdaResource> Resources,
     int SkippedEntries,
-    IReadOnlyList<string> Warnings,
     bool SensitiveDocument
 );
 
@@ -115,7 +113,6 @@ public static class CcdaConverter
     public static CcdaResult Convert(byte[] xml)
     {
         var doc = Load(xml);
-        var warnings = new List<string>();
         if (doc.Root?.Name != H + "ClinicalDocument")
             throw new ToolException(
                 "The file is XML but not a C-CDA ClinicalDocument, so nothing was imported. Export the record as a C-CDA or FHIR file from the health system's portal and retry."
@@ -192,7 +189,7 @@ public static class CcdaConverter
             )
                 ctx.AddSnapshot(doc, code, ctx.SectionRefs.Distinct().ToList());
         }
-        return new CcdaResult(ctx.Out, ctx.Skipped, warnings, IsSensitiveDocument(doc.Root));
+        return new CcdaResult(ctx.Out, ctx.Skipped, IsSensitiveDocument(doc.Root));
     }
 
     // A note kept only as narrative has no coded entry, so the document's own type, title and confidentiality count.

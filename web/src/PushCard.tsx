@@ -1,10 +1,11 @@
 import { careEvents } from '@sailfold/shared/activity';
-import { message, type GatewayClient } from '@sailfold/shared/client';
+import { isId, message, type GatewayClient } from '@sailfold/shared/client';
 import { parts } from '@sailfold/shared/lensViews';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Failed, Loading, Note } from './components.tsx';
 import { allowCareReminders, pushState, turnOff, turnOn, type PushState } from './push.ts';
 import { useAnswer } from './results.tsx';
+import { useSend } from './useSend.ts';
 
 /** Why the switch cannot be used. When it can, it says enough by itself. */
 const blockers: Partial<Record<PushState, string>> = {
@@ -17,24 +18,9 @@ const blockers: Partial<Record<PushState, string>> = {
 /** One switch for this browser's notifications. Nothing asks for permission until the member turns it on. */
 export function PushCard({ csrfToken, gateway, onAllowed }: { csrfToken: string; gateway: GatewayClient; onAllowed: () => void }) {
   const [state, setState] = useState<PushState>();
-  const [failure, setFailure] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
+  const { run: send, busy, problem } = useSend();
 
-  const run = useCallback(async (action: () => Promise<PushState>) => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setFailure('');
-    try {
-      setState(await action());
-    } catch (cause) {
-      setFailure(message(cause));
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }, []);
+  const run = useCallback((action: () => Promise<PushState>) => send(async () => setState(await action())), [send]);
 
   const check = useCallback(() => run(() => pushState({ csrfToken })), [run, csrfToken]);
   useEffect(() => void check(), [check]);
@@ -62,7 +48,7 @@ export function PushCard({ csrfToken, gateway, onAllowed }: { csrfToken: string;
         />
       </label>
       {state && blockers[state] && <p className="muted small">{blockers[state]}</p>}
-      {failure && <Failed message={`Notifications could not be changed. ${failure}`} onRetry={() => void check()} />}
+      {problem && <Failed message={`Notifications could not be changed. ${problem}`} onRetry={() => void check()} />}
     </section>
   );
 }
@@ -96,6 +82,6 @@ export function NotifiedReminder({ gateway, lens, id }: { gateway: GatewayClient
 
 /** The reminder a path such as /dashboard/activity/health/{id} points at. */
 export function notifiedReminder(path: string) {
-  const match = /^\/dashboard\/activity\/(health|pets)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(path);
-  return match ? { lens: match[1]!.toLowerCase(), id: match[2]!.toLowerCase() } : undefined;
+  const match = /^\/dashboard\/activity\/(health|pets)\/([^/]+)$/i.exec(path);
+  return match && isId(match[2]) ? { lens: match[1]!.toLowerCase(), id: match[2]!.toLowerCase() } : undefined;
 }

@@ -456,7 +456,7 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(
     /// <summary>Gets derived local transcripts linked to call recordings.</summary>
     public DbSet<RecordingTranscript> RecordingTranscripts => Set<RecordingTranscript>();
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CoreModel.Configure(modelBuilder, excludeFromMigrations: false);

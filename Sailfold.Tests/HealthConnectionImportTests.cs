@@ -424,15 +424,12 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
         Assert.Contains("completed", current.Resource.Replace("\"resolved\"", "completed"));
     }
 
-    /// <summary>Optional: set SAILFOLD_EPIC_SAMPLE to a bundle saved by `--health-sync --dry-run --save-sample` (sandbox only) to import real Epic output into the scratch database. Does nothing when unset.</summary>
+    /// <summary>Optional: set SAILFOLD_EPIC_SAMPLE to a bundle saved by `--health-sync --dry-run --save-sample` (sandbox only) to import real Epic output into the scratch database. Skipped when unset.</summary>
     [DbFact]
     public async Task A_saved_sandbox_sample_imports_and_a_second_import_changes_nothing()
     {
-        if (
-            Environment.GetEnvironmentVariable("SAILFOLD_EPIC_SAMPLE")
-            is not { Length: > 0 } path
-        )
-            return;
+        var path = Environment.GetEnvironmentVariable("SAILFOLD_EPIC_SAMPLE") ?? "";
+        Assert.SkipWhen(path.Length == 0, "Set SAILFOLD_EPIC_SAMPLE to a saved sandbox bundle to run this test.");
         var owner = fx.NewPerson();
         var prov = await NewProvider();
         var resources = JsonDocument

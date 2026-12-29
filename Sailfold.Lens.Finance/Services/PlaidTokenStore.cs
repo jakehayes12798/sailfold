@@ -31,11 +31,11 @@ public sealed class BwsPlaidTokenStore(string projectId) : IPlaidTokenStore
 {
     private readonly BwsSecretStore _store = new(projectId, "Plaid access token");
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public Task<string> CreateAsync(string name, string value, CancellationToken ct) =>
         _store.CreateAsync(name, value, ct);
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public Task<string> ReadAsync(string secretId, CancellationToken ct) =>
         _store.ReadAsync(secretId, ct);
 

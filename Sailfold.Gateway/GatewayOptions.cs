@@ -66,9 +66,6 @@ public class GatewayHostWatchOptions
 {
     /// <summary>The issuer-qualified logins that may ask for the status and receive alerts. Empty uses Gateway:Admin:Users.</summary>
     public List<string> Administrators { get; set; } = [];
-
-    /// <summary>The status file. Defaults to host-status.json beside the Gateway log.</summary>
-    public string? StatusPath { get; set; }
 }
 
 /// <summary>Gateway settings, read from the "Gateway" configuration section (User Secrets in development).</summary>

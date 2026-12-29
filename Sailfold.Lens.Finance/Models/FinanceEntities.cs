@@ -47,7 +47,7 @@ public class PlaidItem
     public DateTimeOffset ConnectedAt { get; set; } = DateTimeOffset.UtcNow;
     /// <summary>When the last successful sync finished.</summary>
     public DateTimeOffset? LastSyncedAt { get; set; }
-    /// <summary>Why the last sync failed, or null after a success.</summary>
+    /// <summary>Why the last sync or disconnect failed, or null after a success.</summary>
     public string? LastError { get; set; }
 }
 

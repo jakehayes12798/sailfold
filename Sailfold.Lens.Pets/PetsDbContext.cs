@@ -39,7 +39,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
     /// <summary>The household's veterinary clinics and the addresses of their online pet portals.</summary>
     public DbSet<Clinic> Clinics => Set<Clinic>();
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables are owned by CoreDbContext's migrations; mapped here only so we can reference them.
@@ -215,7 +215,7 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
 /// <summary>Builds a <see cref="PetsDbContext">PetsDbContext</see> for the EF Core command-line tools.</summary>
 public class PetsDesignTimeFactory : IDesignTimeDbContextFactory<PetsDbContext>
 {
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public PetsDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<PetsDbContext>().UseSailfoldPostgres(

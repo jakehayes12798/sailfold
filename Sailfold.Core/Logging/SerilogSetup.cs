@@ -70,7 +70,7 @@ public static class SerilogSetup
     /// </summary>
     /// <param name="includeConsoleSink">Whether to also log to the console. Must be false in MCP stdio server
     /// mode, since stdout is the MCP transport.</param>
-    /// <param name="path">The log file path, passed through <see cref="ResolveLogPath">ResolveLogPath</see>.</param>
+    /// <param name="path">The log file path, passed through <see cref="ResolveLogPath(string)">ResolveLogPath</see>.</param>
     /// <param name="serverUrl">The Seq server URL. If you don't have Seq installed, get it from
     /// https://datalust.co/download.</param>
     /// <param name="minimumLevel">The lowest level written to the log.</param>

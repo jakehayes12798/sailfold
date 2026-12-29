@@ -8,8 +8,6 @@ public static class BrandAssets
 {
     /// <summary>The name the server reports to MCP clients.</summary>
     public const string ServerName = "Sailfold";
-    /// <summary>The one-line description of the server.</summary>
-    public const string Tagline = "A private MCP hub for household records.";
 
     /// <summary>Reads an embedded brand asset.</summary>
     /// <param name="name">The asset's file name.</param>

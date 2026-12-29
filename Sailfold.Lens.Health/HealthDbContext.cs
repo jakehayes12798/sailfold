@@ -31,7 +31,7 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
     /// <summary>Gets the committed deletions of people's Health Lens data.</summary>
     public DbSet<HealthDataDeletion> DataDeletions => Set<HealthDataDeletion>();
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables belong to CoreDbContext's migrations; mapped here only for references.
@@ -184,7 +184,7 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
 /// <summary>Builds a <see cref="HealthDbContext">HealthDbContext</see> for the EF Core command-line tools.</summary>
 public class HealthDesignTimeFactory : IDesignTimeDbContextFactory<HealthDbContext>
 {
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public HealthDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<HealthDbContext>().UseSailfoldPostgres(

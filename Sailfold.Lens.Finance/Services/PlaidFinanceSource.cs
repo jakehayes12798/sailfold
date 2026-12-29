@@ -15,7 +15,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
 {
     private PlaidClient client => lazyClient.Value;
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public async Task<WebhookKey> GetWebhookKeyAsync(string keyId, CancellationToken ct)
     {
         var response = Ensure(
@@ -26,7 +26,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
         return new WebhookKey(response.Key.X, response.Key.Y);
     }
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public async Task<LinkTokenResult> CreateLinkTokenAsync(
         string clientUserId,
         string webhookUrl,
@@ -49,10 +49,10 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
             request.Products = [investments ? Products.Investments : Products.Transactions];
 
         var response = Ensure(await client.LinkTokenCreateAsync(request));
-        return new LinkTokenResult(response.LinkToken, response.Expiration);
+        return new LinkTokenResult(response.LinkToken);
     }
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public async Task<ExchangeResult> ExchangePublicTokenAsync(
         string publicToken,
         CancellationToken ct
@@ -63,10 +63,10 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
                 new ItemPublicTokenExchangeRequest { PublicToken = publicToken }
             )
         );
-        return new ExchangeResult(response.AccessToken, response.ItemId, null);
+        return new ExchangeResult(response.AccessToken, response.ItemId);
     }
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<SourceAccount>> GetAccountsAsync(
         string accessToken,
         CancellationToken ct
@@ -138,7 +138,7 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
     public async Task RemoveItemAsync(string accessToken, CancellationToken ct) =>
         Ensure(await client.ItemRemoveAsync(new ItemRemoveRequest { AccessToken = accessToken }));
 
-    /// <summary><inheritdoc/></summary>
+    /// <inheritdoc/>
     public async Task<SyncPage> SyncTransactionsAsync(
         string accessToken,
         string? cursor,

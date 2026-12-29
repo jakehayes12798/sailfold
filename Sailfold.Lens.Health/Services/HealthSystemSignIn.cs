@@ -35,6 +35,20 @@ public sealed class HealthSystemDefinition
     public string? TrustedAuthorizationHost { get; set; }
 }
 
+/// <summary>The OAuth client settings one sign-in uses.</summary>
+/// <param name="ClientId">The OAuth client id.</param>
+/// <param name="ClientSecret">The client secret, or null for a public client or when none is configured.</param>
+/// <param name="ClientSecretId">The secret item id to keep with the connection; null means the configured default.</param>
+/// <param name="PublicClient">True for a PKCE client without a secret.</param>
+/// <param name="TrustedAuthorizationHost">A separate sign-in host allowed for this system, if any.</param>
+public sealed record HealthClientProfile(
+    string ClientId,
+    string? ClientSecret,
+    string? ClientSecretId,
+    bool PublicClient,
+    string? TrustedAuthorizationHost
+);
+
 /// <summary>
 /// Settings for connecting from chat, read from <c>Sailfold:HealthSystems</c>. Only health systems listed in <see cref="Systems">Systems</see> can be
 /// connected. Confidential-client secrets are only sent to that system's token endpoint; the assistant never chooses where they go.
@@ -114,6 +128,99 @@ public sealed class HealthSystemOptions
         && Uri.TryCreate(RedirectUri, UriKind.Absolute, out var u)
         && u.Scheme == Uri.UriSchemeHttps;
 
+    /// <summary>The OAuth client id for a configured system: its own secret reference or value first, then the household default.</summary>
+    /// <param name="slug">The system's configuration key.</param>
+    /// <param name="system">The system definition.</param>
+    /// <param name="readSecret">Reads a Secrets Manager item, given its id and what it is for.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The client id.</returns>
+    /// <exception cref="InvalidOperationException">The secret cannot be read, or no client id is configured.</exception>
+    public async Task<string> ResolveClientIdAsync(
+        string slug,
+        HealthSystemDefinition system,
+        Func<string?, string, CancellationToken, Task<string?>> readSecret,
+        CancellationToken ct
+    )
+    {
+        var purpose = $"OAuth client ID for {system.Name}";
+        string? clientId;
+        string setting;
+        if (!string.IsNullOrWhiteSpace(system.ClientIdSecretId))
+        {
+            clientId = await readSecret(system.ClientIdSecretId, purpose, ct);
+            setting = $"Sailfold:HealthSystems:Systems:{slug}:ClientIdSecretId";
+        }
+        else if (!string.IsNullOrWhiteSpace(system.ClientId))
+        {
+            clientId = system.ClientId;
+            setting = $"Sailfold:HealthSystems:Systems:{slug}:ClientId";
+        }
+        else if (!string.IsNullOrWhiteSpace(ClientIdSecretId))
+        {
+            clientId = await readSecret(ClientIdSecretId, purpose, ct);
+            setting = "Sailfold:HealthSystems:ClientIdSecretId";
+        }
+        else
+        {
+            clientId = ClientId;
+            setting = "Sailfold:HealthSystems:ClientId";
+        }
+        return string.IsNullOrWhiteSpace(clientId)
+            ? throw new InvalidOperationException(
+                $"No OAuth client id is configured for {system.Name}. Next step: the household administrator must set {setting} to a valid value and confirm its BWS item is readable."
+            )
+            : clientId;
+    }
+
+    /// <summary>
+    /// The OAuth client profile for a sign-in started on the host: the configured system with this FHIR address supplies the same
+    /// client id, public-client setting, secret and trusted authorization host as chat does. An address that is not configured
+    /// uses the shared settings.
+    /// </summary>
+    /// <param name="fhirBase">The FHIR address given on the command line.</param>
+    /// <param name="secretIdOverride">A client secret item id given on the command line, which wins over configuration.</param>
+    /// <param name="readSecret">Reads a Secrets Manager item, given its id and what it is for.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The profile.</returns>
+    /// <exception cref="InvalidOperationException">No client id is configured, or a secret cannot be read.</exception>
+    public async Task<HealthClientProfile> ResolveHostProfileAsync(
+        string fhirBase,
+        string? secretIdOverride,
+        Func<string?, string, CancellationToken, Task<string?>> readSecret,
+        CancellationToken ct
+    )
+    {
+        var wanted = fhirBase.Trim().TrimEnd('/');
+        var match = Systems.FirstOrDefault(s =>
+            s.Value.FhirBase.TrimEnd('/').Equals(wanted, StringComparison.OrdinalIgnoreCase)
+        );
+        string clientId;
+        var system = match.Value;
+        if (system is not null)
+            clientId = await ResolveClientIdAsync(match.Key, system, readSecret, ct);
+        else
+        {
+            var shared = !string.IsNullOrWhiteSpace(ClientIdSecretId)
+                ? await readSecret(ClientIdSecretId, "OAuth client ID", ct)
+                : ClientId;
+            clientId = string.IsNullOrWhiteSpace(shared)
+                ? throw new InvalidOperationException(
+                    "No OAuth client id is configured for this FHIR address. Set Sailfold:HealthSystems:ClientId, or add the system under Sailfold:HealthSystems:Systems with this address."
+                )
+                : shared;
+        }
+        if (system?.PublicClient == true)
+            return new(clientId, null, null, true, system.TrustedAuthorizationHost);
+        var own = !string.IsNullOrWhiteSpace(secretIdOverride) ? secretIdOverride
+            : !string.IsNullOrWhiteSpace(system?.ClientSecretId) ? system.ClientSecretId
+            : null;
+        var effective = own ?? ClientSecretId;
+        var secret = string.IsNullOrWhiteSpace(effective)
+            ? null
+            : await readSecret(effective, "health portal client secret", ct);
+        return new(clientId, secret, own, false, system?.TrustedAuthorizationHost);
+    }
+
     /// <summary>Lists configured slugs, names and FHIR addresses without exposing credentials.</summary>
     public IReadOnlyList<(string Slug, string Name, string FhirBase)> ConnectableSystems() =>
         [
@@ -154,7 +261,7 @@ public enum StateLookup
 {
     /// <summary>No sign-in matches the value.</summary>
     Unknown,
-    /// <summary>The sign-in took too long.</summary>
+    /// <summary>The sign-in expired or was already used.</summary>
     Expired,
     /// <summary>The sign-in is waiting to be finished.</summary>
     Pending,
@@ -440,22 +547,6 @@ public sealed class HealthSystemSignIn(
         );
     }
 
-    private async Task<string?> ReadClientIdAsync(
-        string secretId,
-        string purpose,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            return await readSecret(secretId, purpose, ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw new ToolException(ex.Message, ex);
-        }
-    }
-
     /// <summary>Starts a sign-in for a person the caller may connect (themself or a child they are an active guardian of) and returns the address to open.</summary>
     public async Task<(
         string Url,
@@ -495,41 +586,16 @@ public sealed class HealthSystemSignIn(
             provider = await ProviderLookup.RequireAsync(db, providerName, ct);
 
         var origin = system.FhirBase.TrimEnd('/');
-        string? clientId;
-        string setting;
-        if (!string.IsNullOrWhiteSpace(system.ClientIdSecretId))
+        string clientId;
+        try
         {
-            clientId = await ReadClientIdAsync(
-                system.ClientIdSecretId,
-                $"OAuth client ID for {system.Name}",
-                ct
-            );
-            setting = $"Sailfold:HealthSystems:Systems:{systemSlug}:ClientIdSecretId";
+            clientId = await options.ResolveClientIdAsync(systemSlug, system, readSecret, ct);
         }
-        else if (!string.IsNullOrWhiteSpace(system.ClientId))
+        catch (InvalidOperationException ex)
         {
-            clientId = system.ClientId;
-            setting = $"Sailfold:HealthSystems:Systems:{systemSlug}:ClientId";
-        }
-        else if (!string.IsNullOrWhiteSpace(options.ClientIdSecretId))
-        {
-            clientId = await ReadClientIdAsync(
-                options.ClientIdSecretId,
-                $"OAuth client ID for {system.Name}",
-                ct
-            );
-            setting = "Sailfold:HealthSystems:ClientIdSecretId";
-        }
-        else
-        {
-            clientId = options.ClientId;
-            setting = "Sailfold:HealthSystems:ClientId";
+            throw new ToolException(ex.Message, ex);
         }
 
-        if (string.IsNullOrWhiteSpace(clientId))
-            throw new ToolException(
-                $"No OAuth client id is configured for {system.Name}. Next step: the household administrator must set {setting} to a valid value and confirm its BWS item is readable."
-            );
         if (origin.Contains("fhir.epic.com", StringComparison.OrdinalIgnoreCase))
             throw new ToolException(
                 $"{system.Name} points at Epic's sandbox, which holds made-up patients and cannot be connected to a real person. Next step: choose a production health system from list_connectable_health_systems."

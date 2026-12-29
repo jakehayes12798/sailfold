@@ -17,6 +17,10 @@ public sealed class SmartHomeGate
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource _changed = new();
+    private int _waiting;
+
+    /// <summary>How many callers are queued for the gate now, so that a test can order them without sleeping.</summary>
+    internal int Waiting => Volatile.Read(ref _waiting);
 
     /// <summary>
     /// Cancelled at the next <see cref="NotifyChanged">NotifyChanged</see>. Read it while holding the gate, so that no change is
@@ -34,7 +38,21 @@ public sealed class SmartHomeGate
     /// <returns>Disposing releases the gate.</returns>
     public async Task<IDisposable> EnterAsync(CancellationToken ct = default)
     {
-        await _gate.WaitAsync(ct);
+        var entry = _gate.WaitAsync(ct);
+        if (!entry.IsCompleted)
+        {
+            Interlocked.Increment(ref _waiting);
+            try
+            {
+                await entry;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _waiting);
+            }
+        }
+        else
+            await entry;
         return new Release(_gate);
     }
 
@@ -42,7 +60,7 @@ public sealed class SmartHomeGate
     {
         private SemaphoreSlim? _gate = gate;
 
-        /// <summary><inheritdoc/></summary>
+        /// <inheritdoc/>
         public void Dispose() => Interlocked.Exchange(ref _gate, null)?.Release();
     }
 }
