@@ -1,12 +1,10 @@
 // Drives the whole app in a DOM against a synthetic Gateway, the way a member would.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { called, gatewayFor } from './fakeGateway.ts';
+import { called, gatewayFor, type Handler } from './fakeGateway.ts';
 import { button, click, open, react, text, tick, unmount, until, window } from './dom.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
-type Handler = (args: Record<string, unknown>) => unknown;
 
 const health = {
   search_health_records: () => ({ records: [{ display: 'Synthetic record', date: '2026-01-02' }] }),

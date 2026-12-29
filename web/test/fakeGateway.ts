@@ -1,6 +1,6 @@
 // A fetch that answers the session and MCP requests the whole app makes, from synthetic tool handlers.
 
-type Handler = (args: Record<string, unknown>) => unknown;
+export type Handler = (args: Record<string, unknown>) => unknown;
 export type Fake = {
   calls: Array<{ tool: string; args: Record<string, unknown> }>;
   handlers: Record<string, Handler>;
