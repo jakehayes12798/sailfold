@@ -35,6 +35,20 @@ public static partial class SensitivityRules
         "B9735", // HIV 2 as the cause of another disease
     ];
 
+    // ICD-9-CM diagnosis prefixes, compared without the dot.
+    private static readonly string[] Icd9Prefixes =
+    [
+        "29", "30", "31", // mental disorders including substance use, 290-319
+        "63", "64", "65", "66", "67", // pregnancy and childbirth, 630-679
+        "V22", "V23", "V24", "V25", "V26", "V27", "V28", // pregnancy, contraception and procreation
+        "V455", "V615", "V616", "V617", "V724", "V91", // contraceptive device, pregnancy problems and tests
+        "606", "628", "62981", // infertility and recurrent pregnancy loss
+        "042", "07953", "79571", "V08", "V6544", // HIV
+        "09", "0541", "07811", "131", "0794", "79505", "79515", "79675", // sexually transmitted infections
+        "V016", "V027", "V028", "V692", "V745", // their exposure, carrier state, behaviour and screening
+        "758", "V83", "V84", "V189", "V8271", "V8279", // chromosomal anomalies and genetics
+    ];
+
     // SNOMED CT concepts. Only the listed codes match (no descendants); the wording rules below cover the rest.
     private static readonly HashSet<string> SnomedCodes =
     [
@@ -83,10 +97,10 @@ public static partial class SensitivityRules
     )]
     private static partial Regex SelfHarmPoisoning();
 
-    // ICD-9-CM chapter 290-319, mental disorders including substance use. Procedure codes in the same system have two
-    // digits before the dot, so a dotted procedure code does not match.
-    [GeneratedRegex(@"^(?:29\d|30\d|31\d)(?:\.\d+|\d{0,2})$", RegexOptions.CultureInvariant)]
-    private static partial Regex Icd9MentalDisorder();
+    // The shape of an ICD-9-CM diagnosis code. Procedure codes in the same system have two digits before the dot, so a
+    // dotted procedure code does not match.
+    [GeneratedRegex(@"^(?:\d{3}|V\d{2}|E\d{3})(?:\.\d+|\d{0,2})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Icd9Diagnosis();
 
     // Drug test wording counts only on laboratory records: the same words name ordinary allergies and medicines.
     [GeneratedRegex(
@@ -113,7 +127,11 @@ public static partial class SensitivityRules
         )
             system = named;
         if (system.Contains("icd-9", StringComparison.OrdinalIgnoreCase))
-            return Icd9MentalDisorder().IsMatch(code);
+        {
+            var plain = code.Replace(".", "", StringComparison.Ordinal);
+            return Icd9Diagnosis().IsMatch(code)
+                && Icd9Prefixes.Any(p => plain.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        }
         if (system.Contains("icd-10", StringComparison.OrdinalIgnoreCase))
         {
             // ICD-10-PCS is a procedure system whose letters mean something else.
@@ -158,7 +176,19 @@ public static partial class SensitivityRules
             foreach (var coding in Items(concept, "coding").Append(concept))
                 values.Add((Text(coding, "system"), Text(coding, "code"), Text(coding, "display")));
         }
-        foreach (var reference in Items(resource, "medicationReference").Concat(Items(resource, "reasonReference")))
+        // A contained Medication may name its drug only under its ingredients.
+        var ingredients = Items(resource, "contained").SelectMany(c => Items(c, "ingredient")).ToList();
+        foreach (var concept in ingredients.SelectMany(i => Items(i, "itemCodeableConcept")))
+        {
+            values.Add((null, null, Text(concept, "text")));
+            foreach (var coding in Items(concept, "coding"))
+                values.Add((Text(coding, "system"), Text(coding, "code"), Text(coding, "display")));
+        }
+        foreach (
+            var reference in Items(resource, "medicationReference")
+                .Concat(Items(resource, "reasonReference"))
+                .Concat(ingredients.SelectMany(i => Items(i, "itemReference")))
+        )
             values.Add((null, null, Text(reference, "display")));
         if (type == "DocumentReference")
         {
