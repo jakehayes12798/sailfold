@@ -246,7 +246,7 @@ test('a video goes to the streaming route, with a long time allowed', async () =
   const sent: Parameters<Send>[] = [];
   const gateway = webGateway('synthetic-token', () => {}, async (url, options) => {
     sent.push([url, options]);
-    return new Response(JSON.stringify({ alreadyAttached: false }), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ attachment: { id: id(9) }, alreadyAttached: false }), { headers: { 'content-type': 'application/json' } });
   });
   await gateway.upload(new File(['abc'], 'sample.mp4', { type: 'video/mp4' }), { kind: 'pet', recordId: pet });
   assert.equal(sent[0][0], '/api/v1/attachments/videos');
@@ -254,7 +254,7 @@ test('a video goes to the streaming route, with a long time allowed', async () =
 
 test('an upload posts the file and its metadata with the CSRF header and reports the Gateway refusal', async () => {
   const sent: Parameters<Send>[] = [];
-  let reply = new Response(JSON.stringify({ alreadyAttached: true }), { headers: { 'content-type': 'application/json' } });
+  let reply = new Response(JSON.stringify({ attachment: { id: id(9) }, alreadyAttached: true }), { headers: { 'content-type': 'application/json' } });
   const gateway = webGateway('synthetic-token', () => {}, async (url, options) => {
     sent.push([url, options]);
     return reply;

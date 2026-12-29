@@ -12,7 +12,7 @@ Expo or browser-only module. Screens and platform adapters stay in each app.
 | `.../actions`, `grants`, `monitor`, `handoffs` | Prepare and confirm, shares, reminder checks, browser handoffs |
 | `.../capabilities` | What each platform offers and why ([matrix](../../docs/capability-matrix.md)) |
 | `.../activity`, `attention`, `privacy` | The activity feed, the "Needs you first" item and privacy text |
-| `.../people`, `services`, `webhooks` | Household people, connected services and webhook setup |
+| `.../people`, `photos`, `services`, `webhooks` | Household people, photo rules, connected services and webhook setup |
 | `.../tokens` | Light and dark palettes |
 
 ## Signing in

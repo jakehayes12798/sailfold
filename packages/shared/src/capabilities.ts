@@ -17,6 +17,8 @@ export type Capability = {
   /** Gateway tools the screen needs. All must be listed for this member before it is offered. */
   tools: readonly string[];
   support: Record<Platform, Support>;
+  /** Set on a platform difference the owner has not reviewed yet. The matrix says so; no app screen does. */
+  needsReview?: true;
 };
 
 /** A capability was asked for on a platform that does not offer it. */
@@ -33,6 +35,12 @@ const no = (reason: string): Support => ({ status: "unavailable", reason });
 const both = (web: Support) => ({ web, android: yes, ios: yes });
 const androidOnly = (web: string, ios: string) => ({ web: no(web), android: yes, ios: no(ios) });
 
+const noIosPicker = (web: Support) => ({
+  web,
+  android: yes,
+  ios: no("No iOS photo picker is built, so iOS shows what is there but cannot add to it."),
+});
+
 const phoneSession = "The Gateway offers these tools only to a registered phone session.";
 
 export const capabilities: readonly Capability[] = [
@@ -42,6 +50,22 @@ export const capabilities: readonly Capability[] = [
   { id: "pet-care-due", title: "Household pet care due", tools: ["get_upcoming_due"], support: both(yes) },
   { id: "pets", title: "Household pets", tools: ["list_pets"], support: both(yes) },
   { id: "pet-record", title: "Pet profile and care", tools: ["get_pet_record"], support: both(yes) },
+  { id: "profile-photos", title: "See profile photos of pets and people", tools: ["list_attachments"], support: both(yes) },
+  {
+    id: "profile-photo-editing",
+    title: "Set or replace a profile photo",
+    tools: ["list_attachments", "set_attachment_caption"],
+    support: noIosPicker(yes),
+    needsReview: true,
+  },
+  { id: "record-media", title: "View record photos and videos", tools: ["list_attachments"], support: both(yes) },
+  {
+    id: "record-media-upload",
+    title: "Add record photos and videos",
+    tools: ["list_attachments", "set_attachment_caption"],
+    support: noIosPicker(yes),
+    needsReview: true,
+  },
   { id: "health-visibility", title: "Whose health records you can see", tools: ["list_health_people"], support: both(yes) },
   { id: "finance-visibility", title: "Whose finances you can see", tools: ["list_finance_shares"], support: both(yes) },
   { id: "health-sharing", title: "Review and revoke Health shares", tools: ["list_health_shares"], support: both(yes) },
@@ -51,7 +75,19 @@ export const capabilities: readonly Capability[] = [
     id: "pet-hosted-ask",
     title: "Ask a hosted model about one pet",
     tools: ["ask_hosted_about_pet"],
-    support: both(no("The web Ask offers only the curated questions, so it adds no model cost; the Gateway offers this tool to phones only.")),
+    support: both(no("The web app does not use this hosted model: its Ask page has the curated questions and, where the household turns it on, chat with its own model. The Gateway offers the hosted tool to phones only.")),
+    needsReview: true,
+  },
+  {
+    id: "local-chat",
+    title: "Free-form chat with the household's own model, when turned on",
+    tools: [],
+    support: {
+      web: yes,
+      android: planned(18, "Mobile chat is left to stage 2 of local chat."),
+      ios: planned(18, "Mobile chat is left to stage 2 of local chat."),
+    },
+    needsReview: true,
   },
   {
     id: "activity-feed",
@@ -65,6 +101,7 @@ export const capabilities: readonly Capability[] = [
     tools: ["list_webhook_events", "get_webhook_setup"],
     support: both(yes),
   },
+  { id: "services-launcher", title: "Services launcher", tools: ["list_connected_services"], support: both(yes) },
   {
     id: "approvals",
     title: "Approve or deny consequential actions",
@@ -110,6 +147,13 @@ export const capabilities: readonly Capability[] = [
     title: "Sync Health Connect summaries",
     tools: [],
     support: androidOnly("Health Connect is an Android service.", "No HealthKit collector is built."),
+  },
+  {
+    id: "app-usage-sync",
+    title: "Sync Android app usage",
+    tools: [],
+    support: androidOnly("Usage Access is an Android permission on the phone.", "No iOS app usage collector is built."),
+    needsReview: true,
   },
   {
     id: "call-recording-review",
@@ -195,7 +239,8 @@ export function capabilityMatrix() {
       if (support.status !== "available")
         reasons.set(support.reason, [...(reasons.get(support.reason) ?? []), platform]);
     }
-    return [...reasons].map(([reason, on]) => on.join(", ") + ": " + reason).join(" ");
+    const text = [...reasons].map(([reason, on]) => on.join(", ") + ": " + reason).join(" ");
+    return entry.needsReview ? text + " Needs owner review." : text;
   };
   return [
     "| Capability | Web | Android | iOS | Why it differs |",

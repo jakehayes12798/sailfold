@@ -2,9 +2,12 @@
 
 What the web, Android and iOS apps offer, and why they differ. Parity between web and mobile is the default; a
 difference must come from a device or operating system limit, consent or approval semantics, or an
-improvement that only suits one surface. Draft: each difference still needs the owner's review.
+improvement that only suits one surface. The owner reviewed the differences for issue #116; a row ending
+"Needs owner review" was added or changed since and is not agreed yet.
 
-The entries are kept by hand: no app screen reads them yet, so the tests do not show that a screen exists. iOS
+The entries are kept by hand. The web [Lens pages](../web/src/lenses/LensPages.tsx) read some of them to list
+what a Lens does only outside the web app, but nothing checks them against the screens, so the tests do not show
+that a screen exists. iOS
 "Yes" means the code is shared with Android; it has not been verified on an iOS device.
 
 The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change it there, then copy the output of
@@ -18,14 +21,20 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Household pet care due | Yes | Yes | Yes |  |
 | Household pets | Yes | Yes | Yes |  |
 | Pet profile and care | Yes | Yes | Yes |  |
+| See profile photos of pets and people | Yes | Yes | Yes |  |
+| Set or replace a profile photo | Yes | Yes | No | ios: No iOS photo picker is built, so iOS shows what is there but cannot add to it. Needs owner review. |
+| View record photos and videos | Yes | Yes | Yes |  |
+| Add record photos and videos | Yes | Yes | No | ios: No iOS photo picker is built, so iOS shows what is there but cannot add to it. Needs owner review. |
 | Whose health records you can see | Yes | Yes | Yes |  |
 | Whose finances you can see | Yes | Yes | Yes |  |
 | Review and revoke Health shares | Yes | Yes | Yes |  |
 | Health access history | Yes | Yes | Yes |  |
 | Ask curated questions | Yes | Yes | Yes |  |
-| Ask a hosted model about one pet | No | Yes | Yes | web: The web Ask offers only the curated questions, so it adds no model cost; the Gateway offers this tool to phones only. |
+| Ask a hosted model about one pet | No | Yes | Yes | web: The web app does not use this hosted model: its Ask page has the curated questions and, where the household turns it on, chat with its own model. The Gateway offers the hosted tool to phones only. Needs owner review. |
+| Free-form chat with the household's own model, when turned on | Yes | Planned (#18) | Planned (#18) | android, ios: Mobile chat is left to stage 2 of local chat. Needs owner review. |
 | Care activity feed and notification choices | Yes | Yes | Yes |  |
 | Events from your apps | Yes | Yes | Yes |  |
+| Services launcher | Yes | Yes | Yes |  |
 | Approve or deny consequential actions | Yes | Yes | Yes |  |
 | Approve and pause reminder checks | Yes | Yes | Yes |  |
 | Manage signed-in phones | No | Yes | Yes | web: The Gateway offers these tools only to a registered phone session. A browser session is not a registered phone. |
@@ -35,6 +44,7 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Phone push notifications | No | Yes | No | web: Browsers enroll through their own control; see Browser notifications. ios: Apple push needs signing and entitlements this build does not have. |
 | Browser notifications | Yes | No | No | android: The Android app has its own push notifications. ios: On iPhone and iPad, add the web app to the Home Screen; the iOS app has no push. |
 | Sync Health Connect summaries | No | Yes | No | web: Health Connect is an Android service. ios: No HealthKit collector is built. |
+| Sync Android app usage | No | Yes | No | web: Usage Access is an Android permission on the phone. ios: No iOS app usage collector is built. Needs owner review. |
 | Save a call recording shared from the phone | No | Yes | No | web: Recordings arrive through the Android share sheet. ios: No iOS share extension is built. |
 | Play saved call recordings | Yes | Yes | No | ios: No iOS player is built. |
 | Appearance and pinned Home card | Planned (#121) | Yes | Yes | web: The web app pins Home cards but has no appearance setting yet. |
