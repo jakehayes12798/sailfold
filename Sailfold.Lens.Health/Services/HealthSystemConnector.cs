@@ -23,6 +23,16 @@ public sealed class HealthPatientMismatchException : InvalidOperationException
         ) { }
 }
 
+/// <summary>A sign-in returned a patient whose record is already connected for someone else, so nothing was stored.</summary>
+public sealed class HealthPatientInUseException : InvalidOperationException
+{
+    /// <summary>Creates the refusal with its fixed message, which names no patient and no person.</summary>
+    public HealthPatientInUseException()
+        : base(
+            "Nothing was connected, because the patient record the health system signed in is already connected for another person. Start again and sign in to the portal record of the person being connected. If the earlier connection was made for the wrong person, delete_health_data removes all of that person's health data, including what was imported through it."
+        ) { }
+}
+
 /// <summary>The outcome of refreshing one connection.</summary>
 public sealed record SmartFhirSyncResult(
     Guid ConnectionId,
@@ -179,6 +189,18 @@ public sealed class HealthSystemConnector(
         Guid connectionId;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
         {
+            // One portal patient belongs to one person. Patient ids are unique only within a health system, and this runs before the token is saved.
+            var address = fhirBase.ToLowerInvariant();
+            if (
+                await db.HealthConnections.AnyAsync(
+                    c =>
+                        c.SubjectId != subjectId
+                        && c.PatientFhirId == patient
+                        && c.FhirBase.ToLower() == address,
+                    ct
+                )
+            )
+                throw new HealthPatientInUseException();
             var existing = await db.HealthConnections.FirstOrDefaultAsync(
                 c => c.SubjectId == subjectId && c.ProviderId == provider.Id,
                 ct
@@ -357,13 +379,19 @@ public sealed class HealthSystemConnector(
             var clientSecret =
                 conn.PublicClient ? null
                 : secretFor is null ? defaultSecret
-                : await secretFor(conn.ClientSecretId is { Length: > 0 } own ? own : null, ct);
+                : await SecretCalls.RunAsync(
+                    $"OAuth client secret for {providerName}",
+                    () => secretFor(conn.ClientSecretId is { Length: > 0 } own ? own : null, ct)
+                );
             var connectionClientId = conn.ClientId ?? clientId;
             if (string.IsNullOrWhiteSpace(connectionClientId))
                 throw new InvalidOperationException(
                     $"No OAuth client id is configured for {providerName}; set it on the connection's health system or configure the default Sailfold:HealthSystems:ClientId."
                 );
-            var saved = await store.ReadAsync(conn.RefreshTokenSecretId, ct);
+            var saved = await SecretCalls.RunAsync(
+                $"saved sign-in for {providerName}",
+                () => store.ReadAsync(conn.RefreshTokenSecretId, ct)
+            );
             var tokens = await SmartFhirSync.RefreshAsync(
                 http,
                 smart.TokenEndpoint,
@@ -380,13 +408,20 @@ public sealed class HealthSystemConnector(
             {
                 try
                 {
-                    await store.WriteAsync(conn.RefreshTokenSecretId, next, ct);
+                    await SecretCalls.RunAsync(
+                        $"new sign-in for {providerName}",
+                        async () =>
+                        {
+                            await store.WriteAsync(conn.RefreshTokenSecretId, next, ct);
+                            return true;
+                        }
+                    );
                 }
                 catch (Exception ex)
                 {
                     // Some servers retire the old token when rotating it, so a token that cannot be saved means signing in again.
                     throw new SmartFhirSync.HealthReconnectRequiredException(
-                        $"The new sign-in could not be saved ({ex.Message}); connect again."
+                        $"The new sign-in could not be saved, so connect again. {(ex is SecretsUnavailableException ? ex.Message : "The save was cancelled.")}"
                     );
                 }
             }

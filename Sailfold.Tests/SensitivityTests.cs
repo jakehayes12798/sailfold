@@ -12,6 +12,7 @@ public class SensitivityRulesTests
     private const string Icd = "http://hl7.org/fhir/sid/icd-10-cm";
     private const string Snomed = "http://snomed.info/sct";
     private const string Loinc = "http://loinc.org";
+    private const string Icd9 = "http://hl7.org/fhir/sid/icd-9-cm";
 
     private static bool Sensitive(string type, string json)
     {
@@ -50,6 +51,132 @@ public class SensitivityRulesTests
     [InlineData(Loinc, "56888-1", true)]
     [InlineData(Loinc, "2106-3", true)]
     [InlineData(Loinc, "8480-6", false)]
+    [InlineData(Icd, "Z84.81", true)]
+    [InlineData(Icd, "Z97.5", true)]
+    [InlineData(Icd, "Z98.51", true)]
+    [InlineData(Icd, "B97.35", true)]
+    [InlineData(Icd, "B97.89", false)]
+    [InlineData(Icd, "Z98.890", false)]
+    [InlineData(Icd9, "296.20", true)]
+    [InlineData(Icd9, "29620", true)]
+    [InlineData(Icd9, "311", true)]
+    [InlineData(Icd9, "401.9", false)]
+    [InlineData(Icd9, "30.1", false)]
+    [InlineData(Icd9, "E950.0", true)]
+    [InlineData(Icd9, "E953.0", true)]
+    [InlineData(Icd9, "E954", true)]
+    [InlineData(Icd9, "E958.8", true)]
+    [InlineData(Icd9, "E959", true)]
+    [InlineData(Icd9, "E9500", true)]
+    [InlineData(Icd9, "V62.84", true)]
+    [InlineData(Icd9, "V11.0", true)]
+    [InlineData(Icd9, "V11.3", true)]
+    [InlineData(Icd9, "V17.0", true)]
+    [InlineData(Icd9, "V18.4", true)]
+    [InlineData(Icd9, "V65.42", true)]
+    [InlineData(Icd9, "790.3", true)]
+    [InlineData(Icd9, "796.0", true)]
+    [InlineData(Icd9, "63.70", true)]
+    [InlineData(Icd9, "63.71", true)]
+    [InlineData(Icd9, "63.73", true)]
+    [InlineData(Icd9, "66.21", true)]
+    [InlineData(Icd9, "66.29", true)]
+    [InlineData(Icd9, "66.32", true)]
+    [InlineData(Icd9, "66.39", true)]
+    [InlineData(Icd9, "E960.0", false)]
+    [InlineData(Icd9, "E849.0", false)]
+    [InlineData(Icd9, "V62.89", false)]
+    [InlineData(Icd9, "V12.0", false)]
+    [InlineData(Icd9, "790.2", false)]
+    [InlineData(Icd9, "796.2", false)]
+    [InlineData(Icd9, "63.6", false)]
+    [InlineData(Icd9, "63.82", false)]
+    [InlineData(Icd9, "66.4", false)]
+    [InlineData(Icd9, "66.79", false)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.104", "63.73", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.104", "66.32", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.104", "45.13", false)]
+    [InlineData(Icd, "R45.851", true)]
+    [InlineData(Icd, "R45.88", true)]
+    [InlineData(Icd, "Z91.51", true)]
+    [InlineData(Icd, "Z91.52", true)]
+    [InlineData(Icd, "T14.91XA", true)]
+    [InlineData(Icd, "X71.0XXA", true)]
+    [InlineData(Icd, "X83.8XXA", true)]
+    [InlineData(Icd, "Z86.51", true)]
+    [InlineData(Icd, "Z86.59", true)]
+    [InlineData(Icd, "Z81.1", true)]
+    [InlineData(Icd, "Z71.41", true)]
+    [InlineData(Icd, "Z71.51", true)]
+    [InlineData(Icd, "R78.1", true)]
+    [InlineData(Icd, "R45.89", false)]
+    [InlineData(Icd, "Z86.79", false)]
+    [InlineData(Icd, "X99.9XXA", false)]
+    [InlineData(Icd9, "630", true)]
+    [InlineData(Icd9, "679.00", true)]
+    [InlineData(Icd9, "606.0", true)]
+    [InlineData(Icd9, "628.0", true)]
+    [InlineData(Icd9, "629.81", true)]
+    [InlineData(Icd9, "V22.0", true)]
+    [InlineData(Icd9, "V23.0", true)]
+    [InlineData(Icd9, "V24.0", true)]
+    [InlineData(Icd9, "V25.01", true)]
+    [InlineData(Icd9, "V26.21", true)]
+    [InlineData(Icd9, "V27.1", true)]
+    [InlineData(Icd9, "V28.4", true)]
+    [InlineData(Icd9, "V45.51", true)]
+    [InlineData(Icd9, "V61.5", true)]
+    [InlineData(Icd9, "V61.6", true)]
+    [InlineData(Icd9, "V61.7", true)]
+    [InlineData(Icd9, "V72.40", true)]
+    [InlineData(Icd9, "V91.02", true)]
+    [InlineData(Icd9, "63300", true)]
+    [InlineData(Icd9, "042", true)]
+    [InlineData(Icd9, "079.53", true)]
+    [InlineData(Icd9, "795.71", true)]
+    [InlineData(Icd9, "V08", true)]
+    [InlineData(Icd9, "V65.44", true)]
+    [InlineData(Icd9, "090.0", true)]
+    [InlineData(Icd9, "099.0", true)]
+    [InlineData(Icd9, "054.10", true)]
+    [InlineData(Icd9, "05410", true)]
+    [InlineData(Icd9, "078.11", true)]
+    [InlineData(Icd9, "131.00", true)]
+    [InlineData(Icd9, "079.4", true)]
+    [InlineData(Icd9, "795.05", true)]
+    [InlineData(Icd9, "795.15", true)]
+    [InlineData(Icd9, "796.75", true)]
+    [InlineData(Icd9, "V74.5", true)]
+    [InlineData(Icd9, "V01.6", true)]
+    [InlineData(Icd9, "V69.2", true)]
+    [InlineData(Icd9, "V02.7", true)]
+    [InlineData(Icd9, "V02.8", true)]
+    [InlineData(Icd9, "758.0", true)]
+    [InlineData(Icd9, "V83.81", true)]
+    [InlineData(Icd9, "V84.01", true)]
+    [InlineData(Icd9, "V18.9", true)]
+    [InlineData(Icd9, "V82.71", true)]
+    [InlineData(Icd9, "V82.79", true)]
+    [InlineData(Icd9, "v25.01", true)]
+    [InlineData(Icd9, "680.0", false)]
+    [InlineData(Icd9, "629.0", false)]
+    [InlineData(Icd9, "054.9", false)]
+    [InlineData(Icd9, "078.12", false)]
+    [InlineData(Icd9, "079.99", false)]
+    [InlineData(Icd9, "795.00", false)]
+    [InlineData(Icd9, "V70.0", false)]
+    [InlineData(Icd9, "V18.0", false)]
+    [InlineData(Icd9, "V82.81", false)]
+    [InlineData(Icd9, "V45.01", false)]
+    [InlineData(Icd9, "V61.20", false)]
+    [InlineData(Icd9, "63.0", false)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.90", "F32.9", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.3", "F32.9", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.103", "296.20", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.96", "370143000", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.1", "56888-1", true)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.90", "I10", false)]
+    [InlineData("urn:oid:2.16.840.1.113883.6.4", "F00Z1ZZ", false)]
     public void Codes_are_classified(string system, string code, bool expected) =>
         Assert.Equal(
             expected,
@@ -73,6 +200,18 @@ public class SensitivityRulesTests
     [InlineData("Observation", """{"code":{"text":"Archive shiver marker"}}""", false)]
     [InlineData("Observation", """{"meta":{"security":[{"system":"http://terminology.hl7.org/CodeSystem/v3-ActCode","code":"SPI"}]}}""", true)]
     [InlineData("ServiceRequest", """{"code":{"text":"Panel"},"orderDetail":[{"text":"HIV antibody"}]}""", true)]
+    [InlineData("Condition", """{"code":{"coding":[{"system":"http://snomed.info/sct","code":"38341003"},{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"I10"},{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"F11.20"}]}}""", true)]
+    [InlineData("DiagnosticReport", """{"code":{"text":"Panel"},"conclusionCode":[{"coding":[{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"Z15.01"}]}]}""", true)]
+    [InlineData("MedicationRequest", """{"contained":[{"resourceType":"Medication","id":"m1","code":{"text":"sertraline 50 MG tablet"}}],"medicationReference":{"reference":"#m1"}}""", true)]
+    [InlineData("MedicationRequest", """{"contained":[{"resourceType":"Medication","id":"m1","code":{"text":"lisinopril 10 MG tablet"}}],"medicationReference":{"reference":"#m1"}}""", false)]
+    [InlineData("MedicationRequest", """{"contained":[{"resourceType":"Medication","id":"m1","ingredient":[{"itemCodeableConcept":{"text":"sertraline"}}]}],"medicationReference":{"reference":"#m1"}}""", true)]
+    [InlineData("MedicationRequest", """{"contained":[{"resourceType":"Medication","id":"m1","ingredient":[{"itemReference":{"reference":"#s1","display":"sertraline"}}]}],"medicationReference":{"reference":"#m1"}}""", true)]
+    [InlineData("MedicationRequest", """{"contained":[{"resourceType":"Medication","id":"m1","ingredient":[{"itemCodeableConcept":{"text":"lisinopril"}}]}],"medicationReference":{"reference":"#m1"}}""", false)]
+    [InlineData("List", """{"entry":[{"item":{"reference":"MedicationStatement/m1","display":"sertraline 50 MG tablet"}}]}""", true)]
+    [InlineData("List", """{"entry":[{"item":{"display":"HIV antibody"}}]}""", true)]
+    [InlineData("List", """{"entry":[{"item":{"reference":"MedicationStatement/m1","display":"lisinopril"}}]}""", false)]
+    [InlineData("List", """{"entry":[{"item":{"reference":"AllergyIntolerance/a1","display":"Fentanyl"}}]}""", false)]
+    [InlineData("List", """{"code":{"coding":[{"system":"http://loinc.org","code":"48765-2"}]},"entry":[{"item":{"display":"Fentanyl"}}]}""", false)]
     public void Resources_are_classified(string type, string json, bool expected) =>
         Assert.Equal(expected, Sensitive(type, json));
 
@@ -298,6 +437,54 @@ public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
             .ToListAsync();
         Assert.Equal(2, stored.Count);
         Assert.All(stored, r => Assert.Equal(Sensitivity.Sensitive, r.Sensitivity));
+    }
+
+    /// <summary>The self-reported list's date never comes from a row the reader may not see.</summary>
+    [DbFact]
+    public async Task Current_list_dates_self_reports_from_visible_rows_only()
+    {
+        var owner = fx.NewPerson();
+        var friend = fx.NewPerson();
+        static string Fact(string text) =>
+            $$$"""{"resourceType":"Condition","clinicalStatus":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/condition-clinical","code":"active"}]},"code":{"text":"{{{text}}}"}}""";
+        var access = fx.Get<AccessService>();
+        using (DbFixture.As(owner.Login))
+        {
+            await Tools.AddSelfReportedHealthFact(Fact("Synthetic visible condition"));
+            await Tools.AddSelfReportedHealthFact(
+                Fact("Synthetic hidden condition"),
+                sensitive: true
+            );
+            await access.CreateGrantAsync(
+                await access.GetCallerAsync(),
+                owner.Id,
+                friend.Id,
+                includeSensitive: false,
+                null,
+                null
+            );
+        }
+
+        DateTimeOffset visible;
+        await using (var db = fx.Health())
+        {
+            var rows = await db.Resources.Where(r => r.SubjectId == owner.Id).ToListAsync();
+            var shown = Assert.Single(rows, r => r.Sensitivity == Sensitivity.Standard);
+            var hidden = Assert.Single(rows, r => r.Sensitivity == Sensitivity.Sensitive);
+            shown.AssertedAt = new DateTimeOffset(2020, 1, 2, 0, 0, 0, TimeSpan.Zero);
+            hidden.AssertedAt = new DateTimeOffset(2021, 3, 4, 0, 0, 0, TimeSpan.Zero);
+            visible = shown.AssertedAt;
+            await db.SaveChangesAsync();
+        }
+
+        using (DbFixture.As(friend.Login))
+        {
+            var result = await Tools.GetCurrentHealthList("problems", owner.Name);
+            using var parsed = JsonDocument.Parse(result);
+            var list = Assert.Single(parsed.RootElement.GetProperty("sources").EnumerateArray());
+            Assert.Equal(visible, list.GetProperty("assertedAt").GetDateTimeOffset());
+            Assert.DoesNotContain("2021-03-04", result);
+        }
     }
 
     /// <summary>A standard share learns neither a sensitive provider's name nor its visit date from the current list.</summary>
