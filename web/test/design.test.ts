@@ -121,3 +121,9 @@ test('the Gateway policy for the app lets it load its own fonts', () => {
   const policy = read('../../Sailfold.Gateway/WebHosting.cs');
   assert.match(policy, /style-src 'self'; font-src 'self';/);
 });
+
+test('reduced motion also stops what pseudo-elements draw, such as the busy spinner', () => {
+  const rule = read('../src/styles.css').match(/@media \(prefers-reduced-motion: reduce\) \{\s*([^{]+)\{/);
+  assert.ok(rule, 'styles.css has no prefers-reduced-motion rule');
+  assert.deepEqual(rule[1].split(',').map((selector) => selector.trim()), ['*', '*::before', '*::after']);
+});

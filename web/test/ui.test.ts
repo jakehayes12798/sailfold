@@ -111,3 +111,9 @@ test('contextual Ask addresses round-trip and ignore anything else', async () =>
   assert.equal(askPath({ petId: 'not-an-id' }), '/dashboard/ask/pets');
   for (const path of ['/dashboard/ask', '/dashboard/ask/unknown', '/dashboard/ask/pet/nope']) assert.equal(askContext(path), undefined);
 });
+
+test('a busy button says so and takes no press', async () => {
+  const busy = await render('components.tsx', 'Button', { busy: true, children: 'Saving…' });
+  assert.match(busy, /disabled="" aria-busy="true">Saving…/);
+  assert.doesNotMatch(await render('components.tsx', 'Button', { children: 'Save' }), /aria-busy|disabled/);
+});

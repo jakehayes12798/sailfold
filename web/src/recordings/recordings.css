@@ -12,13 +12,7 @@
 }
 
 .recording-filters select {
-  min-height: 2.75rem;
-  padding: 8px 14px;
-  border: 1px solid var(--sf-control);
   border-radius: var(--sf-radius-control);
-  background: var(--sf-surface);
-  color: var(--sf-ink);
-  font: inherit;
 }
 
 .recording-list {
