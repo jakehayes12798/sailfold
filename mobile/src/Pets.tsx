@@ -3,6 +3,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import { dayName, needsHeading } from "@sailfold/shared/attention";
 import { petDetails } from "@sailfold/shared/petDetails";
 import { byUrgency, care, careWords, levelOf, pets, switcherSplit, type Care, type Pet } from "@sailfold/shared/petCare";
+import { careChanged } from "./careWrites";
 import { type Gateway, message } from "./gateway";
 import { PictureCard } from "./PictureCard";
 import { loadProfilePhoto, ProfilePhoto } from "./ProfilePhoto";
@@ -69,6 +70,7 @@ function MarkDone({
     setProblem("");
     try {
       await gateway.call("complete_pet_care_reminder", { id: item.id });
+      careChanged();
       setAsking(false);
       onDone(what + " is marked done.");
     } catch (cause) {

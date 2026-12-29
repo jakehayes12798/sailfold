@@ -4,10 +4,10 @@ import { comingUp, needsHeading, needsYou } from "@sailfold/shared/attention";
 import { aboutPerson, inWords } from "@sailfold/shared/memberViews";
 import { photoPeople, type PhotoPerson } from "@sailfold/shared/people";
 import type { View as LensView } from "@sailfold/shared/lensViews";
-import type { Gateway } from "./gateway";
+import { type Gateway, message } from "./gateway";
 import { Results, type Item } from "./Results";
 import { Sail } from "./Sail";
-import { Action } from "./ui";
+import { Action, Label } from "./ui";
 import { useAnswer } from "./useAnswer";
 
 /** The Health Lens: whose records these are, what is due, then their reminders and records. */
@@ -25,15 +25,24 @@ export function Health({
 }) {
   const answer = useAnswer(gateway, "list_health_people");
   let people: PhotoPerson[] = [];
+  let problem = answer.error;
   try {
     if (answer.data !== undefined) people = photoPeople(answer.data);
-  } catch {
-    people = []; // The member's own records still show.
+  } catch (cause) {
+    problem = message(cause); // The member's own records still show.
   }
   const [chosen, setChosen] = useState<string>();
   const person = people.find((one) => one.id === chosen) ?? people.find((one) => one.relationship === "you");
   return (
     <>
+      {!!problem && (
+        <>
+          <Label kind="alert">
+            The people you can see did not load, so only your own records are shown. {problem}
+          </Label>
+          <Action title="Try loading people again" secondary onPress={answer.retry} />
+        </>
+      )}
       {people.length > 1 && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {people.map((one) => (

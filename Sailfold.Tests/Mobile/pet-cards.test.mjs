@@ -20,6 +20,8 @@ const { loadProfilePhoto } = mobileModule("ProfilePhoto.tsx", {
 
 const session = { useScreenSession: () => ({ ready: true, revision: 0 }) };
 
+let careWritten = 0;
+
 async function petList(tools, opened, server = {}) {
   const { PictureCard } = mobileModule("PictureCard.tsx", {
     "react-native": native,
@@ -35,6 +37,7 @@ async function petList(tools, opened, server = {}) {
     "./useAnswer": { useAnswer },
     "./workspaceState": session,
     "./gateway": gatewayModule,
+    "./careWrites": { careChanged: () => careWritten++ },
   });
   const gateway = { has: (tool) => tools.includes(tool), call: async () => pets, ...server };
   return mount(Pets, { gateway, open: (id) => opened.push(["Lenses", "pet/" + id]) });
@@ -175,8 +178,10 @@ test("the most urgent pet is first, its care is in words, and Mark done asks bef
     const button = await mount(() => mark.action, {});
     await button.press("Mark done");
     assert.equal(written.length, 0, "nothing is written before the confirmation");
+    const before = careWritten;
     await button.press("Confirm");
     assert.deepEqual(written, [["complete_pet_care_reminder", "r1"]]);
+    assert.equal(careWritten, before + 1, "lists kept on other screens are told");
     await button.close();
   } finally {
     await view.close();
