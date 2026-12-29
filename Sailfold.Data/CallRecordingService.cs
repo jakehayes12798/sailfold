@@ -169,6 +169,7 @@ public sealed class CallRecordingService(
                 core,
                 caller,
                 subject,
+                ImportTool,
                 request with
                 {
                     FileName = file.FileName,
@@ -234,13 +235,17 @@ public sealed class CallRecordingService(
         var caller = await HouseholdAccess.ResolveCallerAsync(core);
         var subject = await core.DataSubjects.SingleOrDefaultAsync(s => s.Id == upload.SubjectId);
         if (subject is null || !await CanManageAsync(core, caller, subject))
+        {
+            await LogAsync(caller, PersonIdOf(subject), UploadTool, "denied", 0);
             throw new ToolException(
                 "The reviewed destination is no longer available to this account. Ask the administrator to check recording access, then preview the recording again."
             );
+        }
         return await StoreAsync(
             core,
             caller,
             subject,
+            UploadTool,
             upload.Request,
             upload.Bytes,
             upload.Hash,
@@ -312,6 +317,7 @@ public sealed class CallRecordingService(
         CoreDbContext core,
         HouseholdCaller caller,
         DataSubject subject,
+        string tool,
         RecordingImport request,
         byte[] bytes,
         string hash,
@@ -321,7 +327,7 @@ public sealed class CallRecordingService(
         var meta = Validate(request);
         var existing = await core.CallRecordings.FirstOrDefaultAsync(r => r.Sha256 == hash);
         if (existing is not null)
-            return await DuplicateAsync(existing, subject, bytes, hash);
+            return await DuplicateAsync(core, caller, tool, existing, subject, bytes, hash);
 
         var relative = $"recordings/{hash[..2]}/{hash}{audio.Extension}";
         var path = DocumentFiles.ResolveStoredPath(documentRoot, relative);
@@ -364,7 +370,7 @@ public sealed class CallRecordingService(
             // Another import of the same file won the race; keep its stored file and report a duplicate.
             core.ChangeTracker.Clear();
             var winner = await core.CallRecordings.FirstAsync(r => r.Sha256 == hash);
-            return await DuplicateAsync(winner, subject, bytes, hash);
+            return await DuplicateAsync(core, caller, tool, winner, subject, bytes, hash);
         }
         catch
         {
@@ -732,6 +738,9 @@ public sealed class CallRecordingService(
     }
 
     private async Task<RecordingImportResult> DuplicateAsync(
+        CoreDbContext core,
+        HouseholdCaller caller,
+        string tool,
         CallRecording existing,
         DataSubject subject,
         byte[] bytes,
@@ -739,9 +748,15 @@ public sealed class CallRecordingService(
     )
     {
         if (existing.SubjectId != subject.Id)
+        {
+            var holder = await core
+                .DataSubjects.AsNoTracking()
+                .SingleOrDefaultAsync(s => s.Id == existing.SubjectId);
+            await LogAsync(caller, PersonIdOf(holder), tool, "denied", 0);
             throw new ToolException(
                 "This exact file is already stored as a call recording for a different person or pet, so nothing was imported. If it was imported by mistake, delete that recording first with delete_call_recording and import it again."
             );
+        }
         await documentFiles.VerifyOrRestoreAsync(documentRoot, existing.StoragePath, bytes, hash);
         return new RecordingImportResult(
             Summarize(existing, subject.DisplayName),

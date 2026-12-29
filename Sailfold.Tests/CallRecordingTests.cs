@@ -1061,4 +1061,112 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         }
         Assert.False(GatewayPolicy.Allows(null, "list_call_recordings"));
     }
+
+    private async Task AssertAccessLogged(Guid subject, string tool)
+    {
+        await using var core = fx.Core();
+        Assert.Contains(
+            await core.AccessLog.Where(a => a.SubjectId == subject && a.Outcome == "denied").ToListAsync(),
+            a => a.Tool == tool
+        );
+    }
+
+    /// <summary>Upload confirmation follows the access log rules.</summary>
+    [DbFact]
+    public async Task Upload_confirmation_follows_the_access_log_rules()
+    {
+        var (svc, _) = NewService();
+        var child = fx.NewPerson("Child");
+        var guardian = fx.NewPerson("Guardian");
+        MakeGuardian(guardian.Id, child.Id);
+        using var _ = DbFixture.As(guardian.Login);
+        using var upload = await svc.PreviewUploadAsync(Req(child.Name, "a.wav"), SyntheticAudio.Wav(1));
+        await using (var core = fx.Core())
+            await core.Guardianships.Where(g => g.ChildId == child.Id).ExecuteDeleteAsync();
+
+        await Assert.ThrowsAsync<ToolException>(() => svc.ConfirmUploadAsync(upload));
+
+        await AssertAccessLogged(child.Id, "mobile_call_recording_upload");
+    }
+
+    /// <summary>A duplicate import for another subject follows the access log rules.</summary>
+    [DbFact]
+    public async Task Duplicate_import_follows_the_access_log_rules()
+    {
+        var (svc, root) = NewService();
+        var owner = fx.NewPerson();
+        var other = fx.NewPerson();
+        var audio = SyntheticAudio.Wav(1);
+        using (DbFixture.As(owner.Login))
+            await svc.ImportAsync(Req("me", Stage(root, "a.wav", audio)));
+
+        using var _ = DbFixture.As(other.Login);
+        await Assert.ThrowsAsync<ToolException>(() => svc.ImportAsync(Req("me", Stage(root, "b.wav", audio))));
+
+        await AssertAccessLogged(owner.Id, "import_call_recording");
+    }
+
+    /// <summary>Share withdrawal follows the access log rules.</summary>
+    [DbFact]
+    public async Task Share_withdrawal_follows_the_access_log_rules()
+    {
+        var owner = fx.NewPerson();
+        var other = fx.NewPerson();
+        Grant(owner.Id, fx.NewPerson().Id, "recordings");
+        Grant(owner.Id, fx.NewPerson().Id, "health");
+        Dictionary<string, Guid> shares;
+        await using (var core = fx.Core())
+            shares = await core
+                .AccessGrants.Where(g => g.SubjectId == owner.Id)
+                .ToDictionaryAsync(g => g.Domain, g => g.Id);
+        var recordings = new RecordingShareTools(fx.Get<IDbContextFactory<CoreDbContext>>());
+
+        using var _ = DbFixture.As(other.Login);
+        await Assert.ThrowsAsync<McpException>(() => recordings.RevokeAsync(shares["recordings"].ToString()));
+        await Assert.ThrowsAsync<McpException>(() =>
+            fx.Get<HealthTools>().RevokeHealthShare(shares["health"].ToString())
+        );
+
+        await AssertAccessLogged(owner.Id, "revoke_call_recording_share");
+        await AssertAccessLogged(owner.Id, "revoke_health_share");
+    }
+
+    /// <summary>An upload reports access that ended while the file was arriving, and follows the access log rules.</summary>
+    [DbFact]
+    public async Task Attachment_upload_reports_access_that_ended()
+    {
+        var (_, root) = NewService();
+        var owner = fx.NewPerson();
+        var store = new AttachmentStore(
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            [new AccessEndsTargets(owner.Id)],
+            root,
+            new DocumentFiles(RandomNumberGenerator.GetBytes(32))
+        );
+        using var _ = DbFixture.As(owner.Login);
+
+        var error = await Assert.ThrowsAsync<ToolException>(() =>
+            store.AddAsync(CallRecordingAttachmentTargets.Kind, Guid.NewGuid(), "a.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 0, 0], null)
+        );
+
+        Assert.Contains("no longer available", error.Message);
+        await AssertAccessLogged(owner.Id, "add_attachment");
+    }
+
+    // A record the caller can see when the upload starts and no longer can when it finishes.
+    private sealed class AccessEndsTargets(Guid subject) : IAttachmentTargets
+    {
+        private int finds;
+
+        public IReadOnlyCollection<string> Kinds { get; } = [CallRecordingAttachmentTargets.Kind];
+
+        public Task<AttachmentTarget?> FindAsync(string kind, Guid recordId) =>
+            Task.FromResult(finds++ == 0 ? Target(recordId) : null);
+
+        public Task<AttachmentTarget?> DescribeForAccessLogAsync(string kind, Guid recordId) =>
+            Task.FromResult<AttachmentTarget?>(Target(recordId));
+
+        private AttachmentTarget Target(Guid recordId) =>
+            new(CallRecordingService.Domain, CallRecordingAttachmentTargets.Kind, recordId, subject);
+    }
 }
