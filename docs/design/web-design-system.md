@@ -1,6 +1,6 @@
 # Sailfold web design system
 
-**Status:** Approved by the owner on 2026-12-29 from clickable prototypes. Being built under [Issue #124](https://github.com/jakehayes12798/sailfold/issues/124); until then the app looks different from this.
+**Status:** Approved by the owner on 2026-12-29 from clickable prototypes and built under [Issue #124](https://github.com/jakehayes12798/sailfold/issues/124). The launcher ([Issue #279](https://github.com/jakehayes12798/sailfold/issues/279)) is not built.
 
 This document says how web screens look and behave. The [brand guide](../brand/sailfold/STYLE-GUIDE.md) covers the mark, voice and face rule. Why each choice was made is in the [decision log](web-design-system-log.md).
 

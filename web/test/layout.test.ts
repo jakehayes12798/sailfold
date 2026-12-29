@@ -168,6 +168,26 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
       assert.deepEqual(problems, []);
     });
 
+  test('on a narrow window the explorer shows the table list or a table, never both', async () => {
+    state.adminSite = true;
+    try {
+      await page.size(390, 844);
+      await page.media('light');
+      await show({ name: 'data explorer', path: '/dashboard/admin', ready: says('Schema versions') });
+      await page.evaluate(`document.querySelector('.explorer nav li button').click()`);
+      await page.until(says('Synthetic value 1'), 'the rows');
+      const list = `document.querySelector('.explorer nav').checkVisibility()`;
+      assert.equal(await page.evaluate<boolean>(list), false);
+      assert.equal(await page.evaluate<boolean>(`document.activeElement === document.querySelector('.explorer section')`), true);
+      assert.deepEqual(await page.evaluate<string[]>(overflowing), []);
+      assert.deepEqual(await violations(), []);
+      await page.size(1440, 900);
+      assert.equal(await page.evaluate<boolean>(list), true);
+    } finally {
+      state.adminSite = false;
+    }
+  });
+
   test('the signed-out page and the data explorer reflow and pass the accessibility rules', async () => {
     const problems: string[] = [];
     try {

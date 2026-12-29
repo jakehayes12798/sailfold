@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode, useRef } from 'react';
 import {
   adminClient,
   columnGroup,
@@ -64,9 +64,14 @@ function Explorer({ client, tables }: { client: AdminClient; tables: Table[] }) 
   const go = (next: View) => setHistory([...history, next]);
   const table = (name: string) => tables.find((t) => t.name === name);
   const shown = matchingTables(tables, filterText);
+  // A narrow window hides the table list once something is open, so the keyboard moves to what was opened.
+  const pane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (history.length > 1) pane.current?.focus();
+  }, [history.length]);
 
   return (
-    <div className="explorer">
+    <div className={view.kind === 'home' ? 'explorer' : 'explorer explorer-open'}>
       <nav aria-label="Tables">
         <label>
           Find a table or column
@@ -87,7 +92,7 @@ function Explorer({ client, tables }: { client: AdminClient; tables: Table[] }) 
           ))}
         </ul>
       </nav>
-      <section aria-live="polite">
+      <section aria-live="polite" tabIndex={-1} ref={pane}>
         {history.length > 1 && (
           <button type="button" onClick={() => setHistory(history.slice(0, -1))}>
             Back
