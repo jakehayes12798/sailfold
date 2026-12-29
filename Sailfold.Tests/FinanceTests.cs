@@ -1262,6 +1262,29 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         AssertShares(new Dictionary<Guid, bool> { [unrelated.Id] = true }, await Shares(unrelated));
     }
 
+    /// <summary>A browser that is not the requester's links nothing: no token exchange and no row.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_link_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var person = fx.NewPerson();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+        var plaid = fx.Get<PlaidWebLink>();
+        string url;
+        using (DbFixture.As(person.Login))
+            (url, _, _) = await plaid.StartAsync("me", null);
+        var state = url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..];
+        var exchanges = fx.Get<FakeFinanceSource>().ExchangeCalls;
+
+        var result = await plaid.CompleteAsync(state, "public-sandbox-token", "Test Bank", OfferedOne, browser);
+
+        Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+        Assert.Equal(exchanges, fx.Get<FakeFinanceSource>().ExchangeCalls);
+        await using var db = fx.Finance();
+        Assert.False(await db.PlaidItems.AnyAsync(i => i.SubjectId == person.Id));
+    }
+
     [DbFact]
     public async Task Starting_a_link_returns_only_a_hosted_page_address_and_the_state_works_once()
     {

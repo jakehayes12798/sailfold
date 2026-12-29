@@ -2,15 +2,20 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass
 
 from staged_testing import DONE, STAGES, STATUS_ORDER, next_status
 
 OWNER = "jakehayes12798"
 REPOSITORY = f"{OWNER}/sailfold"
+# Its Issues are private while this repository's Actions logs are public: report only counts for it.
+PRIVATE_REPOSITORY = f"{OWNER}/sailfold-security"
+REPOSITORIES = (REPOSITORY, PRIVATE_REPOSITORY)
 PROJECT_NUMBER = 4
 PROJECT_TITLE = "Sailfold roadmap"
 MANAGED = (*STAGES, DONE)
@@ -99,12 +104,14 @@ class Snapshot:
     body: str
     editor: str | None
     edited_at: str | None
+    repository: str = REPOSITORY
 
 
 class Roadmap:
     """Resolve the current field options and let each transition re-read its project item."""
 
     def __init__(self, project_id, field_id, options):
+        self.unreadable = 0
         self.project_id = project_id
         self.field_id = field_id
         self.options = options
@@ -113,6 +120,7 @@ class Roadmap:
     def load(cls, issue_number=None, *, apply=False):
         cursor = None
         items = {}
+        unreadable = 0
         roadmap = None
         while True:
             data = graphql(PROJECT_PAGE, "Read Sailfold roadmap", owner=OWNER, number=PROJECT_NUMBER, cursor=cursor)
@@ -138,15 +146,18 @@ class Roadmap:
             page = project["items"]
             candidate_options = {options[name] for name in MANAGED}
             for item in page["nodes"]:
+                # GitHub returns null content for an Issue the token may not read.
+                unreadable += item.get("content", {}) is None
                 issue = eligible_issue(item)
                 if (
                     issue is not None
-                    and (issue_number is None or issue["number"] == issue_number)
+                    and (issue_number is None or (repository_of(issue), issue["number"]) == (REPOSITORY, issue_number))
                     and option_id(item) in candidate_options
                 ):
-                    items[item["id"]] = issue["number"]
+                    items[item["id"]] = (repository_of(issue), issue["number"])
             info = page["pageInfo"]
             if not info["hasNextPage"]:
+                roadmap.unreadable = unreadable
                 return roadmap, items
             if not info["endCursor"] or info["endCursor"] == cursor:
                 raise ProjectError("Roadmap pagination returned no new cursor. Retry the scan.")
@@ -162,16 +173,19 @@ class Roadmap:
         if status not in MANAGED:
             return None
         actor = issue["editor"] if issue["lastEditedAt"] else issue["author"]
-        return Snapshot(issue["number"], status, issue["body"], (actor or {}).get("login"), issue["lastEditedAt"])
+        return Snapshot(
+            issue["number"], status, issue["body"], (actor or {}).get("login"), issue["lastEditedAt"],
+            repository_of(issue),
+        )
 
     @staticmethod
-    def trusted_editor(login):
+    def trusted_editor(login, repository=REPOSITORY):
         if not login or not re.fullmatch(r"[A-Za-z0-9-]+(?:\[bot\])?", login):
             return False
         if login.casefold() == OWNER.casefold():
             return True
         permission = gh_api(
-            [f"repos/{REPOSITORY}/collaborators/{login}/permission"], "Check the issue editor's access",
+            [f"repos/{repository}/collaborators/{login}/permission"], "Check the issue editor's access",
             allow_missing=True,
         )
         return bool(permission and permission.get("permission") in {"admin", "write"})
@@ -191,69 +205,106 @@ def eligible_issue(item):
     if (
         item.get("isArchived") is False
         and issue.get("state") == "OPEN"
-        and (issue.get("repository") or {}).get("nameWithOwner") == REPOSITORY
+        and repository_of(issue) in REPOSITORIES
     ):
         return issue
     return None
+
+
+def repository_of(issue):
+    return (issue.get("repository") or {}).get("nameWithOwner")
 
 
 def option_id(item):
     return (item.get("fieldValueByName") or {}).get("optionId")
 
 
-def reconcile(roadmap, item_id, *, apply=False):
+def reconcile(roadmap, item_id, *, apply=False, show_private=False):
+    """Move one item if its checklist calls for it, and return what happened as a countable outcome."""
     for _ in range(3):
         current = roadmap.read(item_id)
         if current is None:
-            return
-        label = f"#{current.number}"
-        issue_url = f"https://github.com/{REPOSITORY}/issues/{current.number}"
+            return "skipped"
+        label = f"{current.repository.split('/')[-1]}#{current.number}"
+        visible = show_private or current.repository != PRIVATE_REPOSITORY
+
+        def report(message):
+            if visible:
+                print(f"{label} {message}")
+
+        issue_url = f"https://github.com/{current.repository}/issues/{current.number}"
         decision = next_status(current.status, current.body, issue_url)
         if not decision.target:
             if decision.reason:
-                print(f"{label} {decision.reason}")
-            return
-        if not roadmap.trusted_editor(current.editor):
-            print(f"{label} Ask a repository maintainer to review and save the checklist before advancing.")
-            return
+                report(decision.reason)
+            return "unchanged"
+        if not roadmap.trusted_editor(current.editor, current.repository):
+            report("Ask a repository maintainer to review and save the checklist before advancing.")
+            return "awaiting a maintainer's save"
         if not apply:
-            print(f"{label} would move from {current.status} to {decision.target}. {decision.reason}")
-            return
+            report(f"would move from {current.status} to {decision.target}. {decision.reason}")
+            return "would move"
         if roadmap.read(item_id) != current:
             continue
         roadmap.write(item_id, decision.target)
-        print(f"{label} moved from {current.status} to {decision.target}. {decision.reason}")
+        report(f"moved from {current.status} to {decision.target}. {decision.reason}")
         if decision.target not in MANAGED:
-            return
+            return "moved"
         # Reconcile edits that arrived while the field mutation was in flight. A different
         # Status means another writer took over, so let the next scheduled scan handle it.
         latest = roadmap.read(item_id)
         if latest is None or latest.status != decision.target:
-            return
+            return "moved"
         if (latest.body, latest.editor, latest.edited_at) == (current.body, current.editor, current.edited_at):
-            return
-    print(f"{label} changed during reconciliation. The next run will re-read the issue.")
+            return "moved"
+    report("changed during reconciliation. The next run will re-read the issue.")
+    return "changed during the run"
+
+
+def reconcile_all(roadmap, items, *, apply=False, show_private=False):
+    """Reconcile every item, naming only public Issues in the output. Return True if any failed."""
+    failed = False
+    private = Counter()
+    for item_id, (repository, number) in items.items():
+        hidden = repository == PRIVATE_REPOSITORY and not show_private
+        try:
+            outcome = reconcile(roadmap, item_id, apply=apply, show_private=show_private)
+        except Exception as error:
+            # An unexpected exception's text could quote a private Issue, so only ProjectError's is printed.
+            if not hidden and not isinstance(error, ProjectError):
+                raise
+            label = "A private item" if hidden else f"{repository.split('/')[-1]}#{number}"
+            cause = str(error) if isinstance(error, ProjectError) else (
+                f"Unexpected {type(error).__name__}. Run this script locally with --show-private for details.")
+            print(f"{label} failed. {cause}", file=sys.stderr)
+            outcome, failed = "failed", True
+        if repository == PRIVATE_REPOSITORY:
+            private[outcome] += 1
+    if private:
+        summary = ", ".join(f"{count} {outcome}" for outcome, count in sorted(private.items()))
+        print(f"{PRIVATE_REPOSITORY}: {summary}.")
+    return failed
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--issue", type=int, help="Reconcile a single issue number instead of the whole roadmap.")
     parser.add_argument("--apply", action="store_true", help="Write transitions. The default is a dry run.")
+    parser.add_argument("--show-private", action="store_true",
+        help=f"Name {PRIVATE_REPOSITORY} Issues in the output. For local runs only.")
     args = parser.parse_args()
+    if args.show_private and os.environ.get("GITHUB_ACTIONS") == "true":
+        parser.error("--show-private would write private Issues to a public Actions log. Run the script locally.")
     if args.issue is not None and args.issue < 1:
         parser.error("--issue must be a positive GitHub issue number.")
     try:
         roadmap, items = Roadmap.load(args.issue, apply=args.apply)
         if args.issue is not None and not items:
             print(f"#{args.issue} has no open, active item in a managed Status.")
-        failed = False
-        for item_id, issue_number in items.items():
-            try:
-                reconcile(roadmap, item_id, apply=args.apply)
-            except ProjectError as error:
-                print(f"#{issue_number} {error}", file=sys.stderr)
-                failed = True
-        return int(failed)
+        if roadmap.unreadable:
+            print(f"{roadmap.unreadable} roadmap items are not readable with this token, so they were skipped. "
+                f"To include {PRIVATE_REPOSITORY}, give the token access to it.")
+        return int(reconcile_all(roadmap, items, apply=args.apply, show_private=args.show_private))
     except (ProjectError, OSError, ValueError, KeyError) as error:
         message = str(error) if isinstance(error, ProjectError) else "Check the GitHub CLI and API response, then retry."
         print(f"Staged testing reconciliation failed. {message}", file=sys.stderr)

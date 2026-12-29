@@ -107,6 +107,7 @@ $script:output.Clear()
 Invoke-SetGatewayAddress -Address $new -WarningAction SilentlyContinue
 Assert-Address ($script:secrets['Sailfold.Gateway']['Gateway:Audience'] -ceq 'guardianeye-mcp') 'A fixed audience was rewritten.'
 Assert-Address (($script:output -join "`n").Contains('was left as it is')) 'The fixed audience was not explained.'
+Assert-Address (($script:output -join "`n").Contains('build and install the app again')) 'A fixed audience did not say the app needs a new build.'
 
 # --== A failed mapping says how to finish ==-- #
 Reset-Scenario

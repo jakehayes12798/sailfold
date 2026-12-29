@@ -93,7 +93,7 @@ $gatewayToken = Read-Host 'Gateway machine-account token' -AsSecureString   # sk
 .\scripts\install-gateway-service.ps1 -GatewayBwsAccessToken $gatewayToken
 ```
 
-The installer publishes the Gateway, creates the limited `sailfold_gateway` database role, writes a protected `gateway.settings.json` and starts the `SailfoldGateway` service. It should report that `/healthz` answers 200. If not, read `sailfold-gateway.log` in the log folder. Redact logs before sharing them.
+The installer publishes the Gateway, creates the limited `sailfold_gateway` database role, writes a protected `gateway.settings.json` and starts the `SailfoldGateway` service. It should report that `/healthz` answers 200. If not, read `sailfold-gateway.log` in the `gateway` subfolder of the log folder. Redact logs before sharing them.
 
 ## 7. Turn on Funnel and verify
 
