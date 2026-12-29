@@ -20,7 +20,7 @@ flowchart LR
 |---|---|
 | `Sailfold.Gateway` | The one remote entry point |
 | `Sailfold.Core`, `Sailfold.Data` | Shared configuration, logging, import, documents; shared persistence and access |
-| `Sailfold.Lens.*` | Pets, Health, Finance, Bills (and its history), Mail, Goals, Vehicles, Coordination, Wellness, Weather, SmartHome |
+| `Sailfold.Lens.*` | Pets, Health, Finance, Bills (and its history), Mail, Goals, Vehicles, Coordination, Wellness, Weather, Media, SmartHome |
 | `web`, `mobile`, `packages/shared` | Clients and their shared Gateway client |
 | `Sailfold.Tests` | Tests |
 

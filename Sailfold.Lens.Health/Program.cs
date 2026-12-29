@@ -16,12 +16,14 @@ const string DocumentRootKey = "Sailfold:Documents:Root";
 
 // Administrative commands (run on the PC; they are not MCP tools):
 //   --migrate                                   apply core and health migrations, create the import folders
+//   --check-health                              exit 0 when the Lens can reach its database, 1 otherwise
 //   --reflag-sensitive                          apply the current sensitivity rules to stored records (only ever raises);
 //                                               --reflag-medications is the old name for the same command
 //   --reimport-documents                        re-run stored XML documents through the current mapper
 //   --health-sync [--health-base <url>] [--dry-run] [--probe-refresh] [--person "Name" --provider "Name"]
 //                                               sign in to a health system (SMART, PKCE) and import your own record;
 //                                               the default endpoint is Epic's sandbox, which only allows --dry-run
+//                                               (--save-sample <path> then saves the sandbox records as a FHIR bundle)
 //   --health-connect --health-base <url> --person "Name" --provider "Name" [--health-secret-id <Secrets Manager id of this health system's client secret>]
 //                                               sign in once on this PC and save a refresh token (Secrets Manager) so the record can be refreshed
 //                                               (a person can also connect from chat with the start_health_connection tool, served by the gateway)

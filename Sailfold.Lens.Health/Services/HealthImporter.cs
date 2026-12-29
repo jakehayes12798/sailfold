@@ -362,7 +362,7 @@ public class HealthImporter(
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var claimDb = await coreFactory.CreateDbContextAsync();
 
-        // --== Source document (deduplicated per household; never shared across people) ==-- //
+        // --== Source document (deduplicated; never shared across people) ==-- //
         var doc = await db.SourceDocuments.FirstOrDefaultAsync(d =>
             d.Sha256 == file.Sha256
         );

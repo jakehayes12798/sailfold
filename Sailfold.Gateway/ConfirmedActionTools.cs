@@ -543,7 +543,7 @@ public sealed class ConfirmedActionTools(
     /// <returns>Newest first. Never includes confirmation proofs.</returns>
     [McpServerTool(Name = HistoryTool, ReadOnly = true)]
     [Description(
-        "List recent action proposals with status (pending, applied, denied, expired or resource-changed) and whose authority was used."
+        "List recent action proposals with status (pending, applied, denied, expired, resource-changed, disconnect-pending or cleanup-pending) and whose authority was used."
     )]
     public Task<string> History(CancellationToken ct) =>
         ToolErrors.RunAsync(HistoryTool, async () =>
