@@ -5,6 +5,13 @@ function New-SailfoldDatabasePassword {
     [Convert]::ToBase64String($bytes).Replace('+', 'A').Replace('/', 'B').Replace('=', '')
 }
 
+function New-SailfoldHexPassword([int]$ByteCount) {
+    $bytes = New-Object byte[] $ByteCount
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($bytes) } finally { $random.Dispose() }
+    -join ($bytes | ForEach-Object { $_.ToString('x2') })
+}
+
 function ConvertTo-SailfoldPlainText([System.Security.SecureString]$Value) {
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Value)
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }

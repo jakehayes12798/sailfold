@@ -35,6 +35,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
 
 $ErrorActionPreference = 'Stop'
 $gatewaySecretHelperPath = Join-Path $PSScriptRoot 'gateway-secret-prompts.ps1'
@@ -196,11 +197,6 @@ function Update-Auth0AllowList([string]$Domain, $Action, [string[]]$UserIds, [st
     Invoke-Auth0ManagementApi POST "$base/actions/actions/$($Action.id)/deploy" $Token @{} | Out-Null
 }
 
-function Test-Admin {
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-}
-
 function Invoke-GatewayInstaller([hashtable]$Arguments) {
     $installer = Join-Path $PSScriptRoot 'install-gateway-service.ps1'
     & $installer @Arguments
@@ -226,7 +222,7 @@ function Invoke-HouseholdMemberOnboarding {
     if (-not $DryRun -and [string]::IsNullOrWhiteSpace($token)) {
         throw 'AUTH0_MANAGEMENT_TOKEN is not set. Set a short-lived token with read:actions, update:actions and deploy:actions, then rerun this command.'
     }
-    if (-not $DryRun -and -not (Test-Admin)) {
+    if (-not $DryRun -and -not (Test-SailfoldAdmin)) {
         throw 'This command updates and restarts the Windows Gateway service. Run it from an elevated PowerShell session as the same Windows user whose Gateway User Secrets are configured.'
     }
     if (-not $DryRun -and -not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set. Set it in this elevated session so the Gateway installer can retrieve its database secret, then rerun this command.' }
