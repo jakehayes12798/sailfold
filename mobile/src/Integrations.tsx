@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { type Gateway } from "./gateway";
 import { connections, healthPortals } from "@sailfold/shared/handoffs";
 import { Handoff, type HandoffTarget } from "./Handoff";
+import { canApprove } from "@sailfold/shared/actions";
+import { HealthDisconnect } from "./HealthDisconnect";
 import { Results } from "./Results";
 import { AppEventSetup } from "./AppEventSetup";
 import { Action, Label } from "./ui";
@@ -17,6 +19,8 @@ export function Integrations({
 }) {
   const [flow, setFlow] = useState<Flow>();
   const [checked, setChecked] = useState(0);
+  const [removing, setRemoving] = useState<{ connectionId: string; name: string }>();
+  const [result, setResult] = useState("");
   const canStartBank = gateway.has("start_plaid_link");
   const canReadBank = gateway.has("list_plaid_connections");
   const canReadHealth = gateway.has("list_health_providers");
@@ -42,6 +46,20 @@ export function Integrations({
           onChecked={() => setChecked((count) => count + 1)}
         />
       )}
+      {removing && (
+        <HealthDisconnect
+          key={removing.connectionId}
+          gateway={gateway}
+          {...removing}
+          finish={(outcome) => {
+            setRemoving(undefined);
+            setResult(outcome ?? "");
+            // A confirmation with no answer may still have run, so the list is read again however this ends.
+            setChecked((count) => count + 1);
+          }}
+        />
+      )}
+      {!!result && <Label kind="status">{result}</Label>}
       {!canReadBank && !canReadHealth && !canStartBank && (
         <Label>
           Connection tools aren’t available with your current access. Ask the
@@ -87,7 +105,22 @@ export function Integrations({
         tool="list_health_providers"
         refreshToken={checked}
         emptyMessage="No Health connections are visible with your current access."
-        project={(data) => connections(data, false)}
+        project={(data) =>
+          connections(data, false).map((row) => ({
+            ...row,
+            action:
+              row.disconnect && canApprove(gateway) && !flow ? (
+                <Action
+                  title={"Disconnect " + row.title}
+                  onPress={() => {
+                    setResult("");
+                    setRemoving({ connectionId: row.disconnect, name: row.title });
+                    scrollToTop?.();
+                  }}
+                />
+              ) : null,
+          }))
+        }
       />
       {canStartPortal && (
         <Results

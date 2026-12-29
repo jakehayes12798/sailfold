@@ -41,6 +41,7 @@ public sealed record ProviderQuery(
 }
 
 /// <summary>Where one person's record from one health system stands. Holds no tokens or secrets, only the connection's state.</summary>
+/// <param name="CanDisconnect">True when the caller may disconnect it: their own connection, or a child's for an active guardian.</param>
 public sealed record ConnectionEntry(
     string Person,
     string Provider,
@@ -51,7 +52,8 @@ public sealed record ConnectionEntry(
     string? LastError,
     bool PartialSync = false,
     Guid ProviderId = default,
-    Guid ConnectionId = default
+    Guid ConnectionId = default,
+    bool CanDisconnect = false
 );
 
 /// <summary>The providers and connections a caller may see, with the paging details of the provider list.</summary>
@@ -150,7 +152,8 @@ public sealed class ProviderDirectory(
                     LastErrorForCaller(c),
                     PartialSync(c),
                     provider.Id,
-                    c.Id
+                    c.Id,
+                    person.CanManage
                 )
             );
             connectedIds.Add(provider.Id);

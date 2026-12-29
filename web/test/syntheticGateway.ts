@@ -94,7 +94,7 @@ export const tools: Record<string, (args: Record<string, unknown>) => unknown> =
   start_plaid_link: () => ({}),
   start_credit_report_import: () => ({}),
   list_health_providers: () => ({
-    connections: [{ person: long, provider: 'Synthetic Portal Clinic', status: 'connected', lastSyncedAt: '2026-12-01T10:00:00Z' }],
+    connections: [{ person: long, provider: 'Synthetic Portal Clinic', status: 'connected', lastSyncedAt: '2026-12-01T10:00:00Z', connectionId: id(170), canDisconnect: true }],
     providers: [],
   }),
   list_connectable_health_systems: () => [{ name: long, slug: 'synthetic-portal', fhirBase: 'https://fhir.example/r4' }],

@@ -18,6 +18,9 @@ export function connections(
           )));
     const reconnect =
       bank && needsAuth && canReconnectBank ? field(row.itemId) : "";
+    // Only the server knows who may disconnect: the person or their active guardian, never someone with a share.
+    const disconnect =
+      !bank && row.canDisconnect === true ? field(row.connectionId) : "";
     const lastSync = timestamp(row.lastSyncedAt);
     const lastAttempt = timestamp(row.lastAttemptedAt);
     const syncAge = Date.now() - Date.parse(field(row.lastSyncedAt));
@@ -27,7 +30,8 @@ export function connections(
         : parts(row.person, row.provider),
       value: parts(
         row.status === "disconnecting"
-          ? "Disconnecting did not finish, so this connection no longer syncs. Ask your assistant to disconnect it again."
+          ? "Disconnecting did not finish, so this connection no longer syncs. " +
+              (disconnect ? "Choose Disconnect to finish." : "Ask the person or their guardian to disconnect it again.")
           : needsAuth
           ? reconnect
             ? "Sign-in needed. Use Reconnect to sign in again."
@@ -54,6 +58,7 @@ export function connections(
         lastAttempt === "Unknown" ? "" : "Last sync attempt " + lastAttempt,
       ),
       reconnect,
+      disconnect,
     };
   });
 }
