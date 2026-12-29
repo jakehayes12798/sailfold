@@ -712,6 +712,29 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
     }
 
     [DbFact]
+    public async Task A_sync_that_cannot_read_the_token_reports_the_next_step()
+    {
+        await ConnectAsync();
+        var store = new BwsSecretStore(
+            "synthetic-project",
+            "Home Assistant access token",
+            (_, _) => Task.FromResult((1, "", @"could not open C:\synthetic\host\path\bws.state"))
+        );
+        _secrets.FailRead = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
+            store.ReadAsync("synthetic-id", CancellationToken.None)
+        );
+
+        var run = await SyncAsync();
+
+        Assert.Equal("failed", run.Outcome);
+        Assert.Contains("Next step", run.Message);
+        Assert.DoesNotContain(@"synthetic\host", run.Message);
+        await using var db = Db();
+        var saved = await db.Connections.SingleAsync(c => c.Status != SmartHomeConnection.Disconnected);
+        Assert.DoesNotContain(@"synthetic\host", saved.LastError);
+    }
+
+    [DbFact]
     public async Task A_secrets_timeout_fails_the_sync_and_the_next_one_recovers()
     {
         await ConnectAsync();

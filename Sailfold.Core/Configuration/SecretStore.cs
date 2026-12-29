@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Sailfold.Core.Tools;
+using Serilog;
 
 namespace Sailfold.Core.Configuration;
 
@@ -33,12 +35,23 @@ public interface ISecretStore
 }
 
 /// <summary>
+/// A secret could not be stored, read, replaced or removed. The message is written for the caller: what the CLI or the operating system
+/// said can name files and accounts on the host, so it goes to the server log only.
+/// </summary>
+/// <param name="message">What failed and what to do next, without command output, paths or ids.</param>
+/// <param name="inner">The underlying error, kept for the log and never shown to the caller.</param>
+public sealed class SecretStoreException(string message, Exception? inner = null)
+    : InvalidOperationException(message, inner),
+        ICallerFacingException;
+
+/// <summary>
 /// Keeps per-connection credentials in Bitwarden Secrets Manager through the <c>bws</c> CLI, which reads its machine-account token
 /// from <c>BWS_ACCESS_TOKEN</c> (docs/adr/0004-secrets-stay-on-the-host.md). The CLI takes a secret's value only as an argument
 /// (not on standard input or from a file), so it is part of the process's command line while the command runs. Keep the host to
-/// accounts you trust, and on Linux see the <c>hidepid</c> setting in docs/quickstart-linux.md. Error messages never repeat the
-/// arguments, and a value echoed by the CLI is removed from them. A call that takes longer than 30 seconds is stopped and reported as
-/// an <see cref="InvalidOperationException">InvalidOperationException</see> with a <see cref="TimeoutException">TimeoutException</see>
+/// accounts you trust, and on Linux see the <c>hidepid</c> setting in docs/quickstart-linux.md. A failure is reported as a
+/// <see cref="SecretStoreException">SecretStoreException</see>, whose message holds neither the arguments nor what the CLI wrote; that
+/// detail is logged, with a value echoed by the CLI and the access token removed. A call that takes longer than 30 seconds is stopped
+/// and reported with a <see cref="TimeoutException">TimeoutException</see>
 /// inside; an <see cref="OperationCanceledException">OperationCanceledException</see> means only that the caller cancelled.
 /// </summary>
 public class BwsSecretStore : ISecretStore
@@ -89,13 +102,16 @@ public class BwsSecretStore : ISecretStore
     public async Task<string> ReadAsync(string secretId, CancellationToken ct)
     {
         using var json = JsonDocument.Parse(await RunAsync(["secret", "get", secretId], null, ct));
-        return
+        if (
             json.RootElement.TryGetProperty("value", out var v)
             && v.GetString() is { Length: > 0 } s
-            ? s
-            : throw new InvalidOperationException(
-                $"The {_what} is empty in Secrets Manager (item '{secretId}'). Connect again to store a new one."
-            );
+        )
+            return s;
+
+        Log.Warning("Secrets Manager item {SecretId} for the {What} is empty", secretId, _what);
+        throw new SecretStoreException(
+            $"The {_what} is empty in Secrets Manager. Connect again to store a new one. The item id is in the server log."
+        );
     }
 
     /// <inheritdoc />
@@ -128,9 +144,18 @@ public class BwsSecretStore : ISecretStore
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException(
+            throw new SecretStoreException(
                 $"bws {args[0]} {args[1]} for the {_what} did not finish within {_timeout.TotalSeconds:0.###} seconds and was stopped. Check the network connection to Bitwarden Secrets Manager, then try again. A create or edit may still have been applied.",
                 new TimeoutException("bws did not finish in time.", ex)
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The operating system's message can name folders on the host.
+            Log.Error(ex, "bws {Verb} {Action} could not be run for the {What}", args[0], args[1], _what);
+            throw new SecretStoreException(
+                $"bws {args[0]} {args[1]} could not be run for the {_what} ({ex.GetType().Name}). The full reason is in the server log. Next step: the household administrator should check that the bws CLI is installed and on the PATH of the account that runs Sailfold, then try again.",
+                ex
             );
         }
         if (exitCode != 0)
@@ -138,8 +163,22 @@ public class BwsSecretStore : ISecretStore
             var detail = error.Trim();
             if (sensitive is { Length: > 0 })
                 detail = detail.Replace(sensitive, "[redacted]", StringComparison.Ordinal);
-            throw new InvalidOperationException(
-                $"bws {args[0]} {args[1]} failed for the {_what} (exit {exitCode}): {detail} Check BWS_ACCESS_TOKEN, the project id and the machine account's project access."
+            if (Environment.GetEnvironmentVariable(BwsAccessToken.EnvironmentVariable) is { Length: > 0 } token)
+                detail = detail.Replace(token, "[redacted]", StringComparison.Ordinal);
+            Log.Error(
+                "bws {Verb} {Action} failed for the {What} (exit {ExitCode}): {Detail}",
+                args[0],
+                args[1],
+                _what,
+                exitCode,
+                detail
+            );
+            // DeleteAsync and its callers tell a secret that is already gone by these words, so they are carried over.
+            var missing =
+                (detail.Contains("404", StringComparison.Ordinal) ? " Secrets Manager answered 404." : "")
+                + (detail.Contains("not found", StringComparison.OrdinalIgnoreCase) ? " The item was not found." : "");
+            throw new SecretStoreException(
+                $"bws {args[0]} {args[1]} failed for the {_what} (exit {exitCode}).{missing} The full reason is in the server log. Next step: the household administrator should check BWS_ACCESS_TOKEN, the project id and the machine account's project access, then try again."
             );
         }
         return output;
