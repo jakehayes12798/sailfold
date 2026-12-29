@@ -90,3 +90,13 @@ test('Finance says how many accounts and how old the oldest balance is, with no 
   assert.match(text(), /oldest was retrieved December 1, 2026/);
   assert.doesNotMatch(window.document.querySelector('.band')!.textContent!, /30/);
 });
+
+test('refreshing the accounts list updates the Finance header too', async () => {
+  let accounts = [{ name: 'A', currentBalance: 10, retrievedAt: '2026-12-01T12:00:00Z' }];
+  gatewayFor({ list_finance_accounts: () => ({ accounts }) });
+  await open('/dashboard/lenses/finance');
+  await until(() => text().includes('1 account.'), 'the summary');
+  accounts = [...accounts, { name: 'B', currentBalance: 20, retrievedAt: '2026-12-05T12:00:00Z' }];
+  await click('Refresh My accounts · cached balances');
+  await until(() => text().includes('2 accounts.'), 'the refreshed header');
+});
