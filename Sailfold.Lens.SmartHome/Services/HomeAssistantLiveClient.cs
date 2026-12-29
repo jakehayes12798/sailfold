@@ -183,7 +183,7 @@ public sealed class HomeAssistantSubscription : IDisposable
         if (message.GetValueOrDefault("type") is not ("auth" or "subscribe_events"))
             throw new HomeAssistantException(
                 HomeAssistantFailure.Refused,
-                "This Sailfold release only reads from Home Assistant, so this message was not sent. Controlling devices is not available."
+                "The live update connection only signs in and subscribes to state changes, so this message was not sent. To switch a device, use request_smart_home_action."
             );
         await _socket.SendAsync(
             JsonSerializer.SerializeToUtf8Bytes(message),

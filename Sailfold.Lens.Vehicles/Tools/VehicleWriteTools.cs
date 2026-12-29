@@ -101,7 +101,7 @@ public sealed class VehicleWriteTools(
                 Model = VehicleInput.Text(model, nameof(model), 100),
                 ModelYear = modelYear is null or (>= 1886 and <= 2200)
                     ? modelYear
-                    : throw new ArgumentException("modelYear must be between 1886 and 2200."),
+                    : throw new ArgumentException($"modelYear {modelYear} must be between 1886 and 2200. Correct it, or leave it out."),
                 DistanceUnit = VehicleInput.Choice(distanceUnit, nameof(distanceUnit), Units, "mi"),
             };
             vehicle.NameKey = NameKey.Normalize(vehicle.Name);

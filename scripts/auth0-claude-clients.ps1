@@ -52,12 +52,12 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Get-VaultValue([string]$id) {
-    if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH.' }
-    if (-not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set in this session.' }
+    if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH. Install the Bitwarden Secrets Manager CLI, add it to PATH and run this script again.' }
+    if (-not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set in this session. Set it from your password manager and run this script again.' }
     $out = & bws secret get $id 2>$null | Out-String
-    if ($LASTEXITCODE -ne 0) { throw "Could not read Bitwarden secret '$id'." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not read Bitwarden secret '$id' (bws exit $LASTEXITCODE). Check that BWS_ACCESS_TOKEN is current and can read this secret, then run this script again." }
     $value = ($out | ConvertFrom-Json).value
-    if (-not $value) { throw "Bitwarden secret '$id' has no value." }
+    if (-not $value) { throw "Bitwarden secret '$id' has no value. Set its value in Secrets Manager, then run this script again." }
     return [string]$value
 }
 
@@ -81,7 +81,7 @@ function Assert-TenantIssuer([string]$issuer) {
 function Assert-RegistrationRefused([int]$status, [string]$body) {
     if ($status -ge 200 -and $status -lt 300) {
         $id = try { ($body | ConvertFrom-Json).client_id } catch { $null }
-        throw "Open registration is still ON: the tenant accepted an unknown client (HTTP $status) and created application '$id'. Delete that application in Applications, turn off Dynamic Client Registration (docs/configuration.md, 'Close open connector registration',), then run this check again."
+        throw "Open registration is still ON: the tenant accepted an unknown client (HTTP $status) and created application '$id'. Delete that application in Applications, turn off Dynamic Client Registration (docs/configuration.md, 'Close open connector registration'), then run this check again."
     }
     if ($status -in 400, 401, 403, 404 -and $body -match '(?i)dynamic (client |application )?registration[^.]{0,40}(not (enabled|allowed|available|supported)|disabled)') {
         Write-SailfoldHost "Unknown client registration refused (HTTP $status)."

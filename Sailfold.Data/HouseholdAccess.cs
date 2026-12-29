@@ -118,6 +118,29 @@ public static class HouseholdAccess
         return prefixed.Count == 1 ? prefixed[0] : null;
     }
 
+    /// <summary>
+    /// Reads the access log as the person it is about sees it: the rows of every domain about them and the children they are
+    /// an active guardian of, newest first. Rows about anyone else, and rows that name nobody, are left out.
+    /// </summary>
+    /// <param name="core">The core database context to read from.</param>
+    /// <param name="personId">The signed-in person.</param>
+    /// <param name="limit">The most rows to return.</param>
+    /// <returns>The rows.</returns>
+    public static async Task<List<AccessLogEntry>> ReadAccessLogAsync(CoreDbContext core, Guid personId, int limit)
+    {
+        var children = await ActiveGuardianships(core)
+            .Where(g => g.GuardianId == personId)
+            .Select(g => g.ChildId)
+            .ToListAsync();
+        var mine = children.Append(personId).Cast<Guid?>().ToList();
+        return await core
+            .AccessLog.AsNoTracking()
+            .Where(l => mine.Contains(l.SubjectId))
+            .OrderByDescending(l => l.At)
+            .Take(limit)
+            .ToListAsync();
+    }
+
     /// <summary>Appends one row to the access log for a read of someone's data or a refused attempt.</summary>
     /// <param name="core">The core database context to write through.</param>
     /// <param name="caller">The caller.</param>
@@ -153,5 +176,31 @@ public static class HouseholdAccess
             }
         );
         await core.SaveChangesAsync();
+    }
+
+    /// <summary>Adds the append-only history row for a change to a grant. The caller saves it with the change itself.</summary>
+    /// <param name="core">The core database context.</param>
+    /// <param name="grant">The grant that changed.</param>
+    /// <param name="action">What happened, such as <c>created</c> or <c>revoked</c>.</param>
+    /// <param name="actor">The person who made the change, or null when an administrator did it on the host.</param>
+    public static void RecordGrantEvent(CoreDbContext core, AccessGrant grant, string action, Guid? actor)
+    {
+        var id = AuditContext.Current;
+        core.GrantEvents.Add(
+            new GrantEvent
+            {
+                GrantId = grant.Id,
+                Action = action,
+                SubjectId = grant.SubjectId,
+                GranteeId = grant.GranteeId,
+                Domain = grant.Domain,
+                IncludesSensitive = grant.IncludesSensitive,
+                ActorPersonId = actor,
+                Actor = id.Actor,
+                Origin = id.Origin,
+                RequestId = id.RequestId,
+                Note = grant.Note,
+            }
+        );
     }
 }

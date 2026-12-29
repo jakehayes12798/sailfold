@@ -6,7 +6,7 @@ namespace Sailfold.Data;
 public static class CareReminderVisibility
 {
     /// <summary>Builds a query of the reminders one account may see; apply it before reading any label.</summary>
-    /// <param name="db">The household-scoped Core context.</param>
+    /// <param name="db">The Core context.</param>
     /// <param name="account">The linked account that would receive the event.</param>
     /// <returns>Own Health reminders and household Pets reminders, re-checking the account link in SQL.</returns>
     public static IQueryable<CareReminder> VisibleTo(CoreDbContext db, PersonAccount account) =>

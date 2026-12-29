@@ -44,6 +44,12 @@ public sealed class HealthAttachmentTargets(
     }
 
     /// <inheritdoc />
+    public async Task<AttachmentTarget?> DescribeForAccessLogAsync(string kind, Guid recordId) =>
+        (await VersionsAsync(recordId)).FirstOrDefault() is { } first
+            ? new AttachmentTarget(AttachmentStore.HealthDomain, Kind, first.Id, first.SubjectId)
+            : null;
+
+    /// <inheritdoc />
     public async Task<bool> CanChangeAsync(AttachmentTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);

@@ -178,9 +178,13 @@ public sealed class CreditReportImportFlow
         ArgumentNullException.ThrowIfNull(pdfBytes);
         try
         {
-            if (pdfBytes.Length == 0 || pdfBytes.Length > MaximumPdfBytes)
+            if (pdfBytes.Length == 0)
                 throw new CreditReportImportException(
-                    $"The PDF must be between 1 byte and {MaximumPdfBytes / 1024 / 1024} MB. Choose a smaller AnnualCreditReport.com PDF and try again."
+                    "The selected file is empty. Download the AnnualCreditReport.com PDF again and upload that copy."
+                );
+            if (pdfBytes.Length > MaximumPdfBytes)
+                throw new CreditReportImportException(
+                    $"The PDF is larger than {MaximumPdfBytes / 1024 / 1024} MB. Choose a smaller AnnualCreditReport.com PDF and try again."
                 );
             if (pdfBytes.AsSpan(0, Math.Min(pdfBytes.Length, 1024)).IndexOf("%PDF-"u8) < 0)
                 throw new CreditReportImportException(

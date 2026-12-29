@@ -416,6 +416,7 @@ builder.Services.AddSingleton<IReadOnlyList<ComponentVersion>>(componentVersions
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AlertRules>();
+builder.Services.AddSingleton<CareReminderRefresh>();
 builder.Services.AddHostedService<AlertRuleWorker>();
 builder.Services.AddSingleton<RecordPruning>();
 builder.Services.AddHostedService<RecordPruningWorker>();

@@ -24,25 +24,25 @@ public static class FactClaims
     {
         ArgumentNullException.ThrowIfNull(db);
         if (string.IsNullOrWhiteSpace(lens) || lens.Length > 50)
-            throw new ArgumentException("Lens must contain 1 to 50 characters.", nameof(lens));
+            throw new ArgumentException("Lens must contain 1 to 50 characters. Pass the name of the lens that asserts the fact.", nameof(lens));
         if (string.IsNullOrWhiteSpace(factKey) || factKey.Length > 500)
             throw new ArgumentException(
-                "Fact key must contain 1 to 500 characters.",
+                "Fact key must contain 1 to 500 characters. Pass a shorter or non-blank key.",
                 nameof(factKey)
             );
         if (string.IsNullOrWhiteSpace(source) || source.Length > 500)
             throw new ArgumentException(
-                "Claim source must contain 1 to 500 characters.",
+                "Claim source must contain 1 to 500 characters. Pass a shorter or non-blank source name.",
                 nameof(source)
             );
         if (sourceKind is not ("portal" or "document" or "user"))
             throw new ArgumentException(
-                "Source kind must be portal, document, or user.",
+                $"Source kind '{sourceKind}' must be portal, document, or user. Pass one of those three.",
                 nameof(sourceKind)
             );
         if (claimType is not ("fact" or "correction" or "self_reported"))
             throw new ArgumentException(
-                "Claim type must be fact, correction, or self_reported.",
+                $"Claim type '{claimType}' must be fact, correction, or self_reported. Pass one of those three.",
                 nameof(claimType)
             );
         try

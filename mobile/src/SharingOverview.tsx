@@ -1,5 +1,5 @@
 import React from "react";
-import { sharingViews } from "./dashboard";
+import { sharingViews } from "@sailfold/shared/dashboard";
 import type { Gateway } from "./gateway";
 import { Results } from "./Results";
 import { Label } from "./ui";

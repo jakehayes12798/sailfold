@@ -91,7 +91,6 @@ public static class HealthServiceCollectionExtensions
         services.AddSingleton(sp => new HealthSystemConnector(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<HealthImporter>(),
-            documentRoot,
             new BwsRefreshTokenStore(options.TokenProjectId ?? "")
         ));
         services.AddSingleton(sp => new HealthSystemSignIn(

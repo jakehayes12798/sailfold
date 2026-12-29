@@ -149,7 +149,7 @@ public sealed class LiabilityTools(
             )
             {
                 await access.LogAsync(caller, subject.Id, ResolveTool, "denied", 0);
-                throw new ToolException(
+                throw new UnauthorizedAccessException(
                     "Only the person or their active guardian can resolve a liability match. Ask them to review the observation in list_liabilities."
                 );
             }

@@ -12,7 +12,7 @@ namespace Sailfold.Lens.Bills.Sources;
 internal class FirstEnergyBillSource(
     ILogger<FirstEnergyBillSource> _logger,
     IConfiguration configuration
-) : BillSourceBase("FirstEnergy")
+) : BillSourceBase("FirstEnergy", "FirstEnergyBillSource")
 {
     private readonly string _loginUrl =
         @"https://www.firstenergycorp.com/login/customer/oauth2/authorization/logIn";
@@ -25,9 +25,9 @@ internal class FirstEnergyBillSource(
         _logger.LogInformation("Navigating to login page...");
         await page.GotoAsync(_loginUrl);
 
-        await page.FillSafelyAsync("#signInName", username);
-        await page.FillSafelyAsync("#password", password);
-        await page.ClickSafelyAsync("#next");
+        await page.Locator("#signInName").FillAsync(username);
+        await page.Locator("#password").FillAsync(password);
+        await page.Locator("#next").ClickAsync();
 
         await page.WaitForSelectorAsync("#main-content-wrap");
         _logger.LogInformation("Login complete!");
@@ -73,7 +73,7 @@ internal class FirstEnergyBillSource(
 
         return new BillReport
         {
-            Name = "FirstEnergy",
+            Name = Name,
             AmountDue = amount,
             DueDate = dueDate,
             PaymentUrl =

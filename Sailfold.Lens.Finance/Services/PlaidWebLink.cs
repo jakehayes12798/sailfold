@@ -95,8 +95,8 @@ public sealed record SyncSummary(
 }
 
 /// <summary>
-/// Linking a person's bank from chat and keeping it synced, mirroring ADR-0014. <see cref="StartAsync"/> (a tool call) checks the caller
-/// may link that person and returns a link to the gateway's hosted page; <see cref="CompleteAsync"/> (the page's POST) consumes the state,
+/// Linking a person's bank from chat and keeping it synced, mirroring ADR-0014. <see cref="StartAsync">StartAsync</see> (a tool call) checks the caller
+/// may link that person and returns a link to the gateway's hosted page; <see cref="CompleteAsync">CompleteAsync</see> (the page's POST) consumes the state,
 /// exchanges Plaid's one-time public token and stores the access token in Secrets Manager. The assistant never sees a token or secret.
 /// </summary>
 public sealed class PlaidWebLink(
@@ -224,7 +224,7 @@ public sealed class PlaidWebLink(
             throw new ToolException(
                 investments
                     ? $"Could not start linking investment accounts ({DescribeSyncFailure(ex)}). Check the Gateway log, and that Investments is enabled for this client on the Plaid plan already in use. Do not upgrade the plan to fix this."
-                    : "Could not start linking with Plaid. Try again later."
+                    : $"Could not start linking with Plaid ({DescribeSyncFailure(ex)}). Check the Gateway log and the Sailfold:Plaid settings, then try again."
             );
         }
     }
@@ -282,6 +282,8 @@ public sealed class PlaidWebLink(
             );
 
         using var scope = AuditContext.Begin(pending.Login, "remote", Guid.NewGuid().ToString("N"));
+        // True once the connection is saved, so a later failure never tells the person to link the bank again.
+        var linked = false;
         try
         {
             await using (var core = await coreFactory.CreateDbContextAsync(ct))
@@ -308,6 +310,7 @@ public sealed class PlaidWebLink(
                         ct
                     )
                     ?? throw new ToolException("The connection being repaired no longer exists.");
+                linked = true;
                 // The sync sets the item back to active on success, and keeps it flagged if the login still does not work.
                 var sync = await SyncAsync(broken.Id, ct);
                 if (PlaidItem.BlocksSyncAndReconnect(sync.Status))
@@ -375,6 +378,7 @@ public sealed class PlaidWebLink(
             }
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            linked = true;
             var linkedSync = await SyncAsync(item.Id, ct);
             if (PlaidItem.BlocksSyncAndReconnect(linkedSync.Status))
                 return new PlaidCallbackResult(
@@ -391,9 +395,13 @@ public sealed class PlaidWebLink(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warning("Plaid link could not be completed: {Reason}", ex.Message);
+            // Our own refusals already say what happened; anything else is reduced to a caller-safe description.
+            var cause = ex is ToolException ? ex.Message : $"Cause: {DescribeSyncFailure(ex)}.";
             return new PlaidCallbackResult(
                 PlaidCallbackKind.Failed,
-                "Linking did not finish. Ask your assistant to check the connection."
+                linked
+                    ? $"Your bank is linked, but its sync did not finish. {GetSafeSyncFailure(ex)} Do not link it again; ask your assistant to run sync_finance_item."
+                    : $"Linking did not finish. {cause} Start again with a new link; if it repeats, check the Gateway log."
             );
         }
     }
@@ -617,8 +625,10 @@ public sealed class PlaidWebLink(
                     ? "The transaction sync was cancelled. Retry to continue from the last committed cursor."
                 : loginRequired
                     ? "Plaid reported ITEM_LOGIN_REQUIRED. Reconnect this bank to resume sync."
+                // Our own refusals already say what happened and what to do.
+                : ex is ToolException ? ex.Message
                 : $"Transaction sync failed ({ex.GetType().Name}). Check provider and database availability, then retry from the last committed cursor.";
-            if (item.Investments && !loginRequired)
+            if (item.Investments && !loginRequired && ex is not ToolException)
                 reason = DescribeHoldingsFailure(ex, cancelled);
             var attemptId = Guid.NewGuid();
             reason += $" Reference {attemptId:D} in the Gateway log.";
@@ -760,12 +770,36 @@ public sealed class PlaidWebLink(
 
     private const string SyncFailureMessageKey = "Sailfold.Plaid.SyncFailureMessage";
 
-    internal static bool HasRecordedSyncFailure(Exception ex) =>
-        ex is not OperationCanceledException && ex.Data.Contains(SyncFailureMessageKey);
+    /// <summary>
+    /// The text about a failed sync that is safe to show or log. A failure <see cref="SyncAsync">SyncAsync</see> recorded keeps its stored
+    /// reason. One thrown before the attempt began (no database context, or the item could not be read) is logged here with its exception
+    /// under a new reference, so the reference in the returned text can always be found in the Gateway log.
+    /// </summary>
+    /// <param name="ex">The exception the sync threw.</param>
+    /// <param name="investments">Whether the item holds investments, or null when the caller does not know.</param>
+    /// <returns>The reason, ending in the reference to look up.</returns>
+    internal static string GetSafeSyncFailure(Exception ex, bool? investments = null)
+    {
+        if (ex.Data[SyncFailureMessageKey] is string recorded)
+            return recorded;
 
-    internal static string GetSafeSyncFailure(Exception ex) =>
-        ex.Data[SyncFailureMessageKey] as string
-        ?? $"Transaction sync could not start ({DescribeSyncFailure(ex)}). Check the Gateway log and database access before retrying.";
+        var subject = investments switch
+        {
+            true => "Holdings",
+            false => "Transaction",
+            null => "Plaid",
+        };
+        var reference = Guid.NewGuid();
+        var reason =
+            $"{subject} sync could not start ({DescribeSyncFailure(ex)}). Check database connectivity and access, then retry with sync_finance_item. Reference {reference:D} in the Gateway log.";
+        Log.Warning(
+            ex,
+            "Plaid sync attempt {SyncAttemptId} could not start: {Reason}",
+            reference,
+            reason
+        );
+        return reason;
+    }
 
     private static string DescribeSyncFailure(Exception ex)
     {
@@ -824,13 +858,13 @@ public sealed class PlaidWebLink(
                 )
                 .ToList();
         var results = new List<SyncSummary>();
-        // Banks first, and a failed investment sync is reported in its own entry, so investments never hold up bank syncing.
+        // Banks first. A failed sync is reported in its own entry, so one connection never holds up the others or hides their results.
         foreach (var item in items.OrderBy(i => i.Investments))
             try
             {
                 results.Add(await SyncAsync(item.Id, ct));
             }
-            catch (Exception ex) when (item.Investments && HasRecordedSyncFailure(ex))
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 results.Add(
                     new SyncSummary(
@@ -839,8 +873,8 @@ public sealed class PlaidWebLink(
                         0,
                         0,
                         "failed",
-                        true,
-                        GetSafeSyncFailure(ex)
+                        item.Investments,
+                        GetSafeSyncFailure(ex, item.Investments)
                     )
                 );
             }
@@ -900,7 +934,7 @@ public sealed class PlaidWebLink(
                         Log.Warning(
                             "Webhook-triggered sync failed for item {ItemId}: {Reason}",
                             id,
-                            GetSafeSyncFailure(ex)
+                            GetSafeSyncFailure(ex, item.Investments)
                         );
                     }
                 });

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, mount, screen } from "./screen.mjs";
 import { back, destination, follow, initial, petRoute } from "../../mobile/src/navigation.ts";
-import { petDetails } from "../../mobile/src/petDetails.ts";
-import { questions } from "../../mobile/src/questions.ts";
+import { petDetails } from "../../packages/shared/src/petDetails.ts";
+import { questions } from "../../packages/shared/src/questions.ts";
 
 const first = "11111111-1111-4111-8111-111111111111";
 const second = "22222222-2222-4222-8222-222222222222";

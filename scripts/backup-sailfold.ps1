@@ -55,7 +55,7 @@ $exeSuffix = if ($onLinux) { '' } else { '.exe' }
 
 function Write-Log([string]$msg, [Management.Automation.ErrorRecord]$ErrorRecord) {
     # -Depth 1 names the caller.
-    $line = '{0:u} {1}' -f (Get-Date), $msg
+    $line = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $msg
     Write-SailfoldHost $line -Depth 1 -ErrorRecord $ErrorRecord
     New-Item -ItemType Directory -Force (Split-Path $logFile) | Out-Null
     Add-Content -Path $logFile -Value (Add-SailfoldSourceTag $line -Depth 1 -ErrorRecord $ErrorRecord)
@@ -114,8 +114,8 @@ try {
     if (-not $password) {
         . "$PSScriptRoot\guardianeye-database-secret.ps1"
         $cs = Get-SailfoldDatabaseConnectionString @() 'Sailfold__Database__BackupConnectionStringSecretId'
-        $parts = @{}
-        foreach ($kv in $cs -split ';') { if ($kv -match '^\s*([^=]+)=(.*)$') { $parts[$matches[1].Trim()] = $matches[2] } }
+        . "$PSScriptRoot\connection-string.ps1"
+        $parts = ConvertFrom-SailfoldConnectionString $cs
         $password = $parts['Password']; $dbUser = $parts['Username']; $dbName = $parts['Database']; $dbHost = $parts['Host']; $dbPort = $parts['Port']
     }
     if (-not $dbUser) { $dbUser = 'sailfold_backup' }
@@ -149,7 +149,7 @@ try {
     Assert-SailfoldEncryptedRemote $rclone $Remote
 
     & $rclone copy $dump "$Remote/db" --retries 3
-    if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the dump.' }
+    if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the dump '$dump' to '$Remote/db' (exit $LASTEXITCODE). The local dump is kept. Check the network and the rclone remote sign-in, then run the backup again." }
     . "$PSScriptRoot\user-secrets.ps1"
     . "$PSScriptRoot\sailfold-backup-documents.ps1"
     $reschedule = if ($onLinux) { 're-run scripts/linux/install-backup-timer.ps1' } else { 're-run with -Register' }
@@ -169,7 +169,7 @@ try {
     if ($documentProblem) { Write-Log "WARNING: $documentProblem" }
     if (Test-Path -LiteralPath $DocumentRoot -PathType Container) {
         & $rclone copy $DocumentRoot "$Remote/documents" --retries 3
-        if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the documents.' }
+        if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the documents from '$DocumentRoot' to '$Remote/documents' (exit $LASTEXITCODE). Read the rclone message above, fix it and run the backup again." }
     } else {
         $documentProblem = "No documents were copied: there is no document folder at '$DocumentRoot'. Pass -DocumentRoot with the folder set by Sailfold:Documents:Root (and $reschedule with it)."
         Write-Log "WARNING: $documentProblem"
@@ -181,7 +181,7 @@ try {
         & $rclone copy $photos "$Remote/attachments/photos" --retries 3
         if ($LASTEXITCODE -ne 0) { throw "rclone failed to upload the attached photos from '$photos'." }
     } else {
-        $reschedule = if ($IsLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
+        $reschedule = if ($onLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
         Write-Log "WARNING: no attached photos folder at '$photos', so no photos were copied. If photos have been attached, pass -AttachmentRoot with the folder set by Sailfold:Attachments:Root (and $reschedule)."
     }
     & $rclone delete "$Remote/db" --min-age "${KeepRemoteDays}d" | Out-Null

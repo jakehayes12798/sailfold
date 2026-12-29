@@ -253,7 +253,7 @@ internal sealed class FileCheckWorker(
 {
     /// <inheritdoc />
     protected override string FailureHelp =>
-        "Stored files may not have been checked. Check the database connection, that the Gateway account can write file-check.json and that the HostAlerts core migration is applied.";
+        $"Stored files may not have been checked. Check the database connection, that the Gateway account can write '{reportPath}' and that the HostAlerts core migration is applied.";
 
     /// <inheritdoc />
     protected override async Task RunPassAsync(CancellationToken cancellationToken)

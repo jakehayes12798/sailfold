@@ -21,7 +21,7 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Whose health records you can see | Yes | Yes | Yes |  |
 | Whose finances you can see | Yes | Yes | Yes |  |
 | Review and revoke Health shares | Yes | Yes | Yes |  |
-| Health access history | Yes | Yes | Yes |  |
+| Access history | Yes | Yes | Yes |  |
 | Ask curated questions | Yes | Yes | Yes |  |
 | Ask a hosted model about one pet | No | Yes | Yes | web: The web Ask offers only the curated questions, so it adds no model cost; the Gateway offers this tool to phones only. |
 | Care activity feed and notification choices | Yes | Yes | Yes |  |

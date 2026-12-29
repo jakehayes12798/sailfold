@@ -173,7 +173,7 @@ internal static class PetCandidateSchema
                 )
                     return number.ToString(CultureInfo.InvariantCulture);
                 problems.Add(
-                    $"{field.Name} '{raw}' is not a number greater than 0; write it with a period for the decimal point, for example 11.4."
+                    $"{field.Name} '{raw}' is not a number greater than 0 and no more than 100000; write it with a period for the decimal point, for example 11.4."
                 );
                 return null;
             case CandidateFieldType.WeightUnit:

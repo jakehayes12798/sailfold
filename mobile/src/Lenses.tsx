@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Capture } from "./Capture";
 import { Handoff } from "./Handoff";
-import { available } from "./lensViews";
-import { petDetails } from "./petDetails";
+import { available } from "@sailfold/shared/lensViews";
+import { petDetails } from "@sailfold/shared/petDetails";
 import { RecordPhotos, type PhotoTarget } from "./RecordPhotos";
 import { loadProfilePhoto, ProfilePhoto } from "./ProfilePhoto";
 import { petIdFromRoute, petRoute } from "./navigation";

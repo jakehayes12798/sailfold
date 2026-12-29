@@ -14,7 +14,7 @@ namespace Sailfold.Gateway;
 /// <c>scripts/chat-eval/selection.py</c>.
 /// <para>
 /// "Read" means a read tool of the gateway, not a tool without any effect. Mail and weather reads send the search or place to
-/// that provider, and the reminder reads refresh stored reminder rows. A chat that runs the chosen tools has to allow for both.
+/// that provider, and the reminder reads refresh stored reminder rows for a caller who may change them. A chat that runs the chosen tools has to allow for both.
 /// </para>
 /// </remarks>
 internal static partial class ChatToolSelector

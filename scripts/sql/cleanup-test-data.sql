@@ -1,4 +1,4 @@
--- Removes leftover test pets, test people and test providers from the household database (issue #323).
+-- Removes leftover test pets, test people and test providers from the household database.
 --
 -- Run inside a transaction that the caller finishes: scripts/cleanup-test-data.ps1 wraps this file in
 -- BEGIN ... ROLLBACK for a dry run and BEGIN ... COMMIT to apply it. Nothing here commits.
@@ -44,7 +44,7 @@ AS $function$
     SELECT person_name ~ ('^('
             || 'Acc|Adult|C|Cat|CcdaUnits|Child|ClaimAtomicCorrection|ClaimBackfillResolution|ClaimConflictReplay|ClaimJsonEquality|'
             || 'ClaimLatestSourceAssertion|ClaimReactivation|ClaimSubject|ClaimValidation|Cleanup|Del|Drv|Due|Est|Former|Friend|'
-            || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|'
+            || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|ReadOnlyOrder|ReadOnlyReminder|ReadOnlyViewer|RefreshedReminder|'
             || 'ReminderAuditGuardian|ReminderAuditOwner|ReminderOwner|ReminderUnknownId|ReminderValidation|'
             || 'ReminderViewer|Renamed|Rls|RlsFacts|Shared|Stranger|SyntheticChild|SyntheticConflictUser|'
             || 'SyntheticDefaultedHealth|SyntheticFinanceClaimSubject|SyntheticFirstGuardian|SyntheticGuardian|'
@@ -59,13 +59,13 @@ AS $function$
         OR person_name ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 $function$;
 
--- The names the tests give the pets this cleanup removes, and the exact name left by the live care share check (issue #62).
+-- The names the tests give the pets this cleanup removes, and the exact name left by the live care share check.
 CREATE FUNCTION pg_temp.is_test_pet(pet_name text)
 RETURNS boolean
 LANGUAGE sql
 IMMUTABLE
 AS $function$
-    SELECT pet_name ~ '^((Active|Inactive|Cat|Dog|Ferret|ClaimKinds|ClaimPet|Explicit-Breed|LifecyclePet|Mapped-Cat|Pet|Portal|ReminderPet|ReminderValidationPet|Rls)-[0-9a-f]{8,32}|Synthetic Pet [0-9a-f]{32}|Synthetic Pet Share)$'
+    SELECT pet_name ~ '^((Active|Inactive|Cat|Dog|Ferret|ClaimKinds|ClaimPet|Explicit-Breed|LifecyclePet|Mapped-Cat|Pet|Portal|ReadOnlyPet|RefreshedPet|ReminderPet|ReminderValidationPet|Rls)-[0-9a-f]{8,32}|Synthetic Pet [0-9a-f]{32}|Synthetic Pet Share)$'
 $function$;
 
 -- Whether the caller asked for test people's reminder monitor events to be removed too. Off unless set to 'on'.

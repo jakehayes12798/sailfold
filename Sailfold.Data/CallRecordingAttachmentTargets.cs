@@ -21,6 +21,12 @@ public sealed class CallRecordingAttachmentTargets(CallRecordingService recordin
             : null;
 
     /// <inheritdoc />
+    public async Task<AttachmentTarget?> DescribeForAccessLogAsync(string kind, Guid recordId) =>
+        await recordings.SubjectIdForAccessLogAsync(recordId) is { } subjectId
+            ? new AttachmentTarget(CallRecordingService.Domain, Kind, recordId, subjectId)
+            : null;
+
+    /// <inheritdoc />
     public async Task<bool> CanChangeAsync(AttachmentTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);

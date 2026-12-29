@@ -1,4 +1,4 @@
--- The read-only role the backup uses (Issue #389). Run as a PostgreSQL superuser, connected to the Sailfold database; safe to re-run.
+-- The read-only role the backup uses. Run as a PostgreSQL superuser, connected to the Sailfold database; safe to re-run.
 -- No table has row-level security (ADR-0025), so the role needs no BYPASSRLS, and a re-run takes it away from a role an
 -- earlier release made. Run this only once the database is migrated. The password is set separately, never in this file.
 DO $$

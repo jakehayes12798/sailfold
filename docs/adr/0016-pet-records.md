@@ -12,7 +12,7 @@ A household's animals need records from clinic PDFs and portals. FHIR R4 has no 
 - PDF extraction is rule-based and only stages candidates, each with its page, source line and flags. Ambiguous or missing values are left empty, never guessed. A person approves each candidate, supplies flagged values and acknowledges conflicts or a patient mismatch. Approval rechecks for duplicates; rejection saves nothing. Scans without selectable text are refused.
 - Extraction and approval tools are host-only. So is anything that reads files from the host or changes a saved clinic portal address, because the owner later types a password there.
 - The host operator names one login, `Gateway:PetCareShareOwner`, that can create a care share for chosen pets lasting 1 to 168 hours. The link's random credential is stored only as a digest, is carried in the URL fragment, and can be revoked. The recipient sees pet names, vaccine names and dates, and current medications. Documents, notes, visits and contacts are excluded.
-- Share reads, refusals, creation and revocation are audited. Invalid, expired and revoked links get the same response.
+- Share reads, creation and revocation are audited in the Pets change log. A refused read of an existing share is recorded there at most once an hour; a refusal that matches no share goes to the operator log, so anonymous requests cannot fill the append-only history. Invalid, expired and revoked links get the same response.
 
 ## Consequences
 

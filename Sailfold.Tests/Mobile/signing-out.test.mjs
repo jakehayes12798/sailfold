@@ -1,66 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, mount, mobileModule, screen } from "./screen.mjs";
+import { appModule, act, mount, screen } from "./screen.mjs";
 import { GatewayError, UnlockError } from "../../mobile/src/gateway.ts";
 
 function app(events) {
-  return mobileModule("App.tsx", {
-    "react-native": {
-      Platform: { OS: "ios" },
-      AppState: {
-        currentState: "active",
-        addEventListener: (_, listen) => {
-          events.appState = listen;
-          return { remove() {} };
-        },
+  return appModule({
+    onAppState: (listen) => {
+      events.appState = listen;
+    },
+    client: {
+      login: async () => {},
+      member: async () => "synthetic-member",
+      logout: async () => {
+        events.log.push("logout");
+        await events.logout?.();
       },
-      useColorScheme: () => "light",
-      ActivityIndicator: "ActivityIndicator",
-      Image: "Image",
-      ScrollView: "ScrollView",
-      StatusBar: "StatusBar",
-      View: "View",
-      Text: "Text",
-    },
-    "expo-network": { useNetworkState: () => ({ isConnected: true }) },
-    "react-native-safe-area-context": { SafeAreaProvider: "Provider", SafeAreaView: "SafeAreaView" },
-    "./protection": { protect() {} },
-    "./privacy": {
-      enforcePrivacy: async () => "ready",
-      createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
-    },
-    "./native": {
-      client: {
-        login: async () => {},
-        member: async () => "synthetic-member",
-        logout: async () => {
-          events.log.push("logout");
-          await events.logout?.();
-        },
-        clear: async () => {},
-        restore: async () => {},
-        gateway: (_expired, _member, lock) => {
-          events.lock = lock;
-          return {
-            connect: async () => events.log.push("connect"),
-            close: () => events.log.push("close"),
-          };
-        },
+      clear: async () => {},
+      restore: async () => {},
+      gateway: (_expired, _member, lock) => {
+        events.lock = lock;
+        return {
+          connect: async () => events.log.push("connect"),
+          close: () => events.log.push("close"),
+        };
       },
     },
-    "./pushState": {
-      disablePush: async (gateway) => events.log.push(gateway ? "push-server" : "push-local"),
+    modules: {
+      "./pushState": {
+        disablePush: async (gateway) => events.log.push(gateway ? "push-server" : "push-local"),
+      },
     },
-    "./Workspace": { Workspace: "Workspace" },
-    "./SigningOut": { SigningOut: "SigningOut" },
-    "./RecordingInbox": { RecordingInbox: () => null },
-    "./captureSettings": {
-      useCaptureSettings: () => ({ allowed: false, remembered: false, busy: false, error: "", change: async () => {} }),
-    },
-    "./preferences": { loadAppearance: async () => "system", storeAppearance: async () => {} },
-    "../assets/icon.png": "icon",
-    "./ui": { Action: "Action", Label: "Label", Card: "Card", Field: "Field" },
-  }).default;
+  });
 }
 
 async function signedIn() {

@@ -46,9 +46,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'host-bws-token.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
 
-$principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+if (-not (Test-SailfoldAdmin)) {
     throw 'Run this from an elevated (Run as administrator) PowerShell prompt: the gateway settings file is readable only by SYSTEM, Administrators and the service.'
 }
 $exe = Join-Path $InstallDir 'Sailfold.Gateway.exe'
@@ -66,12 +66,11 @@ if ($OutsideProjectId) { $arguments += '--outside-project-id', $OutsideProjectId
 if ($CheckWrite) { $arguments += '--check-write' }
 
 if ($IncludeConnectionSecrets) {
-    $psqlCmd = Get-Command psql -ErrorAction SilentlyContinue
-    $psql = if ($psqlCmd) { $psqlCmd.Source } else { Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName }
-    if (-not $psql) { throw 'psql.exe was not found; add PostgreSQL''s bin folder to PATH, or leave out -IncludeConnectionSecrets and pass the ids with -CheckSecretId.' }
+    $psql = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
+    if (-not $psql) { throw 'psql.exe was not found on PATH or in PostgreSQL 18 or 17. Add PostgreSQL''s bin folder to PATH, or leave out -IncludeConnectionSecrets and pass the ids with -CheckSecretId.' }
     $adminSecure = Read-Host (Add-SailfoldSourceTag "Password for the Postgres superuser '$PostgresAdmin' (used for one read-only query; not stored)") -AsSecureString
     $query = 'SELECT refresh_token_secret_id FROM health.connection UNION SELECT client_secret_id FROM health.connection WHERE client_secret_id IS NOT NULL UNION SELECT access_token_secret_id FROM finance.plaid_item UNION SELECT token_secret_id FROM smarthome.connection WHERE token_secret_id IS NOT NULL;'
-    $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($adminSecure))
+    $env:PGPASSWORD = ConvertTo-SailfoldPlainText $adminSecure
     try {
         $ids = @(& $psql -h $PgHost -p $PgPort -U $PostgresAdmin -d sailfold -At -v ON_ERROR_STOP=1 -c $query)
         if ($LASTEXITCODE -ne 0) { throw "psql could not read the connection secret ids (exit code $LASTEXITCODE). Check the Postgres password, host and port, then run again." }
