@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { discardQueue } from "../../mobile/src/durableQueue.ts";
 import { Gateway, RequestOutcomeUnknown } from "../../mobile/src/gateway.ts";
 import { deliverQueue, healthCollector, syncSummaries } from "../../mobile/src/healthSync.ts";
 import { heartRateSource, sleepSource, stepSource, workoutSource } from "../../mobile/src/healthSources.ts";
 import {
-  discardQueue, drainQueue, enqueueBatch, maxQueuedBatches, queuedCount, readQueue,
+  drainQueue, enqueueBatch, maxQueuedBatches, queuedCount, readQueue,
 } from "../../mobile/src/uploadQueue.ts";
 import { mobileModule, mount } from "./screen.mjs";
 

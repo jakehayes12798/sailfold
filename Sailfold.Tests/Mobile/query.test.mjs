@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadQuery } from "../../mobile/src/query.ts";
-import { views } from "../../mobile/src/lensViews.ts";
+import { loadQuery } from "../../packages/shared/src/query.ts";
+import { views } from "../../packages/shared/src/lensViews.ts";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function query(states) {
   const request = Promise.withResolvers();

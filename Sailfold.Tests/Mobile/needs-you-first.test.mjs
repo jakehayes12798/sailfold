@@ -8,7 +8,7 @@ const reminders = views.find((view) => view.tool === "get_health_reminders");
 
 function home() {
   const Home = screen("Home", {
-    "./dashboard": {
+    "@sailfold/shared/dashboard": {
       dashboard: () => [reminders],
       people: [],
       pinnedFirst: (cards) => cards,

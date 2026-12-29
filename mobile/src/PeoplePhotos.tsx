@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { message, type Gateway } from "./gateway";
-import { photoPeople, type PhotoPerson } from "./people";
+import { photoPeople, type PhotoPerson } from "@sailfold/shared/people";
 import { ProfilePhoto } from "./ProfilePhoto";
 import { Action, Card, Label } from "./ui";
 import { useScreenSession } from "./workspaceState";
