@@ -37,6 +37,6 @@ test("records are asked about the chosen person, dates read as words and Finance
   const other = aboutPerson(view, { id: "b", name: "Synthetic Child", relationship: "child" });
   assert.deepEqual([other.title, other.args], ["Records", { limit: 5, person: "Synthetic Child" }]);
   assert.equal(dated("Next due 2027-01-05"), "Next due January 5, 2027");
-  const summary = accountsSummary({ accounts: [{ currentBalance: 10, retrievedAt: "2026-12-05T00:00:00Z" }, { currentBalance: 20, retrievedAt: "2026-12-01T00:00:00Z" }] });
-  assert.equal(summary, "2 accounts. The oldest was retrieved December 1, 2026.");
+  const summary = accountsSummary({ accounts: [{ currentBalance: 10, retrievedAt: "2026-12-05T12:00:00Z" }, { currentBalance: 20, retrievedAt: "2026-12-01T12:00:00Z" }] });
+  assert.equal(summary, "2 accounts. Balances are not live; the oldest was retrieved December 1, 2026.");
 });

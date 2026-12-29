@@ -40,7 +40,11 @@ export function inWords(view: View): View {
 export function accountsSummary(data: unknown): string {
   const accounts = rows(object(data).accounts).map(object);
   if (!accounts.length) return "No accounts are connected.";
-  const oldest = accounts.map((account) => field(account.retrievedAt).slice(0, 10)).filter(Boolean).sort()[0];
   const count = accounts.length === 1 ? "1 account." : `${accounts.length} accounts.`;
-  return oldest ? `${count} The oldest was retrieved ${words(oldest)}.` : count;
+  const times = accounts.map((account) => Date.parse(field(account.retrievedAt))).filter(Number.isFinite);
+  if (!times.length) return count;
+  // The day in the member's own time zone.
+  const oldest = new Date(Math.min(...times));
+  const day = [oldest.getFullYear(), oldest.getMonth() + 1, oldest.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+  return `${count} Balances are not live; the oldest was retrieved ${words(day)}.`;
 }

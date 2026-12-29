@@ -3,13 +3,15 @@ import type { GatewayClient } from '@sailfold/shared/client';
 import { available, type View } from '@sailfold/shared/lensViews';
 import { HeartPulse, PawPrint, Wallet, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Chip, Empty, Failed, Icon, Loading, NoAccess, PageHeader, followLink } from '../components.tsx';
+import { Band, Button, Chip, Empty, Failed, Icon, Loading, NoAccess, PageHeader, followLink } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
 import type { Connection } from '../pages.tsx';
 import type { Target } from '../photos/model.ts';
 import { RecordPhotos } from '../photos/Photos.tsx';
 import { recordingsPath } from '../routes.ts';
 import { actionsFor } from './Actions.tsx';
+import { FinanceHeader } from './Finance.tsx';
+import { Health } from './Health.tsx';
 import { Pets } from './Pets.tsx';
 import { Records, type Columns } from './Records.tsx';
 import { lensPath, lensRoute, lenses, type Lens } from './routes.ts';
@@ -66,7 +68,7 @@ function NotHere({ lens }: { lens: Lens }) {
 function Catalog({ gateway, open }: { gateway: GatewayClient; open: Open }) {
   return (
     <>
-      <PageHeader title="Lenses" context="Each Lens shows one part of your household’s information." />
+      <Band title="Lenses" context="Each Lens shows one part of your household’s information." />
       <ul className="catalog">
         {lenses.map((lens) => {
           const views = offeredViews(gateway, lens);
@@ -95,7 +97,39 @@ function Catalog({ gateway, open }: { gateway: GatewayClient; open: Open }) {
           );
         })}
       </ul>
+      <SetUp gateway={gateway} open={open} />
     </>
+  );
+}
+
+/** Ways to bring records in, each where it happens. Only what the Gateway offered this member is listed. */
+function SetUp({ gateway, open }: { gateway: GatewayClient; open: Open }) {
+  const ways = [
+    { tool: 'start_plaid_link', title: 'Connect a bank', detail: 'Balances from your own accounts.', lens: 'finance' as const },
+    { tool: 'start_health_connection', title: 'Connect a patient portal', detail: 'Records from your health system.', lens: 'health' as const },
+    { tool: 'start_credit_report_import', title: 'Import a credit report', detail: 'A text-based PDF you review before saving.', lens: 'finance' as const },
+  ].filter((way) => gateway.has(way.tool));
+  if (!ways.length) return null;
+  return (
+    <section className="records-section" aria-labelledby="set-up">
+      <h2 id="set-up">Set up</h2>
+      <ul className="list">
+        {ways.map((way) => {
+          const path = lensPath(way.lens);
+          return (
+            <li key={way.tool}>
+              <div className="row-text">
+                <h3>{way.title}</h3>
+                <p className="muted small">{way.detail}</p>
+              </div>
+              <a className="button" href={path} onClick={(event) => followLink(event, path, open)}>
+                Open {way.lens === 'finance' ? 'Finance' : 'Health'}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -108,6 +142,36 @@ function LensPage({ gateway, lens, petId, open }: { gateway: WebGateway; lens: L
   const together = lens.id === 'pets' && gateway.has('list_pets');
   // The record whose photos and videos are open.
   const [photos, setPhotos] = useState<Target>();
+  // Counts the times the accounts list was asked again.
+  const [accountsAsked, setAccountsAsked] = useState(0);
+  const list = (view: View, onRefresh?: () => void) => (
+    <Records
+      key={view.tool}
+      onRefresh={onRefresh}
+      gateway={gateway}
+      view={view}
+      columns={columns[view.tool]}
+      filterable
+      action={(item) => {
+        const record = item.photos;
+        if (!record || !gateway.has('list_attachments')) return null;
+        const label = [item.title, item.detail].filter(Boolean).join(' · ');
+        return (
+          <Button kind="tertiary" aria-label={`Photos and videos for ${label}`} onClick={() => setPhotos({ ...record, label })}>
+            Photos and videos
+          </Button>
+        );
+      }}
+      link={(item) =>
+        item.petId && gateway.has('get_pet_record') && lensPath('pets', item.petId) !== lensPath('pets')
+          ? lensPath('pets', item.petId)
+          : undefined
+      }
+      open={open}
+    />
+  );
+  // Each of these draws its own sail header, so the plain one is left off.
+  const ownHeader = together || lens.id !== 'pets';
   return (
     <>
       {!petId && (
@@ -115,7 +179,7 @@ function LensPage({ gateway, lens, petId, open }: { gateway: WebGateway; lens: L
           <a className="back" href={all} onClick={(event) => followLink(event, all, open)}>
             All Lenses
           </a>
-          {!together && <PageHeader title={lens.name} context={lens.about} />}
+          {!ownHeader && <PageHeader title={lens.name} context={lens.about} />}
         </>
       )}
       {!petId && lens.id !== 'finance' && gateway.has('list_call_recordings') && (
@@ -127,31 +191,11 @@ function LensPage({ gateway, lens, petId, open }: { gateway: WebGateway; lens: L
       <div className="lens-split">
         <div className="overview">
           {!views.length && !actions.length && !petId && <NoAccess />}
-          {!together && !petId && views.map((view) => (
-            <Records
-              key={view.tool}
-              gateway={gateway}
-              view={view}
-              columns={columns[view.tool]}
-              filterable
-              action={(item) => {
-                const record = item.photos;
-                if (!record || !gateway.has('list_attachments')) return null;
-                const label = [item.title, item.detail].filter(Boolean).join(' · ');
-                return (
-                  <Button kind="tertiary" aria-label={`Photos and videos for ${label}`} onClick={() => setPhotos({ ...record, label })}>
-                    Photos and videos
-                  </Button>
-                );
-              }}
-              link={(item) =>
-                item.petId && gateway.has('get_pet_record') && lensPath('pets', item.petId) !== lensPath('pets')
-                  ? lensPath('pets', item.petId)
-                  : undefined
-              }
-              open={open}
-            />
-          ))}
+          {lens.id === 'health' && <Health gateway={gateway} views={views} about={lens.about} now={now} records={list} onPerson={() => setPhotos(undefined)} />}
+          {lens.id === 'finance' && <FinanceHeader gateway={gateway} about={lens.about} refresh={accountsAsked} />}
+          {lens.id !== 'health' && !together && !petId && views.map((view) =>
+              list(view, view.tool === 'list_finance_accounts' ? () => setAccountsAsked((count) => count + 1) : undefined),
+            )}
           {photos && (
             <>
               <RecordPhotos key={photos.recordId} gateway={gateway} target={photos} />
