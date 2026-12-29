@@ -629,8 +629,8 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
     [DbFact]
     public async Task A_refused_correction_is_logged_under_the_correction_tool()
     {
-        var owner = fixture.NewPerson("SyntheticCorrectionOwner");
-        var stranger = fixture.NewPerson("SyntheticCorrectionStranger");
+        var owner = fixture.NewPerson("SyntheticOwner");
+        var stranger = fixture.NewPerson("SyntheticStranger");
         var tools = fixture.Get<HealthTools>();
         using (DbFixture.As(stranger.Login))
             await Assert.ThrowsAsync<McpException>(() =>
@@ -654,19 +654,21 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
     [DbFact]
     public async Task An_ambiguous_or_unknown_person_name_says_which_and_what_to_do()
     {
-        var prefix = $"Ambiguous{Guid.NewGuid():N}";
-        var first = fixture.NewPerson(prefix);
-        fixture.NewPerson(prefix);
+        // Two names that start the same way; the shared part is not either one's whole name.
+        var first = fixture.NewPerson("SyntheticOther");
+        fixture.NewPerson("SyntheticOther");
+        var resource =
+            "{\"resourceType\":\"MedicationStatement\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Synthetic medicine\"}}";
         var tools = fixture.Get<HealthTools>();
         using (DbFixture.As(first.Login))
         {
             var several = await Assert.ThrowsAsync<McpException>(() =>
-                tools.GetCurrentHealthList("medications", prefix)
+                tools.AddSelfReportedHealthFact(resource, "SyntheticOther")
             );
             Assert.Contains("more than one person", several.Message);
             Assert.Contains("list_health_people", several.Message);
             var none = await Assert.ThrowsAsync<McpException>(() =>
-                tools.GetCurrentHealthList("medications", "Nobody" + prefix)
+                tools.AddSelfReportedHealthFact(resource, $"Nobody{Guid.NewGuid():N}")
             );
             Assert.Contains("No person in this household is named", none.Message);
             Assert.Contains("list_health_people", none.Message);

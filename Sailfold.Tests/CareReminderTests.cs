@@ -76,8 +76,8 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task A_refused_reminder_change_is_logged_under_the_tool_that_was_called()
     {
-        var owner = fx.NewPerson("ReminderLogOwner");
-        var viewer = fx.NewPerson("ReminderLogViewer");
+        var owner = fx.NewPerson("ReminderOwner");
+        var viewer = fx.NewPerson("ReminderViewer");
         await using (var core = fx.Core())
         {
             core.AccessGrants.Add(
