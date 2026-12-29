@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byUrgency, care, levelOf, switcherSplit, type Pet } from '../src/lenses/petsModel.ts';
-import { click, open, text, until, window } from './dom.ts';
+import { button, click, load, open, text, until, window } from './dom.ts';
 import { gatewayFor } from './fakeGateway.ts';
 
 const now = new Date(2026, 11, 29, 9);
@@ -46,4 +46,23 @@ test('a reminder is marked done only after it is confirmed', async () => {
   await until(() => text().includes('is marked done'), 'the result');
   assert.deepEqual(calls()[0].args, { id: 'synthetic-reminder' });
   assert.ok(window.document.querySelector('.subject-overdue'));
+});
+
+test('stored dates are written as words, and a timestamp is left alone', async () => {
+  const { dated } = (await load('/src/lenses/dates.ts')) as { dated: (text: string) => string };
+  assert.equal(dated('due · 2027-01-05 · vaccine'), 'due · January 5, 2027 · vaccine');
+  assert.equal(dated('2026-12-01T10:00:00Z and ref 1234-99-99'), '2026-12-01T10:00:00Z and ref 1234-99-99');
+});
+
+test('choosing a person asks for that person’s records, and their name stays out of the address', async () => {
+  const fake = gatewayFor({
+    list_health_people: () => ({ people: [{ id: 'a', name: 'Synthetic Self', relationship: 'self' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] }),
+    search_health_records: () => ({ records: [] }),
+  });
+  await open('/dashboard/lenses/health');
+  await until(() => button('SSynthetic Child'), 'the switcher');
+  await click('SSynthetic Child');
+  await until(() => fake.calls.some((call) => call.tool === 'search_health_records' && call.args.person === 'Synthetic Child'), 'their records');
+  assert.equal(window.location.pathname, '/dashboard/lenses/health');
+  assert.match(text(), /Records for Synthetic Child/);
 });

@@ -8,8 +8,8 @@
 .catalog {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 32px;
-  margin: 32px 0 0;
+  gap: 16px;
+  margin: 16px 0;
   padding: 0;
   list-style: none;
 }
@@ -19,14 +19,16 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding-top: 20px;
-  border-top: 1px solid var(--sf-line);
+  padding: 20px;
+  border-radius: var(--sf-radius-sail);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
 }
 
 .lens-split {
   display: grid;
-  gap: 32px;
-  margin-top: 32px;
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .lens-split > * {
@@ -34,7 +36,18 @@
 }
 
 .records-section {
-  margin-bottom: 40px;
+  margin-bottom: 16px;
+  padding: 20px;
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
+}
+
+/* A section already inside a panel is not boxed twice. */
+.records-section .records-section,
+.records-section > section {
+  padding: 0;
+  box-shadow: none;
 }
 
 .records-section > header {
@@ -277,7 +290,9 @@
 }
 
 .switcher a,
-.more-pets a {
+.switcher > button:not(.button),
+.more-subjects a,
+.more-subjects > button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -285,20 +300,25 @@
   padding: 4px 12px 4px 4px;
   border: 2px solid transparent;
   border-radius: var(--sf-radius-control);
+  background: transparent;
   color: var(--sf-ink);
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .switcher .face,
-.more-pets .face {
+.more-subjects .face {
   width: 36px;
   height: 36px;
 }
 
-.switcher a[aria-current='page'],
-.more-pets a[aria-current='page'] {
+.switcher [aria-current='page'],
+.switcher > [aria-pressed='true'],
+.more-subjects [aria-current='page'],
+.more-subjects [aria-pressed='true'] {
   border-color: var(--sf-accent);
   background: var(--sf-surface);
 }
@@ -314,7 +334,7 @@
   font-size: 0.75rem;
 }
 
-.more-pets:popover-open {
+.more-subjects:popover-open {
   display: flex;
   flex-direction: column;
   max-height: 70vh;

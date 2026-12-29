@@ -117,7 +117,7 @@ Pet care reminders exist only for vaccines and medications (`get_upcoming_due`, 
 | Lenses | A card per Lens with its state, then the setup actions (bank, patient portal, credit report) |
 | Pets | Overview and subject pages as above, with care, weight, visits and documents |
 | Health | Person switcher, records list with a filter, coming up, sharing, connections |
-| Finance | Total and its date in the header, accounts, connections, imports |
+| Finance | Account count and the age of the oldest balance in the header, then accounts, connections, imports. No total: card and loan balances are debts, so a sum would mislead |
 | Database explorer | Table list and rows side by side; on phones one at a time. Says it is read only and logged |
 | Launcher (`/`) | A card for Sailfold and each connected service ([Issue #279](https://github.com/jakehayes12798/sailfold/issues/279)) |
 

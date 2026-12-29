@@ -3,15 +3,15 @@ import { rows, type GatewayClient } from '@sailfold/shared/client';
 import { petDetails } from '@sailfold/shared/petDetails';
 import { Calendar, CircleAlert, Clock, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Face, Switcher } from '../subjects.tsx';
 import { Band, Button, Chip, Empty, Failed, Icon, Loading, Needs, NoAccess, Note, dueWords, followLink } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
-import { contentPath, photos } from '../photos/model.ts';
 import { PetPhotos } from '../photos/Photos.tsx';
 import { ProfilePhoto } from '../photos/ProfilePhoto.tsx';
-import { useAnswer } from '../results.tsx';
 import { useSend } from '../useSend.ts';
 import { useToolQuery } from '../useToolQuery.ts';
-import { byUrgency, care, levelOf, pets, switcherSplit, type Care, type Level, type Pet } from './petsModel.ts';
+import { byUrgency, care, levelOf, pets, type Care, type Level, type Pet } from './petsModel.ts';
+import { inWords } from './dates.ts';
 import { Records } from './Records.tsx';
 import { lensPath } from './routes.ts';
 
@@ -20,30 +20,6 @@ type Open = (path: string) => void;
 const within = { days: 30 };
 const answerRows = (data: unknown) => rows(data) as unknown[];
 const noReminders = { has: () => true, call: () => Promise.resolve([]) };
-
-/** The profile photo of a pet at the size of a face, or its initial. Decorative: the name is written beside it. */
-function Face({ gateway, pet }: { gateway: GatewayClient; pet: Pet }) {
-  return gateway.has('list_attachments') ? (
-    <Photo gateway={gateway} pet={pet} />
-  ) : (
-    <span className="face" aria-hidden="true">{pet.name.charAt(0).toUpperCase()}</span>
-  );
-}
-
-function Photo({ gateway, pet }: { gateway: GatewayClient; pet: Pet }) {
-  const list = useAnswer(gateway, 'list_attachments', { subjectId: pet.id });
-  let id: string | undefined;
-  try {
-    if (list.items) id = photos(list.items[0]).find((photo) => photo.kind === 'profile')?.id;
-  } catch {
-    id = undefined; // The pet's page says what is wrong with its photo.
-  }
-  return (
-    <span className="face" aria-hidden="true">
-      {id ? <img src={contentPath(id)} alt="" /> : pet.name.charAt(0).toUpperCase()}
-    </span>
-  );
-}
 
 const markers: Record<Exclude<Level, 'none'>, LucideIcon> = { overdue: CircleAlert, today: Clock, soon: Calendar };
 
@@ -89,62 +65,6 @@ function MarkDone({
         </Button>
       </div>
     </div>
-  );
-}
-
-function Switcher({ list, current, level, gateway, open }: {
-  list: Pet[];
-  current: string;
-  level: (pet: Pet) => Level;
-  gateway: GatewayClient;
-  open: Open;
-}) {
-  const popover = useRef<HTMLDivElement>(null);
-  const { shown, hidden } = switcherSplit(list, current);
-  const needs = (pet: Pet) => level(pet) === 'overdue' || level(pet) === 'today';
-  const link = (pet: Pet) => {
-    const path = lensPath('pets', pet.id);
-    return (
-      <a
-        key={pet.id}
-        href={path}
-        aria-current={pet.id === current ? 'page' : undefined}
-        onClick={(event) => {
-          popover.current?.hidePopover?.();
-          followLink(event, path, open);
-        }}
-      >
-        <Face gateway={gateway} pet={pet} />
-        <span>{pet.name}</span>
-        {needs(pet) && (
-          <>
-            <span className="flag" aria-hidden="true">!</span>
-            <span className="visually-hidden">, needs you</span>
-          </>
-        )}
-      </a>
-    );
-  };
-  return (
-    <nav className="switcher" aria-label="Choose a pet">
-      {shown.map(link)}
-      {hidden.length > 0 && (
-        <>
-          <button type="button" className="button" popoverTarget="more-pets">
-            +{hidden.length} more
-            {hidden.some(needs) && (
-              <>
-                <span className="flag" aria-hidden="true">!</span>
-                <span className="visually-hidden">, one needs you</span>
-              </>
-            )}
-          </button>
-          <div id="more-pets" className="more-pets" popover="auto" ref={popover}>
-            {hidden.map(link)}
-          </div>
-        </>
-      )}
-    </nav>
   );
 }
 
@@ -220,7 +140,15 @@ export function Pets({
         <a className="back" href={back} onClick={(event) => followLink(event, back, open)}>
           All pets
         </a>
-        {ordered.length > 1 && <Switcher list={ordered} current={petId} level={level} gateway={gateway} open={open} />}
+        {ordered.length > 1 && <Switcher
+          label="Choose a pet"
+          list={ordered}
+          current={petId}
+          needs={(item) => level(item) === 'overdue' || level(item) === 'today'}
+          gateway={gateway}
+          href={(item) => lensPath('pets', item.id)}
+          onPick={(item) => open(lensPath('pets', item.id))}
+        />}
         <Band title={pet?.name ?? 'Pet'} context={pet?.detail}>
           {said && <Note tone="success">{said}</Note>}
           {dueProblem && <Failed message={`Care reminders did not load. ${dueProblem}`} onRetry={due.retry} />}
@@ -237,7 +165,7 @@ export function Pets({
         {gateway.has('get_pet_record') ? (
           <>
             {gateway.has('list_attachments') && <ProfilePhoto key={`profile-${petId}`} gateway={gateway} subjectId={petId} />}
-            <Records key={petId} gateway={gateway} view={petDetails(petId)} open={open} />
+            <Records key={petId} gateway={gateway} view={inWords(petDetails(petId))} open={open} />
             {gateway.has('list_attachments') && <PetPhotos key={`photos-${petId}`} gateway={gateway} petId={petId} />}
           </>
         ) : (
@@ -301,7 +229,7 @@ export function Pets({
                   <Icon of={markers[state]} />
                 </span>
               )}
-              <Face gateway={gateway} pet={pet} />
+              <Face gateway={gateway} subject={pet} />
               <h2>
                 <a href={path} onClick={(event) => followLink(event, path, open)}>
                   {pet.name}
