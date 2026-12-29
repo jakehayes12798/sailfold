@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confirmPause, preparePause } from "../../mobile/src/monitor.ts";
+import { confirmPause, preparePause } from "../../packages/shared/src/monitor.ts";
 
 const proposalId = "12345678-0000-4000-8000-000000000001";
 const idempotencyKey = "12345678-0000-4000-8000-000000000002";

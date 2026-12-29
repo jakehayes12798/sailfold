@@ -25,7 +25,6 @@ TOTAL_STAGES=0
 _STAGE_INDEX=0
 ENV_FILE="${ENV_FILE:-.env}"
 WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
-WRITTEN_SECRET=() # secret NAMEs set this run
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
 # _clear — wipe the terminal so only the current step is on screen. No-op when
@@ -138,40 +137,11 @@ write_env() {
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
-# set_secret NAME VALUE — set a GitHub Actions repo secret via gh. Falls back
-# to a warning (and records it) if gh is unavailable or unauthenticated.
-set_secret() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
-      WRITTEN_SECRET+=("$name")
-      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
-  warn "skipped GitHub secret $name — gh not ready; set it later"
-}
-
-# set_var NAME VALUE — set a GitHub Actions repo variable (non-secret).
-set_var() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub variable $name")
-  warn "skipped GitHub variable $name — gh not ready; set it later"
-}
-
 # finish — clear, then a closing summary of everything configured.
 finish() {
   _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
-  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
   if (( ${#SKIPPED[@]} )); then
     printf '\n'; warn "still to do by hand:"
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
@@ -246,10 +216,15 @@ step "Grant it access to the Sailfold project (read is enough for now)."
 step "Open the machine account → Access tokens → New access token."
 step "Name it anything (e.g. \"host\"). Leave it never-expiring unless you want otherwise."
 step "Copy the token the instant it's shown — Bitwarden will not show it again."
+session_token="${BWS_ACCESS_TOKEN:-}"
 ask_secret BWS_ACCESS_TOKEN "Paste the access token:"
-write_env BWS_ACCESS_TOKEN "$BWS_ACCESS_TOKEN"
+BWS_ACCESS_TOKEN="${BWS_ACCESS_TOKEN:-$session_token}"
 export BWS_ACCESS_TOKEN
-note "Saved to $ENV_FILE as a local backup copy (that file is .gitignore'd)."
+note "The token is not written to any file. Keep your own copy in your password manager."
+if grep -q '^BWS_ACCESS_TOKEN=' "$ENV_FILE" 2>/dev/null; then
+  warn "$ENV_FILE still holds a BWS_ACCESS_TOKEN line from an earlier run."
+  warn "Delete that line. If anything else could have read the file, replace the token in Bitwarden."
+fi
 
 # ── Stage 5: install the bws CLI ───────────────────────────────────────────
 stage "Install the bws CLI"
@@ -272,13 +247,17 @@ say "to it. This sets it as a persistent Windows user environment variable inste
 # Passed via the already-exported env var (read as $env:BWS_ACCESS_TOKEN on the
 # PowerShell side), not interpolated into the command string — a token containing
 # quotes or other special characters would otherwise corrupt or inject into it.
-if powershell.exe -NoProfile -Command \
+if [[ -z "$BWS_ACCESS_TOKEN" ]]; then
+  # Setting the variable to an empty value would delete one saved by an earlier run.
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — no token was entered; re-run this wizard with it")
+  warn "no access token was entered, so the Windows User environment variable is left as it is"
+elif powershell.exe -NoProfile -Command \
     '[Environment]::SetEnvironmentVariable("BWS_ACCESS_TOKEN", $env:BWS_ACCESS_TOKEN, "User")' \
     >/dev/null 2>&1; then
   note "✓ set BWS_ACCESS_TOKEN as a persistent Windows User environment variable"
 else
-  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — set it by hand: setx BWS_ACCESS_TOKEN \"<token>\"")
-  warn "couldn't set it automatically — run this yourself: setx BWS_ACCESS_TOKEN \"<token>\""
+  SKIPPED+=("BWS_ACCESS_TOKEN as a Windows User env var — add it under 'Edit environment variables for your account'")
+  warn "couldn't set it automatically — add BWS_ACCESS_TOKEN under 'Edit environment variables for your account'"
 fi
 warn "Windows apps only pick up new user env vars at their NEXT launch —"
 warn "fully quit and reopen Claude Desktop / Codex (not just close the window)"

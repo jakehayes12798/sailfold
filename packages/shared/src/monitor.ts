@@ -1,4 +1,4 @@
-import { emptyId, isId, object, rows, GatewayError, type GatewayClient } from "./client.ts";
+import { emptyId, isUuid, object, rows, GatewayError, type GatewayClient } from "./client.ts";
 import { field, timestamp } from "./lensViews.ts";
 import { confirmAction, prepareAction, type Proposal } from "./actions.ts";
 
@@ -93,7 +93,7 @@ export function authority(value: unknown) {
   const { state, scope, trigger, version, intervalDays, expiresAt, history } =
     object(value);
   if (
-    !isId(version) ||
+    !isUuid(version) ||
     !field(scope) ||
     !field(trigger) ||
     typeof state !== "string" ||
@@ -165,7 +165,7 @@ export async function decide(
     await gateway.call("change_mobile_monitor", { operation, version }),
   );
   if (
-    !isId(result.version) ||
+    !isUuid(result.version) ||
     result.version === version ||
     result.version === emptyId ||
     result.state !== decisions[operation][1]

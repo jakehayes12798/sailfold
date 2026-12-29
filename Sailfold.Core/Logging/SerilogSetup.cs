@@ -37,6 +37,9 @@ public static class SerilogSetup
             ? scalar.Value?.ToString()
             : null;
 
+    /// <summary>The local Seq server that receives the logs. Seq is optional: https://datalust.co/download.</summary>
+    private const string SeqServerUrl = "http://localhost:5341";
+
     private const string WindowsLogFolder = "C:/Dev/logs/";
 
     /// <summary>The Gateway's log file when <c>Sailfold:Logging:FilePath</c> is not set.</summary>
@@ -73,13 +76,12 @@ public static class SerilogSetup
     /// </summary>
     /// <param name="includeConsoleSink">Whether to also log to the console. Must be false in MCP stdio server
     /// mode, since stdout is the MCP transport.</param>
-    /// <param name="path">The log file path, passed through <see cref="ResolveLogPath">ResolveLogPath</see>.</param>
-    /// <param name="serverUrl">The Seq server URL. If you don't have Seq installed, get it from
-    /// https://datalust.co/download.</param>
+    /// <param name="path">The log file path, passed through <see cref="ResolveLogPath(string)">ResolveLogPath</see>.</param>
+    /// <param name="minimumLevel">The lowest level written to the log.</param>
+    /// <param name="quietFrameworkCategories">Whether to raise the minimum level for noisy framework categories.</param>
     public static void Configure(
         bool includeConsoleSink,
         string path,
-        string serverUrl = "http://localhost:5341",
         LogEventLevel minimumLevel = LogEventLevel.Debug,
         bool quietFrameworkCategories = false
     )
@@ -107,7 +109,7 @@ public static class SerilogSetup
                 path,
                 rollingInterval: RollingInterval.Day
             )
-            .WriteTo.Seq(serverUrl);
+            .WriteTo.Seq(SeqServerUrl);
 
         if (includeConsoleSink)
         {

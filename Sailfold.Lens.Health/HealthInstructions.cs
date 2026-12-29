@@ -3,6 +3,7 @@ namespace Sailfold.Lens.Health;
 /// <summary>Server-level guidance sent to AI clients. Guidance only: access is enforced by the node, not by this text.</summary>
 public static class HealthInstructions
 {
+    /// <summary>The instructions the Health server sends to MCP clients.</summary>
     public const string Text =
         "Health tools (list_health_people, search_health_records, get_health_record, get_health_reminders, set_health_reminder_due_date, "
         + "set_health_reminder_opt_in, complete_health_reminder, dismiss_health_reminder, list_health_documents, list_health_shares, "

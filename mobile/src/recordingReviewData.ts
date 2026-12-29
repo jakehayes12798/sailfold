@@ -1,9 +1,9 @@
+import { isUuid } from "@sailfold/shared/validation";
 import { File } from "expo-file-system";
 import { GatewayError, object } from "./gateway";
 import type { RecordingUploadSource } from "./recordingShares";
 
 const maxBytes = 50 * 1024 * 1024;
-const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 export async function recordingForm(
   source: RecordingUploadSource,
@@ -72,9 +72,9 @@ export function recordingPreview(value: unknown) {
   const draft = object(value);
   if (
     typeof draft.draftId !== "string" ||
-    !uuid.test(draft.draftId) ||
+    !isUuid(draft.draftId) ||
     typeof draft.subjectId !== "string" ||
-    !uuid.test(draft.subjectId) ||
+    !isUuid(draft.subjectId) ||
     typeof draft.subject !== "string" ||
     !draft.subject ||
     typeof draft.fileName !== "string" ||
@@ -104,7 +104,7 @@ export function recordingReceipt(value: unknown, subjectId: string) {
   if (
     stored.subjectId !== subjectId ||
     typeof stored.id !== "string" ||
-    !uuid.test(stored.id) ||
+    !isUuid(stored.id) ||
     typeof receipt.alreadyImported !== "boolean"
   )
     throw new GatewayError(

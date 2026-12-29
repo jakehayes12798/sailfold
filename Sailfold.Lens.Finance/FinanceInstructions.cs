@@ -3,6 +3,7 @@ namespace Sailfold.Lens.Finance;
 /// <summary>Server-level guidance sent to AI clients. Guidance only: access is enforced by the node, not by this text.</summary>
 public static class FinanceInstructions
 {
+    /// <summary>The instructions the Finance server sends to MCP clients.</summary>
     public const string Text =
         "Finance tools (list_finance_shares, list_plaid_connections, list_finance_accounts, get_account_balances, list_investment_holdings, get_transactions, get_spending_summary, sync_finance_item, start_plaid_link, disconnect_bank_connection, "
         + "start_credit_report_import, list_credit_reports, get_credit_report_data, search_credit_report_data, delete_credit_report, list_liabilities, get_liability_history, resolve_liability_match, list_recurring_charges, get_recurring_charge_history, update_recurring_charge) "

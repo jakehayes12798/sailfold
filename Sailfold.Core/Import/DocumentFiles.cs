@@ -405,4 +405,11 @@ public sealed partial class DocumentFiles
 /// <summary>A document-store failure with an operator-safe cause and remediation message.</summary>
 public sealed class DocumentFileException(string message, Exception? innerException = null)
     : IOException(message, innerException),
-        ICallerFacingException;
+        ICallerFacingException
+{
+    /// <summary>The part of a failure that a caller may see.</summary>
+    /// <param name="ex">The failure from reading, writing or removing a document.</param>
+    /// <returns>The message of a <see cref="DocumentFileException">DocumentFileException</see>, or else only the exception type.</returns>
+    public static string SafeCause(Exception ex) =>
+        ex is DocumentFileException ? ex.Message : $"{ex.GetType().Name}.";
+}

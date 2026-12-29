@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dashboard } from "../../mobile/src/dashboard.ts";
+import { dashboard } from "../../packages/shared/src/dashboard.ts";
 test("personal home never requests household information", () => {
   const personal = dashboard({ has: () => true });
   assert.deepEqual(
@@ -10,7 +10,7 @@ test("personal home never requests household information", () => {
   assert.ok(personal.every((view) => view.args.person === "me"));
 });
 test("a pinned card moves to the top and the rest keep their order", async () => {
-  const { pinnedFirst } = await import("../../mobile/src/dashboard.ts");
+  const { pinnedFirst } = await import("../../packages/shared/src/dashboard.ts");
   const cards = [{ tool: "a" }, { tool: "b" }, { tool: "c" }];
   const order = (pin) => pinnedFirst(cards, pin).map((card) => card.tool);
   assert.deepEqual(order("c"), ["c", "a", "b"]);
@@ -39,7 +39,7 @@ test("separate members receive only the household subjects returned by their gat
 });
 
 test("sharing overview follows the same discovered access tools as the Home links", async () => {
-  const { sharingViews } = await import("../../mobile/src/dashboard.ts");
+  const { sharingViews } = await import("../../packages/shared/src/dashboard.ts");
   const gateway = { has: (name) => name === "list_finance_shares" };
   assert.deepEqual(sharingViews(gateway), dashboard(gateway, true));
   assert.deepEqual(sharingViews({ has: () => false }), []);

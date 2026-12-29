@@ -624,6 +624,57 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
         );
     }
 
+    /// <summary>A refused correction is logged under the correction tool, not the add tool.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task A_refused_correction_is_logged_under_the_correction_tool()
+    {
+        var owner = fixture.NewPerson("SyntheticOwner");
+        var stranger = fixture.NewPerson("SyntheticStranger");
+        var tools = fixture.Get<HealthTools>();
+        using (DbFixture.As(stranger.Login))
+            await Assert.ThrowsAsync<McpException>(() =>
+                tools.CorrectSelfReportedHealthFact(
+                    Guid.NewGuid().ToString(),
+                    "{\"resourceType\":\"MedicationStatement\"}",
+                    owner.Name
+                )
+            );
+
+        await using var core = fixture.Core();
+        var denied = await core
+            .AccessLog.Where(x => x.SubjectId == owner.Id && x.Outcome == "denied")
+            .Select(x => x.Tool)
+            .ToListAsync();
+        Assert.Equal(["correct_self_reported_health_fact"], denied);
+    }
+
+    /// <summary>A name that starts two people's names, or no one's, is refused with the cause and the next step.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task An_ambiguous_or_unknown_person_name_says_which_and_what_to_do()
+    {
+        // Two names that start the same way; the shared part is not either one's whole name.
+        var first = fixture.NewPerson("SyntheticOther");
+        fixture.NewPerson("SyntheticOther");
+        var resource =
+            "{\"resourceType\":\"MedicationStatement\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Synthetic medicine\"}}";
+        var tools = fixture.Get<HealthTools>();
+        using (DbFixture.As(first.Login))
+        {
+            var several = await Assert.ThrowsAsync<McpException>(() =>
+                tools.AddSelfReportedHealthFact(resource, "SyntheticOther")
+            );
+            Assert.Contains("more than one person", several.Message);
+            Assert.Contains("list_health_people", several.Message);
+            var none = await Assert.ThrowsAsync<McpException>(() =>
+                tools.AddSelfReportedHealthFact(resource, $"Nobody{Guid.NewGuid():N}")
+            );
+            Assert.Contains("No person in this household is named", none.Message);
+            Assert.Contains("list_health_people", none.Message);
+        }
+    }
+
     /// <summary>A laboratory order conflict takes a new value, stored with the same content hash rule as an added report.</summary>
     [DbFact]
     public async Task A_lab_order_conflict_is_resolved_with_a_new_value_and_a_canonical_hash()

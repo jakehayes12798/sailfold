@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Going.Plaid;
 using Sailfold.Core.Configuration;
 using Sailfold.Data;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Sailfold.Lens.Finance;
 
+/// <summary>Registers the Finance Lens's services.</summary>
 public static class FinanceServiceCollectionExtensions
 {
     /// <summary>The key of the <see cref="ISecretStore">secret store</see> that holds Plaid access tokens, apart from other Lenses' stores.</summary>
@@ -45,7 +47,8 @@ public static class FinanceServiceCollectionExtensions
             sp.GetRequiredService<IMemoryCache>(),
             sp.GetRequiredService<CreditReportPdfParser>(),
             sp.GetRequiredService<LiabilityLedger>(),
-            config["Gateway:PublicUrl"] ?? "http://127.0.0.1:5180"
+            GatewayAddress.PublicUrl(config),
+            sp.GetService<TimeProvider>()
         ));
 
         // The service has no user profile to hold the machine-account token, so a locked-down settings file carries the gateway's own token into this process.
@@ -100,6 +103,10 @@ public static class PlaidSecrets
         return Read(secretId, "Plaid client id");
     }
 
+    /// <summary>Reads a value from Secrets Manager.</summary>
+    /// <param name="secretId">The id of the secret.</param>
+    /// <param name="what">What the value is, used in error messages.</param>
+    /// <returns>The secret's value.</returns>
     public static string Read(string? secretId, string what)
     {
         if (secretId is not { Length: > 0 })

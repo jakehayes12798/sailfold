@@ -16,7 +16,7 @@ public sealed record CurrentOdometer(int Value, DateOnly ReadOn, string Confiden
 /// <param name="Status"><c>overdue</c>, <c>due_soon</c> or <c>odometer_unknown</c>.</param>
 /// <param name="DueOn">The due date, when there is one.</param>
 /// <param name="DueOdometer">The due odometer, when there is one.</param>
-/// <param name="Basis">Where the schedule came from.</param>
+/// <param name="Basis">Where the date or schedule came from: <c>user_entered</c>, <c>manufacturer</c> or <c>source</c> for service; <c>manual</c> or <c>document</c> for a renewal.</param>
 public sealed record DueItem(
     string Type,
     Guid Id,

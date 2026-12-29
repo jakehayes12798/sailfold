@@ -45,7 +45,7 @@ public class TimelineTests(DbFixture fx) : IClassFixture<DbFixture>
 
     /// <summary>
     /// Pets are visible to the whole household and every test shares one, so each scenario takes a month three months after the
-    /// last one. The random start keeps a reused scratch database from lining up with an earlier run.
+    /// last one.
     /// </summary>
     private static DateOnly NextDay() =>
         new DateOnly(1950, 1, 15).AddMonths(

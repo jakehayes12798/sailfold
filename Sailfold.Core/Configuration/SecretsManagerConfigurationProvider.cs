@@ -22,6 +22,7 @@ public class SecretsManagerConfigurationSource(IReadOnlyList<SecretMapping> secr
         new SecretsManagerConfigurationProvider(secrets);
 }
 
+/// <summary>Loads mapped Secrets Manager secrets into configuration.</summary>
 /// <remarks>Requires the <c>BWS_ACCESS_TOKEN</c> environment variable to already hold a valid Secrets Manager
 /// machine-account access token (see docs/adr/0004-secrets-stay-on-the-host.md); this provider never
 /// prompts for or handles that token itself. Any secret this provider can't read (CLI missing, token invalid,

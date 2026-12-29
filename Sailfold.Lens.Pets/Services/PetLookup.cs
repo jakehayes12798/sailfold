@@ -20,7 +20,7 @@ public static class PetLookup
         {
             1 => matches[0],
             0 => throw new ToolException($"No pet named '{name}'. Use list_pets to see names."),
-            _ => throw new ToolException($"More than one pet is named '{name}'."),
+            _ => throw new ToolException($"More than one pet is named '{name}'. Use list_pets to find them, then give a name or alias only one pet has."),
         };
     }
 

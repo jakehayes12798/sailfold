@@ -103,7 +103,6 @@ internal static class Program
             .AddSingleton<BillsOrchestrator>()
             // --== SOURCES ==-- //
             .AddSingleton<IBillSource, FirstEnergyBillSource>()
-            .AddSingleton<IBillSource, ExampleBillSource>()
             .AddSingleton<IBillSource, FamilyMobileBillSource>()
             // --== FINALIZE ==-- //
             .BuildServiceProvider();
@@ -142,7 +141,6 @@ internal static class Program
             .AddSingleton<BillsOrchestrator>()
             // --== SOURCES ==-- //
             .AddSingleton<IBillSource, FirstEnergyBillSource>()
-            .AddSingleton<IBillSource, ExampleBillSource>()
             .AddSingleton<IBillSource, FamilyMobileBillSource>();
 
         WithBillsTools(builder.Services.AddMcpServer().WithStdioServerTransport())

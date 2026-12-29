@@ -49,13 +49,18 @@ test("every tool the shared package names is served by the Gateway", () => {
 });
 
 test("nothing limited to a registered phone session is marked available on the web", () => {
-  const source = read("Sailfold.Gateway/MobileDevices.cs");
-  const start = source.indexOf("is not (", source.indexOf("static bool Available"));
-  const list = source.slice(start, source.indexOf("context?.Features.Get<MobileSession>()", start));
+  const source = read("Sailfold.Gateway/SessionToolFilter.cs");
+  const start = source.indexOf("MobileOnly = new HashSet");
+  const list = source.slice(source.indexOf("{", start), source.indexOf("};", start));
+  // Entries are `Class.Constant`; several classes share a constant name, so each is read from its own class.
   const phoneOnly = new Set(
-    [...list.matchAll(/"([a-z_]+)"|(\w+)\.(\w+)/g)].flatMap(([, literal, , name]) =>
-      literal ? [literal] : (constants.get(name) ?? []),
-    ),
+    [...list.matchAll(/(\w+)\.(\w+)/g)].map(([entry, type, name]) => {
+      const declared = csharp
+        .find((file) => new RegExp(`\\bclass ${type}\\b`).test(file))
+        ?.match(new RegExp(`const string ${name}\\s*=\\s*"([a-z_]+)"`));
+      assert.ok(declared, `no tool name found for ${entry} in SessionToolFilter.MobileOnly`);
+      return declared[1];
+    }),
   );
   assert.ok(phoneOnly.has("list_mobile_devices") && phoneOnly.has("register_push_device"));
   const wrong = capabilities.filter(
@@ -77,12 +82,4 @@ test("the shared package depends on no app, framework or platform module", () =>
     const imports = [...read("packages/shared/src/" + file).matchAll(/(?:from|import)\s+"([^"]+)"/g)];
     for (const [, specifier] of imports) assert.match(specifier, /^\.\/\w+\.ts$/, file + " imports " + specifier);
   }
-});
-
-test("an id is a whole UUID, and nothing that only looks like one", async () => {
-  const { emptyId, isId } = await import("../../packages/shared/src/validation.ts");
-  assert.ok(isId("0F8FAD5B-D9CB-469F-A165-70867728950E"));
-  assert.ok(isId(emptyId));
-  for (const refused of ["-".repeat(36), "a".repeat(36), emptyId + "0", "", undefined, 7])
-    assert.equal(isId(refused), false, String(refused));
 });

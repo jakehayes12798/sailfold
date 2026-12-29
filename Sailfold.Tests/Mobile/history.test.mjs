@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { history } from "../../mobile/src/history.ts";
+import { history } from "../../packages/shared/src/history.ts";
 test("activity preserves distinct audit events and never displays fallback login identifiers", () => {
   const event = {
     viewedBy: "hidden-identifier",

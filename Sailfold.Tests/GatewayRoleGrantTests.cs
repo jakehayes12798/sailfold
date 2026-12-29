@@ -16,7 +16,7 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
     ];
 
     private static readonly string[] ReadOnly =
-        ["bills.observations", "core.guardianship", "core.household", "core.person_account"];
+        ["core.guardianship", "core.household", "core.person_account"];
 
     private static readonly string[] Deletable =
     [
@@ -46,9 +46,6 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
         );
         await connection.OpenAsync();
         await RequireCreateRole(connection);
-
-        // The Bills Lens makes its schema outside the migrations the fixture runs.
-        await Execute(connection, "CREATE SCHEMA IF NOT EXISTS bills; CREATE TABLE IF NOT EXISTS bills.observations (id bigint)");
 
         var role = "gateway_test_" + Guid.NewGuid().ToString("N")[..12];
         try

@@ -18,7 +18,7 @@ using Serilog;
 namespace Sailfold.Lens.Health.Tools;
 
 /// <summary>
-/// Health tools. Every call resolves the caller to a person and applies the ADR-0006 rules in <see cref="AccessService"/>:
+/// Health tools. Every call resolves the caller to a person and applies the ADR-0006 rules in <see cref="AccessService">AccessService</see>:
 /// own records, a child's records (active guardian), or records another person has shared. Tool descriptions are
 /// guidance for the assistant, not a security boundary.
 /// </summary>
@@ -31,10 +31,11 @@ public partial class HealthTools(
     ProviderDirectory directory,
     HealthSystemSignIn? healthSignIn = null,
     CareReminderService? reminders = null,
-    HealthDataDeletionService? deletion = null
+    HealthDataDeletionService? deletion = null,
+    TimeProvider? clock = null
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions Json = new(ToolJson.Options)
     {
         WriteIndented = false,
     };
@@ -394,7 +395,15 @@ public partial class HealthTools(
         var subject = await PersonByName(core, person, me);
         if (!await AccessService.CanManageAsync(core, me, subject.Id))
         {
-            await access.LogAsync(caller, subject.Id, "add_self_reported_health_fact", "denied", 0);
+            await access.LogAsync(
+                caller,
+                subject.Id,
+                action == "correct"
+                    ? "correct_self_reported_health_fact"
+                    : "add_self_reported_health_fact",
+                "denied",
+                0
+            );
             throw new UnauthorizedAccessException(
                 "Only the person or an active guardian may report that person's health fact."
             );
@@ -835,6 +844,7 @@ public partial class HealthTools(
             : FhirFields.ParseFhirDate(s)
                 ?? throw new ArgumentException($"'{s}' is not a date. Use yyyy-MM-dd.");
 
+    /// <summary>Lists the people whose health records the caller may see.</summary>
     [
         McpServerTool(Name = "list_health_people", ReadOnly = true),
         Description(
@@ -862,6 +872,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists the health providers on record.</summary>
     [
         McpServerTool(Name = "list_health_providers", ReadOnly = true),
         Description(
@@ -977,6 +988,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Returns one health record.</summary>
     [
         McpServerTool(Name = "get_health_record", ReadOnly = true),
         Description(
@@ -1034,6 +1046,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists a person's imported health documents.</summary>
     [
         McpServerTool(Name = "list_health_documents", ReadOnly = true),
         Description(
@@ -1070,10 +1083,11 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Returns a person's current list of one kind, such as medications or allergies.</summary>
     [
         McpServerTool(Name = "get_current_health_list", ReadOnly = true),
         Description(
-            "Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. It returns the list from each provider's most recent document, with the date that list was current. search_health_records returns everything ever recorded, including stopped medications and resolved conditions, so use this tool, not search, to answer 'what am I on?' or 'what are my current conditions?'. Report the as-of date, because a list is only as current as the last import. Only records the signed-in person may see are returned."
+            "Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions), 'allergies' or 'vaccinations' (immunizations). It returns the list from each provider's most recent document, with the date that list was current. search_health_records returns everything ever recorded, including stopped medications and resolved conditions, so use this tool, not search, to answer 'what am I on?' or 'what are my current conditions?'. Report the as-of date, because a list is only as current as the last import. Only records the signed-in person may see are returned."
         )
     ]
     public Task<string> GetCurrentHealthList(string kind, string? person = null) =>
@@ -1089,8 +1103,8 @@ public partial class HealthTools(
                 "vaccinations" or "immunizations" => (new[] { "Immunization" }, "11369-6"),
                 "problems" or "conditions" => (new[] { "Condition" }, "11450-4"),
                 "allergies" => (new[] { "AllergyIntolerance" }, "48765-2"),
-                _ => throw new ArgumentException(
-                    "kind must be medications, problems or allergies."
+                _ => throw new ToolException(
+                    $"kind \"{kind}\" is not medications, problems, allergies or vaccinations. Call get_current_health_list again with one of those four."
                 ),
             };
             var (subject, caller) = await access.ResolveAsync(person, "get_current_health_list");
@@ -1303,6 +1317,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists the health shares the caller can see.</summary>
     [
         McpServerTool(Name = "list_health_shares", ReadOnly = true),
         Description(
@@ -1313,7 +1328,7 @@ public partial class HealthTools(
         {
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
             var now = DateTimeOffset.UtcNow;
             var names = await core
@@ -1374,6 +1389,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Revokes a health share.</summary>
     [
         McpServerTool(Name = "revoke_health_share", Destructive = true),
         Description(
@@ -1390,10 +1406,11 @@ public partial class HealthTools(
             return Ser(new { revoked = g.Id, at = g.RevokedAt });
         });
 
+    /// <summary>Returns recent entries of the health access log.</summary>
     [
         McpServerTool(Name = "get_health_access_log", ReadOnly = true),
         Description(
-            "Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first."
+            "Shows who has looked at the signed-in person's data (and their children's) in every area, such as health records, call recordings, finances and vehicles, including refused attempts, newest first. Each row names its domain."
         )
     ]
     public Task<string> GetHealthAccessLog(int limit = 25) =>
@@ -1401,30 +1418,19 @@ public partial class HealthTools(
         {
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
-            var children = await AccessService
-                .ActiveGuardianships(core)
-                .Where(g => g.GuardianId == me)
-                .Select(g => g.ChildId)
-                .ToListAsync();
-            var mine = children.Append(me).Cast<Guid?>().ToList();
             var names = await core
                 .DataSubjects.AsNoTracking()
                 .ToDictionaryAsync(s => s.Id, s => s.DisplayName);
-            var rows = await core
-                .AccessLog.AsNoTracking()
-                // The admin explorer (ADR-0006) logs under the table it read, so its reads are included by tool name.
-                .Where(l => (l.Domain == AccessService.Domain || l.Tool == HouseholdAccess.AdminExplorerTool) && mine.Contains(l.SubjectId))
-                .OrderByDescending(l => l.At)
-                .Take(Math.Clamp(limit, 1, 200))
-                .ToListAsync();
+            var rows = await HouseholdAccess.ReadAccessLogAsync(core, me, Math.Clamp(limit, 1, 200));
             return Ser(
                 rows.Select(l => new
                 {
                     at = l.At,
                     records = l.SubjectId is { } s ? names.GetValueOrDefault(s) : null,
                     viewedBy = l.CallerPersonId is { } c ? names.GetValueOrDefault(c) : l.Actor,
+                    domain = l.Domain,
                     tool = l.Tool,
                     table = l.Tool == HouseholdAccess.AdminExplorerTool ? l.Domain : null,
                     outcome = l.Outcome,
@@ -1433,6 +1439,9 @@ public partial class HealthTools(
                 })
             );
         });
+
+    private const string NotLinked =
+        "This login is not linked to a person in the household. Ask the household administrator to link it to a person, then sign in again and retry.";
 
     private const string HealthSystemsNotSetUp =
         "Connecting a health record from chat is not set up. Next step: the household administrator must, in Sailfold:HealthSystems, configure TokenProjectId, an HTTPS RedirectUri and at least one definition under Systems, and set ClientId or ClientIdSecretId on the definition or as a shared default. See 'Opt in to a health system' in docs/operations.md.";
@@ -1449,7 +1458,7 @@ public partial class HealthTools(
         {
             var web = healthSignIn is { IsConfigured: true }
                 ? healthSignIn
-                : throw new McpException(HealthSystemsNotSetUp);
+                : throw new ToolException(HealthSystemsNotSetUp);
             return Task.FromResult(
                 Ser(
                     web.ConnectableSystems()
@@ -1497,6 +1506,7 @@ public partial class HealthTools(
 
     // --== Local-only tools: not on the gateway allow-list ==-- //
 
+    /// <summary>Shares a person's health records with another person.</summary>
     [
         McpServerTool(Name = "share_health_data"),
         Description(
@@ -1513,7 +1523,7 @@ public partial class HealthTools(
         {
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
             var subject = await PersonByName(core, person, me);
             var grantee = await PersonByName(core, with, null);
@@ -1537,6 +1547,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Adds a health provider.</summary>
     [
         McpServerTool(Name = "add_health_provider"),
         Description(
@@ -1886,6 +1897,7 @@ public partial class HealthTools(
             await db.HealthConnections.CountAsync(c => c.ProviderId == providerId)
         );
 
+    /// <summary>Imports a health file from the pending folder.</summary>
     [
         McpServerTool(Name = "import_health_file"),
         Description(
@@ -1901,10 +1913,12 @@ public partial class HealthTools(
     ) => ToolErrors.RunAsync("import_health_file", async () =>
         {
             if (!Sensitivity.IsValid(sensitivity))
-                throw new ArgumentException("sensitivity must be standard or sensitive.");
+                throw new ArgumentException(
+                    $"sensitivity '{sensitivity}' is not standard or sensitive. Call import_health_file again with one of those two."
+                );
             var caller = await access.GetCallerAsync();
             if (caller.PersonId is not { } me)
-                throw new UnauthorizedAccessException("This login is not linked to a person.");
+                throw new UnauthorizedAccessException(NotLinked);
             await using var core = await coreFactory.CreateDbContextAsync();
             var subject = await PersonByName(core, person, me);
             await using var db = await dbFactory.CreateDbContextAsync();
@@ -1951,19 +1965,23 @@ public partial class HealthTools(
         )
             return await core.DataSubjects.AsNoTracking().FirstAsync(s => s.Id == id);
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Name the person.");
+            throw new ArgumentException(
+                "No person was named. Call list_health_people and retry with one of those names."
+            );
         var people = await core
             .DataSubjects.AsNoTracking()
             .Where(s => s.Kind == DataSubjectKind.Person)
             .ToListAsync();
-        return people.FirstOrDefault(s =>
-            s.DisplayName.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)
-        )
-            ?? people.SingleOrDefault(s =>
-                s.DisplayName.StartsWith(name.Trim(), StringComparison.OrdinalIgnoreCase)
-            )
-            ?? throw new ToolException(
-                $"No person named '{name}' is visible to you. Call list_health_people for the exact names you may use and retry."
-            );
+        var wanted = name.Trim();
+        if (HouseholdAccess.MatchByName(people, s => s.DisplayName, wanted) is { } match)
+            return match;
+        var several = people.Count(s =>
+            s.DisplayName.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)
+        );
+        throw new ToolException(
+            several > 1
+                ? $"'{name}' matches the start of more than one person's name. Call list_health_people and retry with the full name."
+                : $"No person in this household is named '{name}'. Call list_health_people for the exact names and retry."
+        );
     }
 }

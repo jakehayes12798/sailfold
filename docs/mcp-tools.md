@@ -8,6 +8,10 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 - **Host only** tools are served over stdio on the household PC and are never remote. The Pets and Health stdio servers also serve their Lens's remote tools.
 - `get_sailfold_version` reports the hosted Lenses: Pets, Health, Finance, Mail, Goals, Vehicles, Coordination, Digital Wellness, Weather, Media, Bills (stored history only), and Smart Home when enabled.
 
+Every tool that replies with JSON writes it compactly, with camelCase property names.
+
+**Breaking change for older clients.** `list_pets`, `get_pet_record`, the other Pets tools, the bill tools, call recordings, commitments and mailboxes used to reply with PascalCase names such as `Id`, `Species` and `FetchedAt`. They now reply with `id`, `species` and `fetchedAt`, and the old names are not sent. Update the web app and the mobile app together with the server: an installed client built before this change shows these fields as missing until it is updated. A script that reads these replies must read the new names.
+
 ## Gateway
 
 | Tool | Availability | Purpose |
@@ -121,8 +125,8 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `dismiss_health_reminder` | Remote, write accounts | Dismisses a Health Lens reminder without changing the imported health record. |
 | `get_call_recording_transcript` | Host only (Health stdio server) | Read a machine-generated call transcript only when the user explicitly requests its text. |
 | `get_conflicts` | Remote, read and write accounts | Lists unresolved health fact disagreements, showing both claim values, their source kinds, sources and assertion times. person is a name or 'me'. |
-| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. |
-| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first. |
+| `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions), 'allergies' or 'vaccinations' (immunizations). |
+| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's data (and their children's) in every area, including refused attempts, newest first. Each row names its domain. The name keeps `health` for existing clients. |
 | `get_health_record` | Remote, read and write accounts | Returns one health record in full (the FHIR resource as the source sent it, plus where it came from) by id from search_health_records. |
 | `get_health_reminders` | Remote, read and write accounts | Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. |
 | `get_lab_orders` | Remote, read and write accounts | Lists laboratory and other test orders with preparation, status history, linked results and local follow-up state. |

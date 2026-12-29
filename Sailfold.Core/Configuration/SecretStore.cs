@@ -34,8 +34,9 @@ public interface ISecretStore
 
 /// <summary>
 /// Keeps per-connection credentials in Bitwarden Secrets Manager through the <c>bws</c> CLI, which reads its machine-account token
-/// from <c>BWS_ACCESS_TOKEN</c> (docs/adr/0004-secrets-stay-on-the-host.md). The CLI takes a secret's value as an argument, so
-/// it is visible to other processes of the same Windows user for the moment the command runs. Error messages never repeat the
+/// from <c>BWS_ACCESS_TOKEN</c> (docs/adr/0004-secrets-stay-on-the-host.md). The CLI takes a secret's value only as an argument
+/// (not on standard input or from a file), so it is part of the process's command line while the command runs. Keep the host to
+/// accounts you trust, and on Linux see the <c>hidepid</c> setting in docs/quickstart-linux.md. Error messages never repeat the
 /// arguments, and a value echoed by the CLI is removed from them. A call that takes longer than 30 seconds is stopped and reported as
 /// an <see cref="InvalidOperationException">InvalidOperationException</see> with a <see cref="TimeoutException">TimeoutException</see>
 /// inside; an <see cref="OperationCanceledException">OperationCanceledException</see> means only that the caller cancelled.

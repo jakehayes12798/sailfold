@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Auditing;
@@ -28,7 +29,10 @@ public sealed class MonitorTools(
         DateTimeOffset? LastCheck
     );
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    internal const string InspectTool = "get_mobile_authority";
+    internal const string ChangeTool = "change_mobile_monitor";
+    internal const string RunTool = "run_mobile_monitor";
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     private static IQueryable<Entry> History(CoreDbContext db, MemberSession owner) =>
@@ -85,11 +89,11 @@ public sealed class MonitorTools(
 
     /// <summary>Shows the exact scope and recent decisions for this member.</summary>
     [
-        McpServerTool(Name = "get_mobile_authority", ReadOnly = true),
+        McpServerTool(Name = InspectTool, ReadOnly = true),
         Description("Show your personal reminder monitor, pending consent and action history.")
     ]
     public Task<string> Inspect(CancellationToken ct) =>
-        ToolErrors.RunAsync("get_mobile_authority", async () =>
+        ToolErrors.RunAsync(InspectTool, async () =>
         {
             var caller = MemberSession.Require(http.HttpContext);
             await using var db = await factory.CreateDbContextAsync(ct);
@@ -110,7 +114,7 @@ public sealed class MonitorTools(
             return JsonSerializer.Serialize(
                 new
                 {
-                    scope = "Health · my opted-in care reminders due today (UTC) or overdue.",
+                    scope = "Health · my opted-in care reminders due today (the household's day) or overdue.",
                     trigger = "When I open Home. Only show a count here. No messages or record changes.",
                     version = latest?.Version ?? Guid.Empty,
                     state = latest?.State ?? "off",
@@ -132,23 +136,23 @@ public sealed class MonitorTools(
 
     /// <summary>Applies an explicit decision to a specific version of the personal monitor.</summary>
     [
-        McpServerTool(Name = "change_mobile_monitor"),
+        McpServerTool(Name = ChangeTool),
         Description(
             "Prepare a daily or weekly reminder check, approve or deny that pending version, pause, revoke, or emergency-stop all foreground monitors on your own login."
         )
     ]
     public Task<string> Change(string operation, Guid version, CancellationToken ct) =>
-        ToolErrors.RunAsync("change_mobile_monitor", () => Apply(operation, version, false, ct));
+        ToolErrors.RunAsync(ChangeTool, () => Apply(operation, version, false, ct));
 
     /// <summary>Checks only the signed-in member's own opted-in reminders when due under current consent.</summary>
     [
-        McpServerTool(Name = "run_mobile_monitor"),
+        McpServerTool(Name = RunTool),
         Description(
             "Run the foreground reminder monitor only if the signed-in member has approved it and the interval elapsed."
         )
     ]
     public Task<string> Check(CancellationToken ct) =>
-        ToolErrors.RunAsync("run_mobile_monitor", () => Apply("check", null, true, ct));
+        ToolErrors.RunAsync(RunTool, () => Apply("check", null, true, ct));
 
     private async Task<string> Apply(
         string operation,
@@ -177,7 +181,7 @@ public sealed class MonitorTools(
             {
                 due = await health.CountPersonalRemindersDue(
                     caller.PersonId,
-                    DateOnly.FromDateTime(now.UtcDateTime)
+                    clock.DateOf(now)
                 );
                 last = now;
                 operation = "checked";

@@ -202,6 +202,38 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         }
     }
 
+    /// <summary>A damaged recording names the document store's cause on playback and transcription, with a next step.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task A_damaged_recording_says_why_it_could_not_be_read()
+    {
+        var worker = new StubTranscriber(
+            (_, _, _) => throw new InvalidOperationException("The damaged audio must not reach the worker.")
+        );
+        var (svc, root) = NewService(transcriber: worker);
+        var owner = fx.NewPerson();
+        using var caller = DbFixture.As(owner.Login);
+        var id = (
+            await svc.ImportAsync(Req("me", Stage(root, "fixture-damaged.wav", SyntheticAudio.Wav(2))))
+        )
+            .Recording
+            .Id;
+        await using var core = fx.Core();
+        var row = await core.CallRecordings.AsNoTracking().SingleAsync(r => r.Id == id);
+        await File.WriteAllBytesAsync(
+            DocumentFiles.ResolveStoredPath(root, row.StoragePath),
+            [1, 2, 3]
+        );
+
+        foreach (var read in new Func<Task>[] { () => svc.ReadAudioAsync(id), () => svc.TranscribeAsync(id) })
+        {
+            var failed = await Assert.ThrowsAsync<ToolException>(read);
+            var cause = Assert.IsType<DocumentFileException>(failed.InnerException);
+            Assert.Contains(cause.Message, failed.Message);
+            Assert.Contains("Ask the operator", failed.Message);
+        }
+    }
+
     /// <summary>A failed inference does not alter source audio, and invalid search input has an actionable error.</summary>
     [DbFact]
     public async Task Transcript_worker_failure_leaves_source_and_no_transcript()
@@ -486,6 +518,26 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
     }
 
+    /// <summary>With the document store folder missing, the audio cannot be shown to be gone, so the record is kept.</summary>
+    [DbFact]
+    public async Task Delete_with_a_missing_document_store_changes_nothing()
+    {
+        var (svc, root) = NewService();
+        var me = fx.NewPerson();
+        using var _ = DbFixture.As(me.Login);
+        var id = (await svc.ImportAsync(Req("me", Stage(root, "a.wav", SyntheticAudio.Wav(1))))).Recording.Id;
+        await using var core = fx.Core();
+        Directory.Move(root, root + "-moved");
+
+        var error = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(id));
+
+        Assert.Contains("was not deleted", error.Message);
+        Assert.Contains(DocumentFiles.RootKey, error.Message);
+        Assert.DoesNotContain(root, error.Message);
+        Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
+        Directory.Move(root + "-moved", root);
+    }
+
     /// <summary>Deleting a recording also removes a temporary copy an interrupted write left beside its file.</summary>
     [DbFact]
     public async Task Delete_removes_temporary_copies_beside_the_audio_file()
@@ -562,6 +614,18 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
             svc.ListAsync(new RecordingQuery(owner.Name, null, null, null))
         );
         var delete = await Assert.ThrowsAsync<ToolException>(() => svc.DeleteAsync(recordingId));
+        Assert.Null(await svc.ReadAudioAsync(recordingId));
+        Assert.Null(await svc.ReadAudioAsync(recordingId, web: true));
+        await Assert.ThrowsAsync<ToolException>(() => svc.ReadTranscriptAsync(recordingId));
+        var attachments = new AttachmentStore(
+            fx.Get<IDbContextFactory<CoreDbContext>>(),
+            [new CallRecordingAttachmentTargets(svc)],
+            root,
+            new DocumentFiles(RandomNumberGenerator.GetBytes(32))
+        );
+        await Assert.ThrowsAsync<ToolException>(() =>
+            attachments.AddAsync(CallRecordingAttachmentTargets.Kind, recordingId, "a.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 0, 0], null)
+        );
 
         Assert.Contains("only a person and their guardians", import.Message);
         Assert.Equal(import.Message, list.Message);
@@ -580,6 +644,10 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("import_call_recording", denied);
         Assert.Contains("list_call_recordings", denied);
         Assert.Contains("delete_call_recording", denied);
+        Assert.Contains("mobile_call_recording_playback", denied);
+        Assert.Contains("web_call_recording_playback", denied);
+        Assert.Contains("get_call_recording_transcript", denied);
+        Assert.Contains("add_attachment", denied);
         Assert.NotNull(await core.CallRecordings.FindAsync(recordingId));
     }
 

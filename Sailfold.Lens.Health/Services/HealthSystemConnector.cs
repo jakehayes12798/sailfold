@@ -1,3 +1,4 @@
+using System.Text;
 using Sailfold.Lens.Health.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,20 +33,23 @@ public sealed record SmartFhirSyncResult(
 );
 
 /// <summary>
-/// Keeps a person's patient-portal record current without a sign-in: <see cref="ConnectAsync"/> signs in once and saves the refresh token,
-/// and <see cref="SyncAllAsync"/> later trades each saved token for a fresh access token and imports what changed. The server may rotate
+/// Keeps a person's patient-portal record current without a sign-in: <see cref="ConnectAsync">ConnectAsync</see> signs in once and saves the refresh token,
+/// and <see cref="SyncAllAsync">SyncAllAsync</see> later trades each saved token for a fresh access token and imports what changed. The server may rotate
 /// the refresh token on every use, so the new one is saved before anything is fetched; losing it would force a new sign-in.
 /// </summary>
 public sealed class HealthSystemConnector(
     IDbContextFactory<HealthDbContext> healthFactory,
     HealthImporter importer,
-    string documentRoot,
     IRefreshTokenStore store
 )
 {
+    /// <summary>The longest error message, in characters, saved on a connection.</summary>
     public const int MaxErrorLength = 1000;
 
-    /// <summary>Writes the fetched record (and any C-CDA documents) to the Pending folder and imports it, as one person's data from one provider.</summary>
+    /// <summary>
+    /// Imports the fetched record (and any C-CDA documents) as one person's data from one provider. Each file is staged in the
+    /// Pending folder only while it imports, so a failed import leaves no plaintext copy there; the next sync fetches it again.
+    /// </summary>
     public async Task<HealthImportSummary> ImportAsync(
         Guid subjectId,
         Provider provider,
@@ -53,17 +57,11 @@ public sealed class HealthSystemConnector(
     )
     {
         var stamp = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
-        var pending = Path.Combine(documentRoot, "Pending");
-        var name = $"health-portal-{stamp}.json";
-        await File.WriteAllTextAsync(
-            Path.Combine(pending, name),
-            SmartFhirSync.ToBundle(fetched.Resources)
-        );
-        var result = await importer.ImportAsync(
+        var result = await importer.StageAndImportAsync(
             subjectId,
             provider,
-            "standard",
-            name,
+            $"health-portal-{stamp}.json",
+            Encoding.UTF8.GetBytes(SmartFhirSync.ToBundle(fetched.Resources)),
             "Patient portal FHIR sync",
             "portal"
         );
@@ -74,13 +72,11 @@ public sealed class HealthSystemConnector(
         var documents = fetched.Documents ?? [];
         foreach (var d in documents)
         {
-            var docName = $"health-portal-doc-{d.Id}-{stamp}.xml";
-            await File.WriteAllBytesAsync(Path.Combine(pending, docName), d.Bytes);
-            var dr = await importer.ImportAsync(
+            var dr = await importer.StageAndImportAsync(
                 subjectId,
                 provider,
-                "standard",
-                docName,
+                $"health-portal-doc-{d.Id}-{stamp}.xml",
+                d.Bytes,
                 "Patient portal FHIR sync (C-CDA document)",
                 "portal"
             );
@@ -96,6 +92,16 @@ public sealed class HealthSystemConnector(
     /// <param name="clientId">OAuth client id to store for this connection and reuse on refresh.</param>
     /// <param name="publicClient">Whether this system uses a public PKCE client that must not send a secret.</param>
     /// <param name="trustedAuthorizationHost">Optional separate HTTPS authorization host explicitly trusted for this FHIR system.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="clientSecret">The client secret, or null when there is none.</param>
+    /// <param name="port">The local port that receives the sign-in redirect.</param>
+    /// <param name="say">Shows a message to the person signing in.</param>
+    /// <param name="subjectId">The person whose record is connected.</param>
+    /// <param name="provider">The provider the record comes from.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="redirectUri">The redirect address, when not the local default.</param>
+    /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
     public async Task<HealthImportSummary> ConnectAsync(
         HttpClient http,
         string fhirBase,
@@ -142,6 +148,13 @@ public sealed class HealthSystemConnector(
     /// <param name="clientId">OAuth client id used for this connection and subsequent refreshes.</param>
     /// <param name="publicClient">Whether this connection uses public PKCE and has no client secret.</param>
     /// <param name="trustedAuthorizationHost">Optional separate HTTPS authorization host explicitly trusted for this FHIR system.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="tokens">The tokens the sign-in returned.</param>
+    /// <param name="subjectId">The person whose record is connected.</param>
+    /// <param name="provider">The provider the record comes from.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
     public async Task<HealthImportSummary> CompleteConnectionAsync(
         HttpClient http,
         string fhirBase,
@@ -418,7 +431,8 @@ public sealed class HealthSystemConnector(
                 person,
                 providerName,
                 false,
-                ex.Message + " Run --health-connect again."
+                ex.Message
+                    + " Sign in to the portal again: call start_health_connection, or run --health-connect on the host."
             );
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

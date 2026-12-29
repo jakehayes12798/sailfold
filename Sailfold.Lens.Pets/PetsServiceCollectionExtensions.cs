@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Sailfold.Lens.Pets;
 
+/// <summary>Registers the Pets Lens's services.</summary>
 public static class PetsServiceCollectionExtensions
 {
     /// <summary>Registers the database contexts and document store the Pets tools need.</summary>

@@ -27,6 +27,11 @@ public sealed class PlaidWebhookVerifier(IFinanceSource source, TimeProvider? cl
     private DateTimeOffset _windowStart;
     private int _misses;
 
+    /// <summary>Verifies that a webhook request was signed by Plaid and matches its body.</summary>
+    /// <param name="jwt">The signature header's token.</param>
+    /// <param name="body">The raw request body.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>Whether the request is genuine.</returns>
     public async Task<bool> VerifyAsync(string? jwt, string body, CancellationToken ct)
     {
         try

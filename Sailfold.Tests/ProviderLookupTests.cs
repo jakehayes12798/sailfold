@@ -53,8 +53,8 @@ public class ProviderLookupTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task A_near_miss_is_never_chosen_but_the_error_lists_close_matches_with_their_ids()
     {
-        // The close-match list is capped, so the typed name carries this run's tag: leftover providers from earlier runs in the
-        // shared household then score lower than the one just added, and the test stays valid however many runs came before it.
+        // The close-match list is capped, so the typed name carries this test's tag: providers added by other tests in this class
+        // then score lower than the one just added.
         var tag = Tag();
         var provider = await NewProvider($"Cedar Grove Community Health {tag}");
         var typed = $"CeddarGrov Community Health {tag}";
