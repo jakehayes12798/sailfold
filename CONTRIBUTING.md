@@ -68,8 +68,8 @@ Use this when someone requests a change. The outcome is an existing Issue or an 
 
 Status order: `Todo`, `Ready`, `In Progress`, `Automatable Testing`, `Human-Assisted Testing`, `Multiple-Account Testing`, `Done`.
 
-- Automatable Testing: checks an agent can run and evaluate itself, including with synthetic identities it controls.
-- Human-Assisted Testing: checks that need the owner, a real device, a manually run script or human judgment.
+- Automatable Testing: checks an agent can run and evaluate itself, including with synthetic identities it controls. This includes every Android app check an emulator can do, such as layouts, navigation, light and dark, large text and screenshots.
+- Human-Assisted Testing: checks that need the owner, a physical device, a manually run script or human judgment. An Android check goes here only when an emulator cannot do it, and the checklist item says why.
 - Multiple-Account Testing: checks that need another person, account, device or participant outside the agent's control.
 
 ### Issue checklist contract

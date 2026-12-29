@@ -70,6 +70,8 @@ Make every error message detailed. It must say what failed, the specific cause (
 
 ## Sailfold roadmap
 
+**Android testing goes to the emulator first.** Any Android app check that an emulator can do goes under Automatable Testing, not Human-Assisted Testing: layouts, navigation, light and dark, large text, the accessibility tree and screenshots, using synthetic data. Keep a check under Human-Assisted Testing only when it needs what an emulator cannot give (a physical sensor or real Health Connect data, the owner's own sign-in, TalkBack as it sounds and feels, or the owner's judgment), and say which in the item. Apply this when writing a new Issue, and when you find an existing item that an emulator could cover, move it and comment on the Issue.
+
 Issues are tracked in the GitHub Project named Sailfold roadmap (Project 4). Keep its Status current as work moves through Todo, Ready, In Progress, Automatable Testing, Human-Assisted Testing, Multiple-Account Testing, and Done. See the [staged testing workflow](CONTRIBUTING.md#staged-testing) for checklist syntax.
 
 - Each Issue lists its **Criteria to move to Ready** and its **Acceptance criteria** (the criteria to move to Done), as checklists. Check an item off when it becomes true and say what satisfied it in a comment. Move a Todo issue to Ready when every Ready criterion is met and its next action is clear enough to pick up now; for an Issue without that section, use its prerequisites and scope. Move it to In Progress when implementation starts.
