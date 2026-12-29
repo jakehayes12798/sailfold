@@ -83,3 +83,11 @@ test("the shared package depends on no app, framework or platform module", () =>
     for (const [, specifier] of imports) assert.match(specifier, /^\.\/\w+\.ts$/, file + " imports " + specifier);
   }
 });
+
+test("an id is a whole UUID, and nothing that only looks like one", async () => {
+  const { emptyId, isId } = await import("../../packages/shared/src/validation.ts");
+  assert.ok(isId("0F8FAD5B-D9CB-469F-A165-70867728950E"));
+  assert.ok(isId(emptyId));
+  for (const refused of ["-".repeat(36), "a".repeat(36), emptyId + "0", "", undefined, 7])
+    assert.equal(isId(refused), false, String(refused));
+});

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
@@ -24,17 +25,6 @@ public partial class PetsTools
     private static DateOnly? Dt(DateOnly? current, string? v) => v is null ? current : D(v);
 
     private static Guid? Gd(Guid? current, string? v) => v is null ? current : G(v);
-
-    // The edit tools' Log is the same audit write as the create tools' Audit (actor, origin and request id included).
-    private static void Log(
-        PetsDbContext db,
-        string action,
-        string kind,
-        Guid recordId,
-        Guid? petId,
-        object before,
-        object? after
-    ) => Audit(db, action, kind, recordId, petId, before, after);
 
     private async Task CorrectPetFactAsync(
         Guid petId,
@@ -76,7 +66,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var v = await Find(db.Visits, G(id)!.Value, "visit");
-            var before = Ser(v);
+            var before = JsonSerializer.SerializeToElement(v, Json);
             if (date is not null)
                 v.Date = D(date) ?? throw new ArgumentException("A visit needs a date.");
             v.Clinic = S(v.Clinic, clinic);
@@ -85,13 +75,13 @@ public partial class PetsTools
             v.Summary = S(v.Summary, summary);
             v.Cost = cost ?? v.Cost;
             v.SourceDocumentId = Gd(v.SourceDocumentId, sourceDocumentId);
-            Log(
+            Audit(
                 db,
                 "update",
                 "visit",
                 v.Id,
                 v.PetId,
-                System.Text.Json.JsonDocument.Parse(before).RootElement,
+                before,
                 v
             );
             await db.SaveChangesAsync();
@@ -118,7 +108,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var v = await Find(db.Vaccinations, G(id)!.Value, "vaccination");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(v)).RootElement;
+            var before = JsonSerializer.SerializeToElement(v, Json);
             if (!string.IsNullOrWhiteSpace(vaccine))
                 v.Vaccine = vaccine;
             if (administeredOn is not null)
@@ -129,7 +119,7 @@ public partial class PetsTools
             v.Manufacturer = S(v.Manufacturer, manufacturer);
             v.VisitId = Gd(v.VisitId, visitId);
             v.SourceDocumentId = Gd(v.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "vaccination", v.Id, v.PetId, before, v);
+            Audit(db, "update", "vaccination", v.Id, v.PetId, before, v);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(v.PetId, v.Id, v, v.SourceDocumentId);
             return Ser(new { updated = v.Id });
@@ -168,7 +158,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var m = await Find(db.Medications, G(id)!.Value, "medication");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(m)).RootElement;
+            var before = JsonSerializer.SerializeToElement(m, Json);
             if (!string.IsNullOrWhiteSpace(name))
                 m.Name = name;
             m.Dose = S(m.Dose, dose);
@@ -179,7 +169,7 @@ public partial class PetsTools
             m.EndedOn = Dt(m.EndedOn, endedOn);
             m.NextDueOn = Dt(m.NextDueOn, nextDueOn);
             m.SourceDocumentId = Gd(m.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "medication", m.Id, m.PetId, before, m);
+            Audit(db, "update", "medication", m.Id, m.PetId, before, m);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { updated = m.Id });
@@ -203,7 +193,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var c = await Find(db.Conditions, G(id)!.Value, "condition");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(c)).RootElement;
+            var before = JsonSerializer.SerializeToElement(c, Json);
             if (!string.IsNullOrWhiteSpace(name))
                 c.Name = name;
             if (status is not null)
@@ -212,7 +202,7 @@ public partial class PetsTools
             c.ResolvedOn = Dt(c.ResolvedOn, resolvedOn);
             c.Notes = S(c.Notes, notes);
             c.SourceDocumentId = Gd(c.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "condition", c.Id, c.PetId, before, c);
+            Audit(db, "update", "condition", c.Id, c.PetId, before, c);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(c.PetId, c.Id, c, c.SourceDocumentId);
             return Ser(new { updated = c.Id });
@@ -238,7 +228,7 @@ public partial class PetsTools
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var m = await Find(db.Measurements, G(id)!.Value, "measurement");
-            var before = System.Text.Json.JsonDocument.Parse(Ser(m)).RootElement;
+            var before = JsonSerializer.SerializeToElement(m, Json);
             if (!string.IsNullOrWhiteSpace(kind))
                 m.Kind = kind;
             if (value is not null)
@@ -251,7 +241,7 @@ public partial class PetsTools
             m.Code = S(m.Code, code);
             m.VisitId = Gd(m.VisitId, visitId);
             m.SourceDocumentId = Gd(m.SourceDocumentId, sourceDocumentId);
-            Log(db, "update", "measurement", m.Id, m.PetId, before, m);
+            Audit(db, "update", "measurement", m.Id, m.PetId, before, m);
             await db.SaveChangesAsync();
             await CorrectPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { updated = m.Id });
@@ -363,7 +353,7 @@ public partial class PetsTools
                         "kind must be visit, vaccination, medication, condition or measurement."
                     );
             }
-            Log(db, "delete", kind.Trim().ToLower(), rid, petId, entity, null);
+            Audit(db, "delete", kind.Trim().ToLower(), rid, petId, entity, null);
             await KeepPhotosOnPetAsync(db, kind.Trim().ToLower(), rid, petId);
             await db.SaveChangesAsync();
             await StopPetFactAsync(petId, rid);
