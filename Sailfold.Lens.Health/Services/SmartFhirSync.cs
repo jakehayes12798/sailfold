@@ -123,7 +123,7 @@ public static class SmartFhirSync
     /// <summary>The server rejected a refresh token (revoked, expired or already used): the person has to sign in again.</summary>
     public sealed class HealthReconnectRequiredException(string message) : Exception(message);
 
-    /// <summary>Signs a person in through the browser and reads their record once.</summary>
+    /// <summary>Signs a person in through the browser and reads their record once. <paramref name="openBrowser"/> replaces opening the system browser.</summary>
     public static async Task<SmartFhirFetch> RunAsync(
         HttpClient http,
         string fhirBase,
@@ -133,7 +133,8 @@ public static class SmartFhirSync
         CancellationToken ct,
         bool probeRefresh = false,
         string? clientSecret = null,
-        string? trustedAuthorizationHost = null
+        string? trustedAuthorizationHost = null,
+        Action<string>? openBrowser = null
     )
     {
         fhirBase = fhirBase.TrimEnd('/');
@@ -148,7 +149,8 @@ public static class SmartFhirSync
             ct,
             probeRefresh,
             clientSecret,
-            null
+            null,
+            openBrowser
         );
         if (probeRefresh)
             await ProbeRefreshAsync(
@@ -294,7 +296,8 @@ public static class SmartFhirSync
         bool offlineAccess = false,
         string? clientSecret = null,
         string? redirectUri = null,
-        string? trustedAuthorizationHost = null
+        string? trustedAuthorizationHost = null,
+        Action<string>? openBrowser = null
     )
     {
         fhirBase = fhirBase.TrimEnd('/');
@@ -309,7 +312,8 @@ public static class SmartFhirSync
             ct,
             offlineAccess,
             clientSecret,
-            redirectUri
+            redirectUri,
+            openBrowser
         );
     }
 
@@ -323,7 +327,8 @@ public static class SmartFhirSync
         CancellationToken ct,
         bool offlineAccess,
         string? clientSecret,
-        string? redirectUri
+        string? redirectUri,
+        Action<string>? openBrowser
     )
     {
         var tokenUrl = smart.TokenEndpoint;
@@ -351,9 +356,12 @@ public static class SmartFhirSync
         say(url);
         try
         {
-            System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }
-            );
+            if (openBrowser is not null)
+                openBrowser(url);
+            else
+                System.Diagnostics.Process.Start(
+                    new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }
+                );
         }
         catch
         { /* the address was printed */
