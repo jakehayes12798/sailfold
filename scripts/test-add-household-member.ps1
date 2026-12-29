@@ -43,6 +43,17 @@ Assert-True ($failure -like '*already uses this Name*-LinkExistingPerson*') 'a s
 $confirmed = Get-GatewayUserPlan $settings $authority "$authority/|google-oauth2|synthetic-second" 'Synthetic owner' 'read' $true
 Assert-True ($confirmed.Index -eq 1) 'a confirmed second login takes a free slot'
 
+# Once both slots are saved, rerunning either login needs no new confirmation.
+$secondSubject = "$authority/|google-oauth2|synthetic-second"
+$settings['Gateway:Users:1:Subject'] = $secondSubject
+$settings['Gateway:Users:1:Name'] = 'Synthetic owner'
+foreach ($login in $ownerSubject, $secondSubject) {
+    $again = Get-GatewayUserPlan $settings $authority $login 'Synthetic owner' 'read'
+    Assert-True ($again.Index -in 0, 1) 'an unchanged login under a shared name stays idempotent'
+}
+$settings.Remove('Gateway:Users:1:Subject')
+$settings.Remove('Gateway:Users:1:Name')
+
 # Cross-issuer Subjects fail before configuration or Auth0 changes.
 $failure = $null
 try { Get-GatewayUserPlan $settings 'https://synthetic.auth0.example' 'https://other.auth0.example/|google-oauth2|synthetic-member' 'Synthetic member' 'read' }

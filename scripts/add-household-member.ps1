@@ -97,7 +97,8 @@ function Get-GatewayUserPlan([hashtable]$Settings, [string]$Authority, [string]$
         -not [string]::Equals([string]$Settings["Gateway:Users:${existingIndex}:Name"], $NewName, [StringComparison]::Ordinal)) {
         throw "Gateway user slot $existingIndex already maps this Subject to a different Name. Use the existing name for onboarding; rename the Health Lens person separately before changing the Gateway name."
     }
-    if (-not $AllowExistingName) {
+    # A slot that already has this Name is a mapping confirmed earlier, so rerunning it needs no new confirmation.
+    if (-not $AllowExistingName -and -not $Settings.ContainsKey("Gateway:Users:${existingIndex}:Name")) {
         foreach ($key in $Settings.Keys) {
             if ($key -match '^Gateway:Users:(?<index>\d+):Name$' -and [int]$Matches.index -ne $existingIndex -and
                 [string]::Equals(([string]$Settings[$key]).Trim(), $NewName, [StringComparison]::OrdinalIgnoreCase)) {

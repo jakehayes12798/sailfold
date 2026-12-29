@@ -98,6 +98,7 @@ public class HouseholdPeopleTests(DbFixture fx) : IClassFixture<DbFixture>
         );
     }
 
+    /// <summary>Onboarding the same login and name twice adds one person and one login link.</summary>
     [DbFact]
     public async Task Onboarding_adds_the_person_and_login_once()
     {
@@ -114,6 +115,7 @@ public class HouseholdPeopleTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(1, await core.PersonAccounts.CountAsync(a => a.Login == login));
     }
 
+    /// <summary>A new login under a name already in the household is refused until it is confirmed with the exact stored name.</summary>
     [DbFact]
     public async Task Onboarding_under_an_existing_name_needs_confirmation()
     {
@@ -140,6 +142,7 @@ public class HouseholdPeopleTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(2, await core.PersonAccounts.CountAsync(a => a.PersonId == existing.Id));
     }
 
+    /// <summary>A login linked to another person is refused and no new person is stored.</summary>
     [DbFact]
     public async Task Onboarding_a_login_that_belongs_to_someone_else_is_refused_and_adds_nobody()
     {
@@ -154,6 +157,7 @@ public class HouseholdPeopleTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.False(await core.DataSubjects.AnyAsync(s => s.DisplayName == name));
     }
 
+    /// <summary>Removing a member ends their logins, grants and goal shares, keeps the person, and does nothing when repeated.</summary>
     [DbFact]
     public async Task Removing_a_member_drops_their_logins_and_shares_and_keeps_the_person()
     {
