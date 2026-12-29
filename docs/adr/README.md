@@ -16,7 +16,7 @@ This baseline was consolidated once, when the public repository started.
 | 0008 | [The JSON API is versioned, described by OpenAPI and checked in CI](0008-versioned-http-api.md) |
 | 0009 | [Chat uses a local model unless the household opts in to a hosted one](0009-ai-is-local-unless-the-household-opts-in.md) |
 | 0010 | [Every fact keeps its source, and disagreements are surfaced](0010-facts-keep-their-provenance.md) |
-| 0011 | [Deleting a person's health data blanks the content in append-only logs](0011-deleting-a-persons-data.md) |
+| 0011 | [Deleting a person's data blanks the content in append-only logs](0011-deleting-a-persons-data.md) |
 | 0012 | [Photos and videos are attached by picking them, and GuardianEye keeps a copy](0012-attached-media-is-picked-and-copied.md) |
 | 0013 | [Health records are stored as FHIR R4 resources](0013-health-records-follow-fhir-r4.md) |
 | 0014 | [A person connects their own health system from chat, and only to listed systems](0014-connect-health-systems-from-chat.md) |
@@ -33,3 +33,4 @@ This baseline was consolidated once, when the public repository started.
 | 0025 | [A database holds one household, so records carry no household key](0025-one-database-needs-no-household-key.md) |
 | 0026 | [A sign-in or upload link is finished in the requester's web session](0026-finish-sign-in-links-in-the-requesters-web-session.md) |
 | 0027 | [Sailfold prefers simplicity and removes obsolete complexity](0027-prefer-simplicity-and-remove-obsolete-complexity.md) |
+| 0028 | [Diagrams are first-class, maintained engineering documentation](0028-diagrams-are-first-class-engineering-documentation.md) (proposed) |
