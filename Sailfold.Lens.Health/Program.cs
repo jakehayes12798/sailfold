@@ -17,7 +17,8 @@ const string DocumentRootKey = "Sailfold:Documents:Root";
 // Administrative commands (run on the PC; they are not MCP tools):
 //   --migrate                                   apply core and health migrations, create the import folders
 //   --check-health                              exit 0 when the Lens can reach its database, 1 otherwise
-//   --reflag-medications                        raise existing psychiatric/ADHD/sleep medication records to sensitive
+//   --reflag-sensitive                          apply the current sensitivity rules to stored records (only ever raises);
+//                                               --reflag-medications is the old name for the same command
 //   --reimport-documents                        re-run stored XML documents through the current mapper
 //   --health-sync [--health-base <url>] [--dry-run] [--probe-refresh] [--person "Name" --provider "Name"]
 //                                               sign in to a health system (SMART, PKCE) and import your own record;
@@ -44,7 +45,7 @@ static string? ReadVaultSecret(string? secretId, string what) =>
 
 var migrate = args.Contains("--migrate");
 var checkHealth = args.Contains("--check-health");
-var reflag = args.Contains("--reflag-medications");
+var reflag = args.Contains("--reflag-sensitive") || args.Contains("--reflag-medications");
 var reimport = args.Contains("--reimport-documents");
 var healthSync = args.Contains("--health-sync");
 var healthConnect = args.Contains("--health-connect");
@@ -414,8 +415,8 @@ try
         {
             var n = await host
                 .Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>()
-                .ReflagMedicationsAsync();
-            Console.WriteLine($"{n} medication records moved to the sensitive tier.");
+                .ReflagSensitiveAsync();
+            Console.WriteLine($"{n} records moved to the sensitive tier.");
             return;
         }
 
