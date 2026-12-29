@@ -1,6 +1,6 @@
 # Health records: getting data in
 
-Files, portal connections, lab results and lab orders. Records follow [FHIR R4](adr/0013-health-records-follow-fhir-r4.md). Keep provider names, tenant endpoints and registration details in private configuration.
+Files, portal connections, lab results and lab orders. Records follow [FHIR R4](adr/0013-health-records-follow-fhir-r4.md); see [how a file becomes sourced facts](diagrams/data-ingestion-and-provenance.md). Keep provider names, tenant endpoints and registration details in private configuration.
 
 ## Import files
 
