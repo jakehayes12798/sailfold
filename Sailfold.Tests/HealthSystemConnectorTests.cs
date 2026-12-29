@@ -181,6 +181,58 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal("pat1", (await Reload(conn.Id)).PatientFhirId);
     }
 
+    /// <summary>A portal patient already connected for one person cannot be connected for another, and nothing is kept.</summary>
+    [DbFact]
+    public async Task A_patient_already_connected_for_another_person_is_refused_and_nothing_is_stored()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "synthetic-first-token");
+        var (person, provider) = await PersonAndProvider();
+        var server = new Epic(_ => Granted("unused", "unused"));
+
+        var error = await Assert.ThrowsAsync<HealthPatientInUseException>(() =>
+            Connector(store).CompleteConnectionAsync(
+                new HttpClient(server),
+                Base + "/",
+                Tokens("synthetic-access", "synthetic-second-token"),
+                person,
+                provider,
+                default
+            )
+        );
+
+        Assert.Contains("another person", error.Message);
+        Assert.DoesNotContain("pat1", error.Message);
+        Assert.Equal("synthetic-first-token", Assert.Single(store.Values).Value);
+        await using var db = fx.Health();
+        Assert.Equal(conn.Id, (await db.HealthConnections.SingleAsync()).Id);
+        Assert.False(await db.Resources.AnyAsync(x => x.SubjectId == person));
+    }
+
+    /// <summary>Patient ids are only unique within one health system, so the same id at another system is someone else.</summary>
+    [DbFact]
+    public async Task The_same_patient_id_at_another_health_system_can_be_connected()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        await Connection(store, "synthetic-first-token");
+        var (person, provider) = await PersonAndProvider();
+
+        await Connector(store).CompleteConnectionAsync(
+            new HttpClient(new Epic(_ => Granted("unused", "unused"))),
+            "https://other.example.net/R4",
+            Tokens("tok-" + Guid.NewGuid().ToString("N"), "synthetic-second-token"),
+            person,
+            provider,
+            default,
+            trustedAuthorizationHost: "fhir.example.org"
+        );
+
+        await using var db = fx.Health();
+        Assert.Equal(2, await db.HealthConnections.CountAsync());
+    }
+
     /// <summary>A scheduled refresh whose token names another patient imports nothing and asks for a new sign-in.</summary>
     [DbFact]
     public async Task A_refresh_that_signs_in_a_different_patient_imports_nothing_and_needs_a_reconnect()

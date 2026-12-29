@@ -794,7 +794,7 @@ public sealed class HealthSystemSignIn(
                 "Signed in. Your record is connected. You can close this tab."
             );
         }
-        catch (HealthPatientMismatchException ex)
+        catch (Exception ex) when (ex is HealthPatientMismatchException or HealthPatientInUseException)
         {
             Log.Warning("Health portal sign-in was refused: {Reason}", ex.Message);
             return new HealthCallbackResult(HealthCallbackKind.Failed, ex.Message);

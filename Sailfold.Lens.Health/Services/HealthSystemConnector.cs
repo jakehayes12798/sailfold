@@ -22,6 +22,16 @@ public sealed class HealthPatientMismatchException : InvalidOperationException
         ) { }
 }
 
+/// <summary>A sign-in returned a patient whose record is already connected for someone else, so nothing was stored.</summary>
+public sealed class HealthPatientInUseException : InvalidOperationException
+{
+    /// <summary>Creates the refusal with its fixed message, which names no patient and no person.</summary>
+    public HealthPatientInUseException()
+        : base(
+            "Nothing was connected, because the patient record the health system signed in is already connected for another person. Start again and sign in to the portal record of the person being connected. If the earlier connection was made for the wrong person, delete_health_data removes all of that person's health data, including what was imported through it."
+        ) { }
+}
+
 /// <summary>The outcome of refreshing one connection.</summary>
 public sealed record SmartFhirSyncResult(
     Guid ConnectionId,
@@ -166,6 +176,18 @@ public sealed class HealthSystemConnector(
         Guid connectionId;
         await using (var db = await healthFactory.CreateDbContextAsync(ct))
         {
+            // One portal patient belongs to one person. Patient ids are unique only within a health system, and this runs before the token is saved.
+            var address = fhirBase.ToLowerInvariant();
+            if (
+                await db.HealthConnections.AnyAsync(
+                    c =>
+                        c.SubjectId != subjectId
+                        && c.PatientFhirId == patient
+                        && c.FhirBase.ToLower() == address,
+                    ct
+                )
+            )
+                throw new HealthPatientInUseException();
             var existing = await db.HealthConnections.FirstOrDefaultAsync(
                 c => c.SubjectId == subjectId && c.ProviderId == provider.Id,
                 ct
