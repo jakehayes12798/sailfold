@@ -2,12 +2,12 @@
 // The mobile app draws with these; the web app carries the same values as CSS in web/src/design/tokens.css.
 // Each app owns its own components and layout.
 export const light = {
-  canvas: "#F7F6F2",
+  canvas: "#EEEFF8",
   surface: "#FFFFFF",
-  sunk: "#ECEBE5",
+  sunk: "#E2E4F2",
   ink: "#161A33",
   muted: "#54597A",
-  line: "#DDDBD2",
+  line: "#D5D8EC",
   control: "#767A94",
   accent: "#3D4475",
   onAccent: "#FFFFFF",
@@ -30,12 +30,12 @@ export const light = {
 export type Palette = typeof light;
 
 export const dark: Palette = {
-  canvas: "#0F1022",
-  surface: "#191B34",
-  sunk: "#0A0B18",
+  canvas: "#0C0D1D",
+  surface: "#181A33",
+  sunk: "#22254A",
   ink: "#F1F0EA",
   muted: "#B3B7D0",
-  line: "#2C2F4E",
+  line: "#2F325A",
   control: "#777CA4",
   accent: "#AAB4F2",
   onAccent: "#161A33",

@@ -6,12 +6,12 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const css = read('../src/design/tokens.css');
 const tokens: Record<'light' | 'dark', Record<string, string>> = JSON.parse(read('../../docs/brand/sailfold/tokens.json'));
 
-/** The --ge-* declarations of one CSS block. */
+/** The --sf-* declarations of one CSS block. */
 function block(source: string, selector: string): Record<string, string> {
   const start = source.indexOf(`${selector} {`);
   assert.ok(start >= 0, `No ${selector} block`);
   const body = source.slice(start, source.indexOf('}', start));
-  return Object.fromEntries([...body.matchAll(/(--ge-[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
+  return Object.fromEntries([...body.matchAll(/(--sf-[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
 }
 
 const light = block(css, ':root');
@@ -21,7 +21,7 @@ test('the color tokens are the Sailfold ones', () => {
   for (const [theme, declared] of [['light', light], ['dark', dark]] as const) {
     const colors = Object.entries(declared).filter(([, value]) => value.startsWith('#'));
     const expected = Object.entries(tokens[theme]).map(([role, value]) => [
-      `--ge-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+      `--sf-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
       value,
     ]);
     assert.deepEqual(Object.fromEntries(colors), Object.fromEntries(expected), `${theme} colors in tokens.css`);
@@ -99,7 +99,7 @@ const pairs: Array<[string, string, number]> = [
 for (const [name, theme] of [['light', light], ['dark', { ...light, ...dark }]] as const)
   test(`${name} theme text, controls and focus rings meet WCAG AA`, () => {
     for (const [fore, back, minimum] of pairs) {
-      const ratio = contrast(theme[`--ge-${fore}`], theme[`--ge-${back}`]);
+      const ratio = contrast(theme[`--sf-${fore}`], theme[`--sf-${back}`]);
       assert.ok(ratio >= minimum, `${fore} on ${back} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`);
     }
   });

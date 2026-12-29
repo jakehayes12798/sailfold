@@ -24,7 +24,7 @@
   align-items: flex-start;
   gap: 8px;
   padding-top: 20px;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
 }
 
 .lens-split {
@@ -55,7 +55,7 @@
 
 .records-empty {
   padding: 16px 0;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
 }
 
 .filter {
@@ -68,7 +68,7 @@
 
 .filter label {
   flex-basis: 100%;
-  color: var(--ge-muted);
+  color: var(--sf-muted);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -77,10 +77,10 @@
   width: min(22rem, 100%);
   min-height: 2.75rem;
   padding: 8px 14px;
-  border: 1px solid var(--ge-control);
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-surface);
-  color: var(--ge-ink);
+  border: 1px solid var(--sf-control);
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
   font: inherit;
 }
 
@@ -93,7 +93,7 @@
 .records th,
 .records td {
   padding: 8px 12px 8px 0;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -101,7 +101,7 @@
 
 .records thead th {
   border-top: 0;
-  color: var(--ge-muted);
+  color: var(--sf-muted);
   font-size: 0.75rem;
 }
 
@@ -110,7 +110,7 @@
 }
 
 .records tr:has([aria-current='page']) {
-  background: var(--ge-accent-soft);
+  background: var(--sf-accent-soft);
 }
 
 .entries {
@@ -121,15 +121,15 @@
 
 .entries li {
   padding: 12px 0;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
 }
 
 .detail {
   align-self: start;
   padding: 20px;
-  border: 1px solid var(--ge-line);
-  border-radius: var(--ge-radius-surface);
-  background: var(--ge-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-surface);
+  background: var(--sf-surface);
 }
 
 .detail .records-section {
@@ -166,7 +166,7 @@
   .records tr {
     display: block;
     padding: 12px 0;
-    border-top: 1px solid var(--ge-line);
+    border-top: 1px solid var(--sf-line);
   }
 
   .records th,
@@ -198,6 +198,6 @@
 
 /* A record that is not a fact: not done, cancelled, refuted or entered in error. The words carry the meaning. */
 .lenses .flagged {
-  color: var(--ge-danger);
+  color: var(--sf-danger);
   font-weight: 600;
 }
