@@ -88,7 +88,7 @@ The app colors are for app icons, faces and 16 px marks only: Watch `#3A4A8C`, R
 
 This is the mobile Home. The web Home lists everything due today or overdue instead, as the [web design system](../../design/web-design-system.md#urgency) describes.
 
-Home shows at most one feature card above the list: the single most urgent item, never repeated in the list below. It has a state chip with icon and words, a title that says what and when, one line saying where it came from and who can see it, and at most two actions. The states are due ("Needs you first"), overdue ("Overdue by 3 days") and all clear ("Nothing needs you today", with what is next). Never invent urgency to fill it.
+Home says in its header how many things need the member today, lists up to three of them in words, and never repeats them in the list below. It says "Nothing needs you today" only once the reminders have loaded. Never invent urgency to fill it. The [web design system](../../design/web-design-system.md) has the details for both apps.
 
 ## Accessibility and trust
 

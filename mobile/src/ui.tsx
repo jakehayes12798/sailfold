@@ -22,19 +22,20 @@ export function usePalette() {
 
 type Children = { children: React.ReactNode };
 
-/**
- * A group on an open page, set apart by space and a rule. `boxed` draws a bordered surface, only for
- * something that has to read as one object, such as a dialog.
- */
+/** A panel: one group on a surface of its own. `boxed` adds an edge, for a dialog over the screen. */
 export function Card({ children, boxed = false }: Children & { boxed?: boolean }) {
   const c = usePalette();
   return (
     <View
-      style={
-        boxed
-          ? { backgroundColor: c.surface, borderColor: c.line, borderWidth: 1, borderRadius: 14, padding: 16, gap: 8 }
-          : { borderColor: c.line, borderTopWidth: 1, paddingTop: 16, paddingBottom: 8, gap: 8 }
-      }
+      style={{
+        backgroundColor: c.surface,
+        borderColor: c.line,
+        borderWidth: boxed ? 1 : 0,
+        borderRadius: 22,
+        padding: 16,
+        gap: 8,
+        boxShadow: "0px 2px 10px rgba(22, 26, 51, 0.06)",
+      }}
     >
       {children}
     </View>
@@ -116,9 +117,13 @@ export function Action({
         paddingVertical: 8,
         justifyContent: "center",
         borderRadius: 999,
-        borderWidth: destructive || selected || (secondary && !filled) ? 1 : 0,
-        borderColor: destructive ? c.danger : selected ? c.accent : c.line,
-        backgroundColor: filled
+        borderWidth: disabled || destructive || selected || (secondary && !filled) ? 1 : 0,
+        // Disabled is a sunk fill and a dashed edge, not only a fainter button.
+        borderStyle: disabled ? "dashed" : "solid",
+        borderColor: disabled ? c.control : destructive ? c.danger : selected ? c.accent : c.control,
+        backgroundColor: disabled
+          ? c.sunk
+          : filled
           ? c.accent
           : selected
             ? c.accentSoft
@@ -129,7 +134,7 @@ export function Action({
               : secondary
                 ? c.surface
                 : "transparent",
-        opacity: disabled ? 0.45 : filled && pressed ? 0.8 : 1,
+        opacity: filled && pressed ? 0.8 : 1,
       })}
     >
       <Text
@@ -137,7 +142,9 @@ export function Action({
           type.body,
           {
             fontWeight: "600",
-            color: filled
+            color: disabled
+              ? c.muted
+              : filled
               ? c.onAccent
               : destructive
                 ? c.danger
