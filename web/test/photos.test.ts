@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Send } from '@sailfold/shared/client';
 import { webGateway } from '../src/gateway.ts';
 import { maxBytes, maxVideoBytes, photoAccept, photoRejection, photos, rejection, targetLabel, targets } from '../src/photos/model.ts';
-import { button, click, load, mount, react, text, type, until, window } from './dom.ts';
+import { button, click, load, mount, react, text, type, unmount, until, window } from './dom.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const pet = id(1);
@@ -391,4 +391,16 @@ test('the Household page offers a photo for each visible person, and no controls
   assert.ok(section('Sample Parent').querySelector('input[type=file]'));
   assert.equal(section('Sample Relative').querySelector('input[type=file], button'), null);
   assert.equal(section('Sample Relative').querySelector('img')!.getAttribute('alt'), 'Profile photo of Sample Relative');
+});
+
+test('a photo listed without an id is explained on the pet and on the profile photo', async () => {
+  for (const [open, heading] of [
+    [show, 'Photos and videos could not load.'],
+    [showProfile, 'The profile photo could not load.'],
+  ] as const) {
+    await unmount();
+    await open(fake({ list: [photo(4, { id: '' })] }));
+    await until(() => text().includes(`${heading} The home server listed a photo without an id, so the photos cannot be shown.`), 'the cause');
+    assert.doesNotMatch(text(), /Check your network and reconnect/);
+  }
 });

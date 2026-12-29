@@ -305,3 +305,49 @@ test('a record shows its data, the payload as stored, related records and the ta
   assert.match(text(), /Referenced by synthetic\.visit \(PetId\)/);
   await click('synthetic.visit');
 });
+
+test('the notification card shows why this browser could not subscribe', async (context) => {
+  const log = await pushBrowser(context);
+  const { browser } = (await load('/src/push.ts')) as typeof import('../src/push.ts');
+  context.mock.method(browser, 'subscribe', async () => {
+    throw new DOMException('synthetic detail', 'NotAllowedError');
+  });
+  gatewayFor(preferenceTools(), pushRoutes(log));
+  await open('/dashboard/activity');
+  await switchReady();
+  await flip();
+  await until(() => text().includes('could not subscribe to notifications (NotAllowedError)'), 'the cause');
+  assert.doesNotMatch(text(), /Check your network and reconnect|synthetic detail/);
+});
+
+test('the notification card shows the reason the home server refused this browser', async (context) => {
+  const log = await pushBrowser(context);
+  const refused = "This browser's subscription belongs to another account. Turn notifications off, reload the page and turn them on again.";
+  const routes = pushRoutes(log);
+  gatewayFor(preferenceTools(), (url) => (url === '/api/v1/web/push/subscription' ? json({ detail: refused }, 409) : routes(url)));
+  await open('/dashboard/activity');
+  await switchReady();
+  await flip();
+  await until(() => text().includes(refused), 'the refusal');
+  assert.doesNotMatch(text(), /Check your network and reconnect/);
+});
+
+test('Home tells the member why a pinned card could not be read', async (context) => {
+  context.mock.method(window.localStorage.constructor.prototype, 'getItem', () => {
+    throw new window.DOMException('synthetic', 'SecurityError');
+  });
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: window.localStorage, configurable: true });
+  context.after(() => (before ? Object.defineProperty(globalThis, 'localStorage', before) : Reflect.deleteProperty(globalThis, 'localStorage')));
+  await mount('dashboard/Home.tsx', 'Home', {
+    name: 'Alex',
+    member: 'synthetic-member',
+    connection: { ready: true, gateway: { has: () => true, call: async () => [] } },
+    onReconnect: () => {},
+    navigate: () => {},
+    now: new Date(2026, 11, 23, 9),
+  });
+  await until(() => text().includes('could not read your pinned card (SecurityError)'), 'the cause');
+  assert.match(text(), /Allow site storage for Sailfold/);
+  assert.doesNotMatch(text(), /Check your network and reconnect/);
+});
