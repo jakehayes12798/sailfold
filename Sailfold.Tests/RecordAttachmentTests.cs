@@ -281,7 +281,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
     // Found when the upload starts, gone when it is about to commit.
     private sealed class Vanishing(Guid subject) : IAttachmentTargets
     {
-        public const string Kind = "synthetic";
+        public const string Kind = HealthAttachmentTargets.Kind;
         private int _finds;
 
         public IReadOnlyCollection<string> Kinds { get; } = [Kind];
@@ -321,6 +321,8 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
             Sensitivity = sensitivity,
             ContentHash = Guid.NewGuid().ToString("N"),
         };
+        if (previous is not null)
+            (await health.Resources.SingleAsync(r => r.Id == previous.Id)).IsCurrent = false;
         health.Resources.Add(record);
         await health.SaveChangesAsync();
         return record;

@@ -288,7 +288,7 @@ public sealed class WebPushDispatchTests(DbFixture fx) : IClassFixture<DbFixture
                         personId,
                         "health",
                         $"synthetic-web-push-{Guid.NewGuid():N}",
-                        "review",
+                        "medication",
                         "Synthetic checkup",
                         new DateOnly(2030, 1, 2)
                     )

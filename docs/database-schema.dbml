@@ -190,6 +190,7 @@ Table core.data_subject {
 
   indexes {
     ("kind", "display_name") [unique]
+    ("kind", `lower(btrim(display_name::text))`) [unique]
   }
 }
 
@@ -212,6 +213,7 @@ Table core.fact_claim {
   "updated_at" "timestamptz" [not null]
 
   indexes {
+    ("id", "subject_id") [unique]
     ("subject_id", "lens", "fact_key") [unique, note: 'where is_effective']
   }
 }
@@ -307,6 +309,10 @@ Table finance.account {
   "iso_currency_code" "varchar(10)"
   "updated_at" "timestamptz" [not null]
   "created_at" "timestamptz" [not null]
+
+  indexes {
+    ("id", "subject_id") [unique]
+  }
 }
 
 Table finance.change_log {
@@ -425,6 +431,10 @@ Table finance.plaid_item {
   "investments" "boolean" [not null]
   "created_at" "timestamptz" [not null]
   "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("id", "subject_id") [unique]
+  }
 }
 
 Table finance.recurring_decision {
@@ -466,6 +476,7 @@ Table finance.transaction {
   "updated_at" "timestamptz" [not null]
 
   indexes {
+    ("plaid_transaction_id") [unique, note: 'where is_current']
     ("plaid_transaction_id", "version") [unique]
   }
 }
@@ -602,6 +613,10 @@ Table health.ingest_run {
   "actor" "varchar(400)" [not null]
   "created_at" "timestamptz" [not null]
   "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("id", "subject_id") [unique]
+  }
 }
 
 Table health.provider {
@@ -612,6 +627,10 @@ Table health.provider {
   "notes" "varchar(2000)"
   "created_at" "timestamptz" [not null]
   "updated_at" "timestamptz" [not null]
+
+  indexes {
+    (`lower(btrim(name::text))`) [unique]
+  }
 }
 
 Table health.resource {
@@ -700,7 +719,9 @@ Table mail.mailbox {
 
   indexes {
     ("alias") [unique, note: 'where is_shared']
+    (`lower(btrim(alias::text))`) [unique, note: 'where is_shared']
     ("owner_person_id", "alias") [unique]
+    ("owner_person_id", `lower(btrim(alias::text))`) [unique]
   }
 }
 
@@ -1225,7 +1246,9 @@ Table weather.location {
   "updated_at" "timestamptz" [not null]
 
   indexes {
+    (`lower(btrim(name::text))`) [unique, note: 'where is_shared']
     ("name") [unique, note: 'where is_shared']
+    ("owner_person_id", `lower(btrim(name::text))`) [unique]
     ("owner_person_id", "name") [unique]
   }
 }
@@ -1261,6 +1284,7 @@ Table wellness.usage_day {
 
   indexes {
     ("device_id", "date") [pk]
+    ("device_id", "date", "subject_id") [unique]
   }
 }
 
@@ -1275,6 +1299,10 @@ Table wellness.usage_device {
   "removed_at" "timestamptz"
   "created_at" "timestamptz" [not null]
   "updated_at" "timestamptz" [not null]
+
+  indexes {
+    ("id", "subject_id") [unique]
+  }
 }
 
 Ref: calls.recording."subject_id" > core.data_subject."id"
@@ -1289,23 +1317,30 @@ Ref: core.care_reminder."subject_id" > core.data_subject."id"
 Ref: core.fact_claim."actor_subject_id" > core.data_subject."id"
 Ref: core.fact_claim."subject_id" > core.data_subject."id"
 Ref: core.fact_claim."supersedes_id" > core.fact_claim."id"
+Ref: core.fact_claim.("supersedes_id", "subject_id") > core.fact_claim.("id", "subject_id")
 Ref: core.fact_claim."source_document_id" > core.source_document."id"
 Ref: core.fact_conflict."resolved_by" > core.data_subject."id"
 Ref: core.fact_conflict."subject_id" > core.data_subject."id"
 Ref: core.fact_conflict."existing_claim_id" > core.fact_claim."id"
+Ref: core.fact_conflict.("existing_claim_id", "subject_id") > core.fact_claim.("id", "subject_id")
 Ref: core.fact_conflict."incoming_claim_id" > core.fact_claim."id"
+Ref: core.fact_conflict.("incoming_claim_id", "subject_id") > core.fact_claim.("id", "subject_id")
 Ref: core.fact_conflict."resolved_claim_id" > core.fact_claim."id"
+Ref: core.fact_conflict.("resolved_claim_id", "subject_id") > core.fact_claim.("id", "subject_id")
 Ref: core.guardianship."child_id" > core.data_subject."id"
 Ref: core.guardianship."guardian_id" > core.data_subject."id"
 Ref: core.person_account."person_id" > core.data_subject."id"
 Ref: core.source_document."subject_id" > core.data_subject."id"
 Ref: finance.account."subject_id" > core.data_subject."id"
 Ref: finance.account."plaid_item_id" > finance.plaid_item."id"
+Ref: finance.account.("plaid_item_id", "subject_id") > finance.plaid_item.("id", "subject_id")
 Ref: finance.credit_report."subject_id" > core.data_subject."id"
 Ref: finance.ingest_run."subject_id" > core.data_subject."id"
 Ref: finance.ingest_run."plaid_item_id" > finance.plaid_item."id"
+Ref: finance.ingest_run.("plaid_item_id", "subject_id") > finance.plaid_item.("id", "subject_id")
 Ref: finance.investment_holding."subject_id" > core.data_subject."id"
 Ref: finance.investment_holding."finance_account_id" > finance.account."id"
+Ref: finance.investment_holding.("finance_account_id", "subject_id") > finance.account.("id", "subject_id")
 Ref: finance.liability_observation.("credit_report_id", "subject_id") > finance.credit_report.("id", "subject_id")
 Ref: finance.liability_observation.("liability_id", "subject_id") > finance.liability.("id", "subject_id")
 Ref: finance.liability."subject_id" > core.data_subject."id"
@@ -1313,6 +1348,7 @@ Ref: finance.plaid_item."subject_id" > core.data_subject."id"
 Ref: finance.recurring_decision."subject_id" > core.data_subject."id"
 Ref: finance.transaction."subject_id" > core.data_subject."id"
 Ref: finance.transaction."finance_account_id" > finance.account."id"
+Ref: finance.transaction.("finance_account_id", "subject_id") > finance.account.("id", "subject_id")
 Ref: finance.transaction."ingest_run_id" > finance.ingest_run."id"
 Ref: goals.check_in."supersedes_id" - goals.check_in."id"
 Ref: goals.check_in."goal_id" > goals.goal."id"
@@ -1326,8 +1362,10 @@ Ref: health.ingest_run."subject_id" > core.data_subject."id"
 Ref: health.resource."reporter_id" > core.data_subject."id"
 Ref: health.resource."subject_id" > core.data_subject."id"
 Ref: health.resource."fact_claim_id" > core.fact_claim."id"
+Ref: health.resource.("fact_claim_id", "subject_id") > core.fact_claim.("id", "subject_id")
 Ref: health.resource."source_document_id" > core.source_document."id"
 Ref: health.resource."ingest_run_id" > health.ingest_run."id"
+Ref: health.resource.("ingest_run_id", "subject_id") > health.ingest_run.("id", "subject_id")
 Ref: health.resource."provider_id" > health.provider."id"
 Ref: mail.mailbox."owner_person_id" > core.data_subject."id"
 Ref: media.watch_list_entry."added_by_person_id" > core.data_subject."id"
@@ -1383,8 +1421,10 @@ Ref: vehicles.vehicle."owner_person_id" > core.data_subject."id"
 Ref: weather.location."owner_person_id" > core.data_subject."id"
 Ref: wellness.usage_app."subject_id" > core.data_subject."id"
 Ref: wellness.usage_app.("device_id", "date") > wellness.usage_day.("device_id", "date")
+Ref: wellness.usage_app.("device_id", "date", "subject_id") > wellness.usage_day.("device_id", "date", "subject_id")
 Ref: wellness.usage_day."subject_id" > core.data_subject."id"
 Ref: wellness.usage_day."device_id" > wellness.usage_device."id"
+Ref: wellness.usage_day.("device_id", "subject_id") > wellness.usage_device.("id", "subject_id")
 Ref: wellness.usage_device."subject_id" > core.data_subject."id"
 
 TableGroup bills {

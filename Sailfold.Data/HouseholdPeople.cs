@@ -14,13 +14,13 @@ public sealed class HouseholdPeople(CoreDbContext db, TimeProvider? clock = null
     public async Task<DataSubject?> AddPersonAsync(string name, CancellationToken ct = default)
     {
         name = RequireName(name);
-        if (
-            await db.DataSubjects.AnyAsync(
-                s => s.Kind == DataSubjectKind.Person && s.DisplayName == name,
-                ct
-            )
-        )
+        var namesakes = await NamesakesAsync(name, ct);
+        if (namesakes.Any(s => s.DisplayName == name))
             return null;
+        if (namesakes.Count > 0)
+            throw new InvalidOperationException(
+                "A person in the household already has this name in different letter case or spacing. For the same person, use the name as it is stored; for someone else, choose a different name. Nothing was changed."
+            );
         var person = new DataSubject
         {
             Kind = DataSubjectKind.Person,
@@ -40,15 +40,7 @@ public sealed class HouseholdPeople(CoreDbContext db, TimeProvider? clock = null
     {
         newName = RequireName(newName);
         var person = await FindPersonAsync(currentName, ct);
-        if (
-            await db.DataSubjects.AnyAsync(
-                s =>
-                    s.Kind == DataSubjectKind.Person
-                    && s.DisplayName == newName
-                    && s.Id != person.Id,
-                ct
-            )
-        )
+        if ((await NamesakesAsync(newName, ct)).Any(s => s.Id != person.Id))
             throw new InvalidOperationException(
                 $"'{newName}' is already another person in this household. Choose a different name, or add a middle initial to tell them apart."
             );
@@ -107,12 +99,7 @@ public sealed class HouseholdPeople(CoreDbContext db, TimeProvider? clock = null
         name = RequireName(name);
         if (string.IsNullOrWhiteSpace(login))
             throw new ArgumentException("A login is required. Pass the issuer-qualified Auth0 login.");
-        var lower = name.ToLowerInvariant();
-        var namesakes = await db
-            .DataSubjects.Where(s =>
-                s.Kind == DataSubjectKind.Person && s.DisplayName.ToLower() == lower
-            )
-            .ToListAsync(ct);
+        var namesakes = await NamesakesAsync(name, ct);
         var person = namesakes.FirstOrDefault(s => s.DisplayName == name);
         var account = await db.PersonAccounts.FirstOrDefaultAsync(a => a.Login == login, ct);
         if (account is not null)
@@ -176,7 +163,10 @@ public sealed class HouseholdPeople(CoreDbContext db, TimeProvider? clock = null
         return (accounts.Count, grants.Count, shares.Count);
     }
 
-    /// <summary>Records an active guardianship starting today.</summary>
+    /// <summary>
+    /// Records an open-ended guardianship from today. One that already covers today or later is kept and widened instead, because two
+    /// ranges for the same pair may not overlap.
+    /// </summary>
     public async Task<(DataSubject Guardian, DataSubject Child)> AddGuardianAsync(
         string guardianName,
         string childName,
@@ -185,16 +175,41 @@ public sealed class HouseholdPeople(CoreDbContext db, TimeProvider? clock = null
     {
         var guardian = await FindPersonAsync(guardianName, ct);
         var child = await FindPersonAsync(childName, ct);
-        db.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = guardian.Id,
-                ChildId = child.Id,
-                StartsOn = clock.Today(),
-            }
-        );
+        var today = clock.Today();
+        var current = await db
+            .Guardianships.Where(g =>
+                g.GuardianId == guardian.Id
+                && g.ChildId == child.Id
+                && (g.EndsOn == null || g.EndsOn >= today && g.EndsOn >= g.StartsOn)
+            )
+            .OrderBy(g => g.StartsOn)
+            .ToListAsync(ct);
+        if (current.Count == 0)
+            db.Guardianships.Add(
+                new Guardianship
+                {
+                    GuardianId = guardian.Id,
+                    ChildId = child.Id,
+                    StartsOn = today,
+                }
+            );
+        else
+        {
+            current[0].StartsOn = current[0].StartsOn < today ? current[0].StartsOn : today;
+            current[0].EndsOn = null;
+            db.Guardianships.RemoveRange(current.Skip(1));
+        }
         await db.SaveChangesAsync(ct);
         return (guardian, child);
+    }
+
+    // The database treats names that differ only in letter case or surrounding space as the same one.
+    private Task<List<DataSubject>> NamesakesAsync(string name, CancellationToken ct)
+    {
+        var lower = name.ToLowerInvariant();
+        return db
+            .DataSubjects.Where(s => s.Kind == DataSubjectKind.Person && s.DisplayName.Trim().ToLower() == lower)
+            .ToListAsync(ct);
     }
 
     private async Task<DataSubject> FindPersonAsync(string name, CancellationToken ct) =>

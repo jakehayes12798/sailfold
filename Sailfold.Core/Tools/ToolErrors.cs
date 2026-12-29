@@ -26,7 +26,8 @@ public static class ToolErrors
     /// returns to the caller. A <see cref="ToolException">ToolException</see> or <see cref="ICallerFacingException">ICallerFacingException</see>
     /// keeps its own message, and so does an <see cref="ArgumentException">ArgumentException</see> or
     /// <see cref="UnauthorizedAccessException">UnauthorizedAccessException</see> thrown by Sailfold code, because those are written for the
-    /// caller. Any other exception, including those two types when the .NET runtime or a library throws them (whose messages are not written for
+    /// caller. A write the database refused under an integrity rule is reported as <see cref="IntegrityRules">IntegrityRules</see>
+    /// describes it. Any other exception, including those two types when the .NET runtime or a library throws them (whose messages are not written for
     /// a caller), is logged in full and reported with its type and a reference, so the caller knows it was a server fault and the operator can
     /// find the detail in the server log.
     /// </summary>
@@ -55,6 +56,10 @@ public static class ToolErrors
             )
         {
             throw new McpException(ex.Message, ex);
+        }
+        catch (Exception ex) when (IntegrityRules.Describe(ex) is { } clash)
+        {
+            throw new McpException(clash, ex);
         }
         catch (Exception ex)
         {

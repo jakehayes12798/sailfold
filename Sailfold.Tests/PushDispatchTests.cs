@@ -120,7 +120,7 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
                     personId,
                     "health",
                     $"synthetic-push-{Guid.NewGuid():N}",
-                    "review",
+                    "medication",
                     display,
                     new DateOnly(2030, 1, 2)
                 )
@@ -319,7 +319,7 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
                     pet.Id,
                     "pets",
                     $"synthetic-push-{Guid.NewGuid():N}",
-                    "review",
+                    "medication",
                     "Synthetic pet checkup",
                     new DateOnly(2030, 1, 2)
                 )

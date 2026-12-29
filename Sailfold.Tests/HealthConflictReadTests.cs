@@ -59,7 +59,7 @@ public sealed class HealthConflictReadTests(DbFixture fx) : IClassFixture<DbFixt
                     Resource = "{\"resourceType\":\"Condition\"}",
                     ContentHash = Guid.NewGuid().ToString("N"),
                     MappingVersion = "test",
-                    SourceKind = "self",
+                    SourceKind = "self_reported",
                     Sensitivity = sensitivity,
                     FactClaimId = claim,
                 }

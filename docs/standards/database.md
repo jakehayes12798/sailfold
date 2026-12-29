@@ -25,11 +25,17 @@ C# property names stay PascalCase. `DatabaseNaming.Apply`, called last in every 
 
 ## Integrity
 
-These rules apply to new tables. Existing tables are brought up to them by [Issue #190](https://github.com/jakehayes12798/sailfold/issues/190); no test checks them yet.
+`IntegrityRuleTests` shows each rule below refusing a write. A rule added to a table needs its own case there.
 
-- A column whose values the application controls (a status, a kind) has a `CHECK` constraint. Values that come from outside (provider types, FHIR codes) stay open.
-- A name that people type is unique without regard to case or surrounding space: a unique index on `lower(btrim(name))`. External identifiers and fact and event keys are not names.
+- A column whose values the application controls (a status, a kind) has a `CHECK` constraint named `ck_<table>_<column>`. Values that come from outside (provider types, FHIR codes) stay open. A new value needs a migration that replaces the check.
+- A name that people type (data subject, provider, named location, mailbox alias) is unique without regard to case or surrounding space: a unique index on `lower(btrim(name))`. External identifiers and fact and event keys are not names.
+- A versioned record has one current version: a partial unique index on `WHERE is_current`. `health.resource` uses a deferred exclusion constraint instead, because one save may make an older version current again.
+- A column that copies the parent row's `subject_id` is part of a composite foreign key to the parent. It is left out where the parent's subject may change or be empty, or the history outlives the parent.
+- A column that names a person as owner refuses a pet or the household (trigger `<table>_owner_is_person`), and a data subject's kind never changes.
+- Ranges that may not overlap (guardianship, goal pause) have a `btree_gist` exclusion constraint.
 - A dependency between schemas is an explicit foreign key.
+
+A refused write that a member can cause is named, with the next step, in [`IntegrityRules`](../../Sailfold.Core/Tools/IntegrityRules.cs). Add the new constraint there.
 
 ## Changing names
 

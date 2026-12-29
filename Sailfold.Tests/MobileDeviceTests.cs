@@ -298,7 +298,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             subjectId,
             lens,
             $"synthetic-source-{Guid.NewGuid():N}",
-            "review",
+            "medication",
             "Synthetic due event",
             new DateOnly(2030, 1, 2)
         );
