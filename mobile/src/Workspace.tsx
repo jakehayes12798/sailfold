@@ -32,6 +32,7 @@ import { Activity } from "./Activity";
 import { Home } from "./Home";
 import { Lenses } from "./Lenses";
 import { Settings, type SettingsProps } from "./Settings";
+import { Sail } from "./Sail";
 
 const icons: Record<Tab, typeof House> = {
   Home: House,
@@ -64,6 +65,12 @@ export type Screen = {
   signOut?: (revoke: () => Promise<void>) => void;
 };
 const Screens = { Ask, Household, Activity, Home, Lenses };
+/** Screens with no header of their own get the plain sail. */
+const plain: Partial<Record<Tab, string>> = {
+  Ask: "Answers from the records you can see",
+  Activity: "Reminders, approvals and record access",
+  Household: "The people and pets you share with",
+};
 type Route = Pick<Screen, "tab" | "detail">;
 const routeKey = (route: Route) => route.tab + ":" + (route.detail ?? "");
 
@@ -131,6 +138,12 @@ function Page({
           paddingBottom: 32,
         }}
       >
+        {screen.tab in plain && (
+          <Sail
+            title={destination({ tab: screen.tab, detail: { [screen.tab]: screen.detail } })}
+            context={plain[screen.tab]}
+          />
+        )}
         <Content
           {...screen}
           scrollToTop={() => {
@@ -259,7 +272,7 @@ export function Workspace({
             <Mark size={32} />
           </Pressable>
           <View style={{ flexGrow: 1, flexShrink: 1 }}>
-            <Label kind="title">{settingsOpen ? "Settings" : destination(state)}</Label>
+            {settingsOpen && <Label kind="title">Settings</Label>}
           </View>
           {gateway.has("list_connected_services") && (
             <Action

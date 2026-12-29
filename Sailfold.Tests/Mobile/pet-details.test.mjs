@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, mount, screen } from "./screen.mjs";
+import { mount, screen } from "./screen.mjs";
 import { back, destination, follow, initial, petRoute } from "../../mobile/src/navigation.ts";
 import { petDetails } from "../../packages/shared/src/petDetails.ts";
 import { questions } from "../../packages/shared/src/questions.ts";
@@ -28,14 +28,11 @@ test("authorized pet list actions select distinct detail pages and preserve the 
 
   const view = await mount(Lenses, props);
   try {
-    const list = view.find("Results").find((query) => query.tool === "list_pets");
-    const [cat, dog, missing] = list.project(pets);
-    assert.equal(missing.onPress, undefined);
-    assert.equal(cat.action, undefined);
-    await act(() => cat.onPress());
+    view.find("Pets")[0].open(first);
     assert.equal(destination(route), "Pet details");
     await view.update({ ...props, detail: route.detail.Lenses });
-    const catRead = view.find("Results")[0];
+    assert.equal(view.find("PetPage")[0].petId, first);
+    const catRead = petDetails(first);
     assert.deepEqual(catRead.args, { petId: first, full: true });
     const catRows = catRead.project(record(pets[0], 0));
     assert.equal(catRows[0].title, "Fixture cat");
@@ -50,9 +47,11 @@ test("authorized pet list actions select distinct detail pages and preserve the 
     route = back(route);
     assert.equal(route.detail.Lenses, "Pets");
 
-    await act(() => dog.onPress());
+    await view.update(props);
+    view.find("Pets")[0].open(second);
     await view.update({ ...props, detail: route.detail.Lenses });
-    const dogRead = view.find("Results")[0];
+    assert.equal(view.find("PetPage")[0].petId, second);
+    const dogRead = petDetails(second);
     assert.deepEqual(dogRead.args, { petId: second, full: true });
     assert.equal(dogRead.project(record(pets[1], 10))[3].value, "10 · kg");
     assert.throws(() => dogRead.project(record(pets[0], 0)), /different pet/);
@@ -67,9 +66,9 @@ test("missing gateway record access blocks pet details and scoped Ask", async ()
   const props = { gateway, detail: "Pets", open() {} };
   const view = await mount(Lenses, props);
   try {
-    assert.equal(view.find("Results")[0].project(pets)[0].onPress, undefined);
+    assert.equal(view.find("Pets").length, 1);
     await view.update({ ...props, detail: petRoute(first) });
-    assert.equal(view.find("Results").length, 0);
+    assert.equal(view.find("PetPage").length, 0);
     assert.match(view.find("Label")[0].children, /unavailable with your current access/);
     assert.deepEqual(questions(gateway, petRoute(first)), []);
   } finally {

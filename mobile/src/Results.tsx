@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { loadQuery, matchesResult, type Snapshot } from "@sailfold/shared/query";
+import type { Level } from "@sailfold/shared/petCare";
 import { PictureCard } from "./PictureCard";
 import { type Arguments, type Gateway, message } from "./gateway";
 import { Action, Card, Field, Label, usePalette } from "./ui";
@@ -23,6 +24,9 @@ export type Item = {
   loadPicture?: () => Promise<string | undefined>;
   /** Makes a picture card one button. */
   onPress?: () => void;
+  /** How urgent a picture card's care is, and the words for it. */
+  level?: Level;
+  due?: string;
 };
 type Props = {
   gateway: Gateway;
@@ -197,6 +201,8 @@ function Query({
               placeholder={row.picture}
               load={row.loadPicture}
               onPress={row.onPress}
+              level={row.level}
+              due={row.due}
             />
           ) : (
             <View

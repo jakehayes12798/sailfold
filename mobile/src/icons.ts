@@ -9,6 +9,8 @@ export { default as MessageCircle } from "lucide-react-native/icons/message-circ
 export { default as PawPrint } from "lucide-react-native/icons/paw-print";
 export { default as Users } from "lucide-react-native/icons/users";
 export { default as Wallet } from "lucide-react-native/icons/wallet";
+export { default as Calendar } from "lucide-react-native/icons/calendar";
+export { default as Clock } from "lucide-react-native/icons/clock";
 export { default as AppWindow } from "lucide-react-native/icons/app-window";
 export { default as BookOpen } from "lucide-react-native/icons/book-open";
 export { default as ChefHat } from "lucide-react-native/icons/chef-hat";

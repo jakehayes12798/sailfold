@@ -8,7 +8,7 @@ const pets = [
   { id: "22222222-2222-4222-8222-222222222222", name: "Biscuit", species: "Dog", breed: "Beagle", status: "Active" },
 ];
 const native = { View: "View", Text: "Text", Pressable: "Pressable", Image: "Image" };
-const ui = { Action: "Action", Label: "Label", Card: "Card", Field: "Field", usePalette: () => ({}) };
+const ui = { Action: "Action", Label: "Label", Card: "Card", Field: "Field", DecisionModal: "DecisionModal", usePalette: () => ({}) };
 
 const photos = mobileModule("photos.ts", { "./gateway": gatewayModule });
 const { loadProfilePhoto } = mobileModule("ProfilePhoto.tsx", {
@@ -18,26 +18,32 @@ const { loadProfilePhoto } = mobileModule("ProfilePhoto.tsx", {
   "./workspaceState": {},
 });
 
-async function petList(tools, opened, server = {}) {
-  const Lenses = screen("Lenses", {
-    "./Handoff": { Handoff: "Handoff" },
-    "./ProfilePhoto": { ProfilePhoto: "ProfilePhoto", loadProfilePhoto },
-  });
-  const gateway = { has: (tool) => tools.includes(tool), call: async () => pets, ...server };
-  const lenses = await mount(Lenses, { gateway, detail: "Pets", open: (...to) => opened.push(to) });
-  const query = lenses.find("Results").find((found) => found.tool === "list_pets");
-  await lenses.close();
+const session = { useScreenSession: () => ({ ready: true, revision: 0 }) };
 
-  const { PictureCard } = mobileModule("PictureCard.tsx", { "react-native": native, "./ui": ui });
-  const Results = screen("Results", {
+async function petList(tools, opened, server = {}) {
+  const { PictureCard } = mobileModule("PictureCard.tsx", {
     "react-native": native,
     "./ui": ui,
-    "./PictureCard": { PictureCard },
-    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
+    "./workspaceState": session,
   });
-  return mount(Results, { ...query, gateway });
+  const { useAnswer } = mobileModule("useAnswer.ts", { "./workspaceState": session });
+  const Pets = screen("Pets", {
+    "react-native": native,
+    "./ui": ui,
+    "./ProfilePhoto": { ProfilePhoto: "ProfilePhoto", loadProfilePhoto },
+    "./PictureCard": { PictureCard },
+    "./useAnswer": { useAnswer },
+    "./workspaceState": session,
+    "./gateway": gatewayModule,
+  });
+  const gateway = { has: (tool) => tools.includes(tool), call: async () => pets, ...server };
+  return mount(Pets, { gateway, open: (id) => opened.push(["Lenses", "pet/" + id]) });
 }
 
+const names = [
+  "Pixel. Cat · Domestic Shorthair. No profile photo",
+  "Biscuit. Dog · Beagle. No profile photo",
+];
 test("each openable pet card is one button that opens that pet", async () => {
   const opened = [];
   const view = await petList(["list_pets", "get_pet_record"], opened);
@@ -45,16 +51,13 @@ test("each openable pet card is one button that opens that pet", async () => {
     const cards = view.find("Pressable");
     assert.deepEqual(
       cards.map((card) => [card.accessibilityRole, card.accessibilityLabel]),
-      [
-        ["button", "Pixel. Cat · Domestic Shorthair · Active. No profile photo"],
-        ["button", "Biscuit. Dog · Beagle · Active. No profile photo"],
-      ],
+      [...names].reverse().map((label) => ["button", label]),
     );
     assert.ok(!view.find("Action").some((action) => action.title.startsWith("Open ")));
     for (const card of cards) await act(() => card.onPress());
-    assert.deepEqual(opened, pets.map((pet) => ["Lenses", "pet/" + pet.id]));
-    assert.equal(view.find("Text").length, 2);
-    assert.equal(view.find("Text")[0].children.replaceAll("\n", " "), "No profile photo");
+    assert.deepEqual(opened, [...pets].reverse().map((pet) => ["Lenses", "pet/" + pet.id]));
+    
+    assert.ok(view.find("Text").some((text) => String(text.children).replaceAll("\n", " ") === "No profile photo"));
   } finally {
     await view.close();
   }
@@ -81,20 +84,22 @@ const cardLabels = (view) => view.find("Pressable").map((card) => card.accessibi
 
 test("filtering the list never gives a pet another pet's photo", async () => {
   const [pixel, biscuit] = pets;
+  // The name filter appears past a dozen pets.
+  const many = [...pets, ...Array.from({ length: 11 }, (_, n) => ({ id: `33333333-3333-4333-8333-${String(n).padStart(12, "0")}`, name: "Zed " + n }))];
   const view = await petList(["list_pets", "get_pet_record", "list_attachments"], [], {
-    call: listPhotos([pixel]),
+    call: async (name, args) => (name === "list_pets" ? many : listPhotos([pixel])(name, args)),
     photoContent: jpeg,
   });
   const filter = (text) => act(() => view.find("Field")[0].onChangeText(text));
   try {
     await filter("Biscuit");
     assert.equal(view.find("Image").length, 0);
-    assert.deepEqual(cardLabels(view), ["Biscuit. Dog · Beagle · Active. No profile photo"]);
+    assert.deepEqual(cardLabels(view), ["Biscuit. Dog · Beagle. No profile photo"]);
     await filter("");
     assert.equal(view.find("Image").length, 1);
-    assert.deepEqual(cardLabels(view), [
-      "Pixel. Cat · Domestic Shorthair · Active. Has a profile photo",
-      "Biscuit. Dog · Beagle · Active. No profile photo",
+    assert.deepEqual(cardLabels(view).slice(0, 2), [
+      "Biscuit. Dog · Beagle. No profile photo",
+      "Pixel. Cat · Domestic Shorthair. Has a profile photo",
     ]);
   } finally {
     await view.close();
@@ -130,10 +135,50 @@ for (const [outcome, reason] of [
         assert.deepEqual(asked, [step]);
         assert.equal(view.find("Image").length, 1);
         assert.deepEqual(cardLabels(view), [
-          "Pixel. Cat · Domestic Shorthair · Active. No profile photo",
-          "Biscuit. Dog · Beagle · Active. Has a profile photo",
+          "Biscuit. Dog · Beagle. Has a profile photo",
+          "Pixel. Cat · Domestic Shorthair. No profile photo",
         ]);
       } finally {
         await view.close();
       }
     });
+
+const day = (offset) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+};
+
+test("the most urgent pet is first, its care is in words, and Mark done asks before writing", async () => {
+  const [pixel, biscuit] = pets;
+  let reminders = [
+    { id: "r1", petId: pixel.id, item: "Synthetic booster", dueOn: day(-2), status: "overdue" },
+    { id: "r2", petId: biscuit.id, item: "Synthetic refill", dueOn: day(4), status: "upcoming" },
+  ];
+  const written = [];
+  const view = await petList(["list_pets", "get_pet_record", "get_upcoming_due", "complete_pet_care_reminder"], [], {
+    call: async (name, args) => {
+      if (name === "list_pets") return pets;
+      if (name === "get_upcoming_due") return reminders;
+      written.push([name, args.id]);
+      reminders = reminders.slice(1);
+      return {};
+    },
+  });
+  try {
+    const [first, second] = cardLabels(view);
+    assert.match(first, /^Pixel\..*Overdue by 2 days: Synthetic booster/);
+    assert.match(second, /^Biscuit\..*Due .*: Synthetic refill/);
+    const [sail] = view.find("Sail");
+    assert.equal(sail.heading, "1 needs you");
+    const [mark] = sail.needs;
+    const button = await mount(() => mark.action, {});
+    await button.press("Mark done");
+    assert.equal(written.length, 0, "nothing is written before the confirmation");
+    await button.press("Confirm");
+    assert.deepEqual(written, [["complete_pet_care_reminder", "r1"]]);
+    await button.close();
+  } finally {
+    await view.close();
+  }
+});

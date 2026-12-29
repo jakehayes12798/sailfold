@@ -3,8 +3,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { dashboard, people, pinnedFirst } from "@sailfold/shared/dashboard";
 import { Results } from "./Results";
-import { feature, urgentTool, withoutUrgent } from "@sailfold/shared/attention";
-import { FeatureCard } from "./FeatureCard";
+import { comingUp, needsHeading, needsYou, urgentTool } from "@sailfold/shared/attention";
+import { Sail } from "./Sail";
 import { Label, Action } from "./ui";
 import { loadPin, pinFailure, storePin } from "./preferences";
 import { safeErrorCode } from "./session";
@@ -70,12 +70,12 @@ export function Home({ gateway, member, open }: Screen) {
   const urgent = cards.find((card) => card.tool === urgentTool[perspective]);
   const [reminders, setReminders] = useState<{ tool: string; data: unknown }>();
   // Nothing is called urgent or clear until the reminders are known.
-  let card: ReturnType<typeof feature> | undefined;
+  let due: ReturnType<typeof needsYou> | undefined;
   try {
     if (urgent && reminders?.tool === urgent.tool && reminders.data !== undefined)
-      card = feature(urgent.lens, reminders.data, new Date());
+      due = needsYou(reminders.data, new Date());
   } catch {
-    card = undefined; // The list below shows what is wrong with the same answer.
+    due = undefined; // The list below shows what is wrong with the same answer.
   }
 
   useEffect(() => {
@@ -129,11 +129,26 @@ export function Home({ gateway, member, open }: Screen) {
           onPress={() => setHousehold(true)}
         />
       </View>
-      <Label>
-        {household
-          ? "People and pets you can see with your current access."
-          : "Your upcoming reminders and latest account snapshots."}
-      </Label>
+      <Sail
+        title="Today"
+        context={
+          household
+            ? "People and pets you can see with your current access."
+            : "Your upcoming reminders and latest account snapshots."
+        }
+        heading={due && needsHeading(due.length)}
+        needs={due?.slice(0, 3).map((item) => ({ ...item, key: item.item + item.who + item.dueOn }))}
+        more={due && Math.max(0, due.length - 3)}
+      >
+        {urgent && due && (
+          <Action
+            title="Open reminders"
+            accessibilityLabel={"Open " + urgent.lens + " reminders"}
+            secondary
+            onPress={() => open("Lenses", urgent.lens)}
+          />
+        )}
+      </Sail>
       {!household && (
         <MonitorSignal
           gateway={gateway}
@@ -149,27 +164,16 @@ export function Home({ gateway, member, open }: Screen) {
       {!cards.length && (
         <Action title="Browse Lenses" primary onPress={() => open("Lenses")} />
       )}
-      {urgent && card && (
-        <FeatureCard {...card}>
-          <Action
-            title="Open reminders"
-            accessibilityLabel={"Open " + urgent.lens + " reminders"}
-            secondary
-            onPress={() => open("Lenses", urgent.lens)}
-          />
-        </FeatureCard>
-      )}
       {cards.map((card) => (
         <Results
           key={card.tool}
-          {...card}
+          {...(card === urgent ? comingUp(card, new Date()) : card)}
           gateway={gateway}
           limit={3}
           title={card.title}
           {...(card === urgent && {
+            // What is already due is listed in the header, so this list holds only what is ahead.
             onData: (data: unknown) => setReminders({ tool: card.tool, data }),
-            // The item in the card above is never repeated here.
-            ...withoutUrgent(card),
           })}
         >
           {first === card.tool && (
