@@ -3,7 +3,7 @@ Pod::Spec.new do |s|
   s.version = '0.1.0'
   s.summary = 'Stores Sailfold appearance, screenshot and Home card preferences.'
   s.homepage = 'https://github.com/jakehayes12798/sailfold'
-  s.license = { :type => 'PolyForm-Noncommercial-1.0.0' }
+  s.license = { :type => 'Proprietary' }
   s.author = 'Sailfold'
   s.source = { :git => 'https://github.com/jakehayes12798/sailfold.git' }
   s.platform = :ios, '16.4'
