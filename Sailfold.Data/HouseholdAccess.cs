@@ -113,6 +113,29 @@ public static class HouseholdAccess
         return prefixed.Count == 1 ? prefixed[0] : null;
     }
 
+    /// <summary>
+    /// Reads the access log as the person it is about sees it: the rows of every domain about them and the children they are
+    /// an active guardian of, newest first. Rows about anyone else, and rows that name nobody, are left out.
+    /// </summary>
+    /// <param name="core">The core database context to read from.</param>
+    /// <param name="personId">The signed-in person.</param>
+    /// <param name="limit">The most rows to return.</param>
+    /// <returns>The rows.</returns>
+    public static async Task<List<AccessLogEntry>> ReadAccessLogAsync(CoreDbContext core, Guid personId, int limit)
+    {
+        var children = await ActiveGuardianships(core)
+            .Where(g => g.GuardianId == personId)
+            .Select(g => g.ChildId)
+            .ToListAsync();
+        var mine = children.Append(personId).Cast<Guid?>().ToList();
+        return await core
+            .AccessLog.AsNoTracking()
+            .Where(l => mine.Contains(l.SubjectId))
+            .OrderByDescending(l => l.At)
+            .Take(limit)
+            .ToListAsync();
+    }
+
     /// <summary>Appends one row to the access log for a read of someone's data or a refused attempt.</summary>
     /// <param name="core">The core database context to write through.</param>
     /// <param name="caller">The caller.</param>

@@ -122,7 +122,7 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `get_call_recording_transcript` | Host only (Health stdio server) | Read a machine-generated call transcript only when the user explicitly requests its text. |
 | `get_conflicts` | Remote, read and write accounts | Lists unresolved health fact disagreements, showing both claim values, their source kinds, sources and assertion times. person is a name or 'me'. |
 | `get_current_health_list` | Remote, read and write accounts | Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. |
-| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's health records (and their children's), including refused attempts, newest first. |
+| `get_health_access_log` | Remote, read and write accounts | Shows who has looked at the signed-in person's data (and their children's) in every area, including refused attempts, newest first. Each row names its domain. The name keeps `health` for existing clients. |
 | `get_health_record` | Remote, read and write accounts | Returns one health record in full (the FHIR resource as the source sent it, plus where it came from) by id from search_health_records. |
 | `get_health_reminders` | Remote, read and write accounts | Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. |
 | `get_lab_orders` | Remote, read and write accounts | Lists laboratory and other test orders with preparation, status history, linked results and local follow-up state. |
