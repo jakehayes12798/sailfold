@@ -190,7 +190,6 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >(),
                 host.Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>(),
-                documentRoot,
                 new Sailfold.Lens.Health.Services.BwsRefreshTokenStore(projectId)
             );
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
@@ -396,7 +395,6 @@ try
                     IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>
                 >(),
                 host.Services.GetRequiredService<Sailfold.Lens.Health.Services.HealthImporter>(),
-                documentRoot,
                 new Sailfold.Lens.Health.Services.BwsRefreshTokenStore("")
             );
             var imported = await oneOff.ImportAsync(who.Id, provider, fetched);

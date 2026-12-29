@@ -40,7 +40,6 @@ public sealed record SmartFhirSyncResult(
 public sealed class HealthSystemConnector(
     IDbContextFactory<HealthDbContext> healthFactory,
     HealthImporter importer,
-    string documentRoot,
     IRefreshTokenStore store
 )
 {

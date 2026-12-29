@@ -1,9 +1,13 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Sailfold.Lens.Pets;
+using Sailfold.Lens.Health;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
+using Sailfold.Gateway;
 using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
 using Sailfold.Lens.Pets.Models;
@@ -706,6 +710,91 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.False(await core.CareReminders.AnyAsync(x => x.SubjectId == owner.Id));
         Assert.False(await core.CareReminders.AnyAsync(x => x.ItemDisplay == "Synthetic course"
             && core.DataSubjects.Any(s => s.Id == x.SubjectId && s.DisplayName == petName)));
+    }
+
+    /// <summary>The scheduled pass stores what a read-level member cannot, and picks up a changed due date.</summary>
+    [DbFact]
+    public async Task Scheduled_refresh_stores_reminders_without_any_writer_reading_them()
+    {
+        var owner = fx.NewPerson("RefreshedReminder");
+        var due = DateOnly.FromDateTime(DateTime.Today.AddDays(3));
+        var later = due.AddDays(7);
+        var resourceId = await AddHealthResource(
+            owner.Id,
+            "MedicationRequest",
+            "Synthetic refreshed medication",
+            $$"""{"resourceType":"MedicationRequest","id":"refreshed-med","nextDueOn":"{{due:yyyy-MM-dd}}"}"""
+        );
+        var petName = $"RefreshedPet-{Guid.NewGuid():N}";
+        var pets = fx.Get<Sailfold.Lens.Pets.Tools.PetsTools>();
+        await pets.AddPet(petName, "Dog");
+        await pets.RecordMedication(petName, "Synthetic refreshed course", nextDueOn: due.ToString("yyyy-MM-dd"));
+        var refresh = new CareReminderRefresh(
+            fx.Get<IDbContextFactory<HealthDbContext>>(),
+            fx.Get<IDbContextFactory<PetsDbContext>>(),
+            fx.Get<CareReminderService>(),
+            new HealthSyncGate("Global\\Sailfold.Tests." + Guid.NewGuid().ToString("N")),
+            TimeProvider.System,
+            NullLogger<CareReminderRefresh>.Instance
+        );
+
+        await refresh.RunAsync();
+        await using (var core = fx.Core())
+        {
+            var stored = await core.CareReminders.AsNoTracking().SingleAsync(r => r.SubjectId == owner.Id);
+            Assert.Equal(due, stored.DueOn);
+            Assert.Single(
+                await core.CareReminders.Where(r => r.ItemDisplay == "Synthetic refreshed course").ToListAsync()
+            );
+        }
+
+        await using (var health = fx.Health())
+        {
+            var resource = await health.Resources.SingleAsync(r => r.Id == resourceId);
+            resource.Resource =
+                $$"""{"resourceType":"MedicationRequest","id":"refreshed-med","nextDueOn":"{{later:yyyy-MM-dd}}"}""";
+            await health.SaveChangesAsync();
+        }
+        await refresh.RunAsync();
+
+        using (AuditContext.Begin(owner.Login, "test", "read-level", mayWrite: false))
+        {
+            using var list = JsonDocument.Parse(
+                await fx.Get<Sailfold.Lens.Health.Tools.HealthTools>().GetHealthReminders("me")
+            );
+            var row = Assert.Single(list.RootElement.EnumerateArray());
+            Assert.NotEqual(JsonValueKind.Null, row.GetProperty("id").ValueKind);
+        }
+        await using var after = fx.Core();
+        Assert.Equal(
+            later,
+            (await after.CareReminders.AsNoTracking().SingleAsync(r => r.SubjectId == owner.Id)).DueOn
+        );
+    }
+
+    /// <summary>Listing lab orders stores no follow-up reminder for a caller who may only read.</summary>
+    [DbFact]
+    public async Task Listing_lab_orders_writes_nothing_for_a_read_only_caller()
+    {
+        var owner = fx.NewPerson("ReadOnlyOrder");
+        await AddHealthResource(
+            owner.Id,
+            "ServiceRequest",
+            "Synthetic lab order",
+            """{"resourceType":"ServiceRequest","id":"read-only-order","status":"active"}"""
+        );
+
+        using (AuditContext.Begin(owner.Login, "test", "read-level", mayWrite: false))
+        {
+            using var list = JsonDocument.Parse(
+                await fx.Get<Sailfold.Lens.Health.Tools.HealthTools>().GetLabOrders("me")
+            );
+            Assert.Contains("Synthetic lab order", list.RootElement.GetRawText());
+            Assert.Contains("\"followUpReminderId\":null", list.RootElement.GetRawText().Replace(" ", ""));
+        }
+
+        await using var core = fx.Core();
+        Assert.False(await core.CareReminders.AnyAsync(x => x.SubjectId == owner.Id));
     }
 
     private async Task<Guid> AddHealthResource(

@@ -8,6 +8,7 @@ using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
+using static Sailfold.Lens.Health.Services.HealthReminderSources;
 
 namespace Sailfold.Lens.Health.Tools;
 
@@ -23,7 +24,7 @@ public partial class HealthTools
     [
         McpServerTool(Name = "get_health_reminders", ReadOnly = true),
         Description(
-            "Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. Uses only an explicit due date stored on the FHIR resource or set with set_health_reminder_due_date. Completed and dismissed reminders remain visible with their status."
+            "Lists upcoming and overdue vaccine, medication and lab-order follow-up reminders for a person the caller may access. Uses only an explicit due date stored on the FHIR resource or set with set_health_reminder_due_date. Completed and dismissed reminders remain visible with their status. id is null until the reminder is stored, which a caller who may only read can see; the gateway stores it within an hour."
         )
     ]
     public Task<string> GetHealthReminders(string? person = null, int days = 365) =>
@@ -68,17 +69,9 @@ public partial class HealthTools
             .Resources.AsNoTracking()
             .Where(r => r.SubjectId == subject.Id && r.IsCurrent)
             .ToListAsync();
-        var visible = resources.Where(r => AccessService.Allows(subject.Reach, r.Sensitivity)).ToList();
-        // An order that is closed or already has a linked result needs no follow-up.
-        return visible
-            .Where(r =>
-                IsDueItem(r.ResourceType)
-                && (
-                    r.ResourceType != LabOrders.ResourceType
-                    || (LabOrders.IsOpen(r) && LabOrders.LinkedResults(r, visible).Count == 0)
-                )
-            )
-            .ToList();
+        return HealthReminderSources.Open(
+            resources.Where(r => AccessService.Allows(subject.Reach, r.Sensitivity)).ToList()
+        );
     }
 
     /// <summary>Counts already opted-in personal reminders without creating or updating reminder records.</summary>
@@ -335,94 +328,4 @@ public partial class HealthTools
                 $"'{value}' is not a {kind} id. Copy an id returned by the Health Lens and retry.",
                 nameof(value)
             );
-
-    private static bool IsDueItem(string resourceType) =>
-        resourceType
-            is "Immunization"
-                or "MedicationRequest"
-                or "MedicationStatement"
-                or LabOrders.ResourceType;
-
-    private static CareDueEvent ToDueEvent(
-        HealthResource resource,
-        DateOnly? dueOn
-    ) =>
-        new(
-            resource.SubjectId,
-            ReminderDomain,
-            EventKey(resource),
-            resource.ResourceType switch
-            {
-                "Immunization" => "vaccination",
-                LabOrders.ResourceType => "lab-order",
-                _ => "medication",
-            },
-            string.IsNullOrWhiteSpace(resource.Display) ? resource.ResourceType : resource.Display,
-            dueOn
-        );
-
-    private static string EventKey(HealthResource resource) =>
-        resource.ProviderId is { } providerId
-            ? ProviderIdentities.ReminderKeyPrefix(resource.SubjectId, providerId)
-                + $"{resource.ResourceType}:{resource.FhirId}"
-            : $"health-resource:{resource.SubjectId:N}:{resource.SourceDocumentId?.ToString("N") ?? "local"}:{resource.ResourceType}:{resource.FhirId}";
-
-    private static DateOnly? ExplicitDueDate(string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        if (
-            root.TryGetProperty("resourceType", out var type)
-            && type.GetString() == LabOrders.ResourceType
-            && LabOrders.PerformBy(root) is { } performBy
-        )
-            return performBy;
-        foreach (var name in new[] { "dueDate", "nextDueOn", "nextDoseDate" })
-            if (root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
-            {
-                if (ParseExplicitDate(value.GetString()) is { } parsed)
-                    return parsed;
-            }
-        if (
-            root.TryGetProperty("extension", out var extensions)
-            && extensions.ValueKind == JsonValueKind.Array
-        )
-            foreach (var extension in extensions.EnumerateArray())
-            {
-                if (!extension.TryGetProperty("url", out var urlValue))
-                    continue;
-                var url = urlValue.GetString() ?? "";
-                var key = url[(url.LastIndexOf('/') + 1)..]
-                    .Replace("_", "-", StringComparison.Ordinal)
-                    .ToLowerInvariant();
-                if (key is not ("due-date" or "next-due-on" or "next-dose-date"))
-                    continue;
-                foreach (var valueName in new[] { "valueDate", "valueDateTime" })
-                    if (
-                        extension.TryGetProperty(valueName, out var value)
-                        && value.ValueKind == JsonValueKind.String
-                    )
-                    {
-                        if (ParseExplicitDate(value.GetString()) is { } parsed)
-                            return parsed;
-                    }
-            }
-        return null;
-    }
-
-    private static DateOnly? ParseExplicitDate(string? value)
-    {
-        if (value is null)
-            return null;
-        var dateText = value.Length > 10 && value[10] == 'T' ? value[..10] : value;
-        return DateOnly.TryParseExact(
-            dateText,
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
-            ? date
-            : null;
-    }
 }

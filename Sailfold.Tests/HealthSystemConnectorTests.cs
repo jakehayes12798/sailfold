@@ -139,7 +139,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         new(
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<HealthImporter>(),
-            fx.DocumentRoot,
             store
         );
 
