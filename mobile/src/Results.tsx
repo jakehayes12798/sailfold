@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { loadQuery, matchesResult, type Snapshot } from "@sailfold/shared/query";
+import type { Level } from "@sailfold/shared/petCare";
+import { useCareWrites } from "./careWrites";
 import { PictureCard } from "./PictureCard";
 import { type Arguments, type Gateway, message } from "./gateway";
 import { Action, Card, Field, Label, usePalette } from "./ui";
@@ -23,6 +25,9 @@ export type Item = {
   loadPicture?: () => Promise<string | undefined>;
   /** Makes a picture card one button. */
   onPress?: () => void;
+  /** How urgent a picture card's care is, and the words for it. */
+  level?: Level;
+  due?: string;
 };
 type Props = {
   gateway: Gateway;
@@ -72,8 +77,11 @@ function Query({
     Snapshot<unknown> & { revision: number; refreshToken: number }
   >({ error: "", revision: -1, refreshToken: -1 });
   const latest = useRef(snapshot);
+  const writes = useCareWrites();
+  // Only the pet care list changes when care is marked done on another screen.
+  const care = tool === "get_upcoming_due" ? writes : 0;
   const completed = useRef<
-    | { revision: number; refresh: number; token: number; gateway: Gateway }
+    | { revision: number; refresh: number; token: number; care: number; gateway: Gateway }
     | undefined
   >(undefined);
   const settled = useRef(onSettled);
@@ -87,6 +95,7 @@ function Query({
       last?.revision === revision &&
       last.refresh === refresh &&
       last.token === refreshToken &&
+      last.care === care &&
       last.gateway === gateway
     )
       return;
@@ -107,6 +116,7 @@ function Query({
             revision,
             refresh,
             token: refreshToken,
+            care,
             gateway,
           };
           settled.current?.();
@@ -114,7 +124,7 @@ function Query({
       },
       previous,
     );
-  }, [active, gateway, refresh, revision, refreshToken, retainOnRefresh]);
+  }, [active, gateway, refresh, revision, refreshToken, retainOnRefresh, care]);
 
   const current =
     snapshot.revision === revision &&
@@ -197,6 +207,8 @@ function Query({
               placeholder={row.picture}
               load={row.loadPicture}
               onPress={row.onPress}
+              level={row.level}
+              due={row.due}
             />
           ) : (
             <View

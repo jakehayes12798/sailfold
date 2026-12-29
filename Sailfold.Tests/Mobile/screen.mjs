@@ -37,7 +37,9 @@ export function mobileModule(file, dependencies = {}) {
     "./PeoplePhotos": { PeoplePhotos: "PeoplePhotos" },
     "./ProfilePhoto": { ProfilePhoto: "ProfilePhoto", loadProfilePhoto: async () => undefined },
     "./PictureCard": { PictureCard: "PictureCard" },
-    "./FeatureCard": { FeatureCard: "FeatureCard" },
+    "./Sail": { Sail: "Sail" },
+    "./Health": { Health: "Health" },
+    "./Pets": { Pets: "Pets", PetPage: "PetPage" },
     "./Mark": { Mark: "Mark", Lockup: "Lockup" },
     "./ServerAddressForm": { ServerAddressForm: "ServerAddressForm" },
     // What native.ts needs to keep and switch the server address.
@@ -49,7 +51,7 @@ export function mobileModule(file, dependencies = {}) {
     "./AppEventSetup": { AppEventSetup: "AppEventSetup" },
     "./HealthDisconnect": { HealthDisconnect: "HealthDisconnect" },
     "./icons": Object.fromEntries(
-      ["Activity", "CircleAlert", "CircleCheck", "Heart", "House", "LayoutGrid", "MessageCircle", "PawPrint", "Users", "Wallet"]
+      ["Activity", "Calendar", "CircleAlert", "CircleCheck", "Clock", "Heart", "House", "LayoutGrid", "MessageCircle", "PawPrint", "Users", "Wallet"]
         .map((name) => [name, name]),
     ),
     ...dependencies,
@@ -62,8 +64,8 @@ export function mobileModule(file, dependencies = {}) {
 }
 
 // Mount the real screen with host components in place of the native bridge.
-export function screen(name, dependencies = {}) {
-  return mobileModule(name + ".tsx", dependencies)[name];
+export function screen(name, dependencies = {}, component = name) {
+  return mobileModule(name + ".tsx", dependencies)[component];
 }
 export async function mount(Component, props) {
   let tree;

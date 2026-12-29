@@ -123,6 +123,15 @@ Pet care reminders exist only for vaccines and medications (`get_upcoming_due`, 
 
 Ask, Activity, Household, Services, Recordings and the signed-out page were not prototyped. Build them from the same parts and show the owner before merging. Changing the signed-out page's wording needs the owner's approval.
 
+## Mobile
+
+The Android app follows the same colors, type, shape, urgency rules and words ([Issue #293](https://github.com/jakehayes12798/sailfold/issues/293)). The sizes above apply, with the page title at 30. It differs where a phone does:
+
+- Navigation is the bottom tab bar, with Services and Sign out in the top bar. The sail header scrolls with the screen.
+- Mark done confirms in a dialog, and "+N more" opens a dialog listing the other pets.
+- The Health person switcher is a row of names.
+- Loading is shown in words, without skeleton lines.
+
 ## Accessibility
 
 WCAG 2.2 AA. Contrast is tested for every allowed color pair in both themes. Keep the skip link, focus moved on navigation, forced-colors support and reflow at 320 px. Check keyboard use and reduced motion in a browser, and a screen reader and a real phone by hand.

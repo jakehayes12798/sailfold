@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { Capture } from "./Capture";
 import { Handoff } from "./Handoff";
 import { available } from "@sailfold/shared/lensViews";
-import { petDetails } from "@sailfold/shared/petDetails";
+import { accountsSummary, inWords } from "@sailfold/shared/memberViews";
 import { RecordPhotos, type PhotoTarget } from "./RecordPhotos";
-import { loadProfilePhoto, ProfilePhoto } from "./ProfilePhoto";
+import { Health } from "./Health";
+import { PetPage, Pets } from "./Pets";
+import { Sail } from "./Sail";
 import { petIdFromRoute, petRoute } from "./navigation";
 import { Results } from "./Results";
 import { View } from "react-native";
@@ -28,6 +30,7 @@ export function Lenses({ gateway, detail, open }: Screen) {
   const selectedPet = petIdFromRoute(detail);
   // Held here, above the record rows, which unmount while they reload after the photo picker closes.
   const [photos, setPhotos] = useState<PhotoTarget>();
+  const [accounts, setAccounts] = useState<unknown>();
   const withPhotos = <Row extends { title: string; photos?: { kind: string; recordId: string } }>(row: Row) => {
     const target = row.photos;
     if (!target || !gateway.has("list_attachments")) return row;
@@ -45,39 +48,22 @@ export function Lenses({ gateway, detail, open }: Screen) {
   const panel = !!photos && (
     <RecordPhotos key={photos.recordId} gateway={gateway} target={photos} close={() => setPhotos(undefined)} />
   );
-  if (selectedPet) {
-    if (!gateway.has("get_pet_record"))
-      return (
-        <Label>
-          This pet record is unavailable with your current access. Return to
-          Household pets or check your access with your home server operator.
-        </Label>
-      );
-
-    const details = petDetails(selectedPet);
-    return (
+  const openPet = (id: string) => {
+    const route = petRoute(id);
+    if (route) open("Lenses", route);
+  };
+  if (selectedPet)
+    return gateway.has("get_pet_record") ? (
       <>
-        {gateway.has("list_attachments") && (
-          <ProfilePhoto
-            key={selectedPet}
-            gateway={gateway}
-            subjectId={selectedPet}
-          />
-        )}
-        <Results
-          gateway={gateway}
-          {...details}
-          project={(data) => details.project(data).map(withPhotos)}
-        >
-          {panel}
-          <Action
-            title="Ask about this pet"
-            onPress={() => open("Ask", detail)}
-          />
-        </Results>
+        <PetPage key={selectedPet} gateway={gateway} petId={selectedPet} open={openPet} />
+        <Action title="Ask about this pet" onPress={() => open("Ask", detail)} />
       </>
+    ) : (
+      <Label>
+        This pet record is unavailable with your current access. Return to
+        Household pets or check your access with your home server operator.
+      </Label>
     );
-  }
 
   const options = available(gateway);
   if (!options.length)
@@ -90,6 +76,7 @@ export function Lenses({ gateway, detail, open }: Screen) {
   if (!detail)
     return (
       <>
+        <Sail title="Lenses" context="What Sailfold keeps for you" />
         <Capture gateway={gateway} />
         {[...new Set(options.map((view) => view.lens))].map((lens) => (
           <Card key={lens}>
@@ -120,52 +107,52 @@ export function Lenses({ gateway, detail, open }: Screen) {
     );
 
   const sections = options.filter((view) => view.lens === detail);
+  const ask = !!sections.length && <Action title={"Ask about " + detail} onPress={() => open("Ask", detail)} />;
+  if (detail === "Pets" && sections.some((view) => view.tool === "list_pets"))
+    return (
+      <>
+        <Pets gateway={gateway} open={openPet} />
+        {ask}
+      </>
+    );
+  if (detail === "Health" && sections.length)
+    return (
+      <Health gateway={gateway} views={sections} decorate={withPhotos}>
+        {panel}
+        {ask}
+      </Health>
+    );
+  let summary: string | undefined;
+  try {
+    if (accounts !== undefined) summary = accountsSummary(accounts);
+  } catch {
+    summary = undefined; // The accounts list says what is wrong with the same answer.
+  }
   return (
     <>
+      <Sail title={detail} context={detail === "Finance" ? "Your accounts" : undefined} heading={summary} />
       {!sections.length && (
         <Label>
           This Lens is unavailable with your current access. Return to Lenses to
           see what you can open.
         </Label>
       )}
-      {sections.map((view) => (
-        <Results
-          key={view.tool}
-          gateway={gateway}
-          {...view}
-          project={(data) =>
-            view.project(data).map((row) => {
-              const route = gateway.has("get_pet_record") && petRoute(row.petId);
-              const petId = row.petId;
-              const pictured =
-                petId && view.tool === "list_pets" && gateway.has("list_attachments")
-                  ? {
-                      ...row,
-                      loadPicture: () =>
-                        loadProfilePhoto(gateway, petId).then(
-                          (found) => found?.uri,
-                        ),
-                    }
-                  : row;
-              return route
-                ? {
-                    ...pictured,
-                    onPress: () => open("Lenses", route),
-                  }
-                : withPhotos(pictured);
-            })
-          }
-          filterable
-          limit={5}
-        />
-      ))}
+      {sections.map((view) => {
+        const shown = inWords(view);
+        return (
+          <Results
+            key={view.tool}
+            gateway={gateway}
+            {...shown}
+            {...(view.tool === "list_finance_accounts" && { onData: setAccounts })}
+            project={(data) => shown.project(data).map(withPhotos)}
+            filterable
+            limit={5}
+          />
+        );
+      })}
       {panel}
-      {!!sections.length && (
-        <Action
-          title={"Ask about " + detail}
-          onPress={() => open("Ask", detail)}
-        />
-      )}
+      {ask}
       {detail === "Finance" && gateway.has("start_credit_report_import") && (
         <Card>
           <Label kind="heading">Credit report</Label>
