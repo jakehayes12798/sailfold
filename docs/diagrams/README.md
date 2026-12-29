@@ -20,7 +20,7 @@ The [architecture overview](../architecture.md) has a short parts diagram of its
 - **Verified**: the described behavior was exercised by a named test or manual procedure, with the date it passed.
 - **Generated**: produced from the migrated database by a test, so it is not edited by hand.
 
-A diagram with paths of different status labels each one.
+When a diagram contains paths with different implementation statuses, label each path individually.
 
 ## Format and upkeep
 
