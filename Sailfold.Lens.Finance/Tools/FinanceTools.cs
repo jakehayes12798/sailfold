@@ -636,7 +636,7 @@ public class FinanceTools(
     [
         McpServerTool(Name = "sync_finance_item"),
         Description(
-            "Use this to pull the latest transactions and balances now for a person's linked banks (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person; institution optionally limits it to one bank). Banks also refresh on their own when Plaid reports new activity. If data looks stale, offer a refresh and wait for the person to confirm exactly whose linked bank or banks to refresh before running it. Reports how many transactions were added, changed and removed; for an investment connection the counts are positions, and a failure is given in its error field while banks still sync. Fails for a bank that needs a new sign-in: offer start_plaid_link."
+            "Use this to pull the latest transactions and balances now for a person's linked banks (person is 'me', a personId from list_finance_shares, or the exact, unambiguous name of an accessible person; institution optionally limits it to one bank). Banks also refresh on their own when Plaid reports new activity. If data looks stale, offer a refresh and wait for the person to confirm exactly whose linked bank or banks to refresh before running it. Reports how many transactions were added, changed and removed; for an investment connection the counts are positions. A connection that fails has status failed and says why in its error field, while the others still sync. If the error says a bank needs a new sign-in, offer start_plaid_link."
         )
     ]
     public Task<string> SyncFinanceItem(
@@ -647,15 +647,7 @@ public class FinanceTools(
         string? institution = null
     ) => ToolErrors.RunAsync("sync_finance_item", async () =>
         {
-            List<SyncSummary> results;
-            try
-            {
-                results = await link.SyncPersonAsync(person, institution);
-            }
-            catch (Exception ex) when (PlaidWebLink.HasRecordedSyncFailure(ex))
-            {
-                throw new ToolException(PlaidWebLink.GetSafeSyncFailure(ex));
-            }
+            var results = await link.SyncPersonAsync(person, institution);
             return Ser(
                 new
                 {

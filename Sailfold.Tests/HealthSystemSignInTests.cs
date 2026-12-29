@@ -281,7 +281,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var connector = new HealthSystemConnector(
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<HealthImporter>(),
-            fx.DocumentRoot,
             tokens
         );
         var web = new HealthSystemSignIn(

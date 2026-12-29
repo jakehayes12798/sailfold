@@ -99,6 +99,7 @@ try {
     $backupLog = Join-Path $dir 'backup.log'
     foreach ($case in @(
             @{ Lines = @(('{0:u} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
+            @{ Lines = @(('{0:yyyy-MM-dd HH:mm:ss} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
             @{ Lines = @(('[backup-sailfold.ps1:1] {0:u} Off-site OK: synthetic' -f (Get-Date))); Status = 'OK'; Detail = '*' },
             @{ Lines = @(('{0:u} Off-site OK: synthetic' -f (Get-Date).AddDays(-3)), ('{0:u} FAILED: synthetic' -f (Get-Date))); Status = 'Failed'; Detail = '*more than 36 hours ago*' },
             @{ Lines = @(('{0:u} FAILED: synthetic' -f (Get-Date))); Status = 'Failed'; Detail = '*no successful off-site backup*' })) {

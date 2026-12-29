@@ -6,6 +6,11 @@ import pathlib
 import re
 import sys
 
+if len(sys.argv) < 4:
+    sys.exit(
+        f"prepend-release-notes.py needs <version> <date> <notes-file> but got {len(sys.argv) - 1} argument(s). "
+        "Pass all three and run it again."
+    )
 version, date, notes_file = sys.argv[1:4]
 path = pathlib.Path("CHANGELOG.md")
 text = path.read_text(encoding="utf-8").replace("\r\n", "\n")

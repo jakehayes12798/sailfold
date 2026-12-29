@@ -709,7 +709,7 @@ public sealed class PetDocumentExtraction(
         var candidate = await FindCandidateAsync(db, id);
         if (candidate.Status == ExtractionStatus.Approved)
             throw new ToolException(
-                $"Candidate {id} was already approved and saved as record {candidate.RecordId}, so it cannot be rejected. To remove the record, use the matching delete_* tool."
+                $"Candidate {id} was already approved and saved as record {candidate.RecordId}, so it cannot be rejected. To remove the record, call delete_record on the host with kind \"{candidate.Kind}\" and id {candidate.RecordId}."
             );
         if (candidate.Status != ExtractionStatus.Rejected)
         {

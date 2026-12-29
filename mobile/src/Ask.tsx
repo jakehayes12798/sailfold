@@ -3,7 +3,7 @@ import { AccessibilityInfo, Keyboard } from "react-native";
 import { Action, Card, Field, Label } from "./ui";
 import { Results } from "./Results";
 import { HostedPetAsk } from "./HostedPetAsk";
-import { questions } from "./questions";
+import { questions } from "@sailfold/shared/questions";
 import { petIdFromRoute } from "./navigation";
 import type { Screen } from "./Workspace";
 

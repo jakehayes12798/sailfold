@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { message, rows, type Gateway } from "./gateway";
-import { field, parts, timestamp } from "./lensViews";
+import { field, parts, timestamp } from "@sailfold/shared/lensViews";
 import { RecordPhotos, type PhotoTarget } from "./RecordPhotos";
 import { Results } from "./Results";
 import { Action, Label } from "./ui";

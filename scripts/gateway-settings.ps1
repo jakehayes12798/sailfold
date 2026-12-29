@@ -5,6 +5,8 @@
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 . (Join-Path $PSScriptRoot 'user-secrets.ps1')
 . (Join-Path $PSScriptRoot 'retired-gateway.ps1')
+. (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
+. (Join-Path $PSScriptRoot 'connection-string.ps1')
 
 # Which User Secrets the service receives. The health system keys let the gateway finish a sign-in started from chat (ADR-0014): ids and addresses only, never a secret's value.
 $script:GatewayHealthSystemKeys = 'Sailfold:HealthSystems:ClientId', 'Sailfold:HealthSystems:ClientIdSecretId', 'Sailfold:HealthSystems:ClientSecretId', 'Sailfold:HealthSystems:RedirectUri', 'Sailfold:HealthSystems:TokenProjectId'
@@ -27,7 +29,7 @@ function Set-GatewayNestedSetting($root, [string]$path, $value) {
     $node[$parts[-1]] = $value
 }
 
-function Read-GatewayUserSecrets {
+function Read-GatewayServiceSecrets {
     # The Gateway project's User Secrets as a hashtable.
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Dotnet, [Parameter(Mandatory)][string]$Project)
@@ -51,21 +53,18 @@ function Get-GatewayAdminConnection {
     if (-not $connectionStringSecretId) { $connectionStringSecretId = $env:Sailfold__Database__ConnectionStringSecretId }
     if (-not $connectionStringSecretId) {
         $petsProject = Join-Path $RepoRoot 'Sailfold.Lens.Pets'
-        foreach ($line in (& $Dotnet user-secrets list --project $petsProject)) {
-            if ($line -match '^Sailfold:Database:ConnectionStringSecretId = (?<v>.*)$') { $connectionStringSecretId = $Matches.v; break }
-        }
+        $connectionStringSecretId = (Read-SailfoldUserSecrets -Dotnet $Dotnet -Project $petsProject)['Sailfold:Database:ConnectionStringSecretId']
     }
     if (-not $connectionStringSecretId) { throw "No database secret id: set the Sailfold__Database__ConnectionStringSecretId environment variable (or Sailfold:Database:ConnectionStringSecretId in the Gateway or Pets Lens User Secrets)." }
-    if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH.' }
+    if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH. Install the Bitwarden Secrets Manager CLI, add it to PATH and run the installer again.' }
     # The host's own token (not the gateway's) reads the database connection secret, which is deliberately kept OUTSIDE the gateway project: the running gateway never reads it.
     if (-not $env:BWS_ACCESS_TOKEN) { [void](Import-HostBwsToken) }
     if (-not $env:BWS_ACCESS_TOKEN) { throw 'The host token is needed to read the database connection secret, and BWS_ACCESS_TOKEN is not set in this session (on Windows, nor saved with Save-HostBwsToken). Set it from your password manager, then run the installer again. It is used only to read that one secret and is not written to the gateway settings.' }
     $bwsOutput = & bws secret get $connectionStringSecretId 2>$null | Out-String
-    if ($LASTEXITCODE -ne 0) { throw "Could not retrieve database secret '$connectionStringSecretId' from Bitwarden Secrets Manager." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not retrieve database secret '$connectionStringSecretId' from Bitwarden Secrets Manager (bws exit $LASTEXITCODE). Check the network, that BWS_ACCESS_TOKEN is current and that its machine account can read this secret, then run the installer again." }
     try { $adminConn = ($bwsOutput | ConvertFrom-Json).value } catch { throw 'Bitwarden returned an unreadable database secret response.' }
     if (-not $adminConn) { throw "Bitwarden secret '$connectionStringSecretId' has no value." }
-    $conn = @{}
-    foreach ($part in ($adminConn -split ';')) { if ($part -match '^\s*(?<k>[^=]+?)\s*=\s*(?<v>.*)$') { $conn[$Matches.k.ToLower()] = $Matches.v } }
+    $conn = ConvertFrom-SailfoldConnectionString $adminConn
     $result = [pscustomobject]@{
         Host     = if ($conn['host']) { $conn['host'] } else { 'localhost' }
         Port     = if ($conn['port']) { $conn['port'] } else { '5432' }
@@ -100,9 +99,7 @@ function New-GatewayServiceSettings {
     if ($Secrets.ContainsKey('Gateway:DevSigningKey')) { Write-SailfoldWarning 'Gateway:DevSigningKey is set in User Secrets; it is NOT copied to the service.' }
     if ($Secrets['Gateway:PublicUrl'] -notmatch '^https://') { throw 'Gateway:PublicUrl must be an https:// URL.' }
 
-    $pwBytes = New-Object byte[] 32
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($pwBytes); $rng.Dispose()
-    $newPassword = -join ($pwBytes | ForEach-Object { '{0:x2}' -f $_ })
+    $newPassword = New-SailfoldHexPassword -ByteCount 32
     $settings = [ordered]@{}
     foreach ($key in ($Secrets.Keys | Sort-Object)) {
         if ($key -eq 'Gateway:DevSigningKey') { continue }
@@ -167,7 +164,7 @@ function Write-GatewaySettingsPreview {
         }
     }
     $token = $Built.GatewayToken
-    Write-SailfoldHost ("  $($script:GatewayBwsTokenSettingsKey) = " + $(if ($token.Token) { "(gateway token from $($token.Source); not the host token unless 'host')" } else { '(not needed: no document encryption, Plaid, health portal or hosted pet Ask configured)' }))
+    Write-SailfoldHost ("  $($script:GatewayBwsTokenSettingsKey) = " + $(if ($token.Token) { "(gateway token from $($token.Source); not the host token unless 'host')" } else { '(not needed: no document encryption, Plaid, health portal, Google, smart home, web sign-in, web push or hosted pet Ask configured)' }))
     Write-SailfoldHost "  Sailfold:Database:ConnectionString = Host=$($Connection.Host);Port=$($Connection.Port);Database=$($Connection.Database);Username=$DbRole;Password=(new random)"
     $json = $Built.Settings | ConvertTo-Json -Depth 10
     Write-SailfoldHost "JSON shape OK ($($json.Length) characters). Nothing was changed."

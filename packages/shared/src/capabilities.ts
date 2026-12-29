@@ -45,7 +45,7 @@ export const capabilities: readonly Capability[] = [
   { id: "health-visibility", title: "Whose health records you can see", tools: ["list_health_people"], support: both(yes) },
   { id: "finance-visibility", title: "Whose finances you can see", tools: ["list_finance_shares"], support: both(yes) },
   { id: "health-sharing", title: "Review and revoke Health shares", tools: ["list_health_shares"], support: both(yes) },
-  { id: "health-access-log", title: "Health access history", tools: ["get_health_access_log"], support: both(yes) },
+  { id: "health-access-log", title: "Access history", tools: ["get_health_access_log"], support: both(yes) },
   { id: "guided-questions", title: "Ask curated questions", tools: [], support: both(yes) },
   {
     id: "pet-hosted-ask",

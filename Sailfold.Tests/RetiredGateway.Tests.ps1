@@ -13,7 +13,7 @@ $script:stored = @{}
 function Read-SailfoldUserSecrets { param($Dotnet, $Project) $script:stored }
 function Read-Stored([hashtable]$Keys) {
     $script:stored = $Keys
-    Get-Failure { Read-GatewayUserSecrets -Dotnet 'synthetic' -Project 'synthetic' }
+    Get-Failure { Read-GatewayServiceSecrets -Dotnet 'synthetic' -Project 'synthetic' }
 }
 
 $only = Read-Stored @{ 'GuardianEye:Documents:EncryptionKeySecretId' = 'synthetic-value'; 'Gateway:Audience' = 'a' }
@@ -37,7 +37,7 @@ if ($null -ne (Get-Failure { Assert-RetiredGatewayServiceRemoved -Uninstall })) 
 # The Windows installer checks before it asks for a password, reads settings or changes anything.
 $installer = Get-Content -LiteralPath (Join-Path $scripts 'install-gateway-service.ps1') -Raw
 $check = $installer.IndexOf('Assert-RetiredGatewayServiceRemoved -Uninstall:$Uninstall')
-foreach ($later in 'if ($Uninstall) {', '$adminSecure = Read-Host', 'Read-GatewayUserSecrets -Dotnet') {
+foreach ($later in 'if ($Uninstall) {', '$adminSecure = Read-Host', 'Read-GatewayServiceSecrets -Dotnet') {
     if ($check -lt 0 -or $installer.IndexOf($later) -lt $check) { throw "install-gateway-service.ps1 must check for the old service before '$later'." }
 }
 
@@ -54,7 +54,7 @@ try {
 }
 $linux = Get-Content -LiteralPath (Join-Path $scripts 'linux/install-gateway-service.ps1') -Raw
 $check = $linux.IndexOf('Assert-RetiredGatewayUnitRemoved -Uninstall:$Uninstall')
-foreach ($later in 'if ($Uninstall) {', 'Read-GatewayUserSecrets -Dotnet') {
+foreach ($later in 'if ($Uninstall) {', 'Read-GatewayServiceSecrets -Dotnet') {
     if ($check -lt 0 -or $linux.IndexOf($later) -lt $check) { throw "linux/install-gateway-service.ps1 must check for the old unit before '$later'." }
 }
 

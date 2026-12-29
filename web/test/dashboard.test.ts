@@ -99,7 +99,7 @@ test('each card says whose information it holds, and a pet row links to that pet
   const page = await render('dashboard/Cards.tsx', 'DashboardCard', {
     ...card,
     view: view('list_pets'),
-    answer: { items: [[{ id, name: 'Synthetic Biscuit', Species: 'Dog' }]], error: '' },
+    answer: { items: [[{ id, name: 'Synthetic Biscuit', species: 'Dog' }]], error: '' },
   });
   assert.ok(page.includes(`href="/dashboard/lenses/pets/${id}"`));
   assert.match(page, /aria-label="Open Synthetic Biscuit"/);

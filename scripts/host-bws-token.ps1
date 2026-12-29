@@ -6,6 +6,8 @@
 # user can still decrypt it, exactly as it could read a user environment variable, so this narrows exposure rather than removing it.
 # It is not used by the gateway service, which has its own, narrower token. Nothing here prints a token.
 
+. (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
+
 function Get-HostBwsTokenPath {
     # Where the encrypted host token is kept: the user's local profile, not a roaming or shared folder.
     [CmdletBinding()]
@@ -53,13 +55,7 @@ function Import-HostBwsToken {
     } catch {
         throw "The saved host token at '$Path' could not be decrypted ($($_.Exception.Message)). It can only be read by the Windows user that saved it, on the machine that saved it. Run Save-HostBwsToken again with the token from your password manager."
     }
-    $pointer = [IntPtr]::Zero
-    try {
-        $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-        $env:BWS_ACCESS_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
-    } finally {
-        if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
-    }
+    $env:BWS_ACCESS_TOKEN = ConvertTo-SailfoldPlainText $secure
     return $true
 }
 

@@ -1,4 +1,4 @@
-# The one reader of a project's .NET User Secrets. Dot-sourced by the scripts that need them; each adds its own validation.
+# The one reader of a project's .NET User Secrets, and of values several scripts take from them. Dot-sourced by the scripts that need them; each adds its own validation.
 
 function Read-SailfoldUserSecrets {
     <#
@@ -37,4 +37,19 @@ function Read-SailfoldUserSecrets {
         if ([string]$line -match '^(?<key>.+?) = (?<value>.*)$') { $secrets[$Matches.key] = $Matches.value }
     }
     return , $secrets
+}
+
+function Get-SailfoldListenUrl {
+    <#
+    .SYNOPSIS
+      Returns the gateway's first Gateway:ListenUrl address without a trailing slash, or its default when unset.
+    .PARAMETER Settings
+      The Gateway project's User Secrets.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Settings)
+
+    $first = @("$($Settings['Gateway:ListenUrl'])" -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })[0]
+    if (-not $first) { $first = 'http://127.0.0.1:5180' }
+    $first.TrimEnd('/')
 }

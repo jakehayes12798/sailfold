@@ -50,6 +50,15 @@ public sealed class ProfilePhotoTargets(IDbContextFactory<CoreDbContext> coreFac
     }
 
     /// <inheritdoc />
+    public async Task<AttachmentTarget?> DescribeForAccessLogAsync(string kind, Guid recordId)
+    {
+        await using var core = await coreFactory.CreateDbContextAsync();
+        return await KindOfAsync(core, recordId) == DataSubjectKind.Person
+            ? new AttachmentTarget(Kind, Kind, recordId, recordId)
+            : null;
+    }
+
+    /// <inheritdoc />
     public async Task<bool> CanChangeAsync(AttachmentTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);

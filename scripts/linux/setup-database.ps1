@@ -33,6 +33,7 @@ $gateway = Join-Path $RepoRoot 'Sailfold.Gateway'
 $pets = Join-Path $RepoRoot 'Sailfold.Lens.Pets'
 . (Join-Path $PSScriptRoot 'linux-host.ps1')
 . (Join-Path $ScriptsDir 'sailfold-secret-helpers.ps1')
+. (Join-Path $ScriptsDir 'user-secrets.ps1')
 
 Assert-SailfoldLinux
 if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH. Install the Bitwarden Secrets Manager CLI (docs/quickstart-linux.md) and run this again.' }
@@ -71,10 +72,7 @@ if ($Backup) {
 
 Assert-SailfoldLinuxPath -Name DocumentRoot -Path $DocumentRoot
 $idKey = 'Sailfold:Database:ConnectionStringSecretId'
-$id = $null
-foreach ($line in (& dotnet user-secrets list --project $gateway)) {
-    if ($line -match "^$idKey = (?<v>.*)$") { $id = $Matches.v; break }
-}
+$id = (Read-SailfoldUserSecrets -Project $gateway)[$idKey]
 if (-not $id) {
     $password = New-SailfoldDatabasePassword
     $null = Invoke-SailfoldPostgresSql -Port $PostgresPort -Purpose 'create the application role and database' -Sql @"
