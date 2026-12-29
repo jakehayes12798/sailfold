@@ -63,7 +63,7 @@ public sealed class AddIntegrityRules : Migration
             ALTER TABLE core.fact_claim ADD CONSTRAINT ck_fact_claim_claim_status CHECK (claim_status IN ('active', 'stopped', 'superseded'));
             ALTER TABLE commitments.commitment ADD CONSTRAINT ck_commitment_status CHECK (status IN ('open', 'done', 'cancelled'));
             ALTER TABLE media.watch_list_entry ADD CONSTRAINT ck_watch_list_entry_kind CHECK (kind IN ('movie', 'show'));
-            ALTER TABLE mobile.confirmed_action_proposal ADD CONSTRAINT ck_confirmed_action_proposal_outcome CHECK (outcome IN ('applied', 'denied', 'expired', 'resource-changed', 'provider-failed', 'disconnect-pending', 'cleanup-pending'));
+            ALTER TABLE mobile.confirmed_action_proposal ADD CONSTRAINT ck_confirmed_action_proposal_outcome CHECK (outcome IN ('applied', 'denied', 'expired', 'resource-changed', 'provider-failed', 'disconnect-pending', 'cleanup-pending', 'sync-running'));
             CREATE EXTENSION IF NOT EXISTS btree_gist;
             -- A range that ends before it starts holds no day (a pause resumed before it began), so it is left out.
             ALTER TABLE core.guardianship ADD CONSTRAINT ex_guardianship_overlap

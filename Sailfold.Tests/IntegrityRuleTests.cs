@@ -125,6 +125,21 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         await Refused("ux_mailbox_shared_alias", fx.Core(), db => db.ConnectedMailboxes.Add(Mailbox(other, "BILLS", shared: true)));
     }
 
+    /// <summary>An import or sync saves record by record, so its clash message does not claim that nothing changed.</summary>
+    /// <param name="constraint">The rule two imports or syncs can clash on.</param>
+    [Theory]
+    [InlineData("ex_resource_one_current")]
+    [InlineData("ux_transaction_one_current")]
+    public void A_clash_during_an_import_says_earlier_records_are_kept(string constraint)
+    {
+        var error = new PostgresException("synthetic", "ERROR", "ERROR", "23P01", constraintName: constraint);
+
+        var message = IntegrityRules.Describe(error);
+
+        Assert.Contains("Anything saved before this point is kept", message);
+        Assert.DoesNotContain("Nothing was changed", message);
+    }
+
     /// <summary>A record has one current version, also when the older one is made current again in the same save.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [DbFact]

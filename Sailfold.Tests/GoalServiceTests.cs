@@ -243,6 +243,54 @@ public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains(await goals.ListAsync(false), g => g.Id == goal.Id && g.CanEdit);
     }
 
+    /// <summary>A pause that meets earlier ones is saved as one range with them, and repeating it changes nothing.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [DbFact]
+    public async Task Overlapping_pauses_are_saved_as_one_range()
+    {
+        var owner = fx.NewPerson("Goal");
+        using var _ = DbFixture.As(owner.Login);
+        var goals = Service();
+        var (goal, _) = await goals.CreateAsync(Request(zone: "Etc/UTC"));
+
+        await goals.SetStateAsync(goal.Id, "pause", "2026-03-10", "2026-03-12");
+        Assert.True((await goals.SetStateAsync(goal.Id, "pause", "2026-03-11", "2026-03-14")).Changed);
+        Assert.Equal([("2026-03-10", "2026-03-14")], await Pauses(goal.Id));
+
+        await goals.SetStateAsync(goal.Id, "pause", "2026-03-18", "2026-03-20");
+        Assert.True((await goals.SetStateAsync(goal.Id, "pause", "2026-03-13", "2026-03-19")).Changed);
+        Assert.False((await goals.SetStateAsync(goal.Id, "pause", "2026-03-13", "2026-03-19")).Changed);
+        Assert.Equal([("2026-03-10", "2026-03-20")], await Pauses(goal.Id));
+    }
+
+    /// <summary>Restoring a goal whose archived days meet a pause saves one range.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [DbFact]
+    public async Task Restoring_over_a_pause_saves_one_range()
+    {
+        var owner = fx.NewPerson("Goal");
+        using var _ = DbFixture.As(owner.Login);
+        var clock = new Clock(Start);
+        var goals = Service(clock);
+        var (goal, _) = await goals.CreateAsync(Request(zone: "Etc/UTC"));
+        await goals.SetStateAsync(goal.Id, "pause", "2026-03-10", "2026-03-15");
+        clock.Now = Start.AddDays(1);
+        await goals.SetStateAsync(goal.Id, "archive", null, null);
+        clock.Now = Start.AddDays(4);
+
+        Assert.True((await goals.SetStateAsync(goal.Id, "restore", null, null)).Changed);
+        Assert.False((await goals.SetStateAsync(goal.Id, "restore", null, null)).Changed);
+
+        Assert.Equal([("2026-03-10", "2026-03-15")], await Pauses(goal.Id));
+    }
+
+    private async Task<List<(string, string?)>> Pauses(Guid goalId)
+    {
+        await using var core = await fx.Get<IDbContextFactory<CoreDbContext>>().CreateDbContextAsync();
+        var rows = await core.GoalPauses.AsNoTracking().Where(p => p.GoalId == goalId).OrderBy(p => p.StartsOn).ToListAsync();
+        return rows.Select(p => (p.StartsOn.ToString("yyyy-MM-dd"), p.EndsOn?.ToString("yyyy-MM-dd"))).ToList();
+    }
+
     /// <summary>Pause, resume, archive and restore are repeatable, and paused or archived days are not missed.</summary>
     [DbFact]
     public async Task Paused_and_archived_days_are_not_missed()

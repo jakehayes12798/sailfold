@@ -9,7 +9,8 @@ namespace Sailfold.Core.Tools;
 public static class IntegrityRules
 {
     private const string PickAnother = " Next step: use the existing entry, or choose a different name. Nothing was changed.";
-    private const string Reload = " Next step: read the record again and retry. Nothing was changed.";
+    // An import or sync saves record by record, so this must not say that nothing changed.
+    private const string Reload = " Anything saved before this point is kept. Next step: read the record again, then retry the change, import or sync.";
 
     private static readonly Dictionary<string, string> Messages = new(StringComparer.Ordinal)
     {
