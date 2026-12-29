@@ -12,9 +12,9 @@ public sealed class HealthConflictReadTests(DbFixture fx) : IClassFixture<DbFixt
     [DbFact]
     public async Task Conflicts_are_listed_only_to_people_who_may_see_both_records()
     {
-        var owner = fx.NewPerson("SyntheticConflictOwner");
-        var friend = fx.NewPerson("SyntheticConflictFriend");
-        var stranger = fx.NewPerson("SyntheticConflictStranger");
+        var owner = fx.NewPerson("SyntheticOwner");
+        var friend = fx.NewPerson("SyntheticOther");
+        var stranger = fx.NewPerson("SyntheticStranger");
         var tools = fx.Get<HealthTools>();
         var standard = await ConflictAsync(owner.Id, Sensitivity.Standard);
         var sensitive = await ConflictAsync(owner.Id, Sensitivity.Sensitive);
