@@ -14,10 +14,10 @@
 .recording-filters select {
   min-height: 2.75rem;
   padding: 8px 14px;
-  border: 1px solid var(--ge-control);
-  border-radius: var(--ge-radius-control);
-  background: var(--ge-surface);
-  color: var(--ge-ink);
+  border: 1px solid var(--sf-control);
+  border-radius: var(--sf-radius-control);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
   font: inherit;
 }
 
@@ -37,9 +37,9 @@
   width: 100%;
   padding: 12px;
   border: 0;
-  border-top: 1px solid var(--ge-line);
+  border-top: 1px solid var(--sf-line);
   background: none;
-  color: var(--ge-ink);
+  color: var(--sf-ink);
   font: inherit;
   text-align: left;
   overflow-wrap: anywhere;
@@ -47,7 +47,7 @@
 }
 
 .recording button[aria-current='true'] {
-  background: var(--ge-accent-soft);
+  background: var(--sf-accent-soft);
 }
 
 /* Narrow: the details open under the chosen row. */
@@ -75,8 +75,8 @@
   z-index: 1;
   margin-top: 16px;
   padding: 12px 0;
-  border-top: 1px solid var(--ge-line);
-  background: var(--ge-canvas);
+  border-top: 1px solid var(--sf-line);
+  background: var(--sf-canvas);
 }
 
 /* Two lines at most, so a long title does not push the player over the page. The list holds it whole. */
@@ -148,6 +148,6 @@ html:has(.player) {
     grid-column: 2;
     grid-row: 1 / -1;
     align-self: start;
-    border-left: 1px solid var(--ge-line);
+    border-left: 1px solid var(--sf-line);
   }
 }
