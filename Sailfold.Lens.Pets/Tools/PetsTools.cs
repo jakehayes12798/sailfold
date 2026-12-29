@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -21,7 +22,8 @@ public partial class PetsTools(
     DocumentStore documents,
     CareReminderService reminders,
     IDbContextFactory<CoreDbContext> coreFactory,
-    PetDocumentExtraction extraction
+    PetDocumentExtraction extraction,
+    TimeProvider? clock = null
 )
 {
     private static readonly JsonSerializerOptions Json = ToolJson.Options;
@@ -226,7 +228,7 @@ public partial class PetsTools(
         {
             CareReminderService.ValidateLookAheadDays(days);
             await using var db = await dbFactory.CreateDbContextAsync();
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = clock.Today();
             var horizon = today.AddDays(days);
             var (dueEvents, names) = await PetReminderSources.ReadAsync(db, today, days);
             // Stored rows are a cache of the source records; a read-only caller gets the same answer without writing them.

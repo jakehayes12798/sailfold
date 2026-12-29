@@ -67,7 +67,8 @@ public static class HealthServiceCollectionExtensions
             documentRoot,
             documentFiles ?? new DocumentFiles(),
             sp.GetService<ILocalRecordingTranscriber>(),
-            attachments
+            attachments,
+            sp.GetService<TimeProvider>()
         ));
         return services;
     }

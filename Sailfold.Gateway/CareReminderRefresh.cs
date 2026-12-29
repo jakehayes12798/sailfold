@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Data;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Health.Services;
@@ -29,7 +30,7 @@ internal sealed class CareReminderRefresh(
         {
             var (events, _) = await PetReminderSources.ReadAsync(
                 pets,
-                DateOnly.FromDateTime(time.GetLocalNow().DateTime),
+                time.Today(),
                 PetReminderSources.DefaultLookAheadDays,
                 cancellationToken
             );

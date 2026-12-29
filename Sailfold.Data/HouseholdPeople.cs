@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Microsoft.EntityFrameworkCore;
 
 namespace Sailfold.Data;
@@ -7,7 +8,7 @@ namespace Sailfold.Data;
 /// guardian of whom (ADR-0006). It lives with the core schema so every Lens and any administrative tool share one
 /// definition. A person is identified by id everywhere, so a rename never touches the records that belong to them.
 /// </summary>
-public sealed class HouseholdPeople(CoreDbContext db)
+public sealed class HouseholdPeople(CoreDbContext db, TimeProvider? clock = null)
 {
     /// <summary>Adds a person to the household. Returns null (and changes nothing) when someone already has that name.</summary>
     public async Task<DataSubject?> AddPersonAsync(string name, CancellationToken ct = default)
@@ -189,7 +190,7 @@ public sealed class HouseholdPeople(CoreDbContext db)
             {
                 GuardianId = guardian.Id,
                 ChildId = child.Id,
-                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                StartsOn = clock.Today(),
             }
         );
         await db.SaveChangesAsync(ct);

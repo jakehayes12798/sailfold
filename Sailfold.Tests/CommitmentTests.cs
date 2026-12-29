@@ -55,6 +55,27 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
         return (await Service().ListAsync(includeClosed: true)).SingleOrDefault(c => c.Id == id);
     }
 
+    /// <summary>A commitment becomes overdue when the household's day, not the UTC day, passes its due date.</summary>
+    [DbFact]
+    public async Task A_commitment_is_overdue_from_the_households_next_day()
+    {
+        var owner = fx.NewPerson();
+        var added = await AddAsync(owner.Login, "Synthetic dated errand", dueOn: Today);
+        using var _ = DbFixture.As(owner.Login);
+
+        async Task<CommitmentView> AtAsync(string utc) =>
+            (
+                await new CommitmentService(
+                    fx.Get<IDbContextFactory<CoreDbContext>>(),
+                    new HouseholdTestClock(utc, 5)
+                ).ListAsync()
+            ).Single(c => c.Id == added.Id);
+
+        Assert.False((await AtAsync("2030-06-15T18:00:00Z")).Overdue);
+        // Still 15 June in UTC, already 16 June for the household.
+        Assert.Equal(1, (await AtAsync("2030-06-15T20:00:00Z")).DaysOverdue);
+    }
+
     [DbFact]
     public async Task A_private_commitment_is_seen_by_its_owner_only()
     {
