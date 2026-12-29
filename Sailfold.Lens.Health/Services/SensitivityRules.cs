@@ -26,10 +26,10 @@ public static partial class SensitivityRules
         "Z1371", // genetic carrier screening
         "X7", "X80", "X81", "X82", "X83", // intentional self-harm, external causes
         "N46", "N96", "N97", // infertility and recurrent pregnancy loss
-        "R4585", "T1491", "Z915", // suicidal ideation, attempt and self-harm history
+        "R4585", "R4588", "T1491", "Z915", // suicidal ideation, self-harm, attempt and their history
         "R780", "R781", "R782", "R783", "R784", "R785", // alcohol and drugs found in blood
         "Z714", "Z715", // alcohol and drug counselling
-        "Z8659", "Z81", // history of mental disorders
+        "Z865", "Z81", // history of mental disorders
         "Z8481", // family history of carrying a genetic disease
         "Z975", "Z985", // contraceptive device in place and sterilization status
         "B9735", // HIV 2 as the cause of another disease
@@ -47,7 +47,13 @@ public static partial class SensitivityRules
         "09", "0541", "07811", "131", "0794", "79505", "79515", "79675", // sexually transmitted infections
         "V016", "V027", "V028", "V692", "V745", // their exposure, carrier state, behaviour and screening
         "758", "V83", "V84", "V189", "V8271", "V8279", // chromosomal anomalies and genetics
+        "E95", "V6284", // suicide, self-inflicted injury and suicidal ideation
+        "V11", "V170", "V184", // personal and family history of mental disorders
+        "V6542", "7903", "7960", // substance use counselling, alcohol and toxicology findings
     ];
+
+    // FHIR names ICD-9-CM diagnoses and procedures with one system; the OID table has only the diagnosis OID.
+    private const string Icd9ProcedureOid = "2.16.840.1.113883.6.104";
 
     // SNOMED CT concepts. Only the listed codes match (no descendants); the wording rules below cover the rest.
     private static readonly HashSet<string> SnomedCodes =
@@ -102,6 +108,10 @@ public static partial class SensitivityRules
     [GeneratedRegex(@"^(?:\d{3}|V\d{2}|E\d{3})(?:\.\d+|\d{0,2})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Icd9Diagnosis();
 
+    // ICD-9-CM procedures for sterilisation: male 63.7, and bilateral occlusion of the fallopian tubes 66.2 and 66.3.
+    [GeneratedRegex(@"^(?:63\.7|66\.[23])\d?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Icd9Sterilisation();
+
     // Drug test wording counts only on laboratory records: the same words name ordinary allergies and medicines.
     [GeneratedRegex(
         @"\b(?:drug screen|drugs? of abuse|toxicology|cocaine|cannabinoid|THC\b|fentanyl|methamphetamine|benzodiazepine|opiates?\b|ethanol)",
@@ -121,16 +131,20 @@ public static partial class SensitivityRules
         if (system is null || code is not { Length: > 0 })
             return false;
         // Some sources name a coding system by its OID; read those as the C-CDA converter does.
-        if (
-            system.StartsWith(OidPrefix, StringComparison.OrdinalIgnoreCase)
-            && CcdaConverter.Systems.TryGetValue(system[OidPrefix.Length..], out var named)
-        )
-            system = named;
+        if (system.StartsWith(OidPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var oid = system[OidPrefix.Length..];
+            if (oid == Icd9ProcedureOid)
+                return Icd9Sterilisation().IsMatch(code);
+            if (CcdaConverter.Systems.TryGetValue(oid, out var named))
+                system = named;
+        }
         if (system.Contains("icd-9", StringComparison.OrdinalIgnoreCase))
         {
             var plain = code.Replace(".", "", StringComparison.Ordinal);
-            return Icd9Diagnosis().IsMatch(code)
-                && Icd9Prefixes.Any(p => plain.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+            return Icd9Sterilisation().IsMatch(code)
+                || Icd9Diagnosis().IsMatch(code)
+                    && Icd9Prefixes.Any(p => plain.StartsWith(p, StringComparison.OrdinalIgnoreCase));
         }
         if (system.Contains("icd-10", StringComparison.OrdinalIgnoreCase))
         {
