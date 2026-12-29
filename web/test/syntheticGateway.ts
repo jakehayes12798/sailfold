@@ -10,7 +10,7 @@ const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: 
 const due = () =>
   many(4, (n) => ({ item: n === 1 ? long : `Synthetic booster ${n}`, dueOn: '2027-01-05', status: 'due', pet: 'Synthetic pet', kind: 'vaccine' }));
 
-const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
+export const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
   get_health_reminders: due,
   get_upcoming_due: due,
   search_health_records: () => ({
@@ -38,7 +38,7 @@ const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_attachments: (args) =>
     args.subjectId ? [] : [{ id: id(401), kind: 'pet', recordId: petId, fileName: `${long}.jpg`, contentType: 'image/jpeg', caption: long, addedAt: '2026-03-04T00:00:00Z' }],
   set_attachment_caption: () => ({}),
-  delete_attachment: () => ({}),
+  remove_attachment: () => ({}),
   list_activity_events: () => ({
     schemaVersion: 1,
     events: many(3, (n) => ({ id: id(500 + n), updatedAt: '2026-12-01T10:00:00Z', type: 'care-reminder', lens: 'health', title: n === 1 ? long : `Synthetic check-up ${n}`, read: false })),
@@ -78,6 +78,27 @@ const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
       { id: id(952), name: 'Synthetic books', url: '', icon: 'books', enabled: false },
     ],
   }),
+  get_mobile_authority: () => ({
+    version: id(1001),
+    scope: long,
+    trigger: 'While the app is open.',
+    state: 'active',
+    intervalDays: 1,
+    history: [{ operation: long, at: '2026-12-01T10:00:00Z', intervalDays: 1, reference: 'a'.repeat(32) }],
+  }),
+  change_mobile_monitor: () => ({}),
+  list_plaid_connections: () => ({
+    connections: [{ itemId: long, institution: 'Synthetic Credit Union', status: 'needs-reconnect', lastSyncedAt: '2026-12-01T10:00:00Z' }],
+  }),
+  start_plaid_link: () => ({}),
+  start_credit_report_import: () => ({}),
+  list_health_providers: () => ({
+    connections: [{ person: long, provider: 'Synthetic Portal Clinic', status: 'connected', lastSyncedAt: '2026-12-01T10:00:00Z' }],
+    providers: [],
+  }),
+  list_connectable_health_systems: () => [{ name: long, slug: 'synthetic-portal', fhirBase: 'https://fhir.example/r4' }],
+  start_health_connection: () => ({}),
+  get_webhook_setup: () => ({}),
   add_connected_service: () => ({}),
   update_connected_service: () => ({}),
   reorder_connected_services: () => ({}),
@@ -128,6 +149,19 @@ export function handle(request: IncomingMessage, response: ServerResponse, next:
     );
   if (url === '/api/v1/web/chat') return send({ enabled: true });
   if (url.startsWith('/api/v1/web/admin/')) return send(admin[url.slice('/api/v1/web/admin/'.length)] ?? {});
+  if (url === '/api/v1/webhooks/inbound')
+    return send({
+      configured: true,
+      issuedAt: '2026-12-01T10:00:00Z',
+      signatureAvailable: true,
+      addressTemplate: `https://gateway.example.test/api/webhooks/inbound/${long}`,
+      secretHeaderName: 'X-Webhook-Secret',
+      timestampHeaderName: 'X-Webhook-Timestamp',
+      signatureHeaderName: 'X-Webhook-Signature',
+      eventTypes: ['system.alert'],
+      samples: [`{"id":"${long}"}`],
+      steps: ['Issue the address.', long],
+    });
   if (url.startsWith('/api/')) return send({ detail: 'Synthetic gateway: nothing is stored here.' }, 404);
   if (url !== '/mcp') return next();
   let body = '';
