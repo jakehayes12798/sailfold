@@ -310,7 +310,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         }
         Assert.Equal(person.Name, flow.Recipient(state, person.Id));
 
-        var empty = await Assert.ThrowsAsync<CreditReportImportException>(() => flow.PreviewAsync(state, []));
+        var empty = await Assert.ThrowsAsync<CreditReportImportException>(() => flow.PreviewAsync(state, [], person.Id));
         Assert.Contains("is empty", empty.Message);
 
         var malformed = Encoding.ASCII.GetBytes("not a pdf");
