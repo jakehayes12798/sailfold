@@ -45,7 +45,7 @@ public partial class PetsTools
 
     private static async Task<T> Find<T>(DbSet<T> set, Guid id, string kind)
         where T : class =>
-        await set.FindAsync(id) ?? throw new ToolException($"No {kind} with id {id}.");
+        await set.FindAsync(id) ?? throw new ToolException($"No {kind} with id {id}. Read the pet's records again and use an id of a {kind}.");
 
     [
         McpServerTool(Name = "update_visit"),
@@ -68,7 +68,7 @@ public partial class PetsTools
             var v = await Find(db.Visits, G(id)!.Value, "visit");
             var before = JsonSerializer.SerializeToElement(v, Json);
             if (date is not null)
-                v.Date = D(date) ?? throw new ArgumentException("A visit needs a date.");
+                v.Date = D(date) ?? throw new ArgumentException("The visit date is blank. Give it as yyyy-MM-dd, or leave it out to keep the current date.");
             v.Clinic = S(v.Clinic, clinic);
             v.Veterinarian = S(v.Veterinarian, veterinarian);
             v.Reason = S(v.Reason, reason);
@@ -113,7 +113,7 @@ public partial class PetsTools
                 v.Vaccine = vaccine;
             if (administeredOn is not null)
                 v.AdministeredOn = D(administeredOn)
-                    ?? throw new ArgumentException("A vaccination needs a date.");
+                    ?? throw new ArgumentException("The vaccination date is blank. Give it as yyyy-MM-dd, or leave it out to keep the current date.");
             v.NextDueOn = Dt(v.NextDueOn, nextDueOn);
             v.LotNumber = S(v.LotNumber, lotNumber);
             v.Manufacturer = S(v.Manufacturer, manufacturer);
@@ -237,7 +237,7 @@ public partial class PetsTools
                 m.Value = value.Value;
             if (observedOn is not null)
                 m.ObservedOn = D(observedOn)
-                    ?? throw new ArgumentException("A measurement needs a date.");
+                    ?? throw new ArgumentException("The measurement date is blank. Give it as yyyy-MM-dd, or leave it out to keep the current date.");
             m.Unit = S(m.Unit, unit);
             m.ReferenceRange = S(m.ReferenceRange, referenceRange);
             m.Code = S(m.Code, code);
@@ -352,7 +352,7 @@ public partial class PetsTools
                 }
                 default:
                     throw new ArgumentException(
-                        "kind must be visit, vaccination, medication, condition or measurement."
+                        $"kind '{kind}' must be visit, vaccination, medication, condition or measurement. Retry with one of those."
                     );
             }
             Audit(db, "delete", kind.Trim().ToLower(), rid, petId, entity, null);

@@ -317,6 +317,7 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         Assert.False(first.Succeeded);
         Assert.Contains("--health-connect", first.Message);
+        Assert.Contains("start_health_connection", first.Message);
         var row = await Reload(conn.Id);
         Assert.Equal(HealthConnection.NeedsReconnect, row.Status);
         Assert.Contains("invalid_grant", row.LastError);

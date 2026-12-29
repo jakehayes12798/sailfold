@@ -9,7 +9,7 @@
     1. Stops any hand-started gateway and the service, then publishes the gateway to -InstallDir (default C:\Dev\sailfold\gateway).
     2. Reads the gateway's User Secrets and the shared database connection string from Bitwarden Secrets Manager (with the HOST's token, BWS_ACCESS_TOKEN, only to read that
        one secret), then writes the Gateway:* settings (never the dev signing key) to gateway.settings.json in -ConfigDir (default C:\ProgramData\Sailfold), readable only
-       by SYSTEM, Administrators and the service. When document encryption, Plaid or a health portal is configured, the file also carries the GATEWAY'S OWN Secrets Manager
+       by SYSTEM, Administrators and the service. When an integration that reads Secrets Manager is configured (document encryption, Plaid, a health portal, Google, smart home, web sign-in, web push or hosted pet Ask), the file also carries the GATEWAY'S OWN Secrets Manager
        token (a separate machine account limited to the gateway project): -GatewayBwsAccessToken or SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN. The host's broad token is never
        written there, and the installer refuses to run without a gateway token instead of falling back to it (see -UseHostBwsToken).
     3. Creates a least-privilege Postgres role (sailfold_gateway) with the grants in scripts/sql/gateway-role.sql: it cannot
@@ -33,7 +33,7 @@
   Optional. Supplied by republish-all.ps1 so it can ask once at the start of a release; when omitted the script asks.
 .PARAMETER GatewayBwsAccessToken
   The access token of the gateway's own Secrets Manager machine account, as a SecureString (for example: Read-Host 'Gateway token' -AsSecureString).
-  Alternative: set SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN in the elevated session. Needed whenever document encryption, Plaid or a health portal is configured.
+  Alternative: set SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN in the elevated session. Needed whenever document encryption, Plaid, a health portal, Google, smart home, web sign-in, web push or hosted pet Ask is configured.
   It must not be the same as BWS_ACCESS_TOKEN. To rotate it, run again with -SkipPublish and the new token.
 .PARAMETER UseHostBwsToken
   Transitional escape hatch: copy the host's broad BWS_ACCESS_TOKEN into the gateway settings instead of a gateway token. Warns on every run. Not recommended: a
@@ -111,7 +111,7 @@ if (-not $DryRun) {
 
 # --== Read the gateway's User Secrets and build the settings (shared with scripts/linux/install-gateway-service.ps1) ==-- #
 Write-Step 'Reading the gateway settings from User Secrets'
-$secrets = Read-GatewayUserSecrets -Dotnet $dotnet -Project $Project
+$secrets = Read-GatewayServiceSecrets -Dotnet $dotnet -Project $Project
 $connection = Get-GatewayAdminConnection -Secrets $secrets -Dotnet $dotnet -RepoRoot $RepoRoot
 $dbHost = $connection.Host; $dbPort = $connection.Port; $dbName = $connection.Database
 $built = New-GatewayServiceSettings -Secrets $secrets -Connection $connection -DbRole $DbRole -LogDir $GatewayLogDir -DocumentRoot $DocumentRoot `
@@ -151,7 +151,7 @@ if (-not $SkipPublish) {
     # dotnet publish only overwrites a file when the new one is newer, so clear the old publish first or a stale dependency (such as an older database provider) survives.
     if (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe')) { Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force }
     & $dotnet publish $Project -c Release -o $InstallDir --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+    if ($LASTEXITCODE -ne 0) { throw "Publishing $Project to $InstallDir failed (exit $LASTEXITCODE). Read the dotnet output above, fix it and run the installer again." }
 }
 if (-not (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe'))) { throw "Nothing published at $InstallDir (run without -SkipPublish)." }
 
@@ -165,7 +165,7 @@ $adminPlain = ConvertTo-SailfoldPlainText $adminSecure
 $env:PGPASSWORD = $adminPlain
 try {
     $sql | & $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -v ON_ERROR_STOP=1 -q -f - | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'psql failed to create or update the gateway role.' }
+    if ($LASTEXITCODE -ne 0) { throw "psql failed to create or update the role '$DbRole' in database '$dbName' on ${dbHost}:$dbPort (exit $LASTEXITCODE). Read the PostgreSQL message above, fix it and run the installer again." }
     # Which server the gateway connects to decides which Windows service it depends on.
     $serverVersion = "$(& $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -tAc 'SHOW server_version_num')"
 } finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue; $adminPlain = $null }
@@ -188,7 +188,7 @@ if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {
 } else {
     sc.exe create $ServiceName binPath= $binPath start= delayed-auto obj= $ServiceAcct DisplayName= 'Sailfold Gateway' | Out-Null
 }
-if ($LASTEXITCODE -ne 0) { throw 'Could not create or configure the service.' }
+if ($LASTEXITCODE -ne 0) { throw "Could not create or configure the service '$ServiceName' (sc.exe exit $LASTEXITCODE). Run from an elevated prompt, close the Services console if it is open, then run the installer again." }
 if ($pgService) { sc.exe config $ServiceName depend= $pgService | Out-Null }
 elseif ($pgServices) {
     Write-SailfoldWarning "No PostgreSQL service matches the server on ${dbHost}:$dbPort (version number '$serverVersion'; installed: $($pgServices -join ', ')), so the gateway's service dependency was left as it was. Set it from an elevated prompt: sc.exe config $ServiceName depend= <service name>"

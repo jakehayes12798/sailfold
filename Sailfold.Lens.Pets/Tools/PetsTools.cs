@@ -442,7 +442,7 @@ public partial class PetsTools(
             if (status != null)
             {
                 if (status is not ("Active" or "Deceased" or "Missing"))
-                    throw new ArgumentException("status must be Active, Deceased, or Missing.");
+                    throw new ArgumentException($"status '{status}' must be Active, Deceased, or Missing. Retry with one of those three.");
                 p.Status = status;
             }
             if (statusDate != null)
@@ -779,12 +779,12 @@ public partial class PetsTools(
             out var d
         )
             ? d
-        : throw new ArgumentException($"'{s}' is not a valid yyyy-MM-dd date.");
+        : throw new ArgumentException($"'{s}' is not a valid yyyy-MM-dd date. Retry with the date written like 2026-01-31.");
 
     private static Guid? G(string? s) =>
         string.IsNullOrWhiteSpace(s) ? null
         : Guid.TryParse(s, out var g) ? g
-        : throw new ArgumentException($"'{s}' is not a valid id.");
+        : throw new ArgumentException($"'{s}' is not a valid id. Use an id returned by a Pets tool.");
 
     /// <summary>Throws if any of the names is already the name or an alias of a different pet.</summary>
     private static async Task EnsureNamesFree(
@@ -803,11 +803,11 @@ public partial class PetsTools(
                 .FirstOrDefault(x => wanted.Contains(x.ToLower()));
             if (taken is not null)
                 throw new ToolException(
-                    $"'{taken}' is already the name or alias of {p.Subject!.DisplayName}."
+                    $"'{taken}' is already the name or alias of {p.Subject!.DisplayName}. Choose a different name or alias."
                 );
         }
         if (wanted.Count != wanted.Distinct().Count())
-            throw new ToolException("The same name or alias was given twice.");
+            throw new ToolException($"The name or alias '{wanted.GroupBy(n => n).First(g => g.Count() > 1).Key}' was given twice. Give each name only once.");
     }
 
     private static Task<Pet> FindPet(PetsDbContext db, string name) =>

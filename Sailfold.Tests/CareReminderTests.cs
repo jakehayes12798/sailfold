@@ -76,6 +76,50 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains(firstRows, x => x.GetProperty("status").GetString() == "upcoming");
     }
 
+    /// <summary>A refused due-date change is logged under the tool that was called.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task A_refused_reminder_change_is_logged_under_the_tool_that_was_called()
+    {
+        var owner = fx.NewPerson("ReminderOwner");
+        var viewer = fx.NewPerson("ReminderViewer");
+        await using (var core = fx.Core())
+        {
+            core.AccessGrants.Add(
+                new AccessGrant
+                {
+                    SubjectId = owner.Id,
+                    GranteeId = viewer.Id,
+                    Domain = "health",
+                    CreatedBy = owner.Id,
+                }
+            );
+            await core.SaveChangesAsync();
+        }
+        var resourceId = await AddHealthResource(
+            owner.Id,
+            "Immunization",
+            "Synthetic vaccine",
+            """{"resourceType":"Immunization","id":"refused-change-vaccine"}"""
+        );
+        var tools = fx.Get<Sailfold.Lens.Health.Tools.HealthTools>();
+
+        using (DbFixture.As(viewer.Login))
+        {
+            var refused = await Assert.ThrowsAsync<McpException>(() =>
+                tools.SetHealthReminderDueDate(resourceId.ToString(), "2030-01-02", owner.Name)
+            );
+            Assert.Contains("active guardian can change this reminder", refused.Message);
+        }
+
+        await using var log = fx.Core();
+        var denied = await log
+            .AccessLog.Where(x => x.SubjectId == owner.Id && x.Outcome == "denied")
+            .Select(x => x.Tool)
+            .ToListAsync();
+        Assert.Equal(["set_health_reminder_due_date"], denied);
+    }
+
     /// <summary>Keeps opt-in, completion, dismissal, and medical source facts separate.</summary>
     [DbFact]
     public async Task Pet_reminder_lifecycle_does_not_change_medical_records()

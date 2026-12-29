@@ -201,7 +201,7 @@ public sealed class RecurringTools(
             )
             {
                 await access.LogAsync(caller, subject.Id, UpdateTool, "denied", 0);
-                throw new ToolException(
+                throw new UnauthorizedAccessException(
                     "Only the person or their active guardian can change a recurring charge. Ask them to review it with list_recurring_charges."
                 );
             }
