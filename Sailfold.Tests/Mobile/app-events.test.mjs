@@ -26,6 +26,7 @@ test("issuing shows the values once, and replacing them asks first", async () =>
   const AppEventSetup = screen("AppEventSetup", {
     "react-native": { Text: "Text", Share: {} },
     "./gateway": { message: (error) => error.message },
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
   });
   const view = await mount(AppEventSetup, { gateway, canWrite: true });
   const shown = () => view.find("Text").map((props) => props.children);
@@ -43,6 +44,7 @@ test("a read-only member is shown no way to issue or replace the values", async 
   const AppEventSetup = screen("AppEventSetup", {
     "react-native": { Text: "Text", Share: {} },
     "./gateway": { message: (error) => error.message },
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
   });
   const view = await mount(AppEventSetup, { gateway: { webhookGuide: async () => guide }, canWrite: false });
   assert.deepEqual(

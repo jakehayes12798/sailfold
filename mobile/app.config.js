@@ -97,6 +97,8 @@ module.exports = {
       "android.permission.RECEIVE_BOOT_COMPLETED",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      // Declared by Expo's template and unused. Debug builds keep it from their own manifest.
+      "android.permission.SYSTEM_ALERT_WINDOW",
     ],
   },
   ios: { bundleIdentifier: id, supportsTablet: true },
@@ -109,6 +111,7 @@ module.exports = {
     ["expo-build-properties", { android: { minSdkVersion: 26 } }],
     ["expo-font", { android: { fonts }, ios: { fonts: fonts.flatMap((font) => font.fontDefinitions.map((face) => face.path)) } }],
     "./plugins/secure-android-window",
+    "./plugins/android-data-extraction",
     "./plugins/android-audio-share",
     [
       "expo-audio",

@@ -52,13 +52,15 @@ Every MCP tool in the repository and where it can be called. The descriptions ar
 | `set_activity_notification_preferences` | Remote, write accounts, phone and web app sessions only | Save your own care reminder notification choices; quiet hours are two distinct local minutes of day or both null. dailyLimit caps notifications per 24 hours (1 to 100, 0 for no limit, omit to keep the saved value). |
 | `set_attachment_caption` | Remote, write accounts | Sets or clears the caption of one attached photo or video (at most 500 characters). |
 | `snooze_activity_event` | Remote, write accounts, phone and web app sessions only | Snooze one activity event's notifications for your own account for 1 to 720 hours, or send 0 to end the snooze. |
-| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. |
+| `start_mailbox_connection` | Remote, write accounts | Returns a one-use link that connects a Google mailbox, read-only. The person who asked opens it while signed in to the web app. |
 | `update_connected_service` | Remote, write accounts | Changes one app in the household's launcher, or disables or enables it. |
 | `verify_sailfold_setup` | Remote, write accounts | Reports pass or fail and next steps for the Sailfold installation, without including credentials or household records. |
 
 Adding an attached photo or video (`POST /api/v1/attachments` and `/api/v1/attachments/videos`, [media decision](adr/0012-attached-media-is-picked-and-copied.md)) has no tool and is open to phone and web app sessions only: the file is on the member's device, where they pick it, and an assistant would have to carry it through the conversation to upload it. Playing a video has no tool either: assistants get its details and a link, never its content.
 
 Changing the server address the Android app connects to has no tool: it is a setting stored on the phone itself. An MCP client is repointed by adding its connector again.
+
+Releasing a phone's health and app usage owner (**Release this phone** in the Android app) has no tool: the claim is stored on the phone itself.
 
 The web app's local chat (`/api/v1/web/chat`) has no tool: an assistant connected over MCP already asks questions with the read tools, so a tool would only duplicate it.
 

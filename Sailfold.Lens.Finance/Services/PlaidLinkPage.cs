@@ -6,12 +6,18 @@ namespace Sailfold.Lens.Finance.Services;
 public static class PlaidLinkPage
 {
     /// <summary>Renders the page for one pending link. The link token and state are emitted as JSON string literals, which escape HTML-sensitive characters. The response nonce authorizes the two required scripts under the gateway CSP.</summary>
-    public static string Render(string state, string linkToken, string nonce)
+    /// <param name="state">The one-use state.</param>
+    /// <param name="linkToken">Plaid's link token.</param>
+    /// <param name="nonce">The response's script nonce.</param>
+    /// <param name="savedTo">The plain-text sentence naming whose records the link saves to.</param>
+    /// <returns>The page.</returns>
+    public static string Render(string state, string linkToken, string nonce, string savedTo)
     {
         var s = JsonSerializer.Serialize(state);
         var t = JsonSerializer.Serialize(linkToken);
         return $$"""
             <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sailfold</title>
+            <p style="font-family:sans-serif;font-size:1.1rem;margin:2rem">{{System.Net.WebUtility.HtmlEncode(savedTo)}}</p>
             <p id="msg" style="font-family:sans-serif;font-size:1.1rem;margin:2rem">Opening your bank sign-in...</p>
             <script nonce="{{nonce}}" src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
             <script nonce="{{nonce}}">
