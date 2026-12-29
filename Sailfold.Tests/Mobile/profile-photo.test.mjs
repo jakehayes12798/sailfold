@@ -97,12 +97,18 @@ test("an oversized replacement is explained, never sent, and keeps the previous 
 });
 
 test("a pet's page shows the profile photo control only with access to its photos", async () => {
-  const Lenses = screen("Lenses", { "./Handoff": { Handoff: "Handoff" } });
+  const session = { useScreenSession: () => ({ ready: true, revision: 0 }) };
+  const { useAnswer } = mobileModule("useAnswer.ts", { "./workspaceState": session });
+  const PetPage = screen(
+    "Pets",
+    { "./Results": { Results: "Results" }, "./workspaceState": session, "./useAnswer": { useAnswer } },
+    "PetPage",
+  );
   for (const [tools, expected] of [
     [["get_pet_record", "list_attachments"], [petId]],
     [["get_pet_record"], []],
   ]) {
-    const view = await mount(Lenses, { gateway: { has: (tool) => tools.includes(tool) }, detail: "pet/" + petId, open() {} });
+    const view = await mount(PetPage, { gateway: { has: (tool) => tools.includes(tool), call: async () => [] }, petId, open() {} });
     assert.deepEqual(view.find("ProfilePhoto").map((control) => control.subjectId), expected);
     await view.close();
   }
