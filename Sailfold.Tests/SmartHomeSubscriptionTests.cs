@@ -214,6 +214,10 @@ public sealed class SmartHomeSubscriptionTests
             Task.FromException(new ObjectDisposedException("HttpResponseStream"));
     }
 
+    /// <summary>
+    /// A send that is aborted because the client has gone leaves the fake hub working, so a test that expects a
+    /// refused message does not fail on the fake's side.
+    /// </summary>
     [Fact]
     public async Task A_client_that_hangs_up_during_a_send_does_not_fail_the_fake_hub()
     {
