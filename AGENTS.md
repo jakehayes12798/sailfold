@@ -38,6 +38,10 @@ Name tables and columns, and add timestamps, by the [database standard](docs/sta
 
 Every change to the shape of the database (a schema, table, column, key or relationship, or whether a table is append-only) updates [the schema diagram](docs/database-schema.md) and its [DBML copy](docs/database-schema.dbml) in the same PR. Both files are generated, so do not edit them by hand: set `SAILFOLD_UPDATE_SCHEMA_DOC=1`, run `DatabaseSchemaDocumentTests` against a scratch database, and commit the result. That test fails while either file is out of date.
 
+## Diagrams
+
+[ADR-0028](docs/adr/0028-diagrams-are-first-class-engineering-documentation.md) makes diagrams maintained documentation. When a change touches components, boundaries, data flows, sign-in or access rules, ingestion, deployment or state transitions, check [the diagram index](docs/diagrams/README.md) and update every affected diagram, and the index, in the same PR. Keep each page's Status, Purpose / scope and Source of truth accurate, and mark it Verified only with a named verification you ran and its date. Draw only what the code does, check that Mermaid parses and renders, and extend an existing diagram before adding one that repeats it. The database schema diagrams are generated; see [Database schema changes](#database-schema-changes).
+
 ## Formatting
 
 Do not run code formatters. CI does not check formatting.
