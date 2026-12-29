@@ -1,6 +1,6 @@
 # Diagrams are first-class, maintained engineering documentation
 
-- Status: Proposed
+- Status: Accepted
 
 ## Context
 
