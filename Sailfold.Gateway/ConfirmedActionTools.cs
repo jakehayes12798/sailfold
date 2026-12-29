@@ -43,7 +43,6 @@ public sealed class ConfirmedActionTools(
 
     /// <summary>The action name that disconnects a bank connection through prepare and confirm.</summary>
     internal const string DisconnectBankAction = "disconnect_bank_connection";
-    private const string Disconnect = DisconnectBankAction;
     private const string RevokeShare = "revoke_health_share";
     internal const string DeleteReport = "delete_credit_report";
     private const string DeleteHealth = HealthDataDeletionService.ToolName;
@@ -82,7 +81,7 @@ public sealed class ConfirmedActionTools(
                         },
                         new
                         {
-                            action = Disconnect,
+                            action = DisconnectBankAction,
                             domain = "finance",
                             resource = "one of the signed-in person's linked bank connections (pass its itemId from list_plaid_connections as target)",
                             scope = "the person's own bank, or a child's bank for an active guardian; a Finance share cannot disconnect",
@@ -142,7 +141,7 @@ public sealed class ConfirmedActionTools(
     public Task<string> Prepare(string action, CancellationToken ct, string? target = null) =>
         ToolErrors.RunAsync(PrepareTool, async () =>
         {
-            if (action is not (Pause or Disconnect or RevokeShare or DeleteReport or DeleteHealth))
+            if (action is not (Pause or DisconnectBankAction or RevokeShare or DeleteReport or DeleteHealth))
                 throw Rejected(
                     "unknown-action",
                     "The requested action is unavailable. Use list_sailfold_actions to choose an action."
@@ -362,7 +361,7 @@ public sealed class ConfirmedActionTools(
                         : null;
                 if (now < proposal.PreparedAt || now >= proposal.ExpiresAt)
                     proposal.Outcome = "expired";
-                else if (proposal.Action == Disconnect && disconnect is not null)
+                else if (proposal.Action == DisconnectBankAction && disconnect is not null)
                 {
                     var result = await disconnect.DisconnectAsync(proposal.ResourceVersion, ct);
                     proposal.Outcome = result.Outcome switch
@@ -425,7 +424,7 @@ public sealed class ConfirmedActionTools(
                     proposal.CompletedAt,
                     message = proposal.Outcome switch
                     {
-                        "applied" when proposal.Action == Disconnect =>
+                        "applied" when proposal.Action == DisconnectBankAction =>
                             "The bank connection is disconnected: provider access is revoked and the saved credential is deleted. Saved accounts and transactions are kept.",
                         "applied" when proposal.Action == RevokeShare =>
                             "The health share is revoked.",
@@ -453,7 +452,7 @@ public sealed class ConfirmedActionTools(
                             "The health share changed or is already revoked. Call list_health_shares before preparing a new proposal.",
                         _ when proposal.Action == DeleteReport =>
                             "The credit report is no longer available or you can no longer manage it. Call list_credit_reports before preparing another deletion.",
-                        _ when proposal.Action == Disconnect =>
+                        _ when proposal.Action == DisconnectBankAction =>
                             "The bank connection changed or was already disconnected. Check list_plaid_connections before preparing a new proposal.",
                         _ =>
                             "The reminder monitor changed. Review its current state before preparing a new proposal.",
@@ -468,7 +467,7 @@ public sealed class ConfirmedActionTools(
     /// <param name="tool">The MCP tool name.</param>
     /// <returns><see langword="false"/> for a phone or web app session calling a tool whose approval the server owns.</returns>
     internal static bool DirectCallAllowed(HttpContext? context, string tool) =>
-        tool is not (RevokeShare or Disconnect or DeleteReport or DeleteHealth)
+        tool is not (RevokeShare or DisconnectBankAction or DeleteReport or DeleteHealth)
         || MemberSession.From(context) is null;
 
     private async Task<string> RevokeAsync(Guid shareId)

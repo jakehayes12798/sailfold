@@ -87,7 +87,6 @@ public static class HealthServiceCollectionExtensions
         var options = HealthSystemOptions.From(config);
         services.AddSingleton(options);
         services.AddSingleton<HealthSignInStore>();
-        services.AddSingleton<HealthSyncGate>();
         services.AddSingleton(sp => new HealthSystemConnector(
             sp.GetRequiredService<IDbContextFactory<HealthDbContext>>(),
             sp.GetRequiredService<HealthImporter>(),

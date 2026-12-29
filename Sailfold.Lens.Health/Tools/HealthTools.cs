@@ -1911,15 +1911,7 @@ public partial class HealthTools(
             await using var core = await coreFactory.CreateDbContextAsync();
             var subject = await PersonByName(core, person, me);
             await using var db = await dbFactory.CreateDbContextAsync();
-            Provider prov;
-            try
-            {
-                prov = await ProviderLookup.RequireAsync(db, provider);
-            }
-            catch (ToolException ex)
-            {
-                throw new McpException(ex.Message, ex);
-            }
+            var prov = await ProviderLookup.RequireAsync(db, provider);
             // Importing is writing: the caller must be the person or their active guardian.
             if (!await AccessService.CanManageAsync(core, me, subject.Id))
                 throw new UnauthorizedAccessException(

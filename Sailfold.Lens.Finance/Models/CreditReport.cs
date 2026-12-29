@@ -50,14 +50,6 @@ public static class CreditReportBureaus
     /// <summary>TransUnion.</summary>
     public const string TransUnion = "TransUnion";
 
-    /// <summary>Returns whether a bureau name is supported.</summary>
-    /// <param name="bureau">The bureau name to check.</param>
-    /// <returns><see langword="true"/> when the name matches a supported bureau.</returns>
-    public static bool IsSupported(string? bureau) =>
-        string.Equals(bureau, Equifax, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(bureau, Experian, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(bureau, TransUnion, StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Returns the canonical spelling of a supported bureau name.</summary>
     /// <param name="bureau">The bureau name to normalize.</param>
     /// <returns>The canonical supported name.</returns>
