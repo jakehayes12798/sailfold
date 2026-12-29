@@ -226,3 +226,62 @@ test("reminders that cannot be read claim nothing about care, and their retry as
     await view.close();
   }
 });
+
+const alerts = (view) => view.find("Label").filter((label) => label.kind === "alert").map((label) => [label.children].flat().join(""));
+const statuses = (view) => view.find("Label").filter((label) => label.kind === "status").map((label) => [label.children].flat().join(""));
+
+test("care due today is marked on the card and counted in the header", async () => {
+  const [pixel] = pets;
+  const view = await petList(["list_pets", "get_pet_record", "get_upcoming_due"], [], {
+    call: async (name) =>
+      name === "list_pets" ? pets : [{ id: "r1", petId: pixel.id, item: "Synthetic dose", dueOn: day(0), status: "upcoming" }],
+  });
+  try {
+    assert.match(cardLabels(view)[0], /^Pixel\..*Due today: Synthetic dose/);
+    const [sail] = view.find("Sail");
+    assert.equal(sail.heading, "1 needs you");
+    assert.deepEqual(sail.needs.map((need) => [need.item, need.who, need.daysOverdue === 0]), [["Synthetic dose", "Pixel", true]]);
+  } finally {
+    await view.close();
+  }
+});
+
+test("the list says it is loading pets and reminders until each answers", async () => {
+  const answers = {};
+  const view = await petList(["list_pets", "get_upcoming_due"], [], {
+    call: (name) => new Promise((resolve) => (answers[name] = resolve)),
+  });
+  try {
+    assert.deepEqual(statuses(view), ["Loading care reminders…", "Loading household pets…"]);
+    assert.equal(view.find("Sail")[0].heading, undefined);
+    assert.ok(!view.find("Label").some((label) => String(label.children).startsWith("No pets yet")));
+    await act(async () => answers.list_pets(pets));
+    assert.deepEqual(statuses(view), ["Loading care reminders…"]);
+    await act(async () => answers.get_upcoming_due([]));
+    assert.deepEqual(statuses(view), []);
+  } finally {
+    await view.close();
+  }
+});
+
+test("a failed pet request says why, claims no empty household, and its retry loads the pets", async () => {
+  let fail = true;
+  const view = await petList(["list_pets", "get_pet_record"], [], {
+    call: async () => {
+      if (fail) throw new gatewayModule.GatewayError("Synthetic refusal.");
+      return pets;
+    },
+  });
+  try {
+    assert.deepEqual(alerts(view), ["Household pets did not load. Synthetic refusal."]);
+    assert.deepEqual(statuses(view), []);
+    assert.ok(!view.find("Label").some((label) => String(label.children).startsWith("No pets yet")));
+    assert.equal(view.find("Pressable").length, 0);
+    fail = false;
+    await view.press("Try loading pets again");
+    assert.deepEqual(alerts(view), []);
+    assert.equal(view.find("Pressable").length, 2);
+  } finally {
+    await view.close();
+  }
+});

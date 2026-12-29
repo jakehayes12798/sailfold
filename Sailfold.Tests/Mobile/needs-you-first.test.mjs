@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, mount, screen } from "./screen.mjs";
+import { act, mobileModule, mount, screen } from "./screen.mjs";
+import * as gatewayModule from "../../mobile/src/gateway.ts";
 import { views } from "../../packages/shared/src/lensViews.ts";
 
 const reminders = views.find((view) => view.tool === "get_health_reminders");
@@ -66,5 +67,59 @@ test("Home lists three and counts the rest, says when nothing needs you, and cla
     assert.equal(sail(view).heading, undefined, "an unreadable answer claims nothing");
   } finally {
     view.close();
+  }
+});
+
+/** Home with the real reminder list, so a request can be left pending or made to fail. */
+async function homeRequesting(call) {
+  const session = { useScreenSession: () => ({ ready: true, revision: 0 }) };
+  const { Results } = mobileModule("Results.tsx", {
+    "./workspaceState": session,
+    "./gateway": gatewayModule,
+    "./careWrites": { useCareWrites: () => 0 },
+  });
+  const Home = screen("Home", {
+    "./Results": { Results },
+    "./workspaceState": session,
+    "./preferences": { loadPin: async () => "", storePin: async () => {}, pinFailure: () => "" },
+    "./Authority": { MonitorSignal: "MonitorSignal" },
+  });
+  return mount(Home, { gateway: { has: (tool) => tool === "get_health_reminders", call }, open() {} });
+}
+
+const labels = (view, kind) =>
+  view.find("Label").filter((label) => label.kind === kind).map((label) => [label.children].flat().join(""));
+
+test("Home shows that reminders are loading and calls nothing urgent or clear meanwhile", async () => {
+  let answer;
+  const view = await homeRequesting(() => new Promise((resolve) => (answer = resolve)));
+  try {
+    assert.deepEqual(labels(view, "status"), [`Loading ${reminders.title}…`]);
+    assert.equal(sail(view).heading, undefined);
+    assert.ok(view.find("Action").find((action) => action.title === "Refresh").disabled);
+    await act(async () => answer([]));
+    assert.deepEqual(labels(view, "alert"), []);
+    assert.equal(sail(view).heading, "Nothing needs you today");
+  } finally {
+    await view.close();
+  }
+});
+
+test("Home says why reminders did not load, claims nothing, and its retry asks again", async () => {
+  let fail = true;
+  const view = await homeRequesting(async () => {
+    if (fail) throw new gatewayModule.GatewayError("Synthetic refusal.");
+    return [];
+  });
+  try {
+    assert.deepEqual(labels(view, "alert"), [`${reminders.title} couldn’t load. Synthetic refusal.`]);
+    assert.equal(sail(view).heading, undefined);
+    assert.ok(!view.find("Action").some((action) => action.title === "Open reminders"));
+    fail = false;
+    await view.press("Try again");
+    assert.deepEqual(labels(view, "alert"), []);
+    assert.equal(sail(view).heading, "Nothing needs you today");
+  } finally {
+    await view.close();
   }
 });
