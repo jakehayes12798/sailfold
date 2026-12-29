@@ -87,7 +87,7 @@ test("approving disconnects, reports it and reads the list again", async () => {
 });
 
 test("an outcome that did not disconnect names the cause and next step", async () => {
-  for (const outcome of ["cleanup-pending", "resource-changed", "expired"]) {
+  for (const outcome of ["cleanup-pending", "sync-running", "resource-changed", "expired"]) {
     const { view, labels, choose } = await open({ outcome });
     await choose();
     await view.press("Disconnect");

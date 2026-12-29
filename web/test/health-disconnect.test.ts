@@ -81,6 +81,16 @@ test('an unfinished disconnection says why, and can be repeated', async () => {
   await until(() => button(name), 'the Disconnect button again');
 });
 
+test('a running sync is named as the cause, and Disconnect can be chosen again', async () => {
+  household('sync-running');
+  await open('/dashboard/lenses/health');
+  await click(name);
+  await click('Approve');
+  await until(() => text().includes('a health portal sync is running'), 'the cause');
+  assert.match(text(), /Nothing was changed.*Wait a minute, then choose Disconnect again/);
+  await until(() => button(name), 'the Disconnect button again');
+});
+
 test('a failure to prepare states the cause and next step', async () => {
   const gateway = household('applied', failing('prepare_sailfold_action'));
   await open('/dashboard/lenses/health');
@@ -96,7 +106,7 @@ test('a failure to confirm states the cause, and the same approval can be sent a
   await click(name);
   await click('Approve');
   await until(() => text().includes('The result is not known.'), 'the failure');
-  assert.match(text(), /sync that is running blocks a disconnection\. Wait a minute/);
+  assert.match(text(), /The tool failed.*Send the approval again\. If it keeps failing/);
   assert.ok(button('Send the approval again'));
 });
 

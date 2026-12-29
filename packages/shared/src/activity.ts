@@ -141,6 +141,7 @@ const statuses: Record<string, [ApprovalState, string]> = {
   expired: ["denied", "Expired, nothing changed"],
   "resource-changed": ["failed", "Failed, the record changed first"],
   "provider-failed": ["failed", "Failed, the provider refused"],
+  "sync-running": ["failed", "Not run, a health sync was running"],
   "disconnect-pending": ["pending", "Pending, the provider has not confirmed"],
   "cleanup-pending": ["pending", "Pending, cleanup is not finished"],
 };
