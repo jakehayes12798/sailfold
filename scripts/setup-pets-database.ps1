@@ -21,41 +21,39 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo "Sailfold.Lens.Pets"
 . "$PSScriptRoot\sailfold-secret-helpers.ps1"
+. "$PSScriptRoot\user-secrets.ps1"
 
 # Find psql
-$psql = (Get-Command psql -ErrorAction SilentlyContinue).Source
-if (-not $psql) {
-  $psql = Get-ChildItem "C:\Program Files\PostgreSQL\*\bin\psql.exe" -ErrorAction SilentlyContinue |
-          Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-}
-if (-not $psql) { throw "psql not found. Install PostgreSQL first: winget install PostgreSQL.PostgreSQL.18" }
+$psql = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
+if (-not $psql) { throw "psql was not found on PATH or in PostgreSQL 18 or 17. Install PostgreSQL first: winget install PostgreSQL.PostgreSQL.18" }
 if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw "bws not found on PATH. Install the Bitwarden Secrets Manager CLI first." }
 if (-not $env:BWS_ACCESS_TOKEN) { throw "BWS_ACCESS_TOKEN is not set in this PowerShell session. Start a new terminal after configuring it." }
 
 $secure = Read-Host (Add-SailfoldSourceTag "Password for the PostgreSQL 'postgres' superuser") -AsSecureString
 $superPw = ConvertTo-SailfoldPlainText $secure
 
+# SQL goes through stdin so a password never appears on a command line.
 function Invoke-Psql([string]$db, [string]$sql) {
   $env:PGPASSWORD = $superPw
-  try { & $psql -h $PgHost -p $PgPort -U postgres -d $db -v ON_ERROR_STOP=1 -tA -c $sql }
+  try { $sql | & $psql -h $PgHost -p $PgPort -U postgres -d $db -v ON_ERROR_STOP=1 -tA }
   finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
   if ($LASTEXITCODE -ne 0) { throw "psql failed" }
 }
 
 # Reuse a configured secret ID or migrate a legacy connection string from User Secrets.
-$userSecrets = dotnet user-secrets list --project $project 2>$null
-$secretIdLine = $userSecrets | Where-Object { $_ -like 'Sailfold:Database:ConnectionStringSecretId = *' } | Select-Object -First 1
-$legacyLine = $userSecrets | Where-Object { $_ -like 'Sailfold:Database:ConnectionString = *' } | Select-Object -First 1
+$userSecrets = Read-SailfoldUserSecrets -Project $project
+$configuredSecretId = $userSecrets['Sailfold:Database:ConnectionStringSecretId']
+$legacyConnectionString = $userSecrets['Sailfold:Database:ConnectionString']
 
 if ($env:Sailfold__Database__ConnectionStringSecretId) {
   Write-SailfoldHost "Bitwarden database secret ID already configured (environment variable); leaving it unchanged."
   $connectionStringSecretId = $env:Sailfold__Database__ConnectionStringSecretId
-} elseif ($secretIdLine) {
+} elseif ($configuredSecretId) {
   Write-SailfoldHost "Bitwarden database secret ID already configured; leaving it unchanged."
-  $connectionStringSecretId = ($secretIdLine -split ' = ', 2)[1]
-} elseif ($legacyLine) {
+  $connectionStringSecretId = $configuredSecretId
+} elseif ($legacyConnectionString) {
   Write-SailfoldHost "Migrating the existing User Secrets connection string to Bitwarden Secrets Manager."
-  $cs = ($legacyLine -split ' = ', 2)[1]
+  $cs = $legacyConnectionString
 } else {
   $appPw = New-SailfoldDatabasePassword
 
@@ -75,7 +73,7 @@ if (-not $dbExists) { Invoke-Psql "postgres" "CREATE DATABASE sailfold OWNER sai
 dotnet user-secrets set "Sailfold:HouseholdName" $HouseholdName --project $project | Out-Null
 
 if (-not $connectionStringSecretId) {
-  Set-Clipboard -Value $cs
+  Set-SailfoldSecretClipboard $cs
   try {
     Write-SailfoldHost "The database connection string is on the clipboard. Create a secret named Sailfold:Database:ConnectionString in the Sailfold Bitwarden project and paste it as the value."
     Write-SailfoldHost "Copy the new secret's ID, then enter it here."
@@ -93,7 +91,7 @@ if (-not $connectionStringSecretId) {
 }
 
 # Remove the legacy plaintext copy only after the vault copy has been read back and found usable.
-if ($legacyLine) {
+if ($legacyConnectionString) {
   try { $null = Get-SailfoldVaultValue $connectionStringSecretId } catch { throw "$($_.Exception.Message) The User Secrets connection string was kept." }
   dotnet user-secrets remove "Sailfold:Database:ConnectionString" --project $project | Out-Null
 }

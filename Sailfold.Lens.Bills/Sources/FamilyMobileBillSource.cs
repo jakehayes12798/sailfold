@@ -16,7 +16,7 @@ namespace Sailfold.Lens.Bills.Sources;
 internal class FamilyMobileBillSource(
     ILogger<FamilyMobileBillSource> _logger,
     IConfiguration configuration
-) : BillSourceBase("FamilyMobile")
+) : BillSourceBase("FamilyMobile", "FamilyMobileBillSource")
 {
     private readonly string loginUrl = @"https://www.myfamilymobile.com/accountrecovery";
     private readonly string billPayUrl = @"https://www.myfamilymobile.com/checkout";
@@ -28,10 +28,10 @@ internal class FamilyMobileBillSource(
         var password = RequireSetting(configuration, "FamilyMobile:Password");
         _logger.LogInformation("Initializing login for FamilyMobile...");
         await page.GotoAsync(loginUrl, new PageGotoOptions { Timeout = 30000 });
-        await page.FillSafelyAsync("#createac-device", phoneNumber);
-        await page.ClickSafelyAsync("#btn_continue25");
-        await page.FillSafelyAsync("#password", password);
-        await page.ClickSafelyAsync("#btn_login");
+        await page.Locator("#createac-device").FillAsync(phoneNumber);
+        await page.Locator("#btn_continue25").ClickAsync();
+        await page.Locator("#password").FillAsync(password);
+        await page.Locator("#btn_login").ClickAsync();
         _logger.LogInformation("Login submitted for FamilyMobile.");
     }
 
@@ -74,7 +74,7 @@ internal class FamilyMobileBillSource(
 
         return new BillReport
         {
-            Name = _name,
+            Name = Name,
             AmountDue = amountDue,
             DueDate = dueDate,
             PaymentUrl = billPayUrl,

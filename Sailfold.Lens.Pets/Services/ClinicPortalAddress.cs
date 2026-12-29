@@ -15,6 +15,18 @@ public static class ClinicPortalAddress
     /// <summary>The longest portal kind the clinic table can store.</summary>
     public const int MaxKindLength = 50;
 
+    // Names that resolve only on a local network or on the machine itself (RFC 6761, RFC 6762, RFC 8375 and common router defaults).
+    private static readonly string[] LocalSuffixes =
+    [
+        ".local",
+        ".lan",
+        ".localhost",
+        ".localdomain",
+        ".internal",
+        ".home",
+        ".home.arpa",
+    ];
+
     /// <summary>Validates an address and returns it in its standard form.</summary>
     /// <param name="address">The address the caller supplied.</param>
     /// <returns>The standard form of the address: https, lower-case host, no trailing space.</returns>
@@ -46,7 +58,12 @@ public static class ClinicPortalAddress
             throw new ToolException(
                 "The portal address contains a query string or fragment, which can carry a one-time token. Next step: use the plain link without anything after the path."
             );
-        if (uri.HostNameType != UriHostNameType.Dns || !uri.Host.Contains('.'))
+        if (
+            uri.HostNameType != UriHostNameType.Dns
+            || !uri.Host.Contains('.')
+            || uri.IdnHost.EndsWith('.')
+            || LocalSuffixes.Any(s => uri.IdnHost.EndsWith(s, StringComparison.OrdinalIgnoreCase))
+        )
             throw new ToolException(
                 $"The portal host '{uri.Host}' is not a public website name. Next step: use the clinic's portal link, which has a name like portal.example.org."
             );

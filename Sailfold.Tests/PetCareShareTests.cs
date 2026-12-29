@@ -179,6 +179,14 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         var audits = await pets.ChangeLog.Where(a => a.Kind == "care_share").ToListAsync();
         Assert.Single(audits, a => a.RecordId == live.ShareId && a.Action == "read");
         Assert.Single(audits, a => a.RecordId == revoked.ShareId && a.Action == "revoke");
+        Assert.Single(audits, a => a.RecordId == live.ShareId && a.Action == "denied");
+        Assert.Single(audits, a => a.RecordId == revoked.ShareId && a.Action == "denied");
+        // Requests that match no share add nothing, and a repeat within the hour adds no second row.
+        var total = await pets.ChangeLog.CountAsync(a => a.Kind == "care_share");
+        foreach (var repeat in new[] { new string('y', 43), "malformed", revoked.Credential })
+            Assert.Null(await shares.ReadAsync(repeat));
+        Assert.Null(await shares.ReadAsync(null));
+        Assert.Equal(total, await pets.ChangeLog.CountAsync(a => a.Kind == "care_share"));
         Assert.DoesNotContain(live.Credential, JsonSerializer.Serialize(audits));
         Assert.DoesNotContain(revoked.Credential, JsonSerializer.Serialize(audits));
         var hash = await pets

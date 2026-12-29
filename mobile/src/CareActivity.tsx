@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Results } from "./Results";
 import { message } from "./gateway";
-import { parts } from "./lensViews";
+import { parts } from "@sailfold/shared/lensViews";
 import { careEvents } from "@sailfold/shared/activity";
 import { Action, Label } from "./ui";
 import { useScreenSession } from "./workspaceState";

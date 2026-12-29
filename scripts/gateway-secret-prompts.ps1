@@ -1,4 +1,5 @@
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
 
 # Keep this manifest aligned with the BWS identifiers read by Sailfold.Gateway
 # and copied by install-gateway-service.ps1. Update it in the same change that
@@ -175,12 +176,9 @@ function Read-GatewayBwsIdentifier {
         return ''
     }
 
-    $pointer = [IntPtr]::Zero
     try {
-        $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureValue)
-        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+        return ConvertTo-SailfoldPlainText $secureValue
     } finally {
-        if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
         $secureValue.Dispose()
     }
 }
@@ -229,16 +227,6 @@ function Save-GatewayUserSecret {
     }
 }
 
-function Save-GatewayBwsIdentifier {
-    param(
-        [Parameter(Mandatory)][string]$Key,
-        [Parameter(Mandatory)][string]$Value,
-        [Parameter(Mandatory)][string]$ProjectPath
-    )
-
-    Save-GatewayUserSecret -Key $Key -Value $Value -ProjectPath $ProjectPath
-}
-
 function Save-GatewayBwsRequirement {
     # Saves one ID to User Secrets and to the in-memory settings used by the release.
     param(
@@ -252,7 +240,7 @@ function Save-GatewayBwsRequirement {
     $normalizedValue = $Value.Trim()
     try {
         if ($SaveUserSecret) { & $SaveUserSecret $Key $normalizedValue $Project }
-        else { Save-GatewayBwsIdentifier -Key $Key -Value $normalizedValue -ProjectPath $Project }
+        else { Save-GatewayUserSecret -Key $Key -Value $normalizedValue -ProjectPath $Project }
     }
     catch {
         $cause = $_.Exception.Message

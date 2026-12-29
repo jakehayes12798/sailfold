@@ -41,6 +41,8 @@ Check `systemctl is-active postgresql` and `pg_lsclusters` (version 18, online, 
 
 It asks you to create the Bitwarden secret `Sailfold:Database:ConnectionString` and enter its ID, sets the document folder (`/srv/sailfold/documents` unless you pass `-DocumentRoot`) and applies every migration.
 
+`bws` accepts a secret's value only as a command-line argument. If the host has other accounts or services, mount `/proc` with `hidepid=2` so each account sees only its own processes (see `man 5 proc`, and check that your distribution's systemd services still work with it).
+
 ## 3. Public name, sign-in and Gateway
 
 Follow [steps 4 and 5 of the Windows guide](quickstart.md#4-choose-the-public-name) and set the `Gateway:*` user secrets from [step 6](quickstart.md#6-configure-and-install-the-gateway). If an integration reads Secrets Manager, also create the Gateway's own [machine account](configuration.md#gateway-secrets-access). Then:

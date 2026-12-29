@@ -114,8 +114,8 @@ try {
     if (-not $password) {
         . "$PSScriptRoot\guardianeye-database-secret.ps1"
         $cs = Get-SailfoldDatabaseConnectionString @() 'Sailfold__Database__BackupConnectionStringSecretId'
-        $parts = @{}
-        foreach ($kv in $cs -split ';') { if ($kv -match '^\s*([^=]+)=(.*)$') { $parts[$matches[1].Trim()] = $matches[2] } }
+        . "$PSScriptRoot\connection-string.ps1"
+        $parts = ConvertFrom-SailfoldConnectionString $cs
         $password = $parts['Password']; $dbUser = $parts['Username']; $dbName = $parts['Database']; $dbHost = $parts['Host']; $dbPort = $parts['Port']
     }
     if (-not $dbUser) { $dbUser = 'sailfold_backup' }

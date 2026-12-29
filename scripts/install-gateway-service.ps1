@@ -80,16 +80,12 @@ Assert-RetiredGatewayServiceRemoved -Uninstall:$Uninstall
 . (Join-Path $PSScriptRoot 'gateway-settings.ps1')
 . (Join-Path $PSScriptRoot 'gateway-document-acl.ps1')
 . (Join-Path $PSScriptRoot 'postgres-service.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
 $GatewayLogDir = Get-GatewayLogFolder -LogDir $LogDir
 
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 
-function Test-Admin {
-    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
-    ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-}
-
-if (-not $DryRun -and -not (Test-Admin)) { throw 'Run this from an elevated (Run as administrator) PowerShell prompt, or use -DryRun.' }
+if (-not $DryRun -and -not (Test-SailfoldAdmin)) { throw 'Run this from an elevated (Run as administrator) PowerShell prompt, or use -DryRun.' }
 
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 if ($dotnetCmd) { $dotnet = $dotnetCmd.Source } else { $dotnet = $null }
@@ -161,13 +157,11 @@ if (-not (Test-Path (Join-Path $InstallDir 'Sailfold.Gateway.exe'))) { throw "No
 
 # --== Least-privilege Postgres role ==-- #
 Write-Step "Creating or refreshing the '$DbRole' Postgres role"
-$psqlCmd = Get-Command psql -ErrorAction SilentlyContinue
-if ($psqlCmd) { $psql = $psqlCmd.Source } else { $psql = $null }
-if (-not $psql) { $psql = Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName }
-if (-not $psql) { throw 'psql.exe was not found; add PostgreSQL''s bin folder to PATH.' }
+$psql = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
+if (-not $psql) { throw 'psql.exe was not found on PATH or in PostgreSQL 18 or 17. Add PostgreSQL''s bin folder to PATH, then run this again.' }
 
 $sql = Get-GatewayRoleSql -Role $DbRole -Password $newPassword -Database $dbName
-$adminPlain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($adminSecure))
+$adminPlain = ConvertTo-SailfoldPlainText $adminSecure
 $env:PGPASSWORD = $adminPlain
 try {
     $sql | & $psql -h $dbHost -p $dbPort -U $PostgresAdmin -d $dbName -v ON_ERROR_STOP=1 -q -f - | Out-Null
@@ -216,8 +210,8 @@ Set-GatewayAttachmentFolderAcl -AttachmentRoot $AttachmentRoot -InteractiveAccou
 Write-Step 'Registering the storage and service watch'
 # The status file goes beside the Gateway log, where the service can read it; the backup log stays in the log folder.
 $backupLog = Join-Path $LogDir 'sailfold-backup.log'
-try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog } catch {
-    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' from an elevated prompt." -ErrorRecord $_
+try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog -PostgresPort $dbPort } catch {
+    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' -PostgresPort $dbPort from an elevated prompt." -ErrorRecord $_
 }
 
 # --== Start and check ==-- #

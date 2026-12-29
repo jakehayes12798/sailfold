@@ -36,7 +36,7 @@ public sealed class HostStatusTools(
     [
         McpServerTool(Name = ToolName, ReadOnly = true),
         Description(
-            "Administrators only. How the home server is doing: free space per drive, size of each top-level folder, drive health as the operating system reports it, and the last successful off-site backup. outOfDate true means the scheduled check has stopped, so the values are old. A folder with complete false is at least that size."
+            "Administrators only. How the home server is doing: free space per drive, size of each top-level folder, drive health as the operating system reports it, the last successful off-site backup, and whether the media server is answering (mediaServerRunning, null when it is not checked). outOfDate true means the scheduled check has stopped, so the values are old. A folder with complete false is at least that size."
         )
     ]
     public Task<string> GetStorageStatus(CancellationToken ct = default) =>

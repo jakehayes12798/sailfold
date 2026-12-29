@@ -3,14 +3,14 @@ import { Image, View } from "react-native";
 import { message, type Gateway } from "./gateway";
 import { photoPicker } from "./photoPicker";
 import {
+  cause,
   dataUri,
   isVideo,
   maxCaption,
-  maxPhotoBytes,
-  maxVideoBytes,
   photoForm,
   photoList,
   photoReceipt,
+  tooLarge,
   uploadMetadata,
   videoReceipt,
   type Photo,
@@ -23,10 +23,6 @@ import { useScreenSession } from "./workspaceState";
 export type PhotoTarget = { kind: string; recordId: string; title: string };
 
 type Pending = PickedPhoto & { key: number; caption: string; error: string };
-
-// Errors from the picker are not gateway errors, and their text names what Android refused.
-const cause = (reason: unknown) =>
-  reason instanceof Error && reason.message ? reason.message : message(reason);
 
 /**
  * Attaches, shows, captions and removes the photos and videos of one pet, pet record, health record or call recording. Picked items stay listed until
@@ -151,12 +147,8 @@ export function RecordPhotos({
         change(item.key, { error: "" });
         try {
           const video = isVideo(item.type);
-          if (item.size !== null && item.size > (video ? maxVideoBytes : maxPhotoBytes))
-            throw new Error(
-              video
-                ? "This video exceeds the 500 MB upload limit. Trim it or choose a smaller copy."
-                : "This photo exceeds the 50 MB upload limit. Choose a smaller copy.",
-            );
+          const refusal = tooLarge(item);
+          if (refusal) throw new Error(refusal);
           // A video is streamed from the phone; a photo is small enough to read first.
           const receipt = video
             ? videoReceipt(

@@ -206,7 +206,7 @@ public partial class PetsTools(
     [
         McpServerTool(Name = "get_upcoming_due", ReadOnly = true),
         Description(
-            "Pets-only: lists scheduled vaccine and medication reminders that are overdue or due within the next N days (default 60) across this household's living pets. Use returned reminder ids to opt in, complete or dismiss; those actions do not change medical records. Items without an explicit due date are excluded. This does not include people or Health Lens records."
+            "Pets-only: lists scheduled vaccine and medication reminders that are overdue or due within the next N days (default 60) across this household's living pets. Use returned reminder ids to opt in, complete or dismiss; those actions do not change medical records. Items without an explicit due date are excluded. This does not include people or Health Lens records. id is null until the reminder is stored, which a caller who may only read can see; the gateway stores it within an hour."
         )
     ]
     /// <summary>Lists scheduled vaccine and medication reminders for living pets.</summary>
@@ -219,69 +219,18 @@ public partial class PetsTools(
             await using var db = await dbFactory.CreateDbContextAsync();
             var today = DateOnly.FromDateTime(DateTime.Today);
             var horizon = today.AddDays(days);
-            var latest = await db
-                .Vaccinations.Where(v => v.NextDueOn != null)
-                .GroupBy(v => new { v.PetId, v.Vaccine })
-                .Select(g => g.OrderByDescending(v => v.AdministeredOn).First())
-                .ToListAsync();
-            var activePets = await db
-                .Pets.Include(p => p.Subject)
-                .Where(p => p.Status == "Active")
-                .ToListAsync();
-            var names = activePets.ToDictionary(p => p.SubjectId, p => p.Subject!.DisplayName);
-            var scheduledEventKeys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (
-                var vaccine in latest.Where(v =>
-                    names.ContainsKey(v.PetId) && v.NextDueOn <= horizon
-                )
-            )
-            {
-                scheduledEventKeys.Add($"vaccination:{vaccine.Id:N}");
-                await reminders.EnsureAsync(
-                    new CareDueEvent(
-                        vaccine.PetId,
-                        Domain,
-                        $"vaccination:{vaccine.Id:N}",
-                        "vaccination",
-                        vaccine.Vaccine,
-                        vaccine.NextDueOn
-                    )
-                );
-            }
-            var dueMeds = await db
-                .Medications.Where(m =>
-                    m.NextDueOn != null && (m.EndedOn == null || m.EndedOn >= today)
-                )
-                .ToListAsync();
-            foreach (
-                var medication in dueMeds.Where(m =>
-                    names.ContainsKey(m.PetId) && m.NextDueOn <= horizon
-                )
-            )
-            {
-                scheduledEventKeys.Add($"medication:{medication.Id:N}");
-                await reminders.EnsureAsync(
-                    new CareDueEvent(
-                        medication.PetId,
-                        Domain,
-                        $"medication:{medication.Id:N}",
-                        "medication",
-                        medication.Name,
-                        medication.NextDueOn
-                    )
-                );
-            }
-            var stored = await reminders.ListAsync(Domain, names.Keys.ToList());
+            var (dueEvents, names) = await PetReminderSources.ReadAsync(db, today, days);
+            // Stored rows are a cache of the source records; a read-only caller gets the same answer without writing them.
+            var current = await reminders.ReadForSourcesAsync(
+                dueEvents,
+                AuditContext.Current.MayWrite
+            );
             return Ser(
-                stored
-                    .Where(r =>
-                        scheduledEventKeys.Contains(r.EventKey)
-                        && r.DueOn is { } due
-                        && due <= horizon
-                    )
+                current
+                    .Where(r => r.DueOn is { } due && due <= horizon)
                     .Select(r => new
                     {
-                        id = r.Id,
+                        id = r.Id == Guid.Empty ? (Guid?)null : r.Id,
                         pet = names[r.SubjectId],
                         item = r.ItemDisplay,
                         kind = r.ItemKind,
