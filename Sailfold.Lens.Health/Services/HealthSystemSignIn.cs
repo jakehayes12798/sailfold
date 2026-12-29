@@ -284,6 +284,8 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     // Sign-ins the portal has returned but that may still be finishing, so a disconnection can still stop them.
     private readonly ConcurrentDictionary<string, PendingHealthSignIn> _taken = new();
     private readonly ConcurrentDictionary<string, bool> _cancelled = new();
+    // Makes moving a sign-in from pending to taken one step for Cancel, which would otherwise miss it in between.
+    private readonly Lock _handover = new();
 
     /// <summary>Starts a sign-in and returns it. Any earlier one for the same person and provider is dropped. Fails when too many are waiting.</summary>
     public PendingHealthSignIn Add(
@@ -360,12 +362,17 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     /// <summary>Consumes a state once. Null when it is unknown, already used or expired.</summary>
     public PendingHealthSignIn? Take(string? state)
     {
-        if (string.IsNullOrEmpty(state) || !_pending.TryRemove(state, out var entry))
+        if (string.IsNullOrEmpty(state))
             return null;
-        var now = _clock.GetUtcNow();
-        _spent[state] = now + Remembered;
-        _taken[state] = entry;
-        return entry.ExpiresAt > now ? entry : null;
+        lock (_handover)
+        {
+            if (!_pending.TryRemove(state, out var entry))
+                return null;
+            var now = _clock.GetUtcNow();
+            _spent[state] = now + Remembered;
+            _taken[state] = entry;
+            return entry.ExpiresAt > now ? entry : null;
+        }
     }
 
     /// <summary>Stops every sign-in for one person and provider, including one the portal has already returned.</summary>
@@ -374,10 +381,13 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
     public void Cancel(Guid subjectId, Guid providerId)
     {
         var now = _clock.GetUtcNow();
-        foreach (var p in _pending.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
-            Spend(p.State, now);
-        foreach (var p in _taken.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
-            _cancelled[p.State] = true;
+        lock (_handover)
+        {
+            foreach (var p in _pending.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
+                Spend(p.State, now);
+            foreach (var p in _taken.Values.Where(p => p.SubjectId == subjectId && p.ProviderId == providerId))
+                _cancelled[p.State] = true;
+        }
     }
 
     /// <summary>Whether a sign-in that was already taken has since been cancelled.</summary>
