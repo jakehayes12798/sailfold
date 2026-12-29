@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace Sailfold.Core.Configuration;
@@ -56,7 +55,7 @@ public class BwsSecretStore : ISecretStore
     /// <param name="projectId">The Secrets Manager project new secrets are created in.</param>
     /// <param name="what">What is stored, such as <c>Plaid access token</c>, used in error messages.</param>
     public BwsSecretStore(string projectId, string what = "saved sign-in")
-        : this(projectId, what, RunBwsAsync) { }
+        : this(projectId, what, BwsCli.RunAsync) { }
 
     internal BwsSecretStore(
         string projectId,
@@ -65,7 +64,7 @@ public class BwsSecretStore : ISecretStore
         TimeSpan? timeout = null
     )
     {
-        _timeout = timeout ?? TimeSpan.FromSeconds(30);
+        _timeout = timeout ?? BwsCli.Timeout;
         _projectId = projectId;
         _what = what;
         _run = run;
@@ -143,42 +142,5 @@ public class BwsSecretStore : ISecretStore
             );
         }
         return output;
-    }
-
-    private static async Task<(int, string, string)> RunBwsAsync(
-        string[] args,
-        CancellationToken ct
-    )
-    {
-        var info = new ProcessStartInfo("bws")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var a in args)
-            info.ArgumentList.Add(a);
-        using var process = Process.Start(info)
-            ?? throw new InvalidOperationException(
-                "Could not start bws. Install the Bitwarden Secrets Manager CLI on the machine PATH."
-            );
-        var output = process.StandardOutput.ReadToEndAsync(ct);
-        var error = process.StandardError.ReadToEndAsync(ct);
-        try
-        {
-            await process.WaitForExitAsync(ct);
-        }
-        catch (OperationCanceledException)
-        {
-            try
-            {
-                process.Kill(true);
-            }
-            catch
-            { /* already gone */
-            }
-            throw;
-        }
-        return (process.ExitCode, await output, await error);
     }
 }

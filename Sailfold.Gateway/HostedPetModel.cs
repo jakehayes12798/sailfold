@@ -76,10 +76,7 @@ public sealed class HostedPetModel
 
         string? ReadFromVault(string id)
         {
-            BwsAccessToken.Apply(configuration);
-            return new ConfigurationBuilder()
-                .AddSecretsManager([new SecretMapping(id, ResolvedKey)])
-                .Build()[ResolvedKey];
+            return SecretsManagerConfigurationExtensions.ReadSecret(id, configuration);
         }
     }
 

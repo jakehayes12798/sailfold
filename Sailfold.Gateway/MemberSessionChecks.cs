@@ -20,7 +20,7 @@ internal static class MemberSessionChecks
             {
                 if (
                     GatewayRateLimit.RouteName(http) is var route
-                    && (route is "mcp" or MobileRecordingEndpoint.Limit or AttachmentEndpoint.Limit or InboundWebhookEndpoints.SetupLimit
+                    && (route is GatewayRateLimit.McpLimit or MobileRecordingEndpoint.Limit or AttachmentEndpoint.Limit or InboundWebhookEndpoints.SetupLimit
                         || PhoneUpload.Noun(route) is not null)
                     && options.IsMobile(http.User)
                     && options.MobileSessionClaim is { Length: > 0 } claim
@@ -49,8 +49,8 @@ internal static class MemberSessionChecks
                         );
                         http.Response.Headers["Sailfold-Session-Reference"] = reference;
                         if (PhoneUpload.Noun(route) is { } noun)
-                            await PhoneUpload
-                                .Error(
+                            await ApiProblem
+                                .Result(
                                     401,
                                     noun + " upload was refused because the native session is missing, revoked or unlinked. Sign in again on the phone and retry."
                                 )
@@ -83,7 +83,7 @@ internal static class MemberSessionChecks
                 // The cookie scheme is what tells a web app session apart from a connector's token.
                 if (
                     http.User.Identity?.AuthenticationType == WebSignIn.SessionScheme
-                    && GatewayRateLimit.RouteName(http) is "mcp" or LocalChatEndpoint.Limit or InboundWebhookEndpoints.SetupLimit
+                    && GatewayRateLimit.RouteName(http) is GatewayRateLimit.McpLimit or LocalChatEndpoint.Limit or InboundWebhookEndpoints.SetupLimit
                 )
                 {
                     var factory = http.RequestServices.GetRequiredService<

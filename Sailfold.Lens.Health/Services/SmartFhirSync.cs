@@ -16,7 +16,7 @@ public static class Pkce
         Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
 
     public static string Base64Url(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        System.Buffers.Text.Base64Url.EncodeToString(bytes);
 }
 
 /// <summary>A clinical document (C-CDA XML) downloaded from a DocumentReference's Binary link.</summary>

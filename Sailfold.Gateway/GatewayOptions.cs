@@ -151,25 +151,12 @@ public class GatewayOptions
         );
         if (
             configuredAddresses.Length == 0
-            || configuredAddresses.Any(address =>
-                !Uri.TryCreate(address, UriKind.Absolute, out var uri)
-                || !uri.IsLoopback
-                || uri.Scheme != Uri.UriSchemeHttp
-            )
+            || configuredAddresses.Any(address => !IsLoopbackHttp(address))
         )
             throw new InvalidOperationException(
                 "Every Gateway:ListenUrl address must be loopback; expose it with Tailscale Funnel instead of binding publicly."
             );
-        if (
-            !isDevelopment
-            && (
-                !Uri.TryCreate(PublicUrl, UriKind.Absolute, out var publicUri)
-                || publicUri.Scheme != Uri.UriSchemeHttps
-            )
-        )
-            throw new InvalidOperationException(
-                "Gateway:PublicUrl must be an HTTPS URL outside Development."
-            );
+        RequireHttpsPublicUrl(PublicUrl, isDevelopment);
         if (!string.IsNullOrEmpty(DevSigningKey))
         {
             if (!isDevelopment)
@@ -214,6 +201,18 @@ public class GatewayOptions
                 throw new InvalidOperationException(
                     $"Gateway:HostWatch:Administrators has '{administrator}', which is not the Subject of any Gateway:Users entry. Add the member first, or correct the value."
                 );
+    }
+
+    private static bool IsLoopbackHttp(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp;
+
+    private static void RequireHttpsPublicUrl(string publicUrl, bool isDevelopment)
+    {
+        if (
+            !isDevelopment
+            && (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        )
+            throw new InvalidOperationException("Gateway:PublicUrl must be an HTTPS URL outside Development.");
     }
 
     private void ValidateAdmin(string[] mainAddresses, bool isDevelopment)
@@ -264,25 +263,12 @@ public class GatewayOptions
         var bound = addresses.ToArray();
         if (
             bound.Length == 0
-            || bound.Any(address =>
-                !Uri.TryCreate(address, UriKind.Absolute, out var uri)
-                || !uri.IsLoopback
-                || uri.Scheme != Uri.UriSchemeHttp
-            )
+            || bound.Any(address => !IsLoopbackHttp(address))
         )
             throw new InvalidOperationException(
                 "The gateway bound a non-loopback or non-HTTP address. Only plain HTTP loopback listeners are allowed."
             );
-        if (
-            !isDevelopment
-            && (
-                !Uri.TryCreate(publicUrl, UriKind.Absolute, out var publicUri)
-                || publicUri.Scheme != Uri.UriSchemeHttps
-            )
-        )
-            throw new InvalidOperationException(
-                "Gateway:PublicUrl must be an HTTPS URL outside Development."
-            );
+        RequireHttpsPublicUrl(publicUrl, isDevelopment);
     }
 }
 

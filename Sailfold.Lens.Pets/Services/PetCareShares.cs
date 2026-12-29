@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using Sailfold.Core.Tools;
@@ -110,11 +111,7 @@ public sealed class PetCareShares(
             ids.Add(pet.SubjectId);
         }
 
-        var credential = Convert
-            .ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        var credential = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var now = clock.GetUtcNow();
         var share = new PetCareShare
         {

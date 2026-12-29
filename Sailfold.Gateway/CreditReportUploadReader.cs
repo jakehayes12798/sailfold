@@ -11,7 +11,8 @@ namespace Sailfold.Gateway;
 internal static class CreditReportUploadReader
 {
     private const int MaximumFieldLength = 256;
-    private const int MultipartOverheadLimit = 256 * 1024;
+    /// <summary>The room a multipart upload may use beyond the PDF itself, for its boundaries and fields.</summary>
+    internal const int MultipartOverheadLimit = 256 * 1024;
 
     /// <summary>Reads one bounded PDF upload and its single-use state token.</summary>
     /// <param name="request">The multipart HTTP request containing the upload fields.</param>
@@ -109,7 +110,7 @@ internal static class CreditReportUploadReader
         catch (Exception exception) when (exception is InvalidDataException or IOException)
         {
             throw new CreditReportImportException(
-                "The uploaded form is malformed or exceeds the size limit. Return to the upload page, choose one PDF smaller than 25 MB, and try again."
+                $"The uploaded form is malformed or exceeds the size limit. Return to the upload page, choose one PDF smaller than {CreditReportImportFlow.MaximumPdfBytes / 1024 / 1024} MB, and try again."
             );
         }
         finally

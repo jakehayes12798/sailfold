@@ -301,7 +301,6 @@ internal static class PetCandidateSchema
                 .Append('=')
                 .Append(values.GetValueOrDefault(field.Name)?.Trim().ToLowerInvariant());
         return Convert
-            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))
-            .ToLowerInvariant();
+            .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 }

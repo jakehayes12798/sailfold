@@ -30,20 +30,20 @@ public static class SmartHomeConfirmPage
         var exempt = new CsrfExemptMetadata();
         app.MapGet(Route, async (HttpContext c, SmartHomeControl control) =>
             {
-                NoStore(c);
+                SmallPage.NoStore(c);
                 var state = c.Request.Query["state"].FirstOrDefault();
                 return await control.PendingAsync(state) is { } pending
-                    ? Page(Form(state!, pending), 200)
-                    : Page(Expired, 400);
+                    ? SmallPage.Html(Form(state!, pending), 200)
+                    : SmallPage.Html(Expired, 400);
             })
             .AllowAnonymous()
             .WithMetadata(exempt)
             .RequireRateLimiting(Limit);
         app.MapPost(Route, async (HttpContext c, SmartHomeControl control) =>
             {
-                NoStore(c);
+                SmallPage.NoStore(c);
                 if (!c.Request.HasFormContentType)
-                    return Page(
+                    return SmallPage.Html(
                         "<p>Open the link from your assistant and use the buttons on that page.</p>",
                         400
                     );
@@ -53,7 +53,7 @@ public static class SmartHomeConfirmPage
                     form["state"].FirstOrDefault(),
                     form["decision"].FirstOrDefault() == "confirm"
                 );
-                return Page(
+                return SmallPage.Html(
                     $"<p>{WebUtility.HtmlEncode(result.Message)}</p>",
                     result.Done ? 200 : 400
                 );
@@ -77,17 +77,4 @@ public static class SmartHomeConfirmPage
         <button type="submit" name="decision" value="cancel">Cancel</button></p>
         </form>
         """;
-
-    private static void NoStore(HttpContext c)
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-    }
-
-    private static IResult Page(string body, int status) =>
-        Results.Content(
-            $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><body style=\"font-family:sans-serif;margin:2rem;max-width:36rem\">{body}",
-            "text/html; charset=utf-8",
-            statusCode: status
-        );
 }

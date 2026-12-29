@@ -13,6 +13,9 @@ namespace Sailfold.Lens.Finance;
 
 public static class FinanceServiceCollectionExtensions
 {
+    /// <summary>The key of the <see cref="ISecretStore">secret store</see> that holds Plaid access tokens, apart from other Lenses' stores.</summary>
+    public const string PlaidTokenStoreKey = "plaid";
+
     /// <summary>
     /// Registers the Finance Lens: its database contexts, access service, Plaid source, ingestor, and linking from chat. Linking needs
     /// <c>bws</c> and <c>BWS_ACCESS_TOKEN</c> (the Plaid client id and secret and each access token live in Secrets Manager) and the
@@ -50,9 +53,10 @@ public static class FinanceServiceCollectionExtensions
         var options = PlaidLinkOptions.From(config);
         services.AddSingleton(options);
         services.AddSingleton<PlaidLinkStore>();
-        services.AddSingleton<IPlaidTokenStore>(_ => new BwsPlaidTokenStore(
-            options.TokenProjectId ?? ""
-        ));
+        services.AddKeyedSingleton<ISecretStore>(
+            PlaidTokenStoreKey,
+            (_, _) => new BwsSecretStore(options.TokenProjectId ?? "", "Plaid access token")
+        );
         services.AddSingleton<IFinanceSource>(_ => new PlaidFinanceSource(
             new Lazy<PlaidClient>(() => CreateClient(options))
         ));
@@ -102,10 +106,7 @@ public static class PlaidSecrets
             throw new InvalidOperationException(
                 $"No Secrets Manager id is configured for the {what}."
             );
-        var fromVault = new ConfigurationBuilder()
-            .AddSecretsManager([new SecretMapping(secretId, "Secret")])
-            .Build();
-        return fromVault["Secret"]?.Trim()
+        return SecretsManagerConfigurationExtensions.ReadSecret(secretId)?.Trim()
             ?? throw new InvalidOperationException(
                 $"Could not read the {what} from Secrets Manager (is BWS_ACCESS_TOKEN set and bws installed?)."
             );

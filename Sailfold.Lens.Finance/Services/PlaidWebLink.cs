@@ -1,3 +1,5 @@
+using Sailfold.Core.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Sailfold.Core.Auditing;
@@ -104,7 +106,7 @@ public sealed class PlaidWebLink(
     PlaidLinkStore store,
     AccessService access,
     IFinanceSource source,
-    IPlaidTokenStore tokens,
+    [FromKeyedServices(FinanceServiceCollectionExtensions.PlaidTokenStoreKey)] ISecretStore tokens,
     FinanceIngestor ingestor,
     PlaidWebhookVerifier verifier,
     IDbContextFactory<FinanceDbContext> financeFactory,

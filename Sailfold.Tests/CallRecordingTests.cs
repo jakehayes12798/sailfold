@@ -484,6 +484,25 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.True(await core.CallRecordings.AnyAsync(r => r.Id == id));
     }
 
+    /// <summary>Deleting a recording also removes a temporary copy an interrupted write left beside its file.</summary>
+    [DbFact]
+    public async Task Delete_removes_temporary_copies_beside_the_audio_file()
+    {
+        var (svc, root) = NewService();
+        var me = fx.NewPerson();
+        using var _ = DbFixture.As(me.Login);
+        var id = (await svc.ImportAsync(Req("me", Stage(root, "a.wav", SyntheticAudio.Wav(1))))).Recording.Id;
+        await using var core = fx.Core();
+        var path = Path.Combine(root, (await core.CallRecordings.SingleAsync(r => r.Id == id)).StoragePath);
+        var copy = path + ".synthetic.tmp";
+        File.WriteAllText(copy, "synthetic");
+
+        await svc.DeleteAsync(id);
+
+        Assert.False(File.Exists(path));
+        Assert.False(File.Exists(copy));
+    }
+
     /// <summary>A staged original that cannot be removed is reported after the import, without its host path.</summary>
     [DbFact]
     public async Task Import_reports_a_pending_original_it_cannot_remove()

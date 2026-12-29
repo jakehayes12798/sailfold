@@ -99,7 +99,7 @@ public static class PendingFolder
             info.Extension.ToLowerInvariant(),
             contentType,
             bytes,
-            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            Convert.ToHexStringLower(SHA256.HashData(bytes)),
             sourcePath,
             processedRoot
         );

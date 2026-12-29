@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Security.Cryptography;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
@@ -407,7 +408,7 @@ public sealed class CallRecordingService(
         if (!string.IsNullOrWhiteSpace(query.Text))
         {
             var pattern =
-                $"%{query.Text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                SqlLike.Contains(query.Text.Trim());
             rows = query.SearchTranscripts
                 ? rows.Where(r =>
                     core.RecordingTranscripts.Any(t =>
@@ -655,7 +656,7 @@ public sealed class CallRecordingService(
         var path = DocumentFiles.ResolveStoredPath(documentRoot, recording.StoragePath);
         try
         {
-            File.Delete(path);
+            DocumentFiles.Remove(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

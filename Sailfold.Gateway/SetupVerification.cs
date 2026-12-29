@@ -1,3 +1,4 @@
+using Sailfold.Core.Import;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Configuration;
@@ -52,8 +53,7 @@ public sealed class SetupVerification(
     )
     {
         var checks = new List<SetupCheck> { CheckDatabaseSetting(configuration) };
-        var documentRoot = configuration["Sailfold:Documents:Root"]
-            ?? "C:/Dev/sailfold-documents";
+        var documentRoot = DocumentFiles.RootFrom(configuration);
         var hasDocuments = Directory.Exists(documentRoot);
         checks.Add(
             new(

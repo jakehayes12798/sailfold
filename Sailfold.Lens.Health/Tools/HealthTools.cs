@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.ComponentModel;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -135,12 +136,11 @@ public partial class HealthTools(
     private static string ClinicalDedupHash(string resourceJson)
     {
         return Convert
-            .ToHexString(
+            .ToHexStringLower(
                 SHA256.HashData(
                     Encoding.UTF8.GetBytes(FactClaims.NormalizeHealthValue(resourceJson))
                 )
-            )
-            .ToLowerInvariant();
+            );
     }
 
     /// <summary>Adds a self-reported FHIR R4 health fact for the caller or their child.</summary>
@@ -426,12 +426,11 @@ public partial class HealthTools(
             previous.SupersededAt = now;
         }
         var hash = Convert
-            .ToHexString(
+            .ToHexStringLower(
                 SHA256.HashData(
                     Encoding.UTF8.GetBytes(FactClaims.CanonicalizeHealthResourceJson(raw))
                 )
-            )
-            .ToLowerInvariant();
+            );
         string? system;
         string? code;
         string? display;
@@ -774,8 +773,7 @@ public partial class HealthTools(
                     effective = FhirFields.Effective(parsed.RootElement, type!);
                 }
                 var hash = Convert
-                    .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)))
-                    .ToLowerInvariant();
+                    .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
                 var resource = new HealthResource
                 {
                     SubjectId = conflict.SubjectId,
@@ -982,9 +980,7 @@ public partial class HealthTools(
             if (!string.IsNullOrWhiteSpace(text))
             {
                 var pattern =
-                    "%"
-                    + text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")
-                    + "%";
+                    SqlLike.Contains(text.Trim());
                 q = q.Where(r =>
                     EF.Functions.ILike(r.Display ?? "", pattern) || r.Code == text.Trim()
                 );

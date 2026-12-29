@@ -86,6 +86,9 @@ public sealed class PushDispatcher(
     Func<string, bool>? browserAllowed = null
 )
 {
+    /// <summary>The provider name of an Android (Firebase Cloud Messaging) registration.</summary>
+    public const string Fcm = "fcm";
+
     /// <summary>The provider name of a browser (Web Push) registration.</summary>
     public const string WebPush = "webpush";
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Security.Cryptography;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Import;
@@ -141,6 +142,12 @@ public sealed class AttachmentStore(
             ? "D:/Sailfold/attachments"
             : "/srv/sailfold/attachments";
 
+    /// <summary>The attachment folder the configuration names.</summary>
+    /// <param name="configuration">The app's configuration.</param>
+    /// <returns>The <see cref="RootKey">RootKey</see> folder, or <see cref="DefaultRoot">the default</see> when it is absent or empty.</returns>
+    public static string RootFrom(IConfiguration configuration) =>
+        configuration[RootKey] is { Length: > 0 } root ? root : DefaultRoot;
+
     private const string PhotoFolder = "photos";
     private const string VideoFolder = "videos";
     // Videos are received here, outside the folders the backup copies.
@@ -191,7 +198,7 @@ public sealed class AttachmentStore(
         var (target, single) = await RequireChangeableTargetAsync(kind, recordId);
         RequireStore();
 
-        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         return await SaveAsync(
             target,
             single,

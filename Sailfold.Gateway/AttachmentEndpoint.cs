@@ -322,12 +322,12 @@ internal static class AttachmentEndpoint
     private static IResult VideoTooLarge() =>
         Error(
             413,
-            "The video exceeds the 500 MB upload limit. Trim it or choose a smaller copy and upload it again."
+            $"The video exceeds the {AttachmentStore.MaxVideoBytes / 1024 / 1024} MB upload limit. Trim it or choose a smaller copy and upload it again."
         );
 
     private static IResult TooLarge() =>
         Error(
             413,
-            "The photo exceeds the 50 MB upload limit. Choose a smaller copy and upload it again."
+            $"The photo exceeds the {AttachmentStore.MaxBytes / 1024 / 1024} MB upload limit. Choose a smaller copy and upload it again."
         );
 }
