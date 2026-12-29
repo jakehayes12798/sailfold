@@ -101,9 +101,11 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
                 ItemDisplay = dueEvent.ItemDisplay,
                 DueOn = dueEvent.DueOn,
             };
-            if (!persist)
+            // Adding an entity with an empty id makes EF Core assign one, so a row that will not be saved is never added.
+            if (persist)
+                db.CareReminders.Add(row);
+            else
                 row.Id = Guid.Empty;
-            db.CareReminders.Add(row);
         }
         else if (
             row.SubjectId != dueEvent.SubjectId
