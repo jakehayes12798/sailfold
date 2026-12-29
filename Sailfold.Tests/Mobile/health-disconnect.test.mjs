@@ -115,7 +115,7 @@ test("an unanswered approval can be sent again with the same proof", async () =>
   const { view, calls, labels, choose } = await open({ fail });
   await choose();
   await view.press("Disconnect");
-  assert.match(labels(), /result is not known\. Synthetic timeout\..*Wait a minute/);
+  assert.match(labels(), /result is not known\. Synthetic timeout\..*Send the approval again\. If it keeps failing/);
   delete fail.confirm_sailfold_action;
   await view.press("Send the approval again");
   assert.deepEqual(calls[2], calls[1]);
