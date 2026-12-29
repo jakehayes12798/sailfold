@@ -182,3 +182,23 @@ test("the most urgent pet is first, its care is in words, and Mark done asks bef
     await view.close();
   }
 });
+
+test("pictures line up whether or not a care card has a corner marker", async () => {
+  const { PictureCard } = mobileModule("PictureCard.tsx", {
+    "react-native": native,
+    "./ui": ui,
+    "./workspaceState": session,
+    "./icons": { Calendar: "Calendar", CircleAlert: "CircleAlert", Clock: "Clock" },
+  });
+  const rightPadding = async (level) => {
+    const view = await mount(PictureCard, { title: "Pixel", detail: "Cat", placeholder: "No profile photo", level });
+    const card = view.find("View").find((found) => found.accessibilityLabel?.startsWith("Pixel."));
+    await view.close();
+    return card.style.paddingRight;
+  };
+  const padding = [];
+  for (const level of ["overdue", "today", "soon", "none"]) padding.push(await rightPadding(level));
+  assert.equal(new Set(padding).size, 1, "every care card keeps the same room: " + padding);
+  // A picture card that never carries a marker keeps its ordinary padding.
+  assert.ok((await rightPadding(undefined)) < padding[0]);
+});

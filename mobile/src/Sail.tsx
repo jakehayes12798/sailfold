@@ -61,7 +61,7 @@ export function Sail({
         {children}
       </View>
       {/* The curved edge of the sail. */}
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ marginTop: -1 }}>
         <Svg width="100%" height={18} viewBox="0 0 100 10" preserveAspectRatio="none">
           <Path d="M0 0H100V3C72 3.5 55 10 30 10C18 10 8 9 0 7.5Z" fill={c.feature} />
         </Svg>

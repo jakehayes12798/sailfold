@@ -25,7 +25,7 @@ export function PictureCard({
   placeholder,
   load,
   onPress,
-  level = "none",
+  level,
   due,
 }: {
   title: string;
@@ -60,15 +60,15 @@ export function PictureCard({
     .filter(Boolean)
     .join(". ");
   // Size, icon, edge and words all change with urgency, so color is never the only sign.
-  const marker = level === "none" ? undefined : markers[level];
+  const marker = !level || level === "none" ? undefined : markers[level];
   const frame = {
     flexDirection: "row" as const,
     alignItems: "center" as const,
     gap: 12,
     minHeight: 48,
     padding: 16,
-    // Room for the corner marker, so it never covers the photo.
-    paddingRight: marker ? marker.size : 16,
+    // A card that can carry a corner marker keeps room for the largest one, so pictures line up down the list.
+    paddingRight: level ? markers.overdue.size : 16,
     backgroundColor: c.surface,
     borderRadius: 28,
     borderBottomLeftRadius: 8,
