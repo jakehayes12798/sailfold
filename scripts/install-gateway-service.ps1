@@ -21,7 +21,8 @@
     5. Starts it and checks /healthz.
   6. Registers the 'Sailfold host watch' task (scripts/watch-host.ps1) as you, for storage and service status and alerts.
   The gateway logs to the 'gateway' folder under -LogDir, the only part of it the service can reach. Folders above the program
-  and log folders are changed so that other local accounts cannot write to them (see Protect-SailfoldFolderPath).
+  and log folders are changed so that other local accounts cannot write to them (see Protect-SailfoldFolderPath). On the folders
+  Sailfold uses, the permissions of every account but SYSTEM, Administrators, you and the service are removed.
   Folder options: -InstallDir, -ConfigDir, -LogDir (default C:\Dev\logs) and -DocumentRoot (default C:\Dev\sailfold-documents; a
   passed value overrides the Sailfold:Documents:Root User Secret), and -AttachmentRoot (default D:\Sailfold\attachments, for attached photos). Re-run it after changing gateway code or User Secrets (for example to add a user); use -SkipPublish if only the
   settings changed. Nothing in it opens the gateway to the network: it stays on 127.0.0.1, reached through Funnel.
@@ -141,6 +142,8 @@ foreach ($folder in $InstallDir, $GatewayLogDir) {
     New-Item -ItemType Directory -Force $folder | Out-Null
     Protect-SailfoldFolderPath -Path $folder -InteractiveAccount $InteractiveAcct
 }
+# Files left from earlier installs: whoever owns one can give itself write access to it again.
+Assert-SailfoldTrustedTreeOwner -Path $InstallDir -InteractiveAccount $InteractiveAcct
 
 # --== Stop anything holding the files or the port ==-- #
 Write-Step 'Stopping the gateway (service and any hand-started copy)'
