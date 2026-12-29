@@ -270,13 +270,16 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
           await page.evaluate(`document.activeElement?.blur(); scrollTo(0, 0); window.first = null; window.seen = new Set()`);
           if (screen.from)
             await page.evaluate(`window.first = document.querySelector(${JSON.stringify(screen.from)}); window.first.focus(); window.seen.add(window.first)`);
+          let laps = 0;
           for (let presses = 0; presses < 250; presses++) {
             await page.press('Tab');
             const problem = await page.evaluate<string>(focusProblem);
             if (problem) problems.push(`${screen.name}: ${problem}`);
             await page.evaluate(`void window.seen.add(document.activeElement)`);
-            // Back at the first control: the whole page has been visited.
-            if (await page.evaluate(`window.first ? document.activeElement === window.first : void (window.first = document.activeElement)`)) break;
+            // Back at the first control: the whole page has been visited. A control that appeared behind the keyboard, such
+            // as a player's retry once its audio has failed, gets one more lap.
+            if (await page.evaluate(`window.first ? document.activeElement === window.first : void (window.first = document.activeElement)`))
+              if (++laps === 2 || (await page.evaluate<string[]>(unreached)).length === 0) break;
           }
           for (const missed of await page.evaluate<string[]>(unreached)) problems.push(`${screen.name}: Tab never reaches ${missed}`);
         }
