@@ -13,6 +13,13 @@ internal static partial class AdminColumnPolicy
     /// <summary>What replaces a value that looks like a credential.</summary>
     internal const string Redacted = "[redacted]";
 
+    /// <summary>
+    /// A case-insensitive pattern, in the syntax PostgreSQL and .NET share, that matches every text
+    /// <see cref="ScrubText">ScrubText</see> would change, and more. The explorer never compares a stored value that matches it.
+    /// </summary>
+    internal const string SecretHint =
+        @"eyJ[A-Za-z0-9_-]{8,}\.|bearer\s|(access|public|link|processor)-(sandbox|development|production)-|PRIVATE KEY-----|[?&#](access_token|refresh_token|id_token|token|code|key|sig|signature|secret|password|authSig)=";
+
     private static readonly Lazy<IReadOnlyDictionary<string, bool>> Columns = new(Load);
 
     /// <summary>Every classified column, as <c>schema.table.Column</c>, with whether it may be shown.</summary>
