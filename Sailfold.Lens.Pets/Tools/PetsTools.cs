@@ -307,18 +307,7 @@ public partial class PetsTools(
             await using var db = await dbFactory.CreateDbContextAsync();
             var pets = await db.Pets.Include(p => p.Subject).ToListAsync();
             var names = pets.ToDictionary(p => p.SubjectId, p => p.Subject!.DisplayName);
-            var visible = pets.Where(p =>
-                    includeInactive
-                    || p.Status == "Active"
-                    || (
-                        pet != null
-                        && string.Equals(
-                            p.Subject!.DisplayName,
-                            pet.Trim(),
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                )
+            var visible = pets.Where(p => includeInactive || p.Status == "Active")
                 .Select(p => p.SubjectId)
                 .ToHashSet();
             Guid? wanted = pet is null ? null : (await FindPet(db, pet)).SubjectId;
@@ -381,7 +370,7 @@ public partial class PetsTools(
                 DisplayName = name,
             };
             db.DataSubjects.Add(subject);
-            db.Pets.Add(
+            var createdPet = db.Pets.Add(
                 new Pet
                 {
                     Aliases = (aliases ?? [])
@@ -404,8 +393,7 @@ public partial class PetsTools(
                     Microchip = microchip,
                     Notes = notes,
                 }
-            );
-            var createdPet = db.Pets.Local.Single(x => x.SubjectId == subject.Id);
+            ).Entity;
             Audit(
                 db,
                 "create",
@@ -416,7 +404,7 @@ public partial class PetsTools(
                 new { subject.DisplayName, profile = createdPet }
             );
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(subject.Id, subject.Id, "profile", createdPet);
+            await AssertPetFactAsync(subject.Id, subject.Id, createdPet);
             return Ser(new { subject.Id, name });
         });
 
@@ -445,13 +433,14 @@ public partial class PetsTools(
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             var p = await FindPet(db, pet);
-            var before = Ser(
+            var before = JsonSerializer.SerializeToElement(
                 new
                 {
                     name = p.Subject!.DisplayName,
                     profile = p,
                     aliases = p.Aliases.Select(a => a.Alias).ToArray(),
-                }
+                },
+                Json
             );
             if (removeAliases is { Length: > 0 })
             {
@@ -521,7 +510,7 @@ public partial class PetsTools(
                 "pet",
                 p.SubjectId,
                 p.SubjectId,
-                System.Text.Json.JsonDocument.Parse(before).RootElement,
+                before,
                 new
                 {
                     name = p.Subject!.DisplayName,
@@ -533,7 +522,6 @@ public partial class PetsTools(
             await AssertPetFactAsync(
                 p.SubjectId,
                 p.SubjectId,
-                "profile",
                 new
                 {
                     name = p.Subject!.DisplayName,
@@ -577,7 +565,7 @@ public partial class PetsTools(
             db.Visits.Add(v);
             Audit(db, "create", "visit", v.Id, v.PetId, new { }, v);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(v.PetId, v.Id, "visit", v, v.SourceDocumentId);
+            await AssertPetFactAsync(v.PetId, v.Id, v, v.SourceDocumentId);
             return Ser(new { v.Id });
         });
 
@@ -612,7 +600,7 @@ public partial class PetsTools(
             db.Vaccinations.Add(v);
             Audit(db, "create", "vaccination", v.Id, v.PetId, new { }, v);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(v.PetId, v.Id, "vaccination", v, v.SourceDocumentId);
+            await AssertPetFactAsync(v.PetId, v.Id, v, v.SourceDocumentId);
             return Ser(new { v.Id });
         });
 
@@ -665,7 +653,7 @@ public partial class PetsTools(
             db.Medications.Add(m);
             Audit(db, "create", "medication", m.Id, m.PetId, new { }, m);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(m.PetId, m.Id, "medication", m, m.SourceDocumentId);
+            await AssertPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { m.Id });
         });
 
@@ -700,7 +688,7 @@ public partial class PetsTools(
             db.Conditions.Add(c);
             Audit(db, "create", "condition", c.Id, c.PetId, new { }, c);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(c.PetId, c.Id, "condition", c, c.SourceDocumentId);
+            await AssertPetFactAsync(c.PetId, c.Id, c, c.SourceDocumentId);
             return Ser(new { c.Id });
         });
 
@@ -739,7 +727,7 @@ public partial class PetsTools(
             db.Measurements.Add(m);
             Audit(db, "create", "measurement", m.Id, m.PetId, new { }, m);
             await db.SaveChangesAsync();
-            await AssertPetFactAsync(m.PetId, m.Id, "measurement", m, m.SourceDocumentId);
+            await AssertPetFactAsync(m.PetId, m.Id, m, m.SourceDocumentId);
             return Ser(new { m.Id });
         });
 
@@ -826,22 +814,12 @@ public partial class PetsTools(
     private async Task AssertPetFactAsync(
         Guid petId,
         Guid recordId,
-        string kind,
         object value,
-        Guid? sourceDocumentId = null,
-        string? sourceKind = null
+        Guid? sourceDocumentId = null
     )
     {
         await using var core = await coreFactory.CreateDbContextAsync();
-        var subject = await core.DataSubjects.FirstAsync(s => s.Id == petId);
-        await PetFactClaims.AssertAsync(
-            core,
-            petId,
-            recordId,
-            value,
-            sourceDocumentId,
-            sourceKind
-        );
+        await PetFactClaims.AssertAsync(core, petId, recordId, value, sourceDocumentId);
     }
 
     private static DateOnly? D(string? s) =>

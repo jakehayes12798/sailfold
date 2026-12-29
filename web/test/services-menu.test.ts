@@ -259,5 +259,9 @@ test('presets carry no address and use icons the Gateway accepts', async () => {
   const gatewayIcons = readFileSync(new URL('../../Sailfold.Data/ConnectedServiceStore.cs', import.meta.url), 'utf8')
     .split('Icons =')[1]
     .split('];')[0];
-  for (const icon of serviceIcons) if (icon !== 'app') assert.ok(gatewayIcons.includes(`"${icon}"`), icon);
+  // Both lists hold the same icons; the Gateway writes the default, 'app', as a constant.
+  assert.deepEqual(
+    ['app', ...Array.from(gatewayIcons.matchAll(/"([a-z]+)"/g), ([, icon]) => icon)].sort(),
+    [...serviceIcons].sort(),
+  );
 });

@@ -23,22 +23,42 @@ export const browserPath = candidates.find((path) => path && existsSync(path));
 
 export type Page = Awaited<ReturnType<typeof launch>>;
 
-/** Starts a headless browser with an empty profile and returns its one page. */
-export async function launch(path: string) {
+/**
+ * Starts a headless browser with an empty profile and returns its one page. A start that fails leaves no browser
+ * running: a child left behind keeps the test process alive until the CI job times out.
+ */
+export async function launch(path: string, { args = [] as string[], portWaitMs = 30_000 } = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'sailfold-layout-'));
   const child = spawn(
     path,
-    ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', '--hide-scrollbars', 'about:blank'],
+    [...args, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', '--hide-scrollbars', 'about:blank'],
     { stdio: 'ignore' },
   );
-  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  const exited = new Promise<void>((resolve) => {
+    child.once('exit', () => resolve());
+    child.once('error', () => resolve()); // It never started, so there is no exit to wait for.
+  });
+  try {
+    return await connect(path, profile, child, exited, portWaitMs);
+  } catch (cause) {
+    child.kill('SIGKILL');
+    await exited;
+    await removeProfile(profile);
+    throw cause;
+  }
+}
+
+// The browser can hold a file of its profile for a moment after it exits.
+const removeProfile = (profile: string) => rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+
+async function connect(path: string, profile: string, child: ReturnType<typeof spawn>, exited: Promise<void>, portWaitMs: number) {
 
   let port = '';
-  for (let attempt = 0; !port && attempt < 100; attempt++) {
+  for (const deadline = Date.now() + portWaitMs; !port && Date.now() < deadline; ) {
     await sleep(100);
     port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0];
   }
-  if (!port) throw new Error(`${path} did not open its DevTools port within 10 seconds. Set CHROME_PATH to another browser.`);
+  if (!port) throw new Error(`${path} did not open its DevTools port within ${portWaitMs / 1000} seconds. Run it again, or set CHROME_PATH to another browser.`);
   let target: { webSocketDebuggerUrl: string } | undefined;
   for (let attempt = 0; !target && attempt < 100; attempt++) {
     const list = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Array<{ type: string; webSocketDebuggerUrl: string }>;
@@ -115,8 +135,7 @@ export async function launch(path: string) {
       const timer = setTimeout(() => child.kill(), 5000);
       await exited;
       clearTimeout(timer);
-      // The browser can hold a file of its profile for a moment after it exits.
-      await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+      await removeProfile(profile);
     },
   };
 }

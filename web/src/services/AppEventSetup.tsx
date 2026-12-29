@@ -1,8 +1,9 @@
 import { message } from '@sailfold/shared/client';
 import { webhookIssued, webhookSetup, type WebhookIssued, type WebhookSetup } from '@sailfold/shared/webhooks';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button, Failed, Loading, Note } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
+import { useSend } from '../useSend.ts';
 
 /** A value with a button that puts it on the clipboard. */
 function Copyable({ label, value }: { label: string; value: string }) {
@@ -40,10 +41,8 @@ export function AppEventSetup({ gateway, canWrite }: { gateway: WebGateway; canW
   const [setup, setSetup] = useState<WebhookSetup>();
   const [loadFailure, setLoadFailure] = useState('');
   const [issued, setIssued] = useState<WebhookIssued>();
-  const [problem, setProblem] = useState('');
+  const { run, busy, problem } = useSend();
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const sending = useRef(false);
 
   const load = useCallback(async () => {
     setLoadFailure('');
@@ -55,23 +54,16 @@ export function AppEventSetup({ gateway, canWrite }: { gateway: WebGateway; canW
   }, [gateway]);
   useEffect(() => void load(), [load]);
 
-  async function issue(replace: boolean) {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setProblem('');
-    try {
-      setIssued(webhookIssued(await gateway.issueWebhook(replace)));
-      setConfirming(false);
-    } catch (cause) {
-      setProblem(message(cause));
-    } finally {
-      sending.current = false;
-      setBusy(false);
-      // An interrupted request may have issued values, so the state is read again either way.
-      await load();
-    }
-  }
+  const issue = (replace: boolean) =>
+    run(async () => {
+      try {
+        setIssued(webhookIssued(await gateway.issueWebhook(replace)));
+        setConfirming(false);
+      } finally {
+        // An interrupted request may have issued values, so the state is read again either way.
+        await load();
+      }
+    });
 
   return (
     <section>

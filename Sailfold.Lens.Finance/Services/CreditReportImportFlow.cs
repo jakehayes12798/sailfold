@@ -210,8 +210,7 @@ public sealed class CreditReportImportFlow
                     parsed.DetectedBureau!,
                     parsed.DetectedReportDate,
                     parsed.Pages,
-                    Convert.ToHexString(SHA256.HashData(pdfBytes)),
-                    expiresAt
+                    Convert.ToHexString(SHA256.HashData(pdfBytes))
                 );
                 _cache.Set(DraftKey(draftToken), draft, expiresAt);
                 _cache.Remove(LinkKey(token));
@@ -628,8 +627,7 @@ public sealed class CreditReportImportFlow
         string bureau,
         DateOnly? reportDate,
         IReadOnlyList<string> pages,
-        string sourcePdfSha256,
-        DateTimeOffset expiresAt
+        string sourcePdfSha256
     )
     {
         public Guid SubjectId { get; } = subjectId;
@@ -640,7 +638,6 @@ public sealed class CreditReportImportFlow
         public DateOnly? ReportDate { get; } = reportDate;
         public IReadOnlyList<string> Pages { get; } = pages;
         public string SourcePdfSha256 { get; } = sourcePdfSha256;
-        public DateTimeOffset ExpiresAt { get; } = expiresAt;
         public SemaphoreSlim Gate { get; } = new(1, 1);
     }
 }
