@@ -114,6 +114,34 @@ test("native callbacks are isolated by variant and platform identifiers match", 
     assert.ok(!JSON.stringify(app).includes("private-example"));
   }
 });
+test("no variant requests the draw-over-apps permission in its main manifest", () => {
+  for (const env of [valid, { ...valid, APP_VARIANT: "production" }])
+    assert.ok(
+      readConfig(env).android.blockedPermissions.includes(
+        "android.permission.SYSTEM_ALERT_WINDOW",
+      ),
+    );
+});
+test("app data is excluded from backup and device-to-device transfer", () => {
+  assert.ok(readConfig(valid).plugins.includes("./plugins/android-data-extraction"));
+  const { rules, referenceRules } = require("../../mobile/plugins/android-data-extraction");
+  const domains = ["root", "file", "database", "sharedpref", "external"].flatMap(
+    (domain) => (domain === "external" ? [domain] : [domain, "device_" + domain]),
+  );
+  for (const section of ["cloud-backup", "device-transfer"]) {
+    const body = new RegExp(`<${section}>([\\s\\S]*?)</${section}>`).exec(rules)?.[1];
+    assert.ok(body, section);
+    assert.ok(!body.includes("<include"), section);
+    for (const domain of domains)
+      assert.ok(body.includes(`<exclude domain="${domain}" path="." />`), section + " " + domain);
+  }
+  const manifest = { manifest: { application: [{ $: { "android:name": ".MainApplication" } }] } };
+  assert.equal(
+    referenceRules(manifest).manifest.application[0].$["android:dataExtractionRules"],
+    "@xml/sailfold_data_extraction_rules",
+  );
+  assert.throws(() => referenceRules({ manifest: {} }), /<application>.*android-data-extraction/);
+});
 test("gateway rejects plaintext, ambiguous origins, embedded credentials and paths", () => {
   for (const origin of [
     "http://gateway.test",

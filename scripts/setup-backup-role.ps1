@@ -35,7 +35,7 @@ $env:PGPASSWORD = ConvertTo-SailfoldPlainText $secure
 
 # SQL goes through stdin so a password never appears on a command line.
 function Invoke-AdminSql([string]$Sql) {
-    $Sql | & $psql -h $PgHost -p $PgPort -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -q
+    $Sql | & $psql -h $PgHost -p $PgPort -U $PostgresAdmin -d $Database -v ON_ERROR_STOP=1 -q
     if ($LASTEXITCODE -ne 0) { throw "psql failed (exit $LASTEXITCODE). Read the PostgreSQL message above, fix it and run this again." }
 }
 

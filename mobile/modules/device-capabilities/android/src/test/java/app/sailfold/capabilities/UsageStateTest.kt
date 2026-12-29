@@ -96,9 +96,58 @@ class UsageStateTest {
     val device = UsageDevice(store) { "id-${next++}" }
     assertEquals("id-0", device.claim("first"))
     assertEquals("id-0", device.claim("first"))
-    assertThrows(UsageOtherAccount::class.java) { device.claim("second") }
-    assertThrows(UsageOtherAccount::class.java) { device.reset("second") }
+    assertThrows(PhoneOtherAccount::class.java) { device.claim("second") }
+    assertThrows(PhoneOtherAccount::class.java) { device.reset("second") }
     device.reset("first")
     assertEquals("id-1", device.claim("first"))
+  }
+
+  @Test
+  fun healthAndUsageShareOneOwnerUntilItIsReleased() {
+    val saved = HashMap<String, String>()
+    val store = object : TextStore {
+      override fun read(key: String): String? = saved[key]
+      override fun write(key: String, value: String?): Boolean {
+        if (value == null) saved.remove(key) else saved[key] = value
+        return true
+      }
+    }
+    val device = UsageDevice(store) { "id" }
+    device.claimOwner("first")
+    assertEquals(false, device.isRegistered("first"))
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("second") }
+    assertThrows(PhoneOtherAccount::class.java) { device.claim("second") }
+    assertThrows(PhoneOtherAccount::class.java) { device.release("second") }
+    device.release("first")
+    device.claimOwner("second")
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("first") }
+  }
+
+  @Test
+  fun theOwnerKeepsThePhoneWhenTheServerAddressChanges() {
+    val saved = HashMap<String, String>()
+    val store = object : TextStore {
+      override fun read(key: String): String? = saved[key]
+
+      override fun write(key: String, value: String?): Boolean {
+        if (value == null) saved.remove(key) else saved[key] = value
+        return true
+      }
+    }
+    val old = "[\"https://old.example.invalid\",\"member-a\"]"
+    val moved = "[\"https://new.example.invalid\",\"member-a\"]"
+    val other = "[\"https://new.example.invalid\",\"member-b\"]"
+    val device = UsageDevice(store) { "id" }
+    device.claim(old)
+    assertEquals(true, device.isRegistered(moved))
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
+    device.release(moved)
+
+    // A claim saved by an earlier version covers the address too, and is rewritten on first use.
+    saved["owner"] = memberPreferenceKey(old)
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
+    device.migrate(old)
+    device.claimOwner(moved)
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner(other) }
   }
 }

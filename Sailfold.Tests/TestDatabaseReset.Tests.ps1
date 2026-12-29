@@ -129,6 +129,29 @@ $check = New-Object System.Data.Common.DbConnectionStringBuilder
 $check.set_ConnectionString($connection.TestConnectionString)
 Assert-That ($check['Username'] -ceq $role -and $check['Password'] -ceq 'abc123' -and -not $check.ContainsKey('User ID') -and -not $check.ContainsKey('PWD')) "The application's sign-in survived in the test connection string."
 
+# The restore test drops its scratch database, so it refuses the live one's name before downloading or asking for anything.
+$restoreTest = Join-Path $PSScriptRoot '../scripts/restore-test.ps1'
+$savedSecretId = $env:Sailfold__Database__ConnectionStringSecretId
+$savedToken = $env:BWS_ACCESS_TOKEN
+try {
+    $env:Sailfold__Database__ConnectionStringSecretId = '00000000-0000-0000-0000-000000000001'
+    $env:BWS_ACCESS_TOKEN = 'synthetic-token'
+    function global:bws {
+        '{"value":"Host=localhost;Username=synthetic_app;Database=synthetic_test_live"}'
+        $global:LASTEXITCODE = 0
+    }
+    foreach ($case in @{ Scratch = 'synthetic_test_live'; Expected = '*connection string uses that database*-Scratch*' },
+        @{ Scratch = 'sailfold'; Expected = "*must contain 'test'*-Scratch*" }) {
+        $message = $null
+        try { & $restoreTest -Scratch $case.Scratch -PgBin 'synthetic-bin' 6>$null } catch { $message = $_.Exception.Message }
+        Assert-That ($message -like $case.Expected) "The restore test did not refuse the scratch name '$($case.Scratch)': $message"
+    }
+} finally {
+    Remove-Item Function:\bws -ErrorAction SilentlyContinue
+    $env:Sailfold__Database__ConnectionStringSecretId = $savedSecretId
+    $env:BWS_ACCESS_TOKEN = $savedToken
+}
+
 if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Error $_ -ErrorAction Continue }
     exit 1

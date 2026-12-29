@@ -22,6 +22,9 @@ public class BillHistoryTests
         await using (var context = new BillsDbContext(options.Options))
         {
             Assert.NotEmpty(await context.Database.GetAppliedMigrationsAsync());
+            // Reverting must refuse rather than drop a table that may hold history from an earlier release.
+            var refused = await Assert.ThrowsAsync<NotSupportedException>(() => context.Database.MigrateAsync("0"));
+            Assert.Contains("bills.observations", refused.Message, StringComparison.Ordinal);
             Assert.False(context.Database.HasPendingModelChanges(), "The bills model changed without a migration. Next step: add one with dotnet ef migrations add.");
         }
         var source = Guid.NewGuid().ToString();

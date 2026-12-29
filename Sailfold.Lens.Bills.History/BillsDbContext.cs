@@ -24,7 +24,7 @@ public sealed class BillsDbContext(DbContextOptions<BillsDbContext> options) : D
     /// <param name="database">The data source to connect with.</param>
     /// <returns>The same options, for chaining.</returns>
     public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, NpgsqlDataSource database) =>
-        options.UseNpgsql(database, o => o.MigrationsHistoryTable("__ef_migrations_history", Schema));
+        options.UseSailfoldPostgres(database, Schema);
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

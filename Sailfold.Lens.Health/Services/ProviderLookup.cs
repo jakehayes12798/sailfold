@@ -16,7 +16,7 @@ public static class ProviderLookup
     private const string AddOnHost =
         "add it with add_health_provider, which works only on the household's host computer (from a remote assistant, ask whoever manages that computer to add it)";
 
-    /// <summary>Finds one provider in a household by id or name.</summary>
+    /// <summary>Finds one provider by id or name.</summary>
     /// <param name="db">The health database.</param>
     /// <param name="identifier">A provider id (a GUID) or a provider name.</param>
     /// <param name="ct">Cancels the search.</param>

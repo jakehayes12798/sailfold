@@ -1,3 +1,4 @@
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -49,7 +50,11 @@ public partial class InitialBills : Migration
             """
         );
 
-    /// <inheritdoc />
+    /// <summary>Refuses to run: the table may predate this migration and hold bill history that dropping it would destroy.</summary>
+    /// <param name="migrationBuilder">The builder, which is not used.</param>
+    /// <exception cref="NotSupportedException">Always.</exception>
     protected override void Down(MigrationBuilder migrationBuilder) =>
-        migrationBuilder.Sql("DROP TABLE bills.observations;");
+        throw new NotSupportedException(
+            "InitialBills cannot be reverted: bills.observations may predate this migration, and dropping it would delete stored bill history. Next step: to remove the history on purpose, back up the database and then drop the table by hand."
+        );
 }
