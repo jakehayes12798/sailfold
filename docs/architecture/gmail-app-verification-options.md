@@ -1,6 +1,6 @@
 # Gmail app verification: requirements, cost and options
 
-- Status: Draft, awaiting the owner's approval. Nothing here is decided, submitted or paid for.
+- Status: Decided 2026-12-29: option B, publish to production unverified. The eight-day test has not been run. Nothing is submitted or paid for.
 - Sources checked: 2026-12-27. Google's terms change; check them again before acting.
 - Issue: #91. This is a research summary, not legal advice.
 
@@ -48,8 +48,6 @@ Add the yearly reassessment, a domain, and the time to prepare the submission an
 | C. Verify with a security assessment | Lab fee every year, plus a domain | Only for the other reasons above | Large recurring effort for one household. |
 | D. Drop the mailbox feature | None | None | Loses email search. |
 
-Recommendation (opinion): try B first. Publish the project, connect one mailbox, and confirm it still works after eight days. Fall back to A if it does not. Revisit C only if Sailfold is ever offered as a shared app to people the owner does not know.
-
 ## Unknowns
 
 - Whether a self-hosted gateway on the household's own machine counts as a "server" for the assessment rule.
@@ -58,10 +56,13 @@ Recommendation (opinion): try B first. Publish the project, connect one mailbox,
 - Whether a Google Workspace organisation could use an Internal app instead. Not researched.
 - The exact current lab prices and which assurance level Google would require.
 
-## Decisions for the owner
+## Decision
 
-1. Which option: A, B, C or D?
-2. If B, approve the test (publish the project and check after eight days).
-3. Confirm no money is spent on an assessment or domain without a separate decision.
+The owner chose option B on 2026-12-29:
 
-After the decision, record it as an ADR.
+- Publish the project to production without verification, reconnect one mailbox and confirm it still works on the eighth day or later. Record the result on #91.
+- If the test fails, fall back to option A.
+- Spend nothing on verification, an assessment or a domain without a separate decision.
+- Revisit option C only if Sailfold is offered as a shared app to people the owner does not know.
+
+Record the decision as an ADR once the test result is known.

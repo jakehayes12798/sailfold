@@ -1,13 +1,12 @@
 # Crypto and Digital Assets Lens: architecture and dependency map
 
-- Status: Draft, awaiting the owner's approval. None of this is built.
-- Issue: #146. Recovery Vault design: [threat model](recovery-vault-threat-model.md) (#153).
+- Status: Deferred by the owner on 2026-12-29 until there is a concrete need to track holdings. Nothing here is approved or built.
+- Issue: #146. There is no Recovery Vault: see [ADR 0029](../adr/0029-no-recovery-vault.md).
 
 ## Boundaries
 
 - Read only. No signing, sending, trading or withdrawal exists in any interface.
 - Wallet connections never ask for or store seed phrases or private keys.
-- The Recovery Vault is optional and shares no code path, table or tool with portfolio providers.
 - Figures are observations with a source and a time. Insights are not investment advice.
 
 ## Placement
@@ -68,17 +67,16 @@ flowchart TD
   C --> G[#151 aggregation]
   V --> G
   G --> I[#152 analytics]
-  A --> D[#153 vault threat model]
-  D --> E[#154 encrypted backups]
-  E --> F[#155 vault experience]
 ```
 
-Suggested order (opinion): #147, then #148 and #150 in parallel, then #149, #151, #152. Start the vault only after its reviews, and treat it as optional.
+Suggested order (opinion): #147, then #148 and #150 in parallel, then #149, #151, #152.
 
-## Decisions for the owner
+## When this is revisited
+
+First check whether the existing Plaid investment connection already covers exchange balances. This has not been checked. These questions are deferred with the work:
 
 1. Approve the boundaries, placement and dependency order?
 2. Which networks and exchanges come first?
 3. Which price and chain data sources are acceptable, given that free tiers have terms and limits and see the addresses queried? None have been evaluated.
 4. Is portfolio data owner-only by default with grants, as proposed, and may guardians see a child's?
-5. Should tax or cost-basis reporting be out of scope? This draft leaves it out.
+5. Should tax or cost-basis reporting be out of scope? This document leaves it out.
