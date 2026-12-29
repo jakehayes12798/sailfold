@@ -2,6 +2,9 @@ name: Release
 
 # Every Monday, publish a calendar-version release (vYYYY.MM.DD) if main has changed since the last one, then open a
 # pull request that adds the generated notes to CHANGELOG.md. Nothing here pushes to main directly.
+#
+# Three jobs: `plan` decides what to do, `build` restores and builds packages with a read-only token, and `publish`
+# holds the write token and builds nothing. Keep it that way: no build or package install in `publish`.
 on:
   schedule:
     - cron: "0 13 * * 1"
@@ -13,102 +16,162 @@ on:
         default: true
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  plan:
     # Scheduled runs always use the default branch; a manual run from any other branch must not publish its code.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
-      DRY_RUN: ${{ inputs.dry_run }}
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      date: ${{ steps.plan.outputs.date }}
+      branch: ${{ steps.plan.outputs.branch }}
+      missing: ${{ steps.plan.outputs.missing }}
+      prev: ${{ steps.plan.outputs.prev }}
+      publish: ${{ steps.plan.outputs.publish }}
+      changelog: ${{ steps.plan.outputs.changelog }}
     steps:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Decide what is left to do
         id: plan
         run: |
-          version="v$(date -u +%Y.%m.%d)"
-          date="$(date -u +%Y-%m-%d)"
-          branch="release-notes/$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "date=$date" >> "$GITHUB_OUTPUT"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          publish=false; changelog=false; prev=""
+          python3 .github/scripts/release_plan.py >> "$GITHUB_OUTPUT"
+          # The later jobs check out this commit, so a merge during the run cannot change what is released.
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
-            # Today's release already exists. A rerun only finishes a changelog update that an earlier run did not.
-            if ! grep -q "^## $version " CHANGELOG.md                && [ "$(gh pr list --head "$branch" --state all --json number --jq length)" = "0" ]; then
-              changelog=true
-              echo "Resuming: $version is published but its changelog pull request is missing."
-            else
-              echo "Skipping: $version is already published and its changelog update exists."
-            fi
-          else
-            prev="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
-            range="HEAD"
-            [ -n "$prev" ] && range="$prev..HEAD"
-            # Commits that only touch CHANGELOG.md (the release-notes pull request itself) are not a reason to release.
-            changes="$(git rev-list --count "$range" -- . ':!CHANGELOG.md')"
-            if [ "$changes" = "0" ]; then
-              echo "Skipping: no changes on main since ${prev:-the start}."
-            else
-              publish=true; changelog=true
-              echo "Would release $version: $changes change(s) since ${prev:-the start}."
-            fi
-          fi
-          echo "prev=$prev" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
-          echo "changelog=$changelog" >> "$GITHUB_OUTPUT"
+  # The released document is the baseline CI compares later changes with (ci.yml, job openapi). Building it runs code
+  # from every package the Gateway references, so this job gets no write permission and keeps no credential.
+  build:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the commit to release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          # The version stamped on the build comes from `git describe`, which needs the tags and history.
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Generate release notes
-        if: steps.plan.outputs.publish == 'true'
-        run: |
-          args=(-f "tag_name=${{ steps.plan.outputs.version }}" -f "target_commitish=$(git rev-parse HEAD)")
-          [ -n "${{ steps.plan.outputs.prev }}" ] && args+=(-f "previous_tag_name=${{ steps.plan.outputs.prev }}")
-          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body > notes.md
-          cat notes.md
-
-      # The released document is the baseline CI compares later changes with (ci.yml, job openapi).
       - name: Set up .NET
-        if: steps.plan.outputs.publish == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 11.0.x
 
       - name: Generate the OpenAPI document of this release
-        if: steps.plan.outputs.publish == 'true'
         run: dotnet run --project Sailfold.Gateway --configuration Release -- --export-openapi "$RUNNER_TEMP/openapi.json"
 
-      - name: Publish the release
-        if: steps.plan.outputs.publish == 'true' && env.DRY_RUN != 'true'
-        run: |
-          gh release create "${{ steps.plan.outputs.version }}" --target "$(git rev-parse HEAD)"             --title "${{ steps.plan.outputs.version }}" --notes-file notes.md "$RUNNER_TEMP/openapi.json"
+      - name: Hand the document to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-openapi
+          path: ${{ runner.temp }}/openapi.json
+          if-no-files-found: error
 
-      - name: Reuse the published notes when only the changelog is missing
-        if: steps.plan.outputs.publish != 'true' && steps.plan.outputs.changelog == 'true' && env.DRY_RUN != 'true'
-        run: gh release view "${{ steps.plan.outputs.version }}" --json body --jq .body > notes.md
+  publish:
+    needs: [plan, build]
+    # `build` is skipped when only the changelog pull request is missing. A failed build publishes nothing.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.build.result == 'success' ||
+      (needs.build.result == 'skipped' && needs.plan.outputs.publish != 'true' && needs.plan.outputs.changelog == 'true'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Check out the commit to release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Generate release notes
+        if: needs.plan.outputs.publish == 'true'
+        run: |
+          args=(-f "tag_name=${{ needs.plan.outputs.version }}" -f "target_commitish=$(git rev-parse HEAD)")
+          [ -n "${{ needs.plan.outputs.prev }}" ] && args+=(-f "previous_tag_name=${{ needs.plan.outputs.prev }}")
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body > notes.md
+          cat notes.md
+
+      - name: Fetch the OpenAPI document
+        if: needs.plan.outputs.publish == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-openapi
+          path: ${{ runner.temp }}/openapi
+
+      - name: Publish the release
+        if: needs.plan.outputs.publish == 'true' && env.DRY_RUN != 'true'
+        run: |
+          version="${{ needs.plan.outputs.version }}"
+          # "Re-run failed jobs" comes back here with the release already created, so finish it instead of creating it again.
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release $version already exists. Keeping its notes."
+            if ! gh release view "$version" --json assets --jq '.assets[].name' | grep -qx openapi.json; then
+              gh release upload "$version" "$RUNNER_TEMP/openapi/openapi.json"
+            fi
+            gh release edit "$version" --draft=false
+            gh release view "$version" --json body --jq .body > notes.md
+          else
+            gh release create "${{ needs.plan.outputs.version }}" --target "$(git rev-parse HEAD)" \
+              --title "${{ needs.plan.outputs.version }}" --notes-file notes.md "$RUNNER_TEMP/openapi/openapi.json"
+          fi
 
       - name: Open a pull request that adds the notes to CHANGELOG.md
-        if: steps.plan.outputs.changelog == 'true' && env.DRY_RUN != 'true'
+        if: needs.plan.outputs.changelog == 'true' && env.DRY_RUN != 'true'
+        env:
+          BRANCH: ${{ needs.plan.outputs.branch }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          DATE: ${{ needs.plan.outputs.date }}
+          PUBLISHED: ${{ needs.plan.outputs.publish }}
+          MISSING: ${{ needs.plan.outputs.missing }}
         run: |
-          branch="${{ steps.plan.outputs.branch }}"
-          python3 .github/scripts/prepend-release-notes.py "${{ steps.plan.outputs.version }}" "${{ steps.plan.outputs.date }}" notes.md
+          # Releases whose notes an earlier run never offered, oldest first, so the newest ends up on top.
+          for old in $MISSING; do
+            if ! gh release view "$old" --json body --jq .body > old-notes.md; then
+              echo "::error::Could not read the notes of $old, a tag that CHANGELOG.md does not list. Create its GitHub release (or delete the tag if it was never released), then rerun this workflow."
+              exit 1
+            fi
+            day="${old#v}"
+            python3 .github/scripts/prepend-release-notes.py "$old" "${day//./-}" old-notes.md
+          done
+          if [[ "$PUBLISHED" == true ]]; then
+            python3 .github/scripts/prepend-release-notes.py "$VERSION" "$DATE" notes.md
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
+          git checkout -b "$BRANCH"
           git add CHANGELOG.md
-          git commit -m "Release notes for ${{ steps.plan.outputs.version }}"
+          git commit -m "Release notes for $VERSION"
           # The branch is bot-owned; a leftover from a half-finished earlier run is safe to replace.
-          git push --force origin "$branch"
-          gh pr create --base main --head "$branch"             --title "Release notes for ${{ steps.plan.outputs.version }}"             --body "Adds the generated notes for the [${{ steps.plan.outputs.version }}](https://github.com/$GITHUB_REPOSITORY/releases/tag/${{ steps.plan.outputs.version }}) release to CHANGELOG.md. The notes are built from the titles of the pull requests merged since the last release."
+          git push --force origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" \
+            --title "Release notes for $VERSION" \
+            --body "Adds the generated notes for the [$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION) release, and for any earlier release CHANGELOG.md does not list yet. The notes are built from the titles of the pull requests merged since the release before. CI does not start on its own for a pull request opened by a workflow: close and reopen this one to run it."

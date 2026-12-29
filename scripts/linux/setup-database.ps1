@@ -9,6 +9,8 @@
   migration. Safe to re-run, for example after an update.
 .PARAMETER Backup
   Creates the read-only 'sailfold_backup' role (scripts/sql/backup-role.sql) instead, and prints the id to put in backup.env.
+.PARAMETER Database
+  With -Backup, the Sailfold database the backup role reads. Default sailfold; pass the restored database's name after a restore.
 .PARAMETER ResetPassword
   With -Backup, replaces the password of an existing backup role.
 #>
@@ -18,6 +20,7 @@ param(
     [string]$DocumentRoot = '/srv/sailfold/documents',
     [string]$PostgresPort = '5432',
     [switch]$Backup,
+    [ValidatePattern('^[A-Za-z0-9_]+$')][string]$Database = 'sailfold',
     [switch]$ResetPassword
 )
 
@@ -53,7 +56,7 @@ function Request-SecretId([string]$SecretName, [string]$ConnectionString) {
 }
 
 if ($Backup) {
-    $null = Invoke-SailfoldPostgresSql -Sql (Get-Content -LiteralPath (Join-Path $ScriptsDir 'sql/backup-role.sql') -Raw) -Purpose 'create the backup role' -Port $PostgresPort
+    $null = Invoke-SailfoldPostgresSql -Sql (Get-Content -LiteralPath (Join-Path $ScriptsDir 'sql/backup-role.sql') -Raw) -Purpose 'create the backup role' -Port $PostgresPort -Database $Database
     $hasPassword = Invoke-SailfoldPostgresSql -Sql "SELECT 1 FROM pg_authid WHERE rolname = 'sailfold_backup' AND rolpassword IS NOT NULL;" -Purpose 'check the backup role' -Port $PostgresPort
     if ($hasPassword -and -not $ResetPassword) {
         Write-SailfoldHost 'Role rights applied. The password is unchanged; use -ResetPassword to replace it.'
@@ -61,7 +64,7 @@ if ($Backup) {
     }
     $password = New-SailfoldDatabasePassword
     $null = Invoke-SailfoldPostgresSql -Sql "ALTER ROLE sailfold_backup PASSWORD '$password';" -Purpose 'set the backup role password' -Port $PostgresPort
-    $id = Request-SecretId 'Sailfold:Database:BackupConnectionString (HOST project, never the gateway project)' "Host=localhost;Port=$PostgresPort;Database=sailfold;Username=sailfold_backup;Password=$password"
+    $id = Request-SecretId 'Sailfold:Database:BackupConnectionString (HOST project, never the gateway project)' "Host=localhost;Port=$PostgresPort;Database=$Database;Username=sailfold_backup;Password=$password"
     Write-SailfoldHost "Put this line in /etc/sailfold/backup.env: Sailfold__Database__BackupConnectionStringSecretId=$id" -ForegroundColor Green
     return
 }
@@ -81,7 +84,7 @@ SELECT 'CREATE DATABASE sailfold OWNER sailfold' WHERE NOT EXISTS (SELECT FROM p
 "@
     $id = Request-SecretId 'Sailfold:Database:ConnectionString' "Host=localhost;Port=$PostgresPort;Database=sailfold;Username=sailfold;Password=$password"
 }
-# RLS policies must apply to the application role, including when it owns the tables.
+# The application role is never a superuser and never bypasses row security, including one an earlier setup made with more rights.
 $null = Invoke-SailfoldPostgresSql -Sql 'ALTER ROLE sailfold NOSUPERUSER NOBYPASSRLS;' -Purpose 'restrict the application role' -Port $PostgresPort
 
 # The first migration creates folders for documents, which only root can do under /srv.

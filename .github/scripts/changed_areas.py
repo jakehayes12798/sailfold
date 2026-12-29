@@ -5,13 +5,22 @@ Reads one changed path per line on stdin and prints `name=true|false` lines for 
 
 * `code`: something a build or test reads changed, so the JavaScript jobs run.
 * `dotnet`: the .NET test shards and the OpenAPI checks run.
+* `windows`: the script tests that need Windows run.
 
-A path it does not recognize turns both on. Pass `--all` to turn both on without reading paths.
+A path it does not recognize turns `code` and `dotnet` on. Pass `--all` to turn everything on without reading paths.
 """
 import sys
 
 # Documents and settings that a build or test reads, so they are not "docs only".
-TESTED_DOCUMENTS = ("docs/brand/", "docs/capability-matrix.md", "docs/standards/http-api-guidelines.md")
+TESTED_DOCUMENTS = (
+    "docs/brand/",
+    "docs/capability-matrix.md",
+    "docs/database-schema.dbml",
+    "docs/database-schema.md",
+    "docs/standards/http-api-guidelines.md",
+)
+# What the Windows job tests, and the job itself.
+WINDOWS_TESTED = ("scripts/", ".github/workflows/ci.yml")
 # Folders only the JavaScript jobs read. No .NET test or project reads them.
 JAVASCRIPT_ONLY = ("web/", "mobile/", "packages/", "Sailfold.Tests/Mobile/", "Sailfold.Tests/Shared/")
 # Read only by the `checks` job, which always runs, or by another workflow.
@@ -24,6 +33,8 @@ CHECKED_ELSEWHERE = (
     ".github/workflows/release.yml",
     ".github/workflows/staged-testing.yml",
     "Sailfold.Tests/test_staged_testing.py",
+    "Sailfold.Tests/test_repository_hardening.py",
+    "Sailfold.Tests/test_release.py",
 )
 
 
@@ -46,6 +57,7 @@ def areas(paths):
     return {
         "code": not changed or bool(relevant),
         "dotnet": not changed or any(not _matches(p, JAVASCRIPT_ONLY) for p in relevant),
+        "windows": not changed or any(_matches(p, WINDOWS_TESTED) for p in relevant),
     }
 
 

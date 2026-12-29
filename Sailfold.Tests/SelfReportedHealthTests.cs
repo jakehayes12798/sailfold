@@ -382,7 +382,7 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
             }
 
             var list = await tools.GetCurrentHealthList("medications");
-            Assert.Contains("No current list", list, StringComparison.Ordinal);
+            Assert.Contains("No current list or self-reported facts are shown", list, StringComparison.Ordinal);
         }
     }
 
@@ -621,6 +621,61 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
         Assert.Equal(
             "stopped",
             health.Resources.Single(r => r.Id == correctedRecordId).ClaimStatus
+        );
+    }
+
+    /// <summary>A laboratory order conflict takes a new value, stored with the same content hash rule as an added report.</summary>
+    [DbFact]
+    public async Task A_lab_order_conflict_is_resolved_with_a_new_value_and_a_canonical_hash()
+    {
+        var person = fixture.NewPerson("SyntheticOrderConflict");
+        var tools = fixture.Get<HealthTools>();
+        using var scope = DbFixture.As(person.Login);
+        var added = JsonDocument.Parse(
+            await tools.AddSelfReportedHealthFact(
+                "{\"resourceType\":\"ServiceRequest\",\"code\":{\"text\":\"Synthetic panel\"}}"
+            )
+        );
+        var recordId = added.RootElement.GetProperty("recordId").GetGuid();
+        Guid conflictId;
+        await using (var health = fixture.Health())
+        await using (var core = fixture.Core())
+        {
+            var record = await health.Resources.SingleAsync(r => r.Id == recordId);
+            var claim = await core.FactClaims.SingleAsync(c => c.Id == record.FactClaimId);
+            var competing = await FactClaims.AssertAsync(
+                core,
+                person.Id,
+                "health",
+                claim.FactKey,
+                "{\"value\":\"source assertion\"}",
+                "document",
+                "document:synthetic-order-conflict"
+            );
+            conflictId = competing.Conflict!.Id;
+        }
+
+        var resolution = JsonDocument.Parse(
+            await tools.ResolveConflict(
+                conflictId.ToString(),
+                newValueJson: "{\"status\":\"active\",\"resourceType\":\"ServiceRequest\",\"code\":{\"text\":\"Synthetic corrected panel\"}}"
+            )
+        );
+
+        var selected = resolution.RootElement.GetProperty("selectedClaim").GetGuid();
+        await using var db = fixture.Health();
+        var stored = await db.Resources.SingleAsync(r => r.FactClaimId == selected);
+        Assert.Equal("ServiceRequest", stored.ResourceType);
+        Assert.Equal(
+            Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(
+                        System.Text.Encoding.UTF8.GetBytes(
+                            FactClaims.CanonicalizeHealthResourceJson(stored.Resource)
+                        )
+                    )
+                )
+                .ToLowerInvariant(),
+            stored.ContentHash
         );
     }
 }

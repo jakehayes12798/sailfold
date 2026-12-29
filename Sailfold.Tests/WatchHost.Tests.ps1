@@ -117,6 +117,14 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $log) -or (Get-Content -LiteralPath $log -Raw) -notlike '*synthetic-check*') 'the ping URL is not logged'
     $down.ping = $false
 
+    # The Gateway is asked at its first Gateway:ListenUrl address, not the default port, which is down here.
+    $secrets = @{ 'HostWatch:PingUrl' = $pingUrl; 'Gateway:ListenUrl' = 'http://127.0.0.1:5999/;http://127.0.0.1:5998' }
+    $down.gateway = $true
+    Invoke-Watch
+    Assert-True ($requests -contains 'http://127.0.0.1:5999/healthz') 'the first listen address is probed'
+    Assert-True ((Get-Pings) -join ',' -eq $pingUrl) 'a gateway on another port pings success'
+    $down.gateway = $false
+
     $secrets = @{ 'HostWatch:MediaServerUrl' = 'synthetic-server'; 'HostWatch:PingUrl' = 'synthetic-check' }
     Invoke-Watch
     $status = Read-Status
@@ -134,6 +142,11 @@ try {
     Assert-True ($registered[0].Every.TotalMinutes -eq 5 -and $registered[0].Principal -eq 'S4U Limited') 'every five minutes, unelevated'
     Assert-True ($registered[0].Arguments -like '*watch-host.ps1*' -and $registered[0].Arguments -like "*-LogDir `"$logs`"*") 'the task runs this script with the log folder'
     Assert-True ($registered[0].Arguments -like '*-PostgresPort 5433*') 'the task keeps the database port'
+
+    # The documented command names no folders: the status must go where the gateway reads it, the backup log stays above it.
+    & $watch -Register | Out-Null
+    Assert-True ($registered[1].Arguments -like '*-LogDir "C:\Dev\logs\gateway"*') 'the default status folder is the gateway log folder'
+    Assert-True ($registered[1].Arguments -like '*-BackupLogPath "C:\Dev\logs?sailfold-backup.log"*') 'the default backup log is above the gateway log folder'
 
     Write-Output 'Host watch checks passed.'
 } finally {

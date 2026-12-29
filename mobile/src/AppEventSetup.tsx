@@ -8,6 +8,7 @@ import {
 } from "@sailfold/shared/webhooks";
 import { message, type Gateway } from "./gateway";
 import { Action, Card, Label, usePalette } from "./ui";
+import { useScreenSession } from "./workspaceState";
 
 /** A value that can be selected and copied, or sent to another app through the share sheet. */
 function Copyable({ label, value }: { label: string; value: string }) {
@@ -31,6 +32,10 @@ export function AppEventSetup({ gateway, canWrite }: { gateway: Gateway; canWrit
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const { ready, revision } = useScreenSession();
+
+  // Issued values are kept only while the screen is showing.
+  useEffect(() => setIssued(undefined), [ready, revision]);
 
   const load = useCallback(async () => {
     try {
@@ -82,7 +87,19 @@ export function AppEventSetup({ gateway, canWrite }: { gateway: Gateway; canWrit
           <Copyable label="Address" value={issued?.address ?? setup.addressTemplate} />
           {issued && (
             <>
-              <Label kind="warning">Copy these now. They are not shown again.</Label>
+              <Label kind="warning">Copy these now. They are not shown again, and leaving this screen or Sailfold hides them.</Label>
+              <Action
+                title="Copy or share all"
+                onPress={() =>
+                  void Share.share({
+                    message: [
+                      "Address: " + issued.address,
+                      "Secret header " + issued.secretHeaderName + ": " + issued.secretHeader,
+                      ...(issued.signingSecret ? ["Signing secret: " + issued.signingSecret] : []),
+                    ].join("\n"),
+                  })
+                }
+              />
               <Copyable label={"Secret header " + issued.secretHeaderName} value={issued.secretHeader} />
               {!!issued.signingSecret && <Copyable label="Signing secret" value={issued.signingSecret} />}
             </>

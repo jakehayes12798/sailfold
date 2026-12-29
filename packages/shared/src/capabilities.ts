@@ -130,7 +130,7 @@ export const capabilities: readonly Capability[] = [
     id: "home-preferences",
     title: "Appearance and pinned Home card",
     tools: [],
-    support: both(planned(487, "The web app pins Home cards but has no appearance setting yet.")),
+    support: both(planned(121, "The web app pins Home cards but has no appearance setting yet.")),
   },
   {
     id: "device-unlock-restore",

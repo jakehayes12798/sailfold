@@ -10,8 +10,10 @@
     HostWatch:MediaServerUrl  The media server's health address. It is running when that answers HTTP 200.
     HostWatch:PingUrl         A Healthchecks.io ping URL. It is pinged when PostgreSQL and the Gateway answer, and its /fail
                               address when either does not. A stopped check or computer sends nothing, which Healthchecks
-                              reports. The URL works like a password, so it is never written to the status file or a log. It runs as the owner, not as the gateway service, because the service cannot read
-  most folders or drive health. The gateway only reads the file (docs/operations.md, "Watch storage and services").
+                              reports. The URL works like a password, so it is never written to the status file or a log.
+  The Gateway is asked at the first Gateway:ListenUrl address, or port 5180 when that secret is not set.
+  The watch runs as the owner, not as the gateway service, because the service cannot read most folders or drive health. The
+  gateway only reads the file (docs/operations.md, "Watch storage and services").
   Folder sizes are slow to add up, so they are refreshed every -FolderScanHours and reused in between. Folders the account
   cannot read are marked incomplete. File names are never recorded.
 .PARAMETER MinimumFreeGiB
@@ -19,7 +21,8 @@
 .PARAMETER MaximumBackupAgeHours
   The off-site backup is stale when its last success is older than this.
 .PARAMETER BackupLogPath
-  The backup log. Defaults to sailfold-backup.log under -LogDir. -NoBackup skips the backup.
+  The backup log. Defaults to sailfold-backup.log under -LogDir, or in the folder above it when -LogDir is the gateway's
+  own 'gateway' log folder (the default). -NoBackup skips the backup.
 .PARAMETER PostgresPort
   The port PostgreSQL listens on.
 .PARAMETER PgIsReady
@@ -32,7 +35,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateNotNullOrEmpty()][string]$LogDir = 'C:\Dev\logs',
+    [ValidateNotNullOrEmpty()][string]$LogDir = 'C:\Dev\logs\gateway',
     [ValidateRange(1, 1048576)][int]$MinimumFreeGiB = 10,
     [ValidateRange(1, 8760)][int]$MaximumBackupAgeHours = 36,
     [string]$BackupLogPath,
@@ -49,7 +52,11 @@ param(
 . (Join-Path $PSScriptRoot 'user-secrets.ps1')
 $ErrorActionPreference = 'Stop'
 $taskName = 'Sailfold host watch'
-if (-not $BackupLogPath) { $BackupLogPath = Join-Path $LogDir 'sailfold-backup.log' }
+if (-not $BackupLogPath) {
+    # The backup log stays above the gateway's own folder, which the service can write. Combine, unlike Join-Path, needs no C: drive.
+    $backupFolder = $LogDir -replace '[\\/]gateway[\\/]?$', ''
+    $BackupLogPath = [IO.Path]::Combine($backupFolder, 'sailfold-backup.log')
+}
 
 if ($Unregister) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -138,6 +145,7 @@ $probe = @{
     PostgresPort      = $PostgresPort
 }
 if ($PgIsReady) { $probe.PgIsReady = $PgIsReady }
+$probe.LocalHealthUrl = "$(Get-SailfoldListenUrl $settings)/healthz"
 if (-not $NoBackup) { $probe.BackupLogPath = $BackupLogPath; $probe.MaximumBackupAgeHours = $MaximumBackupAgeHours }
 $results = @(& (Join-Path $PSScriptRoot 'check-host-health.ps1') @probe)
 function Test-Failed([string]$Name) { [bool]@($results | Where-Object { $_.Check -eq $Name -and $_.Status -eq 'Failed' }).Count }
