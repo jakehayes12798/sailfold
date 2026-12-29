@@ -20,10 +20,17 @@ internal object AppUsage {
 
   /** The phone's owner claim, shared by app usage and Health Connect. */
   internal fun device(context: Context) =
-    UsageDevice(HealthConnect.preferences(context, "sailfold_usage_device"))
+    UsageDevice(HealthConnect.preferences(context, "sailfold_usage_device"), { savedAccounts(context) })
+
+  private const val QUEUE_STORE = "sailfold_usage_upload_queue"
+
+  /** The member keys of every checkpoint and upload queue saved on this phone. */
+  private fun savedAccounts(context: Context): Set<String> =
+    (HealthKind.entries.flatMap { listOf(it.checkpointStore, it.queueStore) } + QUEUE_STORE)
+      .flatMapTo(HashSet()) { context.getSharedPreferences(it, Context.MODE_PRIVATE).all.keys }
 
   private fun queue(context: Context) =
-    SummaryUploadQueue(HealthConnect.preferences(context, "sailfold_usage_upload_queue"))
+    SummaryUploadQueue(HealthConnect.preferences(context, QUEUE_STORE))
 
   private fun granted(context: Context): Boolean {
     val operations = context.getSystemService(AppOpsManager::class.java)

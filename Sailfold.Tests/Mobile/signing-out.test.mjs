@@ -28,6 +28,7 @@ function app(events) {
     modules: {
       "./pushState": {
         disablePush: async (gateway) => events.log.push(gateway ? "push-server" : "push-local"),
+        retryWithdrawal: async () => {},
       },
     },
   });

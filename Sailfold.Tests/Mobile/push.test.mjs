@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRequire } from "node:module";
-import { disablePush, followToken, syncPush } from "../../mobile/src/pushState.ts";
+import { disablePush, followToken, retryWithdrawal, syncPush } from "../../mobile/src/pushState.ts";
 import { eventFromRoute, notificationRoute } from "../../mobile/src/notificationRoute.ts";
 import { destination, follow, initial } from "../../mobile/src/navigation.ts";
 import { mobileModule, mount, screen } from "./screen.mjs";
@@ -20,8 +20,15 @@ function gateway(tools = ["register_push_device"]) {
 }
 function device(granted, canAskAgain = true) {
   const events = [];
+  let pending = false;
   return {
     events,
+    withdrawal: {
+      pending: () => pending,
+      mark: (next) => {
+        pending = next;
+      },
+    },
     permission: async () => ({ granted, canAskAgain }),
     request: async () => {
       events.push("prompt");
@@ -95,6 +102,61 @@ test("sign-out turns delivery off and still drops the token when the Gateway fai
   );
   assert.deepEqual(failures, ["synthetic offline"]);
   assert.deepEqual(offline.events, ["unregister"]);
+});
+
+test("a failed token withdrawal is kept and retried until it works", async () => {
+  const phone = device(true);
+  const working = phone.unregister;
+  const failures = [];
+  const failed = (error) => failures.push(error.message);
+  phone.unregister = async () => {
+    throw new Error("synthetic offline");
+  };
+  await disablePush(undefined, phone, failed);
+  assert.equal(phone.withdrawal.pending(), true);
+  await retryWithdrawal(phone, failed);
+  assert.equal(phone.withdrawal.pending(), true);
+  phone.unregister = working;
+  await retryWithdrawal(phone, failed);
+  await retryWithdrawal(phone, failed);
+  assert.equal(phone.withdrawal.pending(), false);
+  assert.deepEqual(phone.events, ["unregister"]);
+  assert.equal(failures.length, 2);
+});
+
+test("enrollment waits until the in-flight withdrawal finishes", async () => {
+  const server = gateway();
+  const phone = device(true);
+  const started = Promise.withResolvers();
+  const finished = Promise.withResolvers();
+  phone.withdrawal.mark(true);
+  phone.unregister = async () => {
+    started.resolve();
+    await finished.promise;
+  };
+  const withdrawal = retryWithdrawal(phone, assert.fail);
+  await started.promise;
+  followToken(server, phone, assert.fail);
+  phone.events[0][1]("synthetic-withdrawing-token");
+  const enrollment = syncPush(server, phone);
+  await new Promise((resolve) => setImmediate(resolve));
+  try {
+    assert.deepEqual(server.calls, []);
+  } finally {
+    finished.resolve();
+  }
+  await withdrawal;
+  assert.equal(await enrollment, "on");
+  assert.deepEqual(server.calls, [on]);
+  assert.equal(phone.withdrawal.pending(), false);
+});
+
+test("registering a token again cancels an older withdrawal", async () => {
+  const phone = device(true);
+  phone.withdrawal.mark(true);
+  await syncPush(gateway(), phone);
+  await retryWithdrawal(phone, assert.fail);
+  assert.deepEqual(phone.events, []);
 });
 
 test("only the Gateway's Activity links open a reminder", () => {
