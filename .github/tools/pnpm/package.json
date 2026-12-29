@@ -1,0 +1,8 @@
+{
+  "name": "sailfold-ci-pnpm",
+  "private": true,
+  "description": "pnpm for CI, installed with npm ci so that its hashes are checked. Keep the version equal to packageManager.",
+  "dependencies": {
+    "pnpm": "12.31.0"
+  }
+}

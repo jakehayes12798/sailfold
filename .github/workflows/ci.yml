@@ -45,7 +45,8 @@ jobs:
           fi
 
       - name: Install the YAML and checklist parsers
-        run: python3 -m pip install --user pyyaml==6.0.3 -r .github/scripts/requirements-staged-testing.txt
+        run: |
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-ci.txt -r .github/scripts/requirements-staged-testing.txt
 
       - name: Test the CI helper scripts
         run: python3 -m unittest discover -s .github/scripts
@@ -53,8 +54,8 @@ jobs:
       - name: Check discussion and issue form templates
         run: python3 .github/scripts/check_github_forms.py
 
-      - name: Test staged testing transitions
-        run: python3 -m unittest discover -s Sailfold.Tests -p test_staged_testing.py
+      - name: Test staged testing transitions and repository settings
+        run: python3 -m unittest discover -s Sailfold.Tests -p "test_*.py"
 
   mobile:
     needs: checks
@@ -75,7 +76,10 @@ jobs:
 
       - name: Install mobile dependencies
         run: |
-          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          # pnpm and its platform binaries, checked against the hashes in .github/tools/pnpm/package-lock.json.
+          npm ci --no-fund --prefix "$GITHUB_WORKSPACE/.github/tools/pnpm"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin:$PATH"
+          echo "$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile
 
       - name: Type check mobile app
@@ -106,7 +110,10 @@ jobs:
 
       - name: Install shared package dependencies
         run: |
-          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          # pnpm and its platform binaries, checked against the hashes in .github/tools/pnpm/package-lock.json.
+          npm ci --no-fund --prefix "$GITHUB_WORKSPACE/.github/tools/pnpm"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin:$PATH"
+          echo "$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile
 
       - name: Type check shared package and its browser consumer
@@ -178,7 +185,7 @@ jobs:
 
       - name: Validate the document against OpenAPI 3.1
         run: |
-          python3 -m pip install --user openapi-spec-validator==0.9.0
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-openapi.txt
           python3 -m openapi_spec_validator artifacts/openapi/openapi.json
 
       - name: Require documentation on every operation
@@ -253,7 +260,8 @@ jobs:
         shard: [1, 2, 3]
     services:
       postgres:
-        image: postgres:18
+        # postgres:18, pinned by digest. To update: docker buildx imagetools inspect postgres:18
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
         env:
           POSTGRES_USER: sailfold_admin
           POSTGRES_PASSWORD: sailfold
@@ -278,14 +286,14 @@ jobs:
           dotnet-version: 11.0.x
 
       - name: Restore
-        run: dotnet restore Sailfold.slnx
+        run: dotnet restore Sailfold.slnx --locked-mode
 
       - name: Build
         run: dotnet build Sailfold.slnx --configuration Release --no-restore
 
       - name: Create least-privilege test role
         run: |
-          container_id="$(docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | head -n 1)"
+          container_id="${{ job.services.postgres.id }}"
           test -n "$container_id"
           docker exec "$container_id" psql -U sailfold_admin -d postgres -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE sailfold LOGIN PASSWORD 'sailfold' CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS"
@@ -306,7 +314,7 @@ jobs:
       - name: Test the backup role can dump every table and write none
         if: matrix.shard == 1
         shell: pwsh
-        run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container (docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | Select-Object -First 1)
+        run: ./Sailfold.Tests/BackupRole.Tests.ps1 -Container '${{ job.services.postgres.id }}'
 
       - name: Test script messages show where they come from
         shell: pwsh

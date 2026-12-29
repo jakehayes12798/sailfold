@@ -17,7 +17,9 @@
   instead. The password is never written to disk or logged.
 
 .PARAMETER Remote      rclone destination, e.g. "gdrive-crypt:sailfold-backups". Default is that value. It must be a crypt remote.
-.PARAMETER DocumentRoot  The document folder (Sailfold:Documents:Root). Default C:\Dev\sailfold-documents. The run fails if it is missing.
+.PARAMETER DocumentRoot  The document folder. When not passed, the Gateway's Sailfold:Documents:Root User Secret, else
+                         C:\Dev\sailfold-documents. The run fails if the folder is missing, or if the default is passed while
+                         the secret names another folder.
 .PARAMETER AttachmentRoot  The attachment folder (Sailfold:Attachments:Root). Its photos and videos folders are copied.
                          Default D:\Sailfold\attachments.
 .PARAMETER VideoReserveGB  Free space, in GB, that the video copy must leave on the target. Default 10.
@@ -44,6 +46,7 @@ param(
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
 
 $ErrorActionPreference = 'Stop'
+$defaultDocumentRoot = 'C:\Dev\sailfold-documents'
 $taskName = 'Sailfold backup'
 $logFile = Join-Path $LogDir 'sailfold-backup.log'
 $onLinux = [bool](Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue)
@@ -70,7 +73,9 @@ if ($Unregister) {
 
 if ($Register) {
     $self = (Resolve-Path $PSCommandPath).Path
-    $taskArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -Remote `"$Remote`" -LocalDir `"$LocalDir`" -DocumentRoot `"$DocumentRoot`" -AttachmentRoot `"$AttachmentRoot`" -LogDir `"$LogDir`" -PgBin `"$PgBin`" -KeepLocal $KeepLocal -KeepRemoteDays $KeepRemoteDays -VideoReserveGB $VideoReserveGB"
+    $taskArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -Remote `"$Remote`" -LocalDir `"$LocalDir`" -AttachmentRoot `"$AttachmentRoot`" -LogDir `"$LogDir`" -PgBin `"$PgBin`" -KeepLocal $KeepLocal -KeepRemoteDays $KeepRemoteDays -VideoReserveGB $VideoReserveGB"
+    # Left out unless chosen, so each run follows Sailfold:Documents:Root.
+    if ($PSBoundParameters.ContainsKey('DocumentRoot')) { $taskArgs += " -DocumentRoot `"$DocumentRoot`"" }
     $exe = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
     if (-not $exe) { $exe = (Get-Command powershell).Source }
     $action = New-ScheduledTaskAction -Execute $exe -Argument $taskArgs
@@ -145,15 +150,29 @@ try {
 
     & $rclone copy $dump "$Remote/db" --retries 3
     if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the dump.' }
-    # A missing folder fails the run, but only at the end, so everything else is still copied.
-    $missingDocuments = $null
+    . "$PSScriptRoot\user-secrets.ps1"
+    . "$PSScriptRoot\sailfold-backup-documents.ps1"
+    $reschedule = if ($onLinux) { 're-run scripts/linux/install-backup-timer.ps1' } else { 're-run with -Register' }
+    $configuredRoot = $null
+    try {
+        $gatewayProject = Join-Path (Split-Path -Parent $PSScriptRoot) 'Sailfold.Gateway'
+        $configuredRoot = (Read-SailfoldUserSecrets -Project $gatewayProject)['Sailfold:Documents:Root']
+    } catch {
+        Write-Log "WARNING: could not check Sailfold:Documents:Root, so '$DocumentRoot' is used. $($_.Exception.Message)" -ErrorRecord $_
+    }
+    $documents = Resolve-SailfoldBackupDocumentRoot -Requested $DocumentRoot -Given $PSBoundParameters.ContainsKey('DocumentRoot') `
+        -Default $defaultDocumentRoot -Configured $configuredRoot -Reschedule $reschedule
+    $DocumentRoot = $documents.Path
+    if ($documents.Warning) { Write-Log "WARNING: $($documents.Warning)" }
+    # A missing or wrong folder fails the run, but only at the end, so everything else is still copied.
+    $documentProblem = $documents.Failure
+    if ($documentProblem) { Write-Log "WARNING: $documentProblem" }
     if (Test-Path -LiteralPath $DocumentRoot -PathType Container) {
         & $rclone copy $DocumentRoot "$Remote/documents" --retries 3
         if ($LASTEXITCODE -ne 0) { throw 'rclone failed to upload the documents.' }
     } else {
-        $reschedule = if ($onLinux) { 're-run scripts/linux/install-backup-timer.ps1 with it' } else { 're-run with -Register' }
-        $missingDocuments = "No documents were copied: there is no document folder at '$DocumentRoot'. Pass -DocumentRoot with the folder set by Sailfold:Documents:Root (and $reschedule)."
-        Write-Log "WARNING: $missingDocuments"
+        $documentProblem = "No documents were copied: there is no document folder at '$DocumentRoot'. Pass -DocumentRoot with the folder set by Sailfold:Documents:Root (and $reschedule with it)."
+        Write-Log "WARNING: $documentProblem"
     }
     # "copy" keeps removed photos off-site. Videos are copied further down, after everything that must not be crowded out.
     # Not Join-Path: it throws when the drive does not exist, which would stop the run before old dumps are pruned.
@@ -173,7 +192,7 @@ try {
     # Before "Off-site OK", so the host health check reports a night without the videos as a failed backup.
     . "$PSScriptRoot\sailfold-backup-videos.ps1"
     Write-Log (Copy-SailfoldVideos $rclone ([IO.Path]::Combine($AttachmentRoot, 'videos')) "$Remote/attachments/videos" ($VideoReserveGB * 1GB))
-    if ($missingDocuments) { throw $missingDocuments }
+    if ($documentProblem) { throw $documentProblem }
     Write-Log "Off-site OK: $Remote ($remoteDumps dumps held)."
 }
 catch {

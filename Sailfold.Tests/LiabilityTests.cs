@@ -295,15 +295,20 @@ public sealed class LiabilityFlowTests(DbFixture fx) : IClassFixture<DbFixture>
         using (DbFixture.As(login))
             (url, _, _) = await flow.StartAsync("me");
         var token = url[(url.IndexOf("#state=", StringComparison.Ordinal) + 7)..];
+        Guid person;
+        await using (var core = fx.Core())
+            person = (await core.PersonAccounts.SingleAsync(a => a.Login == login)).PersonId;
         var preview = await flow.PreviewAsync(
             token,
-            CreditReportPdfParserTests.SyntheticPdf(Lines(date, creditor, ending, balance))
+            CreditReportPdfParserTests.SyntheticPdf(Lines(date, creditor, ending, balance)),
+            person
         );
         return await flow.ConfirmAsync(
             preview.DraftToken,
             CreditReportBureaus.Experian,
             date,
-            preview.Pages
+            preview.Pages,
+            person
         );
     }
 

@@ -20,6 +20,8 @@
        running as NT SERVICE\SailfoldGateway, and grants that account only the folder access it needs.
     5. Starts it and checks /healthz.
   6. Registers the 'Sailfold host watch' task (scripts/watch-host.ps1) as you, for storage and service status and alerts.
+  The gateway logs to the 'gateway' folder under -LogDir, the only part of it the service can reach. Folders above the program
+  and log folders are changed so that other local accounts cannot write to them (see Protect-SailfoldFolderPath).
   Folder options: -InstallDir, -ConfigDir, -LogDir (default C:\Dev\logs) and -DocumentRoot (default C:\Dev\sailfold-documents; a
   passed value overrides the Sailfold:Documents:Root User Secret), and -AttachmentRoot (default D:\Sailfold\attachments, for attached photos). Re-run it after changing gateway code or User Secrets (for example to add a user); use -SkipPublish if only the
   settings changed. Nothing in it opens the gateway to the network: it stays on 127.0.0.1, reached through Funnel.
@@ -78,6 +80,7 @@ Assert-RetiredGatewayServiceRemoved -Uninstall:$Uninstall
 . (Join-Path $PSScriptRoot 'gateway-settings.ps1')
 . (Join-Path $PSScriptRoot 'gateway-document-acl.ps1')
 . (Join-Path $PSScriptRoot 'postgres-service.ps1')
+$GatewayLogDir = Get-GatewayLogFolder -LogDir $LogDir
 
 function Write-Step($text) { Write-SailfoldHost "==> $text" -ForegroundColor Cyan -Depth 1 }
 
@@ -115,7 +118,7 @@ Write-Step 'Reading the gateway settings from User Secrets'
 $secrets = Read-GatewayUserSecrets -Dotnet $dotnet -Project $Project
 $connection = Get-GatewayAdminConnection -Secrets $secrets -Dotnet $dotnet -RepoRoot $RepoRoot
 $dbHost = $connection.Host; $dbPort = $connection.Port; $dbName = $connection.Database
-$built = New-GatewayServiceSettings -Secrets $secrets -Connection $connection -DbRole $DbRole -LogDir $LogDir -DocumentRoot $DocumentRoot `
+$built = New-GatewayServiceSettings -Secrets $secrets -Connection $connection -DbRole $DbRole -LogDir $GatewayLogDir -DocumentRoot $DocumentRoot `
     -DocumentRootGiven:($PSBoundParameters.ContainsKey('DocumentRoot')) -AttachmentRoot $AttachmentRoot -AttachmentRootGiven:($PSBoundParameters.ContainsKey('AttachmentRoot')) -GatewayBwsAccessToken $GatewayBwsAccessToken -UseHostBwsToken:$UseHostBwsToken
 $settings = $built.Settings; $newPassword = $built.Password; $docRoot = $built.DocumentRoot; $healthSystemsOn = $built.HealthSystemsOn
 $AttachmentRoot = $built.AttachmentRoot
@@ -130,6 +133,13 @@ if (-not $SkipPublish) {
     Write-Step 'Building the web app'
     . (Join-Path $PSScriptRoot 'build-web-app.ps1')
     Build-SailfoldWebApp -RepoRoot $RepoRoot
+}
+
+# --== Folders other accounts must not be able to replace (before stopping, so a refusal leaves the gateway running) ==-- #
+Write-Step 'Protecting the program and log folders'
+foreach ($folder in $InstallDir, $GatewayLogDir) {
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    Protect-SailfoldFolderPath -Path $folder -InteractiveAccount $InteractiveAcct
 }
 
 # --== Stop anything holding the files or the port ==-- #
@@ -169,6 +179,7 @@ try {
 # --== Settings file (written before the ACLs are tightened; contains the new DB password) ==-- #
 Write-Step "Writing $ConfigFile"
 New-Item -ItemType Directory -Force $ConfigDir | Out-Null
+Assert-SailfoldTrustedOwner -Path $ConfigDir -InteractiveAccount $InteractiveAcct
 # The service does not exist yet on a first install, so its account cannot be named here; it is granted after the service is created. The unelevated account gets no access: the file holds the gateway's secrets.
 Set-SailfoldPrivateFolderAcl -Path $ConfigDir
 $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $ConfigFile -Encoding utf8
@@ -195,17 +206,18 @@ New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -N
 
 # --== Folder permissions for the service account only ==-- #
 Write-Step 'Granting the service account its folder access'
-New-Item -ItemType Directory -Force $LogDir | Out-Null
 Set-SailfoldPrivateFolderAcl -Path $ConfigDir -ServiceAccount $ServiceAcct -ServiceAccess R
 Set-SailfoldPrivateFolderAcl -Path $InstallDir -InteractiveAccount $InteractiveAcct -InteractiveAccess R -ServiceAccount $ServiceAcct -ServiceAccess RX
-Set-SailfoldPrivateFolderAcl -Path $LogDir -InteractiveAccount $InteractiveAcct -InteractiveAccess M -ServiceAccount $ServiceAcct -ServiceAccess M
+Set-GatewayLogFolderAcl -LogDir $LogDir -InteractiveAccount $InteractiveAcct -ServiceAccount $ServiceAcct
 Set-GatewayDocumentFolderAcl -DocumentRoot $docRoot -InteractiveAccount $InteractiveAcct -ServiceAccount $ServiceAcct
 Set-GatewayAttachmentFolderAcl -AttachmentRoot $AttachmentRoot -InteractiveAccount $InteractiveAcct -ServiceAccount $ServiceAcct
 
 # --== Host watch ==-- #
 Write-Step 'Registering the storage and service watch'
-try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $LogDir } catch {
-    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register from an elevated prompt." -ErrorRecord $_
+# The status file goes beside the Gateway log, where the service can read it; the backup log stays in the log folder.
+$backupLog = Join-Path $LogDir 'sailfold-backup.log'
+try { & (Join-Path $PSScriptRoot 'watch-host.ps1') -Register -LogDir $GatewayLogDir -BackupLogPath $backupLog } catch {
+    Write-SailfoldWarning "The host watch task was not registered ($($_.Exception.Message)), so storage status and alerts stay off. Fix the cause and run .\scripts\watch-host.ps1 -Register -LogDir '$GatewayLogDir' -BackupLogPath '$backupLog' from an elevated prompt." -ErrorRecord $_
 }
 
 # --== Start and check ==-- #
@@ -219,9 +231,9 @@ for ($i = 0; $i -lt 30 -and -not $healthy; $i++) {
 $status = (Get-Service $ServiceName).Status
 if ($healthy) {
     Write-SailfoldHost "OK: '$ServiceName' is $status and $HealthUrl answers 200. It will start at boot and restart itself after a crash." -ForegroundColor Green
-    Write-SailfoldHost "Logs: $LogDir\sailfold-gateway.log. After changing User Secrets (for example adding a user), re-run: .\scripts\install-gateway-service.ps1 -SkipPublish"
+    Write-SailfoldHost "Logs: $GatewayLogDir\sailfold-gateway.log. After changing User Secrets (for example adding a user), re-run: .\scripts\install-gateway-service.ps1 -SkipPublish"
 } else {
-    Write-SailfoldWarning "The service is $status but /healthz did not answer. Check $LogDir\sailfold-gateway.log and Windows Event Viewer (Application) for 'SailfoldGateway'."
+    Write-SailfoldWarning "The service is $status but /healthz did not answer. Check $GatewayLogDir\sailfold-gateway.log and Windows Event Viewer (Application) for 'SailfoldGateway'."
     exit 1
 }
 

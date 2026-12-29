@@ -295,7 +295,7 @@ test('a credit report upload link makes no claim that anything was saved', async
 
 test('portal sign-in looks up the one matching provider and validates the sign-in address', async () => {
   const fhirBase = 'https://fhir.example/r4';
-  const signIn = `https://portal.example/authorize?response_type=code&code_challenge_method=S256&code_challenge=${'c'.repeat(43)}&state=${'s'.repeat(20)}&aud=${encodeURIComponent(fhirBase)}&redirect_uri=${encodeURIComponent(`${site}/health-systems/callback`)}`;
+  const signIn = `${site}/health-systems/connect?state=${'s'.repeat(20)}`;
   const fake = gatewayFor({
     search_health_records: () => ({ records: [] }),
     list_health_providers: () => ({ providers: [{ id: id(5), name: 'Example Health' }], connections: [] }),

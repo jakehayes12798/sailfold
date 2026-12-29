@@ -4,6 +4,7 @@ using Sailfold.Core.Tools;
 using Sailfold.Data;
 using Sailfold.Lens.Pets.Models;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
 
 namespace Sailfold.Lens.Pets.Services;
 
@@ -171,8 +172,14 @@ public class DocumentStore(
         }
         catch (Exception ex) when (ex is IOException or DocumentFileException)
         {
+            // Only the store's own messages are safe to pass on; a system file message names the full host path.
+            Log.Warning(ex, "Stored document {DocumentId} could not be read.", document.Id);
+            var cause = ex is DocumentFileException
+                ? ex.Message
+                : $"{ex.GetType().Name} while reading the file; the server log has the detail.";
             throw new ToolException(
-                $"The stored copy of '{document.FileName}' (document {document.Id}) could not be read from the private document store: {ex.Message} Restore it from a backup (docs/restore-and-migrate.md) or import the original file again, then retry."
+                $"The stored copy of '{document.FileName}' (document {document.Id}) could not be read from the private document store: {cause} Restore it from a backup (docs/restore-and-migrate.md) or import the original file again, then retry.",
+                ex
             );
         }
     }
