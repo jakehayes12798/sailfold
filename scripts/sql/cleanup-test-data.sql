@@ -44,7 +44,7 @@ AS $function$
     SELECT person_name ~ ('^('
             || 'Acc|Adult|C|Cat|CcdaUnits|Child|ClaimAtomicCorrection|ClaimBackfillResolution|ClaimConflictReplay|ClaimJsonEquality|'
             || 'ClaimLatestSourceAssertion|ClaimReactivation|ClaimSubject|ClaimValidation|Cleanup|Del|Drv|Due|Est|Former|Friend|'
-            || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|ReadOnlyReminder|ReadOnlyViewer|'
+            || 'Goal|Guardian|HealthClaimMetadata|Investor|Kid|Later|Log|LongReminderIdentity|New|Odo|Oth|Other|Own|Owner|P|Par|Parent|Reader|ReadOnlyOrder|ReadOnlyReminder|ReadOnlyViewer|RefreshedReminder|'
             || 'ReminderAuditGuardian|ReminderAuditOwner|ReminderOwner|ReminderUnknownId|ReminderValidation|'
             || 'ReminderViewer|Renamed|Rls|RlsFacts|Shared|Stranger|SyntheticChild|SyntheticConflictUser|'
             || 'SyntheticDefaultedHealth|SyntheticFinanceClaimSubject|SyntheticFirstGuardian|SyntheticGuardian|'
@@ -65,7 +65,7 @@ RETURNS boolean
 LANGUAGE sql
 IMMUTABLE
 AS $function$
-    SELECT pet_name ~ '^((Active|Inactive|Cat|Dog|Ferret|ClaimKinds|ClaimPet|Explicit-Breed|LifecyclePet|Mapped-Cat|Pet|Portal|ReadOnlyPet|ReminderPet|ReminderValidationPet|Rls)-[0-9a-f]{8,32}|Synthetic Pet [0-9a-f]{32}|Synthetic Pet Share)$'
+    SELECT pet_name ~ '^((Active|Inactive|Cat|Dog|Ferret|ClaimKinds|ClaimPet|Explicit-Breed|LifecyclePet|Mapped-Cat|Pet|Portal|ReadOnlyPet|RefreshedPet|ReminderPet|ReminderValidationPet|Rls)-[0-9a-f]{8,32}|Synthetic Pet [0-9a-f]{32}|Synthetic Pet Share)$'
 $function$;
 
 -- Whether the caller asked for test people's reminder monitor events to be removed too. Off unless set to 'on'.
