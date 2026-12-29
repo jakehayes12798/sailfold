@@ -1,3 +1,4 @@
+using System.Text;
 using Sailfold.Lens.Health.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,13 +40,15 @@ public sealed record SmartFhirSyncResult(
 public sealed class HealthSystemConnector(
     IDbContextFactory<HealthDbContext> healthFactory,
     HealthImporter importer,
-    string documentRoot,
     IRefreshTokenStore store
 )
 {
     public const int MaxErrorLength = 1000;
 
-    /// <summary>Writes the fetched record (and any C-CDA documents) to the Pending folder and imports it, as one person's data from one provider.</summary>
+    /// <summary>
+    /// Imports the fetched record (and any C-CDA documents) as one person's data from one provider. Each file is staged in the
+    /// Pending folder only while it imports, so a failed import leaves no plaintext copy there; the next sync fetches it again.
+    /// </summary>
     public async Task<HealthImportSummary> ImportAsync(
         Guid subjectId,
         Provider provider,
@@ -53,17 +56,11 @@ public sealed class HealthSystemConnector(
     )
     {
         var stamp = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
-        var pending = Path.Combine(documentRoot, "Pending");
-        var name = $"health-portal-{stamp}.json";
-        await File.WriteAllTextAsync(
-            Path.Combine(pending, name),
-            SmartFhirSync.ToBundle(fetched.Resources)
-        );
-        var result = await importer.ImportAsync(
+        var result = await importer.StageAndImportAsync(
             subjectId,
             provider,
-            "standard",
-            name,
+            $"health-portal-{stamp}.json",
+            Encoding.UTF8.GetBytes(SmartFhirSync.ToBundle(fetched.Resources)),
             "Patient portal FHIR sync",
             "portal"
         );
@@ -74,13 +71,11 @@ public sealed class HealthSystemConnector(
         var documents = fetched.Documents ?? [];
         foreach (var d in documents)
         {
-            var docName = $"health-portal-doc-{d.Id}-{stamp}.xml";
-            await File.WriteAllBytesAsync(Path.Combine(pending, docName), d.Bytes);
-            var dr = await importer.ImportAsync(
+            var dr = await importer.StageAndImportAsync(
                 subjectId,
                 provider,
-                "standard",
-                docName,
+                $"health-portal-doc-{d.Id}-{stamp}.xml",
+                d.Bytes,
                 "Patient portal FHIR sync (C-CDA document)",
                 "portal"
             );

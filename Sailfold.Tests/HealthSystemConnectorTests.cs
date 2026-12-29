@@ -139,7 +139,6 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         new(
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<HealthImporter>(),
-            fx.DocumentRoot,
             store
         );
 
@@ -203,6 +202,33 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         await using var db = fx.Health();
         return await db.HealthConnections.AsNoTracking().FirstAsync(c => c.Id == id);
+    }
+
+    /// <summary>An import that fails leaves no plaintext copy of the fetched record in the Pending folder.</summary>
+    [DbFact]
+    public async Task A_failed_portal_import_leaves_no_staged_file()
+    {
+        var first = fx.NewPerson();
+        var second = fx.NewPerson();
+        var provider = fx.NewHealthProvider("Synthetic Portal " + Guid.NewGuid().ToString("N")[..8]);
+        await using (var db = fx.Health())
+        {
+            db.Providers.Add(provider);
+            await db.SaveChangesAsync();
+        }
+        var document = Encoding.UTF8.GetBytes("<synthetic>" + Guid.NewGuid() + "</synthetic>");
+        var fetched = new SmartFhirFetch([], [], [new SmartFhirDocument("doc1", document)]);
+        var connector = Connector(new MemoryStore());
+        await connector.ImportAsync(first.Id, provider, fetched);
+
+        // The same document for a second person is refused, part-way through the import.
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            connector.ImportAsync(second.Id, provider, fetched)
+        );
+
+        Assert.Empty(
+            Directory.GetFiles(Path.Combine(fx.DocumentRoot, "Pending"), "health-portal-*")
+        );
     }
 
     [DbFact]

@@ -2,7 +2,7 @@
 
 ## Activity feed
 
-`list_activity_events` returns the newest current care reminder events and alerts (`schemaVersion: 1`, default 50, maximum 100). It is a projection of the shared reminder store, so replaying the same source data keeps each event's identity, and a change updates its `updatedAt`. The caller needs a signed-in app session and read access; the feed covers your own Health events and household Pets events, never source payload text. Each event carries `evidence` (deterministic sources and the rule that shows it), a per-account `read` flag (`mark_activity_event_read`, reset by a new revision) and `snoozedUntil`.
+`list_activity_events` returns the newest current care reminder events and alerts (`schemaVersion: 1`, default 50, maximum 100). It is a projection of the shared reminder store (the gateway fills it at start and hourly from Health records and from pet items due within 60 days; a reminder read also stores rows for a caller who may change them, and never for anyone else, who sees a null `id` until the next pass), so replaying the same source data keeps each event's identity, and a change updates its `updatedAt`. The caller needs a signed-in app session and read access; the feed covers your own Health events and household Pets events, never source payload text. Each event carries `evidence` (deterministic sources and the rule that shows it), a per-account `read` flag (`mark_activity_event_read`, reset by a new revision) and `snoozedUntil`.
 
 Preferences are per account, default off: quiet hours in a time zone and an optional `dailyLimit` (1 to 100, 0 for none). `snooze_activity_event` takes 1 to 720 hours, or 0 to end it, and holds only your notifications.
 
