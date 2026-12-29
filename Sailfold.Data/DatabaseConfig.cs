@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
 namespace Sailfold.Data;
@@ -44,6 +45,23 @@ public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>
 
 public static class DatabaseConfigNonGeneric
 {
+    /// <summary>Applies Npgsql on an existing data source, with the standard per-context migrations history table.</summary>
+    /// <param name="options">The options to configure.</param>
+    /// <param name="database">The data source to connect with.</param>
+    /// <param name="historySchema">The schema that holds the context's migrations history table.</param>
+    /// <returns>The same options, for chaining.</returns>
+    public static DbContextOptionsBuilder UseSailfoldPostgres(
+        this DbContextOptionsBuilder options,
+        NpgsqlDataSource database,
+        string historySchema
+    )
+    {
+        options.UseNpgsql(database, o =>
+            o.MigrationsHistoryTable("__ef_migrations_history", historySchema)
+        );
+        return options;
+    }
+
     /// <summary>Non-generic overload for <c>AddDbContextFactory</c> option lambdas.</summary>
     public static DbContextOptionsBuilder UseSailfoldPostgres(
         this DbContextOptionsBuilder options,

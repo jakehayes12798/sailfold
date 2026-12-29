@@ -3,6 +3,7 @@ using System.Text.Json;
 using Sailfold.Core.Configuration;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
+using Sailfold.Lens.Bills;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Pets;
@@ -72,6 +73,7 @@ public sealed class SetupVerification(
         await RecordMigrationsAsync<PetsDbContext>("pets");
         await RecordMigrationsAsync<HealthDbContext>("health");
         await RecordMigrationsAsync<FinanceDbContext>("finance");
+        await RecordMigrationsAsync<BillsDbContext>("bills");
         await RecordMigrationsAsync<SmartHomeDbContext>("smarthome");
         await RecordMigrationsAsync<VehiclesDbContext>("vehicles");
         await RecordMigrationsAsync<WellnessDbContext>("wellness");

@@ -213,6 +213,7 @@ if (args.Contains("--migrate"))
     await MigrateAsync<PetsDbContext>("pets");
     await MigrateAsync<HealthDbContext>("health");
     await MigrateAsync<FinanceDbContext>("finance");
+    // Not MigrateAsync<BillsDbContext>: BillHistory also removes the demonstration bills an earlier release stored.
     await migrateHost.Services.GetRequiredService<BillHistory>().MigrateAsync();
     Console.WriteLine("  bills: migrated");
     await MigrateAsync<SmartHomeDbContext>("smarthome");

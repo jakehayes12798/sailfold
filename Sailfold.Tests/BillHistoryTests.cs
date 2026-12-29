@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Sailfold.Lens.Bills;
 using Sailfold.Lens.Bills.Models;
 using Sailfold.Lens.Bills.Services;
 using Npgsql;
@@ -35,6 +37,16 @@ public class BillHistoryTests
         var history = new BillHistory(dataSource);
         await history.MigrateAsync();
         await history.MigrateAsync();
+        var options = new DbContextOptionsBuilder<BillsDbContext>();
+        BillsDbContext.Configure(options, dataSource);
+        await using (var context = new BillsDbContext(options.Options))
+        {
+            Assert.NotEmpty(await context.Database.GetAppliedMigrationsAsync());
+            // Reverting must refuse rather than drop a table that may hold history from an earlier release.
+            var refused = await Assert.ThrowsAsync<NotSupportedException>(() => context.Database.MigrateAsync("0"));
+            Assert.Contains("bills.observations", refused.Message, StringComparison.Ordinal);
+            Assert.False(context.Database.HasPendingModelChanges(), "The bills model changed without a migration. Next step: add one with dotnet ef migrations add.");
+        }
         var source = Guid.NewGuid().ToString();
         var now = DateTime.UtcNow;
         BillReport Bill(decimal amount, DateTime fetched) =>
