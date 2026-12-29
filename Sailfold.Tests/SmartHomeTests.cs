@@ -177,6 +177,28 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
     }
 
     [DbFact]
+    public async Task A_connection_saved_over_http_sends_nothing_and_says_to_connect_again()
+    {
+        await ConnectAsync();
+        await using (var db = Db())
+            await db
+                .Connections.Where(c => c.Status != SmartHomeConnection.Disconnected)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Origin, "http://homeassistant.local:8123"));
+        _hub.Requests.Clear();
+
+        var sync = await SyncAsync();
+        using var _ = DbFixture.As(_owner.Login);
+        var browse = await Assert.ThrowsAsync<ArgumentException>(() =>
+            Get<SmartHomeConnections>().CandidatesAsync(null)
+        );
+
+        Assert.Equal("failed", sync.Outcome);
+        foreach (var message in new[] { sync.Message, browse.Message })
+            Assert.Contains("connect again with start_home_assistant_connection", message);
+        Assert.Empty(_hub.Requests);
+    }
+
+    [DbFact]
     public async Task A_rejected_token_is_reported_without_echoing_it_and_nothing_is_saved()
     {
         using var _ = DbFixture.As(_owner.Login);

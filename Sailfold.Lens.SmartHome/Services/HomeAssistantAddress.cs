@@ -64,6 +64,23 @@ public static class HomeAssistantAddress
     }
 
     /// <summary>
+    /// Re-checks the address of a saved connection before anything is sent to it, because the approval can be withdrawn after
+    /// connecting and a connection saved by an earlier version may use plain http.
+    /// </summary>
+    /// <param name="origin">The saved connection's origin.</param>
+    /// <param name="approved">The operator-approved origins.</param>
+    /// <exception cref="ArgumentException">The saved address is plain http, or is no longer approved.</exception>
+    public static void RequireSavedOrigin(string origin, IReadOnlyList<string> approved)
+    {
+        // Changing the setting cannot repair a saved http address, so this says to connect again instead.
+        if (origin.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException(
+                $"The saved Home Assistant connection uses the plain http address '{origin}', and Sailfold connects only over https, so nothing was sent to it. The owner must connect again with start_home_assistant_connection at the approved https address ({string.Join(", ", approved)}), enter a new long-lived access token and choose the entities again. Delete the old token in Home Assistant, because it was sent over plain http."
+            );
+        Approve(origin, approved);
+    }
+
+    /// <summary>
     /// Decides whether a resolved address may be contacted. Unspecified, broadcast, multicast, link-local IPv4 and
     /// cloud-metadata addresses are never allowed.
     /// </summary>

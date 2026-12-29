@@ -116,6 +116,7 @@ function New-GatewayServiceSettings {
     $documentsOn = -not [string]::IsNullOrWhiteSpace($Secrets['Sailfold:Documents:EncryptionKeySecretId'])
     $hasHealthDefaultClient = $Secrets.ContainsKey('Sailfold:HealthSystems:ClientId') -or $Secrets.ContainsKey('Sailfold:HealthSystems:ClientIdSecretId')
     . (Join-Path $PSScriptRoot 'gateway-secret-prompts.ps1')
+    Assert-SmartHomeOriginsAreHttps -Secrets $Secrets
     $hasSystemClient = @(Get-ConfiguredHealthSystemSlugs -Secrets $Secrets | Where-Object {
         $Secrets["Sailfold:HealthSystems:Systems:$($_):ClientId"] -or
             $Secrets["Sailfold:HealthSystems:Systems:$($_):ClientIdSecretId"]

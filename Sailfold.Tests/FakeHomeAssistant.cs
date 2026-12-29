@@ -38,10 +38,16 @@ internal sealed class FakeHomeAssistant : IAsyncDisposable
         return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pfx), null);
     }
 
+    /// <summary>A read client that trusts the fake's certificate.</summary>
+    /// <returns>The client.</returns>
     public static HomeAssistantClient Client() => new(null, Trust);
 
+    /// <summary>A control client that trusts the fake's certificate.</summary>
+    /// <returns>The client.</returns>
     public static HomeAssistantControlClient ControlClient() => new(null, Trust);
 
+    /// <summary>A live subscription client that trusts the fake's certificate.</summary>
+    /// <returns>The client.</returns>
     public static HomeAssistantLiveClient LiveClient() => new(null, Trust);
 
     private WebApplication _app = null!;

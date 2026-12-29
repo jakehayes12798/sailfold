@@ -59,6 +59,8 @@ public sealed class SmartHomeClientTests
         );
     }
 
+    /// <summary>A configured or requested http address is refused, at startup too, with how to serve https.</summary>
+    /// <param name="value">The http address.</param>
     [Theory]
     [InlineData("http://homeassistant.local:8123")]
     [InlineData("HTTP://192.168.56.10:8123/")]
@@ -110,6 +112,7 @@ public sealed class SmartHomeClientTests
     public void Resolved_addresses_are_checked(string address, bool allowed) =>
         Assert.Equal(allowed, HomeAssistantAddress.IsAllowed(IPAddress.Parse(address)));
 
+    /// <summary>The connection itself refuses http, so the token never leaves the machine.</summary>
     [Fact]
     public async Task A_plain_http_request_is_stopped_before_the_token_is_sent()
     {
@@ -124,6 +127,24 @@ public sealed class SmartHomeClientTests
         Assert.Equal(HomeAssistantFailure.Refused, ex.Failure);
         Assert.Contains("only over https", ex.Message);
         Assert.DoesNotContain(FakeHomeAssistant.Token, ex.ToString());
+    }
+
+    [Fact]
+    public void A_saved_http_connection_is_told_to_connect_again_not_to_change_the_setting()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            HomeAssistantAddress.RequireSavedOrigin("http://homeassistant.local:8123", ["https://hub.example.test"])
+        );
+        Assert.Contains("start_home_assistant_connection", ex.Message);
+        Assert.Contains("new long-lived access token", ex.Message);
+        Assert.Contains("choose the entities again", ex.Message);
+        Assert.Contains("https://hub.example.test", ex.Message);
+        Assert.DoesNotContain("restart the gateway", ex.Message);
+        HomeAssistantAddress.RequireSavedOrigin("https://hub.example.test", ["https://hub.example.test"]);
+        var withdrawn = Assert.Throws<ArgumentException>(() =>
+            HomeAssistantAddress.RequireSavedOrigin("https://old.example.test", ["https://hub.example.test"])
+        );
+        Assert.Contains("not an approved", withdrawn.Message);
     }
 
     [Theory]
