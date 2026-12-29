@@ -5,7 +5,7 @@ import { ButtonLink, Empty, NoAccess, PageHeader } from '../components.tsx';
 export function ExplorerSite({ children }: { children: ReactNode }) {
   return children ? (
     <>
-      <PageHeader title="Data explorer" />
+      <PageHeader title="Data explorer" context="Read only. Every view is written to the access log." />
       {children}
     </>
   ) : (

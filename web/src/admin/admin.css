@@ -1,12 +1,17 @@
 /* The dense view of the data explorer, with the Sailfold colors of docs/brand/sailfold/tokens.json. Instrument Sans only. */
-main:has(.explorer) {
-  max-width: 90rem;
-}
-
 .explorer {
   display: grid;
   grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.explorer > * {
+  padding: 20px;
+  border-radius: var(--sf-radius-panel);
+  background: var(--sf-surface);
+  box-shadow: var(--sf-shadow-panel);
 }
 
 .explorer h2,
@@ -16,9 +21,14 @@ main:has(.explorer) {
   font-weight: 600;
 }
 
+/* Narrow windows show the table list or what was opened from it, one at a time. */
 @media (max-width: 45rem) {
   .explorer {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .explorer-open > nav {
+    display: none;
   }
 }
 
@@ -44,22 +54,10 @@ main:has(.explorer) {
   min-width: 0;
 }
 
-.explorer input,
-.explorer select {
-  min-width: 0;
-  min-height: 2rem;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid var(--sf-control);
-  border-radius: 8px;
-  background: var(--sf-surface);
-  color: var(--sf-ink);
-  font-family: inherit;
-}
-
 .explorer button {
   min-height: 2rem;
   padding: 0.25rem 0.75rem;
-  border: 1px solid var(--sf-line);
+  border: 1px solid var(--sf-control);
   border-radius: var(--sf-radius-control);
   background: var(--sf-surface);
   color: var(--sf-ink);
@@ -68,8 +66,14 @@ main:has(.explorer) {
   white-space: nowrap;
 }
 
+.explorer button:hover:not(:disabled) {
+  background: var(--sf-accent-soft);
+}
+
 .explorer button:disabled {
-  opacity: 0.45;
+  border-style: dashed;
+  background: var(--sf-sunk);
+  color: var(--sf-muted);
   cursor: not-allowed;
 }
 

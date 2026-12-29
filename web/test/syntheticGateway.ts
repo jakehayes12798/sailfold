@@ -118,6 +118,14 @@ const table = {
 
 const admin: Record<string, unknown> = {
   tables: { tables: [table] },
+  rows: {
+    table: table.name,
+    total: 2,
+    items: many(2, (n) => Object.fromEntries(table.columns.map((column) => [column.name, `Synthetic value ${n}`]))),
+    nextCursor: null,
+    hasMore: false,
+    hidden: ['SyntheticSecret'],
+  },
   status: {
     migrations: [{ schema: 'synthetic', applied: 3, latest: long }],
     freshness: [{ table: table.name, rows: 12, latest: '2026-12-01T10:00:00Z' }],
