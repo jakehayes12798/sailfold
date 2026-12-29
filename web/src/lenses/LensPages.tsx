@@ -142,9 +142,10 @@ function LensPage({ gateway, lens, petId, open }: { gateway: WebGateway; lens: L
   const together = lens.id === 'pets' && gateway.has('list_pets');
   // The record whose photos and videos are open.
   const [photos, setPhotos] = useState<Target>();
-  const list = (view: View) => (
+  const list = (view: View, onRefresh?: () => void) => (
     <Records
       key={view.tool}
+      onRefresh={onRefresh}
       gateway={gateway}
       view={view}
       columns={columns[view.tool]}
@@ -190,7 +191,7 @@ function LensPage({ gateway, lens, petId, open }: { gateway: WebGateway; lens: L
           {!views.length && !actions.length && !petId && <NoAccess />}
           {lens.id === 'health' && <Health gateway={gateway} views={views} about={lens.about} now={now} records={list} />}
           {lens.id === 'finance' && <FinanceHeader gateway={gateway} about={lens.about} />}
-          {lens.id !== 'health' && !together && !petId && views.map(list)}
+          {lens.id !== 'health' && !together && !petId && views.map((view) => list(view))}
           {photos && (
             <>
               <RecordPhotos key={photos.recordId} gateway={gateway} target={photos} />
