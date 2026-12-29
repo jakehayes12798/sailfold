@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adminClient, columnGroup, followKey, formatJson, matchingTables, recordRequest, type Table } from '../src/admin/api.ts';
+import { adminClient, columnGroup, followKey, matchingTables, recordRequest, type Table } from '../src/admin/api.ts';
+import { formatJson } from '../src/json.ts';
 
 const column = (name: string, type = 'text', extra: Partial<Table['columns'][number]> = {}) => ({
   name,

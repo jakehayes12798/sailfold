@@ -1,8 +1,9 @@
-const stablePetId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+import { isId } from "./validation.ts";
+
 const petPrefix = "pet/";
 
 export function petRoute(id?: string) {
-  return id && stablePetId.test(id) ? petPrefix + id.toLowerCase() : undefined;
+  return id && isId(id) ? petPrefix + id.toLowerCase() : undefined;
 }
 
 export function petIdFromRoute(detail?: string) {
