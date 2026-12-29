@@ -24,8 +24,8 @@ public sealed class DatabaseSchemaListTests(DbFixture fx) : IClassFixture<DbFixt
     [DbFact]
     public async Task The_role_script_names_only_objects_that_exist()
     {
-        var script = await File.ReadAllTextAsync(Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "scripts", "sql", "gateway-role.sql")));
+        var script = await File.ReadAllTextAsync(
+            Path.Combine(TestRepository.Root(), "scripts", "sql", "gateway-role.sql"));
         var tables = Regex.Matches(script, @"^GRANT DELETE ON (.+?) TO __ROLE__;", RegexOptions.Multiline)
             .SelectMany(match => match.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries))
             .ToList();

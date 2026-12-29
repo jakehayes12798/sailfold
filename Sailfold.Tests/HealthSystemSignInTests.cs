@@ -281,7 +281,6 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
         var connector = new HealthSystemConnector(
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<HealthImporter>(),
-            fx.DocumentRoot,
             tokens
         );
         var web = new HealthSystemSignIn(
@@ -546,7 +545,7 @@ public class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task A_near_miss_provider_name_lists_close_matches_instead_of_guessing()
     {
         var (_, login, _) = fx.NewPerson();
-        // The close-match list is capped, so the typed name carries this run's tag and outranks leftovers from earlier runs.
+        // The close-match list is capped, so the typed name carries this run's tag and outranks providers added by other tests in this class.
         var tag = Guid.NewGuid().ToString("N")[..8];
         await using (var db = fx.Health())
         {

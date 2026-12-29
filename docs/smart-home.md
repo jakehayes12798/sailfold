@@ -4,9 +4,22 @@ Reads selected devices from your [Home Assistant](https://www.home-assistant.io/
 
 ## Before you start
 
-- Home Assistant is running and reachable from the Sailfold host, for example at `http://homeassistant.local:8123`. Give it a stable address.
+- Home Assistant is running and reachable from the Sailfold host, over HTTPS with a certificate the host trusts (see [Serve Home Assistant over HTTPS](#serve-home-assistant-over-https)). Give it a stable address.
 - Make a non-administrator Home Assistant user for Sailfold. A token can do whatever its user can, so Sailfold enforces read-only, and the limits on control, on its own side.
 - The Gateway's machine account needs read and write on its [secrets project](configuration.md#gateway-secrets-access).
+
+## Serve Home Assistant over HTTPS
+
+[Tailscale Serve](https://tailscale.com/kb/1312/serve) is one way. It needs no public name or port forwarding.
+
+1. Put the Home Assistant machine and the Sailfold host on the same tailnet, and turn on HTTPS certificates for the tailnet.
+2. On the Home Assistant machine, run `tailscale serve --bg 8123`. If that machine already uses port 443 (for example it also runs the Gateway with Funnel), run `tailscale serve --bg --https=8443 8123` instead. Do not use `tailscale funnel` for the hub, which would make it public.
+3. Home Assistant refuses requests from a proxy it was not told about. In its `configuration.yaml`, set `http:` `use_x_forwarded_for: true` and list the proxy's address (`127.0.0.1` when Tailscale runs directly on that machine) under `trusted_proxies`, then restart it.
+4. List the address Serve prints, such as `https://homeassistant.example.ts.net`, in `Sailfold:SmartHome:AllowedOrigins:0`.
+
+A reverse proxy or Home Assistant's own TLS settings also work if the certificate is trusted by the Sailfold host.
+
+If you connected with an `http` address before, change the setting to the `https` one and republish. Then connect again with a new access token, choose the entities again (a new address is a new connection; recorded history is kept) and delete the old token in Home Assistant.
 
 ## Settings
 
@@ -17,7 +30,7 @@ Reads selected devices from your [Home Assistant](https://www.home-assistant.io/
 | `Sailfold:SmartHome:TokenProjectId` | The Gateway's secrets project |
 | `Sailfold:SmartHome:SyncMinutes` | 1 to 1440, default 5 |
 
-Set them in the Gateway's User Secrets and run `scripts/republish-all.ps1`. Only listed origins are used, redirects are not followed, plain `http` is allowed only for private or local addresses, and `https` needs a trusted certificate. If a local name does not resolve for the service, list the private IP address.
+Set them in the Gateway's User Secrets and run `scripts/republish-all.ps1`. Only listed origins are used, redirects are not followed, only `https` addresses with a trusted certificate are accepted, and there is no setting that allows plain `http`. The Gateway does not start while a listed address is `http`.
 
 ## Connect and choose devices
 
@@ -49,7 +62,7 @@ Each chosen entity keeps its last reading and changes since it was chosen, with 
 
 If the hub is down the status shows the error, and the next read fills the gap from the hub's history (up to 30 days, as long as its recorder keeps it). A rejected token marks the connection `needs_reconnect`. `disconnect_home_assistant` deletes Sailfold's copy of the token; also delete it in Home Assistant, which Sailfold cannot do. A different hub address needs entities chosen again.
 
-Keep the hub on the home network: it needs no port forwarding or public name, only the Gateway is published. On plain `http`, other devices on the network could observe the token.
+Keep the hub on the home network: it needs no port forwarding or public name, only the Gateway is published.
 
 ## Check against your hub
 

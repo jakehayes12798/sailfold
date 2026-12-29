@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { grants, revoke } from "../../mobile/src/grants.ts";
+import { grants, revoke } from "../../packages/shared/src/grants.ts";
 const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 test("health shares retain direction, tier and expiration", () => {
   const [sent, received] = grants({

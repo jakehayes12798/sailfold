@@ -13,7 +13,7 @@ Reading is unchanged from ADR-0020:
 
 - A separate Lens with its own `smarthome` schema, hosted in the gateway and off until the operator lists an allowed hub origin.
 - The read client can send only GET requests to a few read paths. The live connection can send only the sign-in and the state-change subscription; other entities' changes are dropped unstored and unlogged. Polling remains the catch-up path.
-- Callers can choose only an allowed origin. Redirects, proxies and cookies are off, plain HTTP is limited to private addresses, and metadata and multicast addresses are refused.
+- Callers can choose only an allowed origin. Redirects, proxies and cookies are off, only HTTPS is used, and IPv4 link-local, cloud-metadata, unspecified and multicast addresses are refused.
 - The token is pasted into a one-use gateway page, never chat, and kept in the secrets manager.
 - Nothing is read until an entity is allowlisted with an audience. People, device trackers, cameras, media players and entities reporting location are refused.
 - One configured login connects the hub and chooses entities. That does not let it read another adult's entities.

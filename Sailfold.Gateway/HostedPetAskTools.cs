@@ -75,7 +75,8 @@ public sealed class HostedPetAskTools(
                     petId,
                     answer,
                     source = "Selected pet record",
-                }
+                },
+                ToolJson.Options
             );
         });
 }
@@ -134,18 +135,19 @@ internal static class HostedPetFacts
         return JsonSerializer.Serialize(
             new
             {
-                profile = Fields(profile, "Species", "Breed", "Sex", "Status"),
-                visits = Rows(root, "visits", "Date"),
-                vaccinations = Rows(root, "vaccinations", "Vaccine", "AdministeredOn", "NextDueOn"),
+                profile = Fields(profile, "species", "breed", "sex", "status"),
+                visits = Rows(root, "visits", "date"),
+                vaccinations = Rows(root, "vaccinations", "vaccine", "administeredOn", "nextDueOn"),
                 measurements = Rows(
                     root,
                     "latestMeasurements",
-                    "Kind",
-                    "Value",
-                    "Unit",
-                    "ObservedOn"
+                    "kind",
+                    "value",
+                    "unit",
+                    "observedOn"
                 ),
-            }
+            },
+            ToolJson.Options
         );
     }
 

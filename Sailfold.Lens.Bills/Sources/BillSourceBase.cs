@@ -10,12 +10,13 @@ namespace Sailfold.Lens.Bills.Sources;
 /// </summary>
 /// <remarks>This abstract class defines the core contract for bill scraping operations, including login and bill
 /// data retrieval. Derived classes should implement the required methods to support specific bill sources.</remarks>
-public abstract class BillSourceBase(string sourceName) : IBillSource
+public abstract class BillSourceBase(string sourceName, string historyKey) : IBillSource
 {
-    /// <summary>
-    /// The provider name this source reports bills under (e.g. "FirstEnergy").
-    /// </summary>
-    protected string _name = sourceName;
+    /// <inheritdoc/>
+    public string Name { get; } = sourceName;
+
+    /// <inheritdoc/>
+    public string HistoryKey { get; } = historyKey;
 
     /// <inheritdoc/>
     public abstract Task LoginAsync(IPage page);

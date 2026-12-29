@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.ComponentModel;
 using System.Text.Json;
 using Sailfold.Core.Import;
@@ -28,9 +29,9 @@ public sealed class VehicleReadTools(
     private const string HistoryTool = "get_vehicle_history";
     private const string DueTool = "get_vehicle_due";
     private const string VinTool = "get_vehicle_vin";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
-    private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+    private DateOnly Today => time.Today();
 
     /// <summary>Lists the vehicles the caller owns, manages or drives.</summary>
     /// <returns>Vehicles with owner, drivers and latest odometer; never the VIN.</returns>
@@ -181,7 +182,7 @@ public sealed class VehicleReadTools(
         ToolErrors.RunAsync(DueTool, async () =>
         {
             if (days is < 0 or > 3650)
-                throw new ArgumentException("days must be between 0 and 3650.");
+                throw new ArgumentException($"days {days} must be between 0 and 3650. Choose a smaller date window and retry.");
             VehicleInput.Distance(distance, nameof(distance));
             await using var db = await dbFactory.CreateDbContextAsync();
             var targets = string.IsNullOrWhiteSpace(vehicle)

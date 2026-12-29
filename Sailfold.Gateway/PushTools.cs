@@ -14,7 +14,7 @@ public sealed class PushTools(IDbContextFactory<CoreDbContext> factory, IHttpCon
     internal const string RegisterTool = "register_push_device";
     internal const string StatusTool = "get_push_device_status";
     private const int MaximumTokenLength = 4096;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private sealed record Enrollment(bool Enrolled, string? Provider, bool PermissionGranted);
 

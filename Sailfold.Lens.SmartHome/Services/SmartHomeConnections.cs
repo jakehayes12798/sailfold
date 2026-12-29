@@ -60,6 +60,7 @@ public sealed class SmartHomeGate
     {
         private SemaphoreSlim? _gate = gate;
 
+        /// <inheritdoc/>
         public void Dispose() => Interlocked.Exchange(ref _gate, null)?.Release();
     }
 }
@@ -431,7 +432,7 @@ public sealed class SmartHomeConnections(
                     : "Home Assistant rejected the saved token. Use start_home_assistant_connection to enter a new one."
             );
         // The approval can be withdrawn after connecting.
-        HomeAssistantAddress.Approve(connection.Origin, options.AllowedOrigins);
+        HomeAssistantAddress.RequireSavedOrigin(connection.Origin, options.AllowedOrigins);
         return (connection, await secrets.ReadAsync(secretId, ct));
     }
 
@@ -496,7 +497,7 @@ public sealed class SmartHomeConnections(
             await TryDeleteSecretAsync(replaced, ct);
     }
 
-    private static async Task DeactivateAsync(
+    private async Task DeactivateAsync(
         SmartHomeDbContext db,
         SmartHomeConnection connection,
         CancellationToken ct
@@ -505,7 +506,7 @@ public sealed class SmartHomeConnections(
         if (connection.Status != SmartHomeConnection.Disconnected)
         {
             connection.Status = SmartHomeConnection.Disconnected;
-            connection.DisconnectedAt = HomeAssistantClient.Microseconds(DateTimeOffset.UtcNow);
+            connection.DisconnectedAt = HomeAssistantClient.Microseconds(clock.GetUtcNow());
             connection.LastError = null;
         }
         var entities = await db

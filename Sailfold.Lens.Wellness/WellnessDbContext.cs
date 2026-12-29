@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Sailfold.Lens.Wellness;
 
 /// <summary>
-/// The Digital Wellness Lens's tables in the <c>wellness</c> schema (ADR-0021). The schema and its row-level security are written by
+/// The Digital Wellness Lens's tables in the <c>wellness</c> schema (ADR-0021). The schema is written by
 /// hand in the migrations, so the tables are excluded from EF Core's model diff.
 /// </summary>
 /// <param name="options">The context options.</param>

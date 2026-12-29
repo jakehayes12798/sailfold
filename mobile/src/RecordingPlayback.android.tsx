@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { message, rows, type Gateway } from "./gateway";
-import { field, parts, timestamp } from "./lensViews";
+import { field, parts, timestamp } from "@sailfold/shared/lensViews";
 import { RecordPhotos, type PhotoTarget } from "./RecordPhotos";
 import { Results } from "./Results";
 import { Action, Label } from "./ui";
@@ -83,15 +83,15 @@ export function RecordingPlayback({
         limit={5}
         project={(data) =>
           rows(data).map((record) => {
-            const id = field(record.Id);
+            const id = field(record.id);
             return {
               title: field(
-                record.Counterparty,
-                field(record.FileName, "Call recording"),
+                record.counterparty,
+                field(record.fileName, "Call recording"),
               ),
               detail: parts(
-                record.Subject,
-                timestamp(record.CalledAt ?? record.ImportedAt),
+                record.subject,
+                timestamp(record.calledAt ?? record.importedAt),
               ),
               action: id ? (
                 <>
@@ -109,12 +109,12 @@ export function RecordingPlayback({
                   {gateway.has("list_attachments") && (
                     <Action
                       title="Photos and videos"
-                      accessibilityLabel={"Photos and videos for " + field(record.Counterparty, "call recording")}
+                      accessibilityLabel={"Photos and videos for " + field(record.counterparty, "call recording")}
                       onPress={() =>
                         setPhotos({
                           kind: "call_recording",
                           recordId: id,
-                          title: field(record.Counterparty, field(record.FileName, "Call recording")),
+                          title: field(record.counterparty, field(record.fileName, "Call recording")),
                         })
                       }
                     />

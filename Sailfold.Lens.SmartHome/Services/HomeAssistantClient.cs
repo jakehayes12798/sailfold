@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Security;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -97,8 +98,17 @@ public sealed partial class HomeAssistantClient : IDisposable
     /// <summary>Creates the client.</summary>
     /// <param name="resolve">Overrides name resolution, for tests.</param>
     public HomeAssistantClient(Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
+        : this(resolve, null) { }
+
+    /// <summary>Creates a client that validates certificates its own way, for tests.</summary>
+    /// <param name="resolve">Overrides name resolution.</param>
+    /// <param name="certificateCheck">Overrides certificate validation; null keeps the system's.</param>
+    internal HomeAssistantClient(
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolve,
+        RemoteCertificateValidationCallback? certificateCheck
+    )
     {
-        var sockets = HomeAssistantAddress.CreateHandler(resolve);
+        var sockets = HomeAssistantAddress.CreateHandler(resolve, certificateCheck);
         _http = new HttpClient(new ReadOnlyHandler { InnerHandler = sockets })
         {
             Timeout = TimeSpan.FromSeconds(30),

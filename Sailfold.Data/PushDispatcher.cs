@@ -37,7 +37,7 @@ public enum PushSendOutcome
     TransientFailure,
 }
 
-/// <summary>Sends one notification through a platform provider such as FCM or APNs.</summary>
+/// <summary>Sends one notification through a platform provider such as FCM.</summary>
 public interface IPushProvider
 {
     /// <summary>Tells whether this host can send to devices of a provider. Devices it cannot send to are not claimed.</summary>

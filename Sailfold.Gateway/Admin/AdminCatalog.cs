@@ -38,18 +38,27 @@ internal sealed record AdminForeignKey(string Name, string Table, string[] Colum
 /// <summary>A table or view the explorer can browse.</summary>
 internal sealed class AdminTable
 {
+    /// <summary>The schema name.</summary>
     public required string Schema { get; init; }
+    /// <summary>The table or view name.</summary>
     public required string Name { get; init; }
+    /// <summary>Whether it is a view.</summary>
     public required bool IsView { get; init; }
+    /// <summary>The columns.</summary>
     public List<AdminColumn> Columns { get; } = [];
+    /// <summary>The foreign keys.</summary>
     public List<AdminForeignKey> ForeignKeys { get; } = [];
+    /// <summary>The index definitions.</summary>
     public List<string> Indexes { get; } = [];
+    /// <summary>The constraint definitions.</summary>
     public List<string> Constraints { get; } = [];
+    /// <summary>The schema-qualified name.</summary>
     public string FullName => $"{Schema}.{Name}";
 
     /// <summary>The table's name quoted for SQL. Only names read from the catalog are ever quoted here.</summary>
     public string Sql => $"{AdminCatalog.Quote(Schema)}.{AdminCatalog.Quote(Name)}";
 
+    /// <summary>Finds a column by name, or null when there is none.</summary>
     public AdminColumn? Column(string name) => Columns.FirstOrDefault(c => c.Name == name);
 }
 

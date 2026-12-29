@@ -8,7 +8,7 @@ namespace Sailfold.Tests;
 public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<DbFixture>
 {
     private static readonly string[] Schemas =
-        [.. DatabaseSchemas.Household.Append("bills").Order(StringComparer.Ordinal)];
+        [.. DatabaseSchemas.GatewayGranted.Order(StringComparer.Ordinal)];
 
     private static readonly string[] AppendOnly =
     [
@@ -17,7 +17,7 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
     ];
 
     private static readonly string[] ReadOnly =
-        ["bills.observations", "core.guardianship", "core.household", "core.person_account"];
+        ["core.guardianship", "core.household", "core.person_account"];
 
     private static readonly string[] Deletable =
     [
@@ -48,14 +48,11 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
         await connection.OpenAsync();
         await RequireCreateRole(connection);
 
-        // The Bills Lens makes its schema outside the migrations the fixture runs.
-        await Execute(connection, "CREATE SCHEMA IF NOT EXISTS bills; CREATE TABLE IF NOT EXISTS bills.observations (id bigint)");
-
         var role = "gateway_test_" + Guid.NewGuid().ToString("N")[..12];
         try
         {
             var script = File.ReadAllText(
-                Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "scripts", "sql", "gateway-role.sql")
+                Path.Combine(TestRepository.Root(), "scripts", "sql", "gateway-role.sql")
             );
             // Only a superuser may run the statement that resets the role's attributes and password.
             Assert.Single(PasswordStatement().Matches(script));

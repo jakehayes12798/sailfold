@@ -8,6 +8,10 @@ public interface IPlaidTokenStore
     /// <summary>Stores a new secret and returns its id.</summary>
     Task<string> CreateAsync(string name, string value, CancellationToken ct);
 
+    /// <summary>Reads a stored secret.</summary>
+    /// <param name="secretId">The id returned when it was created.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The secret's value.</returns>
     Task<string> ReadAsync(string secretId, CancellationToken ct);
 
     /// <summary>Permanently deletes a stored secret. Deleting a secret that is already gone succeeds.</summary>
@@ -27,9 +31,11 @@ public sealed class BwsPlaidTokenStore(string projectId) : IPlaidTokenStore
 {
     private readonly BwsSecretStore _store = new(projectId, "Plaid access token");
 
+    /// <inheritdoc/>
     public Task<string> CreateAsync(string name, string value, CancellationToken ct) =>
         _store.CreateAsync(name, value, ct);
 
+    /// <inheritdoc/>
     public Task<string> ReadAsync(string secretId, CancellationToken ct) =>
         _store.ReadAsync(secretId, ct);
 

@@ -115,73 +115,45 @@ public sealed class GatewayRolePermissionTests
         Assert.True(revokeIndex >= 0 && grantIndex > revokeIndex);
     }
 
-    /// <summary>Confirms the service role may only read stored bill history, and that a host without the bills schema still installs.</summary>
+    /// <summary>Confirms <c>bills</c> gets its grants from the same two lists as the other schemas, with no statement of its own.</summary>
     [Fact]
-    public void Installer_gives_the_service_read_only_access_to_bills()
+    public void Installer_grants_bills_like_the_other_schemas()
     {
         var repositoryRoot = TestRepository.Root();
         var statements = RoleSql(repositoryRoot)
             .Split('\n')
             .Select(line => line.Trim())
-            .Where(line => !line.StartsWith("--", StringComparison.Ordinal))
-            .ToList();
-        var start = statements.FindIndex(line =>
-            line.Contains("nspname = 'bills'", StringComparison.Ordinal)
-        );
-        Assert.True(start >= 0, "The bills grants must be skipped when the schema does not exist.");
-        var block = statements
-            .Skip(start)
-            .TakeWhile(line => line != "END $$;")
+            .Where(line => !line.StartsWith("--", StringComparison.Ordinal) && line.Contains("bills", StringComparison.Ordinal))
             .ToList();
 
-        Assert.Contains("GRANT USAGE ON SCHEMA bills TO __ROLE__;", block);
-        Assert.Contains(
-            "EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);",
-            block
-        );
-        // No other statement may hand the role anything on the bills schema.
-        Assert.DoesNotContain(
-            statements,
-            line =>
-                line.StartsWith("GRANT", StringComparison.Ordinal)
-                && line.Contains("bills", StringComparison.Ordinal)
-                && line != "GRANT USAGE ON SCHEMA bills TO __ROLE__;"
-        );
-        Assert.DoesNotContain(
-            block,
-            line =>
-                line.Contains("INSERT", StringComparison.Ordinal)
-                || line.Contains("UPDATE", StringComparison.Ordinal)
-                || line.Contains("DELETE", StringComparison.Ordinal)
-        );
+        Assert.Equal(2, statements.Count);
+        Assert.StartsWith("GRANT USAGE ON SCHEMA core,", statements[0]);
+        Assert.StartsWith("FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core',", statements[1]);
     }
 
-    /// <summary>Confirms the role script grants use of, and table privileges in, every schema the Gateway reads and writes.</summary>
+    /// <summary>Confirms the role script grants use of, and table privileges in, every schema granted to the Gateway.</summary>
     [Fact]
     public void Installer_covers_every_household_schema()
     {
-        var installer = RoleSql(RepositoryRoot());
+        var installer = RoleSql(TestRepository.Root());
         var usage = Regex.Match(installer, @"GRANT USAGE ON SCHEMA ([^;]*?) TO __ROLE__;").Groups[1].Value;
         var loop = Regex.Match(installer, @"FROM pg_tables WHERE schemaname IN \(([^)]*)\) LOOP").Groups[1].Value;
 
-        Assert.Equal(DatabaseSchemas.Household.Order(StringComparer.Ordinal), Names(usage));
-        Assert.Equal(DatabaseSchemas.Household.Order(StringComparer.Ordinal), Names(loop));
+        Assert.Equal(DatabaseSchemas.GatewayGranted.Order(StringComparer.Ordinal), Names(usage));
+        Assert.Equal(DatabaseSchemas.GatewayGranted.Order(StringComparer.Ordinal), Names(loop));
     }
 
     /// <summary>Confirms the role script's append-only list is the one the database model uses.</summary>
     [Fact]
     public void Installer_only_appends_to_every_append_only_table()
     {
-        var list = Regex.Match(RoleSql(RepositoryRoot()), @"t\.tablename IN \(([^)]*)\) THEN").Groups[1].Value;
+        var list = Regex.Match(RoleSql(TestRepository.Root()), @"t\.tablename IN \(([^)]*)\) THEN").Groups[1].Value;
 
         Assert.Equal(DatabaseNaming.AppendOnlyTables.Order(StringComparer.Ordinal), Names(list));
     }
 
     private static IEnumerable<string> Names(string list) =>
         list.Split(',').Select(name => name.Trim().Trim('\'')).Order(StringComparer.Ordinal);
-
-    private static string RepositoryRoot() =>
-        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 
     private static string RoleSql(string repositoryRoot) =>
         File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "sql", "gateway-role.sql"));

@@ -173,7 +173,7 @@ internal static class PetCandidateSchema
                 )
                     return number.ToString(CultureInfo.InvariantCulture);
                 problems.Add(
-                    $"{field.Name} '{raw}' is not a number greater than 0; write it with a period for the decimal point, for example 11.4."
+                    $"{field.Name} '{raw}' is not a number greater than 0 and no more than 100000; write it with a period for the decimal point, for example 11.4."
                 );
                 return null;
             case CandidateFieldType.WeightUnit:
@@ -186,13 +186,7 @@ internal static class PetCandidateSchema
                     );
                 return raw.Length <= field.MaxLength ? raw : null;
             case CandidateFieldType.ConditionStatus:
-                var status = raw.ToLowerInvariant() switch
-                {
-                    "active" or "ongoing" => "Active",
-                    "chronic" => "Chronic",
-                    "resolved" => "Resolved",
-                    _ => null,
-                };
+                var status = PetRecordMatching.NormalizeConditionStatus(raw);
                 if (status is null)
                     problems.Add($"status '{raw}' is not Active, Chronic or Resolved.");
                 return status;

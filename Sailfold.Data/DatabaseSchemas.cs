@@ -43,10 +43,17 @@ public static class DatabaseSchemas
     ];
 
     /// <summary>
-    /// Every schema the Gateway reads and writes. <c>bills</c> is not one of them: the Gateway may only read it.
+    /// The schemas the admin explorer shows. <c>bills</c> is left out so its tables are not exposed there; the Gateway's
+    /// database role is still granted it, see <see cref="GatewayGranted">GatewayGranted</see>.
     /// </summary>
     public static IReadOnlyList<string> Household { get; } =
     [
         .. CoreContext, "pets", "health", "finance", "smarthome", "vehicles", "wellness",
     ];
+
+    /// <summary>
+    /// Every schema <c>scripts/sql/gateway-role.sql</c> grants the Gateway's role: <see cref="Household">Household</see> and
+    /// <c>bills</c>.
+    /// </summary>
+    public static IReadOnlyList<string> GatewayGranted { get; } = [.. Household, "bills"];
 }

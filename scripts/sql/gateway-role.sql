@@ -1,4 +1,4 @@
--- Least-privilege grants for the installed gateway's PostgreSQL role (Issue #146). Used by scripts/install-gateway-service.ps1 and
+-- Least-privilege grants for the installed gateway's PostgreSQL role. Used by scripts/install-gateway-service.ps1 and
 -- scripts/linux/install-gateway-service.ps1, which replace __ROLE__, __PASSWORD__ and __DB__. Run as a PostgreSQL superuser; safe to re-run.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '__ROLE__') THEN
@@ -7,10 +7,10 @@ DO $$ BEGIN
 END $$;
 ALTER ROLE __ROLE__ LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '__PASSWORD__';
 GRANT CONNECT ON DATABASE "__DB__" TO __ROLE__;
-GRANT USAGE ON SCHEMA core, goals, commitments, calls, notifications, mobile, integrations, mail, media, weather, pets, health, finance,
+GRANT USAGE ON SCHEMA core, goals, commitments, calls, notifications, mobile, integrations, mail, media, weather, pets, health, finance, bills,
     smarthome, vehicles, wellness TO __ROLE__;
 DO $$ DECLARE t record; BEGIN
-  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'goals', 'commitments', 'calls', 'notifications', 'mobile', 'integrations', 'mail', 'media',
+  FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN ('core', 'goals', 'commitments', 'calls', 'notifications', 'mobile', 'integrations', 'mail', 'media', 'bills',
       'weather', 'pets', 'health', 'finance', 'smarthome', 'vehicles', 'wellness') LOOP
     EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
     IF t.tablename LIKE '\_\_ef\_migrations%' THEN
@@ -28,17 +28,6 @@ DO $$ DECLARE t record; BEGIN
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
     END IF;
   END LOOP;
-END $$;
--- Bill history is read-only for the gateway: list_bill_history reads it, and only the host's Bills Lens writes it. The schema
--- exists only once the gateway or the Bills Lens has run --migrate, so this is skipped until then.
-DO $$ DECLARE t record; BEGIN
-  IF EXISTS (SELECT FROM pg_namespace WHERE nspname = 'bills') THEN
-    GRANT USAGE ON SCHEMA bills TO __ROLE__;
-    FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'bills' LOOP
-      EXECUTE format('REVOKE ALL ON %I.%I FROM __ROLE__', t.schemaname, t.tablename);
-      EXECUTE format('GRANT SELECT ON %I.%I TO __ROLE__', t.schemaname, t.tablename);
-    END LOOP;
-  END IF;
 END $$;
 -- The gateway locks a sign-in link while it changes that member's reminder monitor (SELECT ... FOR UPDATE), which needs UPDATE
 -- on one column. The timestamp changes neither who signs in nor who they are.

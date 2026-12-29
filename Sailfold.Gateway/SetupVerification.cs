@@ -3,6 +3,7 @@ using System.Text.Json;
 using Sailfold.Core.Configuration;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
+using Sailfold.Lens.Bills;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Pets;
@@ -32,7 +33,7 @@ public sealed class SetupVerification(
         WriteIndented = true,
     };
 
-    /// <summary>Formats setup checks for the console and MCP tool.</summary>
+    /// <summary>Formats setup checks, indented, for the console.</summary>
     public static string FormatReport(IReadOnlyList<SetupCheck> checks) =>
         JsonSerializer.Serialize(checks, Json);
 
@@ -43,7 +44,7 @@ public sealed class SetupVerification(
     )]
     public Task<string> VerifyAsync(CancellationToken cancellationToken = default) =>
         ToolErrors.RunAsync("verify_sailfold_setup", async () =>
-            FormatReport(await CheckAsync(cancellationToken))
+            JsonSerializer.Serialize(await CheckAsync(cancellationToken), ToolJson.Options)
         );
 
     /// <summary>Returns the individual setup results to the console entry point.</summary>
@@ -72,6 +73,7 @@ public sealed class SetupVerification(
         await RecordMigrationsAsync<PetsDbContext>("pets");
         await RecordMigrationsAsync<HealthDbContext>("health");
         await RecordMigrationsAsync<FinanceDbContext>("finance");
+        await RecordMigrationsAsync<BillsDbContext>("bills");
         await RecordMigrationsAsync<SmartHomeDbContext>("smarthome");
         await RecordMigrationsAsync<VehiclesDbContext>("vehicles");
         await RecordMigrationsAsync<WellnessDbContext>("wellness");

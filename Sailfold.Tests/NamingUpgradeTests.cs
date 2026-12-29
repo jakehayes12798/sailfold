@@ -48,6 +48,11 @@ public sealed class NamingUpgradeTests
             Assert.Equal(true, await Value(connection, $"SELECT created_at = '{When}' AND asserted_at = '{When}' FROM core.fact_claim"));
             Assert.Equal(true, await Value(connection, $"SELECT created_at = '{When}' FROM wellness.usage_day"));
             Assert.Equal(true, await Value(connection, $"SELECT created_at = '{When}' AND updated_at = '{When}' FROM bills.observations"));
+            // The adopted table has the same keys and indexes a new one gets.
+            Assert.Equal(
+                "IX_observations_source_amount_due_date,IX_observations_source_updated_at_id,IX_observations_updated_at_id,PK_observations",
+                await Value(connection, """SELECT string_agg(indexname, ',' ORDER BY indexname COLLATE "C") FROM pg_indexes WHERE schemaname = 'bills' AND tablename = 'observations'""")
+            );
 
             Assert.Equal(true, await Value(connection, "UPDATE pets.pet_alias SET alias = 'Synthetic Skiff' RETURNING updated_at > created_at"));
             Assert.Equal(1L, await Value(connection, "SELECT core.prune_old_records('core.access_log')"));

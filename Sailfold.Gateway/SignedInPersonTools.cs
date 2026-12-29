@@ -28,7 +28,7 @@ public sealed class SignedInPersonTools(IDbContextFactory<CoreDbContext> factory
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             var caller = await HouseholdAccess.ResolveCallerAsync(db);
-            return JsonSerializer.Serialize(new { firstName = FirstName(caller.Name) });
+            return JsonSerializer.Serialize(new { firstName = FirstName(caller.Name) }, ToolJson.Options);
         });
 
     /// <summary>The first word of a person's display name, unless the name looks like an email address or an ID.</summary>

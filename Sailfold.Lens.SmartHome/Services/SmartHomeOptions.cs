@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Microsoft.Extensions.Configuration;
 
 namespace Sailfold.Lens.SmartHome.Services;
@@ -18,7 +19,7 @@ public sealed class SmartHomeOptions
     public string TokenProjectId { get; init; } = "";
 
     /// <summary>The gateway's public address, used to build the connect link.</summary>
-    public string PublicUrl { get; init; } = "http://127.0.0.1:5180";
+    public string PublicUrl { get; init; } = GatewayAddress.Local;
 
     /// <summary>How often the hub is read.</summary>
     public TimeSpan SyncInterval { get; init; } = TimeSpan.FromMinutes(5);
@@ -78,7 +79,7 @@ public sealed class SmartHomeOptions
             AllowedOrigins = origins,
             Owner = Required("Owner", "the issuer-qualified login of the household owner"),
             TokenProjectId = Required("TokenProjectId", "the gateway's Secrets Manager project id"),
-            PublicUrl = config["Gateway:PublicUrl"] ?? "http://127.0.0.1:5180",
+            PublicUrl = GatewayAddress.PublicUrl(config),
             SyncInterval = TimeSpan.FromMinutes(minutes),
         };
     }

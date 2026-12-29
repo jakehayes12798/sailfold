@@ -1,4 +1,5 @@
 using Sailfold.Lens.Bills.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -20,6 +21,8 @@ public static class BillHistoryServiceCollectionExtensions
     )
     {
         services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        services.AddDbContextFactory<BillsDbContext>((provider, options) =>
+            BillsDbContext.Configure(options, provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton<BillHistory>();
         services.AddSingleton<IBillHistoryAccess, AdultBillHistoryAccess>();
         return services;

@@ -76,7 +76,7 @@ public sealed class SmartHomeLive(
     )
     {
         // The approval can be withdrawn after connecting.
-        HomeAssistantAddress.Approve(target.Origin, options.AllowedOrigins);
+        HomeAssistantAddress.RequireSavedOrigin(target.Origin, options.AllowedOrigins);
         var token = await secrets.ReadAsync(target.SecretId, session.Token);
         HomeAssistantSubscription subscription;
         try

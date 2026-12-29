@@ -13,6 +13,10 @@ namespace Sailfold.Gateway;
 /// </summary>
 public static class GatewayRateLimit
 {
+    /// <summary>What a refused request is told when its route has no wording of its own.</summary>
+    internal const string DefaultExplanation =
+        "Too many requests reached the per-minute rate limit for this page. Wait one minute, then reload the page or try the step again.";
+
     /// <summary>Requests per minute for each policy: one caller's share, and the backstop over all callers.</summary>
     private static readonly Dictionary<string, (int PerCaller, int Backstop)> Limits = new()
     {
@@ -45,8 +49,8 @@ public static class GatewayRateLimit
         context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
     /// <summary>
-    /// Answers a refused request: Problem Details on the JSON API, the given explanation as <c>error</c> elsewhere, and no
-    /// body where there is none.
+    /// Answers a refused request: Problem Details on the JSON API, and elsewhere the explanation as <c>error</c>, or
+    /// <see cref="DefaultExplanation">DefaultExplanation</see> when the route has none.
     /// </summary>
     /// <param name="context">The refused request, already carrying status 429.</param>
     /// <param name="explanation">What reached the limit and what to do next, when the route has its own wording.</param>
@@ -60,8 +64,11 @@ public static class GatewayRateLimit
     {
         if (ApiProblem.IsJsonApi(context.Request.Path))
             await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, explanation);
-        else if (explanation is not null)
-            await context.Response.WriteAsJsonAsync(new { error = explanation }, cancellationToken);
+        else
+            await context.Response.WriteAsJsonAsync(
+                new { error = explanation ?? DefaultExplanation },
+                cancellationToken
+            );
     }
 
     /// <summary>

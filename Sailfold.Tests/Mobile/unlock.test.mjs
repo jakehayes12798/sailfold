@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, mobileModule, mount, screen } from "./screen.mjs";
+import { appModule, act, mobileModule, mount, screen } from "./screen.mjs";
 import { Gateway, SessionError, UnlockError } from "../../mobile/src/gateway.ts";
 import { session } from "../../mobile/src/session.ts";
 import { chrome } from "../../mobile/src/chrome.ts";
@@ -193,42 +193,11 @@ const ui = {
   Action: "Action",
   Field: "Field",
   Label: "Label",
-  usePalette: () => chrome(true, false).palette,
+  usePalette: () => chrome(false).palette,
 };
 const titles = (view) => view.find("Action").map((action) => action.title);
 
-function app(client) {
-  return mobileModule("App.tsx", {
-    "react-native": {
-      Platform: { OS: "android" },
-      AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) },
-      useColorScheme: () => "light",
-      ActivityIndicator: "ActivityIndicator",
-      Image: "Image",
-      ScrollView: "ScrollView",
-      StatusBar: "StatusBar",
-      View: "View",
-      Text: "Text",
-    },
-    "expo-network": { useNetworkState: () => ({ isConnected: true }) },
-    "react-native-safe-area-context": { SafeAreaProvider: "Provider", SafeAreaView: "SafeAreaView" },
-    "./protection": { protect() {} },
-    "./privacy": {
-      enforcePrivacy: async () => "ready",
-      createCapturePreference: () => async (allowed) => ({ allowed, safe: true }),
-    },
-    "./native": { client },
-    "./Workspace": { Workspace: "Workspace" },
-    "./SigningOut": { SigningOut: "SigningOut" },
-    "./RecordingInbox": { RecordingInbox: () => null },
-    "./captureSettings": {
-      useCaptureSettings: () => ({ allowed: false, remembered: false, busy: false, error: "", change: async () => {} }),
-    },
-    "./preferences": { loadAppearance: async () => "system", storeAppearance: async () => {} },
-    "../assets/icon.png": "icon",
-    "./ui": ui,
-  }).default;
-}
+const app = (client) => appModule({ client, platform: "android" });
 
 test("a cold start shows no workspace until the unlock succeeds, and offers both ways forward", async () => {
   let cancel = true;

@@ -3,15 +3,19 @@ using Microsoft.EntityFrameworkCore;
 namespace Sailfold.Data;
 
 /// <summary>
-/// The mapping of the tables <see cref="CoreDbContext"/> owns: the shared <c>core</c> schema and the platform
-/// schemas of <see cref="DatabaseSchemas">DatabaseSchemas</see>. Lens contexts
-/// include it with <paramref name="excludeFromMigrations"/> so they can declare foreign keys to it
+/// The mapping of the tables <see cref="CoreDbContext">CoreDbContext</see> owns: the shared <c>core</c> schema and the
+/// platform schemas of <see cref="DatabaseSchemas">DatabaseSchemas</see>. Lens contexts
+/// include it with <c>excludeFromMigrations</c> so they can declare foreign keys to it
 /// without generating its tables.
 /// </summary>
 public static class CoreModel
 {
+    /// <summary>The database schema that holds the shared tables.</summary>
     public const string Schema = DatabaseSchemas.Core;
 
+    /// <summary>Maps the shared <c>core</c> tables.</summary>
+    /// <param name="b">The model being built.</param>
+    /// <param name="excludeFromMigrations">True when another context owns the migrations for these tables.</param>
     public static void Configure(ModelBuilder b, bool excludeFromMigrations)
     {
         AttachmentModel.Configure(b, excludeFromMigrations);
@@ -373,17 +377,28 @@ public static class CoreModel
     }
 }
 
+/// <summary>The context that owns the shared <c>core</c> schema and its migrations.</summary>
 public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(options)
 {
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Imported documents.</summary>
     public DbSet<SourceDocument> SourceDocuments => Set<SourceDocument>();
+    /// <summary>Statements of fact taken from sources.</summary>
     public DbSet<FactClaim> FactClaims => Set<FactClaim>();
+    /// <summary>Disagreements between fact claims.</summary>
     public DbSet<FactConflict> FactConflicts => Set<FactConflict>();
+    /// <summary>Logins mapped to people.</summary>
     public DbSet<PersonAccount> PersonAccounts => Set<PersonAccount>();
+    /// <summary>Guardian and child relationships.</summary>
     public DbSet<Guardianship> Guardianships => Set<Guardianship>();
+    /// <summary>Access one person has given another to a subject's records.</summary>
     public DbSet<AccessGrant> AccessGrants => Set<AccessGrant>();
+    /// <summary>The history of grant changes.</summary>
     public DbSet<GrantEvent> GrantEvents => Set<GrantEvent>();
+    /// <summary>Who accessed which records.</summary>
     public DbSet<AccessLogEntry> AccessLog => Set<AccessLogEntry>();
 
     /// <summary>Gets the photos attached to records.</summary>
@@ -394,7 +409,9 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(
 
     /// <summary>Gets shared reminders for scheduled care events.</summary>
     public DbSet<CareReminder> CareReminders => Set<CareReminder>();
+    /// <summary>Stored call recordings.</summary>
     public DbSet<CallRecording> CallRecordings => Set<CallRecording>();
+    /// <summary>The audit trail for call recordings.</summary>
     public DbSet<CallRecordingAuditEntry> CallRecordingAudit => Set<CallRecordingAuditEntry>();
 
     /// <summary>Gets the household watch list.</summary>
@@ -440,6 +457,7 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(
     /// <summary>Gets derived local transcripts linked to call recordings.</summary>
     public DbSet<RecordingTranscript> RecordingTranscripts => Set<RecordingTranscript>();
 
+    /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CoreModel.Configure(modelBuilder, excludeFromMigrations: false);

@@ -102,7 +102,7 @@ function Get-MappingPlan {
     )
 
     $status = if ($ServeStatusJson.Trim()) { $ServeStatusJson | ConvertFrom-Json }
-    $listen = if ($Settings['Gateway:ListenUrl']) { ($Settings['Gateway:ListenUrl'] -split ';')[0] } else { 'http://127.0.0.1:5180' }
+    $listen = Get-SailfoldListenUrl $Settings
     $admin = $Settings['Gateway:Admin:ListenUrl']
     $adminPort = if ($admin) { ([Uri]$admin).Port }
 
