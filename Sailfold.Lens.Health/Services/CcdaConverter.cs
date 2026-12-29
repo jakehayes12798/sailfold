@@ -52,7 +52,7 @@ public static class CcdaConverter
         RegexOptions.NonBacktracking
     );
 
-    private static readonly Dictionary<string, string> Systems = new()
+    internal static readonly Dictionary<string, string> Systems = new()
     {
         ["2.16.840.1.113883.6.1"] = "http://loinc.org",
         ["2.16.840.1.113883.6.96"] = "http://snomed.info/sct",
