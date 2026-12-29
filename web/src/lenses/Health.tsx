@@ -49,6 +49,7 @@ export function Health({
   about: description,
   now,
   records,
+  onPerson,
 }: {
   gateway: GatewayClient;
   views: View[];
@@ -56,9 +57,11 @@ export function Health({
   now: Date;
   /** Draws one view as a list, the same way every Lens does. */
   records: (view: View, onRefresh?: () => void) => ReactNode;
+  /** Runs when another person is chosen, so nothing opened for the last one stays on screen. */
+  onPerson: () => void;
 }) {
   return gateway.has('list_health_people') ? (
-    <WithPeople gateway={gateway} views={views} about={description} now={now} records={records} />
+    <WithPeople gateway={gateway} views={views} about={description} now={now} records={records} onPerson={onPerson} />
   ) : (
     <For gateway={gateway} views={views} about={description} now={now} records={records} />
   );
@@ -72,7 +75,7 @@ type Shown = {
   records: (view: View, onRefresh?: () => void) => ReactNode;
 };
 
-function WithPeople(props: Shown) {
+function WithPeople(props: Shown & { onPerson: () => void }) {
   const list = useAnswer(props.gateway, 'list_health_people');
   const [chosen, setChosen] = useState('');
   // Without the list, the member's own records are still shown, and the failure is said with a way to ask again.
@@ -92,7 +95,10 @@ function WithPeople(props: Shown) {
           list={people}
           current={person?.id ?? ''}
           gateway={props.gateway}
-          onPick={(item) => setChosen(item.id)}
+          onPick={(item) => {
+            if (item.id !== person?.id) props.onPerson();
+            setChosen(item.id);
+          }}
         />
       )}
       <For {...props} person={person} />

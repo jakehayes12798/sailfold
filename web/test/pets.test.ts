@@ -118,3 +118,18 @@ test('a people list that fails says why and can be asked again, while your own r
   await until(() => text().includes('Synthetic Child'), 'the person switcher');
   assert.doesNotMatch(text(), /could not list/);
 });
+
+test('switching person closes the photos opened for the last one', async () => {
+  gatewayFor({
+    list_health_people: () => ({ people: [{ id: 'a', name: 'Synthetic Self', relationship: 'you' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] }),
+    search_health_records: () => ({ records: [{ id: 'record-1', display: 'Synthetic visit' }] }),
+    list_attachments: () => ({ attachments: [] }),
+  });
+  await open('/dashboard/lenses/health');
+  await until(() => text().includes('Synthetic visit') && text().includes('Synthetic Child'), 'the records and switcher');
+  await click('Photos and videos for Synthetic visit');
+  await until(() => text().includes('Close photos and videos'), 'the gallery');
+  await click('SSynthetic Child');
+  await until(() => text().includes('Records for Synthetic Child'), 'the other person');
+  assert.doesNotMatch(text(), /Close photos and videos/);
+});

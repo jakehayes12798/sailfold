@@ -191,7 +191,7 @@ function LensPage({ gateway, lens, petId, open }: { gateway: WebGateway; lens: L
       <div className="lens-split">
         <div className="overview">
           {!views.length && !actions.length && !petId && <NoAccess />}
-          {lens.id === 'health' && <Health gateway={gateway} views={views} about={lens.about} now={now} records={list} />}
+          {lens.id === 'health' && <Health gateway={gateway} views={views} about={lens.about} now={now} records={list} onPerson={() => setPhotos(undefined)} />}
           {lens.id === 'finance' && <FinanceHeader gateway={gateway} about={lens.about} refresh={accountsAsked} />}
           {lens.id !== 'health' && !together && !petId && views.map((view) =>
               list(view, view.tool === 'list_finance_accounts' ? () => setAccountsAsked((count) => count + 1) : undefined),
