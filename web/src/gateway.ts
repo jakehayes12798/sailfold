@@ -1,4 +1,5 @@
 import { GatewayClient, jsonBody, object, rows, type Send } from '@sailfold/shared/client';
+import { uploadReceipt } from '@sailfold/shared/photos';
 import { isVideo } from './photos/model.ts';
 import { csrfHeader } from './session.ts';
 
@@ -64,7 +65,7 @@ export class WebGateway extends GatewayClient {
     const answer = await this.request(video ? '/api/v1/attachments/videos' : '/api/v1/attachments', 'POST', form, jsonBody, undefined, {
       timeoutMs: video ? videoUploadTimeoutMs : uploadTimeoutMs,
     });
-    return object(answer).alreadyAttached === true;
+    return uploadReceipt(answer).alreadyAttached;
   }
 }
 

@@ -475,6 +475,8 @@ public sealed class ConfirmedActionTools(
                             "The health system connection is disconnected and its saved sign-in destroyed. Imported records are kept. Also revoke Sailfold's access in the patient portal.",
                         "cleanup-pending" when proposal.Action == DisconnectHealth =>
                             "The connection has stopped syncing, but its saved sign-in could not be destroyed, so the disconnection is NOT complete. Prepare disconnect_health_connection again to finish.",
+                        "sync-running" when proposal.Action == DisconnectHealth =>
+                            "Nothing was changed by this approval: a health portal sync is running and uses the saved sign-in. Wait a minute, then prepare disconnect_health_connection again.",
                         "resource-changed" when proposal.Action == DisconnectHealth =>
                             "Nothing was changed by this approval: the connection differs from what you reviewed or is already gone. Call list_health_providers before preparing a new proposal.",
                         "applied" => "Foreground reminder checks are paused.",
@@ -581,7 +583,7 @@ public sealed class ConfirmedActionTools(
     /// <returns>Newest first. Never includes confirmation proofs.</returns>
     [McpServerTool(Name = HistoryTool, ReadOnly = true)]
     [Description(
-        "List recent action proposals with status (pending, applied, denied, expired, resource-changed, disconnect-pending or cleanup-pending) and whose authority was used."
+        "List recent action proposals with status (pending, applied, denied, expired, resource-changed, sync-running, disconnect-pending or cleanup-pending) and whose authority was used."
     )]
     public Task<string> History(CancellationToken ct) =>
         ToolErrors.RunAsync(HistoryTool, async () =>
@@ -669,12 +671,19 @@ public sealed class ConfirmedActionTools(
         }
         if (HashOf(proposal, HealthDisconnectionEffect(preview)) != proposal.Hash)
             return "resource-changed";
-        var result = await healthConnections.DisconnectAsync(
-            preview.SubjectId,
-            preview.ProviderId.ToString(),
-            preview.Code
-        );
-        return result.Complete ? "applied" : "cleanup-pending";
+        try
+        {
+            var result = await healthConnections.DisconnectAsync(
+                preview.SubjectId,
+                preview.ProviderId.ToString(),
+                preview.Code
+            );
+            return result.Complete ? "applied" : "cleanup-pending";
+        }
+        catch (HealthSyncRunningException)
+        {
+            return "sync-running";
+        }
     }
 
     private DateTimeOffset DatabaseTime()

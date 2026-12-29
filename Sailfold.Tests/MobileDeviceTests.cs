@@ -898,12 +898,13 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             await health.SaveChangesAsync();
         }
         var tokens = new FlakyTokens();
+        var gate = new Sailfold.Lens.Health.Services.HealthSyncGate("Global\\Sailfold.Tests." + Guid.NewGuid().ToString("N"));
         var disconnection = new Sailfold.Lens.Health.Services.HealthConnectionDisconnectService(
             fx.Get<IDbContextFactory<Sailfold.Lens.Health.HealthDbContext>>(),
             factory,
             fx.Get<Sailfold.Lens.Health.Services.AccessService>(),
             tokens,
-            new Sailfold.Lens.Health.Services.HealthSyncGate("Global\\Sailfold.Tests." + Guid.NewGuid().ToString("N"))
+            gate
         );
         var http = ContextFor(session);
         var actions = new ConfirmedActionTools(
@@ -936,8 +937,11 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var first = await Prepare();
         Assert.Contains(provider.Name, first.GetProperty("effect").GetString());
 
+        using (await gate.TryEnterAsync(TimeSpan.Zero))
+            Assert.Contains("\"outcome\":\"sync-running\"", await Confirm(first));
+
         tokens.Fail = true;
-        Assert.Contains("\"outcome\":\"cleanup-pending\"", await Confirm(first));
+        Assert.Contains("\"outcome\":\"cleanup-pending\"", await Confirm(await Prepare()));
         tokens.Fail = false;
         Assert.Contains("\"outcome\":\"applied\"", await Confirm(await Prepare()));
 

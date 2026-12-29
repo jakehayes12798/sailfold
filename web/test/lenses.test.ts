@@ -74,6 +74,12 @@ test('a pet address opens that pet alone, and only with access to the record', a
   assert.doesNotMatch(denied, /Profile and care/);
 });
 
+test('a pet page shows the profile photo control only with access to the record and its photos', async () => {
+  assert.match(await page(lensPath('pets', pet)), /aria-label="Profile photo"/);
+  for (const missing of ['list_attachments', 'get_pet_record'])
+    assert.doesNotMatch(await page(lensPath('pets', pet), { has: (tool: string) => tool !== missing }), /aria-label="Profile photo"/);
+});
+
 test('the filter is restored from the history entry and narrows the rows', async () => {
   const items = [
     { title: 'Synthetic Biscuit', detail: 'Cat', petId: pet },

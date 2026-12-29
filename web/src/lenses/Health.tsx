@@ -1,4 +1,5 @@
-import { comingUp, needsYou } from '@sailfold/shared/attention';
+import { comingUp, needsHeading, needsYou } from '@sailfold/shared/attention';
+import { aboutPerson, inWords, isMe } from '@sailfold/shared/memberViews';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import type { View } from '@sailfold/shared/lensViews';
 import { photoPeople, type PhotoPerson } from '@sailfold/shared/people';
@@ -7,20 +8,6 @@ import { Band, Failed, Needs } from '../components.tsx';
 import { Switcher } from '../subjects.tsx';
 import { useAnswer } from '../results.tsx';
 import { useToolQuery } from '../useToolQuery.ts';
-import { inWords } from './dates.ts';
-
-// The server names the signed-in person's relationship "you".
-const mine = (person?: PhotoPerson) => !person || person.relationship.toLowerCase() === 'you';
-
-/** A view of the member's own records, asked about someone else. The Gateway decides what may be read. */
-export function about(view: View, person?: PhotoPerson): View {
-  if (mine(person)) return view;
-  return {
-    ...view,
-    title: view.title.replace(/^My /, '').replace(/^./, (letter) => letter.toUpperCase()),
-    args: { ...view.args, person: person!.name },
-  };
-}
 
 /** The reminders in the header: what needs the chosen person now. Nothing is said until they are known. */
 function Due({ gateway, view, now, refresh }: { gateway: GatewayClient; view: View; now: Date; refresh: number }) {
@@ -34,7 +21,7 @@ function Due({ gateway, view, now, refresh }: { gateway: GatewayClient; view: Vi
   if (!due) return null;
   return (
     <>
-      <h2>{!due.length ? 'Nothing needs you today' : due.length === 1 ? '1 needs you' : `${due.length} need you`}</h2>
+      <h2>{needsHeading(due.length)}</h2>
       <Needs items={due.map((item) => ({ ...item, who: '' }))} />
     </>
   );
@@ -86,7 +73,7 @@ function WithPeople(props: Shown & { onPerson: () => void }) {
   } catch (cause) {
     problem = message(cause);
   }
-  const person = people.find((item) => item.id === chosen) ?? people.find(mine);
+  const person = people.find((item) => item.id === chosen) ?? people.find(isMe);
   return (
     <>
       {people.length > 1 && (
@@ -108,13 +95,13 @@ function WithPeople(props: Shown & { onPerson: () => void }) {
 }
 
 function For({ gateway, views, about: description, now, records, person }: Shown & { person?: PhotoPerson }) {
-  const shown = views.map((view) => about(view, person));
+  const shown = views.map((view) => aboutPerson(view, person));
   // Asking the list again asks the header again too, so the two never disagree about what is due.
   const [refresh, setRefresh] = useState(0);
   const reminders = shown.find((view) => view.tool === 'get_health_reminders');
   return (
     <>
-      <Band title="Health" context={mine(person) ? description : `Records for ${person!.name}`}>
+      <Band title="Health" context={isMe(person) ? description : `Records for ${person!.name}`}>
         {reminders && <Due key={person?.id} gateway={gateway} view={reminders} now={now} refresh={refresh} />}
       </Band>
       {shown.map((view) => (

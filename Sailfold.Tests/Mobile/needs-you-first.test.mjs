@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, mount, screen } from "./screen.mjs";
-import { light } from "../../packages/shared/src/tokens.ts";
 import { views } from "../../packages/shared/src/lensViews.ts";
 
 const reminders = views.find((view) => view.tool === "get_health_reminders");
@@ -30,20 +29,22 @@ async function load(view, data) {
   await act(async () => view.find("Results")[0].onData(data));
 }
 
-test("Home shows the most urgent reminder above the list and never repeats it there", async () => {
+const sail = (view) => view.find("Sail")[0];
+
+test("Home lists what needs the member in the header and only what is ahead below it", async () => {
   const { mounted, opened } = home();
   const view = await mounted;
   try {
-    assert.equal(view.find("FeatureCard").length, 0, "nothing is called urgent or clear before loading");
+    assert.equal(sail(view).heading, undefined, "nothing is called urgent or clear before loading");
     const data = [
-      { item: "Later", dueOn: day(5), status: "upcoming" },
-      { item: "Soonest", dueOn: day(2), status: "upcoming" },
+      { item: "Ahead", dueOn: day(5), status: "upcoming" },
+      { item: "Today", dueOn: day(0), status: "upcoming" },
+      { item: "Late", dueOn: day(-3), status: "overdue" },
     ];
     await load(view, data);
-    const [card] = view.find("FeatureCard");
-    assert.equal(card.state, "due");
-    assert.match(card.title, /^Soonest is due /);
-    assert.deepEqual(view.find("Results")[0].project(data).map((row) => row.title), ["Later"]);
+    assert.equal(sail(view).heading, "2 need you");
+    assert.deepEqual(sail(view).needs.map((need) => [need.item, need.daysOverdue]), [["Late", 3], ["Today", 0]]);
+    assert.deepEqual(view.find("Results")[0].project(data).map((row) => row.title), ["Ahead"]);
     await view.press("Open reminders");
     assert.deepEqual(opened, [["Lenses", "Health"]]);
   } finally {
@@ -51,43 +52,19 @@ test("Home shows the most urgent reminder above the list and never repeats it th
   }
 });
 
-test("Home shows the overdue and all-clear states, and drops the card when the answer goes away", async () => {
+test("Home lists three and counts the rest, says when nothing needs you, and claims nothing without an answer", async () => {
   const view = await home().mounted;
   try {
-    await load(view, [{ item: "Late", dueOn: day(-1), status: "overdue" }]);
-    assert.equal(view.find("FeatureCard")[0].state, "overdue");
-    assert.equal(view.find("FeatureCard")[0].daysOverdue, 1);
+    await load(view, [1, 2, 3, 4, 5].map((n) => ({ item: "Late " + n, dueOn: day(-n), status: "overdue" })));
+    assert.equal(sail(view).needs.length, 3);
+    assert.equal(sail(view).more, 2);
     await load(view, []);
-    assert.equal(view.find("FeatureCard")[0].state, "clear");
+    assert.equal(sail(view).heading, "Nothing needs you today");
     await load(view, undefined);
-    assert.equal(view.find("FeatureCard").length, 0);
+    assert.equal(sail(view).heading, undefined);
     await load(view, "not reminders");
-    assert.equal(view.find("FeatureCard").length, 0, "an unreadable answer claims nothing");
+    assert.equal(sail(view).heading, undefined, "an unreadable answer claims nothing");
   } finally {
     view.close();
-  }
-});
-
-test("the card states its condition in words with an icon, and draws no brand art beside it", async () => {
-  const FeatureCard = screen("FeatureCard", {
-    "react-native": { Text: "Text", View: "View" },
-    "./ui": { usePalette: () => light },
-  });
-  for (const [state, words, icon] of [
-    [{ state: "due" }, "Needs you first", "CircleAlert"],
-    [{ state: "overdue", daysOverdue: 3 }, "Overdue by 3 days", "CircleAlert"],
-    [{ state: "clear" }, "Nothing needs you today", "CircleCheck"],
-  ]) {
-    const view = await mount(FeatureCard, { ...state, title: "Example title", detail: "Example source." });
-    try {
-      const text = view.find("Text");
-      assert.deepEqual(text.map((props) => props.children), [words, "Example title", "Example source."]);
-      assert.equal(text[1].accessibilityRole, "header");
-      assert.equal(view.find(icon).length, 1);
-      // The style guide keeps the glider's face off results, so the card holds only its chip, title and source.
-      assert.equal(view.find("Svg").length + view.find("SvgXml").length, 0);
-    } finally {
-      view.close();
-    }
   }
 });

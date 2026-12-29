@@ -36,15 +36,17 @@ export async function confirmHealthDisconnect(
 export const healthPrepareHint =
   "The connection may already be gone, or you may no longer be allowed to disconnect it. Refresh the list, then try again.";
 
-/** Added to a failure to confirm. A running sync holds the saved sign-in and is the usual cause. */
+/** Added to a failure to confirm, whose cause the apps do not know. A running sync is an outcome of its own. */
 export const healthConfirmHint =
-  "A health portal sync that is running blocks a disconnection. Wait a minute before sending the approval again.";
+  "Send the approval again. If it keeps failing, ask your home server operator to check the Gateway log.";
 
 const outcomes: Record<string, string> = {
   applied:
     "Disconnected, and the saved sign-in is destroyed. Imported records are kept. Also revoke Sailfold's access in the patient portal.",
   "cleanup-pending":
     "The disconnection is not complete: the saved sign-in could not be destroyed, though the connection has stopped syncing. Choose Disconnect again to finish. If it fails again, ask your home server operator to check the secret storage.",
+  "sync-running":
+    "Nothing was changed: a health portal sync is running and uses the saved sign-in. Wait a minute, then choose Disconnect again.",
   "resource-changed":
     "Nothing was changed: the connection differs from what you reviewed, or is already gone. Check the list, then choose Disconnect again if it is still there.",
   expired: "Nothing was changed: the approval expired. Choose Disconnect and review it again.",

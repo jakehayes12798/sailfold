@@ -85,7 +85,7 @@ export function ProfilePhoto({
         <div className="profile-photo-empty">
           <Icon of={icon} />
           <span className="small">
-            {current ? 'This photo cannot be shown here' : list.items || error ? 'No profile photo' : 'Loading photo…'}
+            {current ? 'This photo cannot be shown here' : error ? 'Photo unavailable' : list.items ? 'No profile photo' : 'Loading photo…'}
           </span>
         </div>
       )}

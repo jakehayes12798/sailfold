@@ -15,6 +15,7 @@ try {
     Set-Content "$scripts/elevation.ps1" 'function Test-SailfoldAdmin { $true }'
     Set-Content "$scripts/set-private-folder-acl.ps1" @'
 function Assert-SailfoldTrustedOwner { param($Path, $InteractiveAccount) }
+function Assert-SailfoldTrustedTreeOwner { param($Path, $InteractiveAccount) }
 function Protect-SailfoldFolderPath { param($Path, $InteractiveAccount) }
 function Set-SailfoldPrivateFolderAcl { param($Path, $InteractiveAccount, $InteractiveAccess, $ServiceAccount, $ServiceAccess) }
 '@

@@ -34,6 +34,13 @@ public sealed record HealthDisconnectPreview(
 public sealed record HealthDisconnectResult(bool Complete, string Message);
 
 /// <summary>
+/// A disconnection was refused because a portal sync is running and using the saved sign-in. Nothing was changed, and the same
+/// request works once the sync ends.
+/// </summary>
+/// <param name="message">What failed, why and what to do next.</param>
+public sealed class HealthSyncRunningException(string message) : ToolException(message);
+
+/// <summary>
 /// Removes one health system connection and its saved sign-in, keeping everything imported through it. Only the person or their
 /// active guardian may do it, never a share. The connection stops syncing before the sign-in is destroyed, so a failure leaves a
 /// connection that is not used and that a repeat call finishes removing.
@@ -107,12 +114,13 @@ public sealed class HealthConnectionDisconnectService(
     /// <param name="code">The code from the preview.</param>
     /// <returns>Which state the connection is now in.</returns>
     /// <exception cref="UnauthorizedAccessException">The caller is not that person or their active guardian.</exception>
-    /// <exception cref="ToolException">The code is missing or stale, a sync is running, the provider is unknown or the database failed.</exception>
+    /// <exception cref="HealthSyncRunningException">A portal sync is running.</exception>
+    /// <exception cref="ToolException">The code is missing or stale, the provider is unknown or the database failed.</exception>
     public async Task<HealthDisconnectResult> DisconnectAsync(Guid subjectId, string provider, string? code)
     {
         var person = await AuthorizeAsync(subjectId);
         using var syncing = await gate.TryEnterAsync(TimeSpan.FromSeconds(5))
-            ?? throw new ToolException(
+            ?? throw new HealthSyncRunningException(
                 $"{Unchanged} A health portal sync is running and uses the saved sign-in. Wait a minute and retry."
             );
         await using var db = await healthFactory.CreateDbContextAsync();
