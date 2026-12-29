@@ -33,18 +33,18 @@ export function Activity(screen: Screen) {
     <>
       {hasFeed && <CareActivity {...screen} />}
       {hasApps && <AppEvents gateway={screen.gateway} />}
-      {hasHistory && <HealthAccessHistory {...screen} />}
+      {hasHistory && <AccessHistory {...screen} />}
     </>
   );
 }
 
-function HealthAccessHistory({ gateway, open }: Screen) {
+function AccessHistory({ gateway, open }: Screen) {
   const [denials, setDenials] = useState(false);
   return (
     <>
       <Label>
-        Health record access for you and children under your guardianship. The
-        most recent 50 events appear first.
+        Who accessed your data and that of children under your guardianship, in
+        every area. The latest 50 events appear first.
       </Label>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Action
@@ -62,12 +62,12 @@ function HealthAccessHistory({ gateway, open }: Screen) {
         gateway={gateway}
         tool="get_health_access_log"
         args={{ limit: 50 }}
-        title="Health access history"
+        title="Access history"
         project={(data) => history(data, denials)}
         emptyMessage={
           denials
             ? "No denied attempts in the latest 50 access events."
-            : "No Health access events to show."
+            : "No access events to show."
         }
         filterable
         limit={10}

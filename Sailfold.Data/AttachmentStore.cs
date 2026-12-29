@@ -766,12 +766,12 @@ public sealed class AttachmentStore(
         var target = row is null ? null : await FindTargetAsync(row.RecordKind, row.RecordId);
         if (target is not null && await LensOf(row!.RecordKind)!.CanChangeAsync(target))
             return row;
-        await LogRefusedChangeAsync(core, caller, row?.SubjectId, row?.Domain, tool);
+        await LogRefusalAsync(core, caller, row?.SubjectId, row?.Domain, tool);
         throw target is null ? Unavailable(id) : ChangeRefused(row!.RecordKind);
     }
 
-    // A refused change names whose data it was when that is a person (ADR-0006).
-    private static async Task LogRefusedChangeAsync(
+    // A refused read or change names whose data it was when that is a person (ADR-0006).
+    private static async Task LogRefusalAsync(
         CoreDbContext core,
         HouseholdCaller caller,
         Guid? subjectId,
@@ -852,7 +852,7 @@ public sealed class AttachmentStore(
         var refused = target ?? await lens.DescribeForAccessLogAsync(normalized!, recordId);
         await using var core = await coreFactory.CreateDbContextAsync();
         var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        await LogRefusedChangeAsync(core, caller, refused?.SubjectId, refused?.Domain, tool);
+        await LogRefusalAsync(core, caller, refused?.SubjectId, refused?.Domain, tool);
         throw target is not null
             ? ChangeRefused(target.RecordKind)
             : new ToolException(
@@ -872,18 +872,8 @@ public sealed class AttachmentStore(
     {
         if (await VisibleAsync(core, id) is { } row)
             return row;
-        // A refused read of health or recording media names whose it was, so that person can see the attempt.
         var refused = await core.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id);
-        var named = refused is not null && LogDomain(refused.Domain) != AccessDomain;
-        await HouseholdAccess.WriteAccessLogAsync(
-            core,
-            caller,
-            named ? refused!.SubjectId : null,
-            named ? refused!.Domain : AccessDomain,
-            "view_attachment",
-            "denied",
-            0
-        );
+        await LogRefusalAsync(core, caller, refused?.SubjectId, refused?.Domain, "view_attachment");
         return null;
     }
 
