@@ -56,7 +56,7 @@ test('stored dates are written as words, and a timestamp is left alone', async (
 
 test('choosing a person asks for that person’s records, and their name stays out of the address', async () => {
   const fake = gatewayFor({
-    list_health_people: () => ({ people: [{ id: 'a', name: 'Synthetic Self', relationship: 'self' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] }),
+    list_health_people: () => ({ people: [{ id: 'a', name: 'Synthetic Self', relationship: 'you' }, { id: 'b', name: 'Synthetic Child', relationship: 'child' }] }),
     search_health_records: () => ({ records: [] }),
   });
   await open('/dashboard/lenses/health');
@@ -65,4 +65,28 @@ test('choosing a person asks for that person’s records, and their name stays o
   await until(() => fake.calls.some((call) => call.tool === 'search_health_records' && call.args.person === 'Synthetic Child'), 'their records');
   assert.equal(window.location.pathname, '/dashboard/lenses/health');
   assert.match(text(), /Records for Synthetic Child/);
+});
+
+test('your own records are asked for as me, and refreshing the reminders updates the header too', async () => {
+  let rows: unknown[] = [];
+  const fake = gatewayFor({
+    list_health_people: () => ({ people: [{ id: 'b', name: 'Synthetic Child', relationship: 'child' }, { id: 'a', name: 'Synthetic Self', relationship: 'you' }] }),
+    get_health_reminders: () => rows,
+  });
+  await open('/dashboard/lenses/health');
+  await until(() => text().includes('Nothing needs you today'), 'the header');
+  assert.deepEqual([...new Set(fake.calls.filter((call) => call.tool === 'get_health_reminders').map((call) => call.args.person))], ['me']);
+  rows = [{ item: 'Synthetic new dose', dueOn: '2020-01-02' }];
+  await click('Refresh My reminders · next 30 days');
+  await until(() => text().includes('1 needs you'), 'the refreshed header');
+});
+
+test('Finance says how many accounts and how old the oldest balance is, with no total', async () => {
+  gatewayFor({
+    list_finance_accounts: () => ({ accounts: [{ name: 'A', currentBalance: 10, retrievedAt: '2026-12-01T12:00:00Z' }, { name: 'B', currentBalance: 20, retrievedAt: '2026-12-05T12:00:00Z' }] }),
+  });
+  await open('/dashboard/lenses/finance');
+  await until(() => text().includes('2 accounts.'), 'the summary');
+  assert.match(text(), /oldest was retrieved December 1, 2026/);
+  assert.doesNotMatch(window.document.querySelector('.band')!.textContent!, /30/);
 });
