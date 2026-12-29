@@ -136,7 +136,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
                     nextDueOn: due.ToString("yyyy-MM-dd")
                 )
             )
-            .RootElement.GetProperty("Id")
+            .RootElement.GetProperty("id")
             .GetGuid();
         var vaccinationId = JsonDocument
             .Parse(
@@ -147,7 +147,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
                     due.ToString("yyyy-MM-dd")
                 )
             )
-            .RootElement.GetProperty("Id")
+            .RootElement.GetProperty("id")
             .GetGuid();
 
         using var list = JsonDocument.Parse(await tools.GetUpcomingDue());
@@ -173,11 +173,11 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         Assert.Equal(
             CareReminder.Completed,
-            completed.RootElement.GetProperty("Status").GetString()
+            completed.RootElement.GetProperty("status").GetString()
         );
         Assert.Equal(
             CareReminder.Dismissed,
-            dismissed.RootElement.GetProperty("Status").GetString()
+            dismissed.RootElement.GetProperty("status").GetString()
         );
 
         await using var db = fx.Pets();

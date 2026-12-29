@@ -32,11 +32,11 @@ public sealed class ConfirmedActionTools(
     HealthDataDeletionService? healthData = null
 )
 {
-    private const string ListTool = "list_sailfold_actions";
-    private const string PrepareTool = "prepare_sailfold_action";
-    private const string ConfirmTool = "confirm_sailfold_action";
-    private const string DenyTool = "deny_sailfold_action";
-    private const string HistoryTool = "list_sailfold_action_history";
+    internal const string ListTool = "list_sailfold_actions";
+    internal const string PrepareTool = "prepare_sailfold_action";
+    internal const string ConfirmTool = "confirm_sailfold_action";
+    internal const string DenyTool = "deny_sailfold_action";
+    internal const string HistoryTool = "list_sailfold_action_history";
     private const int MaxPending = 3;
     private const int HistoryLimit = 20;
     private const string Pause = "pause_personal_reminder_monitor";
@@ -53,7 +53,7 @@ public sealed class ConfirmedActionTools(
     private const string Effect =
         "Pause new foreground reminder checks on all devices signed into this account. Existing history and preferences stay saved.";
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists the actions this signed-in client can prepare.</summary>
     /// <returns>The server-owned action scope and approval rules.</returns>

@@ -24,7 +24,13 @@ public partial class PetsTools(
     PetDocumentExtraction extraction
 )
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
+
+    private static string ConditionStatus(string? status) =>
+        PetRecordMatching.NormalizeConditionStatus(status)
+        ?? throw new ToolException(
+            $"status \"{status}\" is not Active, Chronic or Resolved. Pass one of those three values and try again."
+        );
 
     // --== READ ==-- //
 
@@ -386,8 +392,7 @@ public partial class PetsTools(
                     name = p.Subject!.DisplayName,
                     profile = p,
                     aliases = p.Aliases.Select(a => a.Alias).ToArray(),
-                },
-                Json
+                }
             );
             if (removeAliases is { Length: > 0 })
             {
@@ -422,9 +427,8 @@ public partial class PetsTools(
                 var sameMappedConcept =
                     currentBreedCode is not null && currentBreedCode == updatedBreedCode;
                 p.Breed = breed;
-                if (!sameDisplay && !sameMappedConcept)
-                    p.BreedCode = updatedBreedCode;
-                else if (updatedBreedCode is not null)
+                // Respelling the same breed keeps a code the mapper does not know.
+                if (updatedBreedCode is not null || (!sameDisplay && !sameMappedConcept))
                     p.BreedCode = updatedBreedCode;
             }
             if (sex != null)
@@ -626,7 +630,7 @@ public partial class PetsTools(
             {
                 PetId = p.SubjectId,
                 Name = name,
-                Status = status,
+                Status = ConditionStatus(status),
                 OnsetOn = D(onsetOn),
                 ResolvedOn = D(resolvedOn),
                 Notes = notes,

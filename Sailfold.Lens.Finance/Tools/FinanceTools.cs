@@ -23,7 +23,7 @@ public class FinanceTools(
     BankDisconnectService disconnect
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions Json = new(ToolJson.Options)
     {
         WriteIndented = false,
     };

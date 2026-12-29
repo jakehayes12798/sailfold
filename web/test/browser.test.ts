@@ -42,7 +42,7 @@ const called = (fake: Fake, tool: string) => fake.calls.filter((call) => call.to
 const health = {
   search_health_records: () => ({ records: [{ display: 'Synthetic record', date: '2026-01-02' }] }),
   get_health_reminders: () => [{ item: 'Synthetic booster', dueOn: '2027-01-05' }],
-  list_pets: () => [{ name: 'Synthetic pet', Species: 'Cat' }],
+  list_pets: () => [{ name: 'Synthetic pet', species: 'Cat' }],
 };
 
 test('Ask offers the curated questions, answers from a tool and saves nothing', async () => {

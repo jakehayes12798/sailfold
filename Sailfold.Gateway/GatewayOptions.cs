@@ -416,7 +416,7 @@ public static class GatewayPolicy
         Allows(AccessOf(http?.User), tool)
         && PetCareShareTools.Available(config, http?.User, tool)
         && HostStatusTools.Available(config, http?.User, tool)
-        && MobileDevices.Available(http, tool)
+        && SessionToolFilter.Available(http, tool)
         && ConfirmedActionTools.DirectCallAllowed(http, tool);
 
     /// <summary>The message returned to a caller refused a tool.</summary>

@@ -157,9 +157,9 @@ public sealed class GatewayMutationPolicyTests
         Assert.NotEmpty(names);
         Assert.All(names, name =>
         {
-            Assert.False(MobileDevices.Available(null, name), name);
-            Assert.False(MobileDevices.Available(new DefaultHttpContext(), name), name);
-            Assert.True(MobileDevices.Available(native, name), name);
+            Assert.False(SessionToolFilter.Available(null, name), name);
+            Assert.False(SessionToolFilter.Available(new DefaultHttpContext(), name), name);
+            Assert.True(SessionToolFilter.Available(native, name), name);
         });
     }
 

@@ -11,7 +11,7 @@ namespace Sailfold.Lens.Media.Tools;
 [McpServerToolType]
 public sealed class MediaTools(MediaService media)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Adds to the watch list.</summary>
     /// <param name="title">The title.</param>

@@ -26,12 +26,12 @@ const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_finance_accounts: () => ({
     accounts: [{ name: long, currentBalance: 123456789.12, currency: 'USD', institution: 'Synthetic Bank', type: 'checking', retrievedAt: '2026-12-01T10:00:00Z' }],
   }),
-  list_pets: () => [{ id: petId, name: 'Synthetic pet', Species: 'Cat', Breed: long, Status: 'Active' }],
+  list_pets: () => [{ id: petId, name: 'Synthetic pet', species: 'Cat', breed: long, status: 'Active' }],
   get_pet_record: () => ({
-    profile: { id: petId, name: 'Synthetic pet', Species: 'Cat', Color: long },
-    visits: [{ Id: id(201), Date: '2026-02-03', Clinic: 'Synthetic Vet', Summary: long }],
-    vaccinations: [{ Id: id(202), Vaccine: 'Synthetic vaccine', AdministeredOn: '2026-02-03', NextDueOn: '2027-02-03' }],
-    latestMeasurements: [{ Id: id(203), Kind: 'Weight', ObservedOn: '2026-02-03', Value: 4.2, Unit: 'kg' }],
+    profile: { id: petId, name: 'Synthetic pet', species: 'Cat', color: long },
+    visits: [{ id: id(201), date: '2026-02-03', clinic: 'Synthetic Vet', summary: long }],
+    vaccinations: [{ id: id(202), vaccine: 'Synthetic vaccine', administeredOn: '2026-02-03', nextDueOn: '2027-02-03' }],
+    latestMeasurements: [{ id: id(203), kind: 'Weight', observedOn: '2026-02-03', value: 4.2, unit: 'kg' }],
   }),
   list_health_people: () => ({ people: [{ id: id(301), name: long, relationship: 'self', canManage: true }] }),
   list_finance_shares: () => ({ people: [{ name: 'Sam Synthetic', relationship: 'partner' }] }),
@@ -63,13 +63,13 @@ const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
   set_activity_notification_preferences: () => ({}),
   list_call_recordings: () => ({
     recordings: many(3, (n) => ({
-      Id: id(900 + n),
-      Subject: 'Synthetic pet',
-      Counterparty: n === 1 ? long : `Synthetic caller ${n}`,
-      ContentType: 'audio/mpeg',
-      DurationSeconds: 245,
-      ImportedAt: '2026-12-01T10:00:00Z',
-      Notes: long,
+      id: id(900 + n),
+      subject: 'Synthetic pet',
+      counterparty: n === 1 ? long : `Synthetic caller ${n}`,
+      contentType: 'audio/mpeg',
+      durationSeconds: 245,
+      importedAt: '2026-12-01T10:00:00Z',
+      notes: long,
     })),
   }),
   list_connected_services: () => ({

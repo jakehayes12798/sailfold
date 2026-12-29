@@ -23,7 +23,7 @@ public sealed class ActivityTools(
     private const int MaximumEvents = 100;
     private const int MaximumSnoozeHours = 720;
     private const int MaximumDailyLimit = 100;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     private sealed record NotificationPreferences(
         bool CareReminders,

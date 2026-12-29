@@ -31,7 +31,8 @@ public sealed class VersionTools(IReadOnlyList<ComponentVersion> components)
                         }),
                         runtime = RuntimeInformation.FrameworkDescription,
                         note = "A version like v2026.12.08-3-g1a2b3c4 means 3 changes after release v2026.12.08, at commit 1a2b3c4. A -dirty suffix means it was built with uncommitted changes.",
-                    }
+                    },
+                    ToolJson.Options
                 )
             )
         );

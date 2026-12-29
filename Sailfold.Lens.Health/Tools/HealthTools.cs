@@ -33,7 +33,7 @@ public partial class HealthTools(
     HealthDataDeletionService? deletion = null
 )
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions Json = new(ToolJson.Options)
     {
         WriteIndented = false,
     };
@@ -1084,7 +1084,7 @@ public partial class HealthTools(
     [
         McpServerTool(Name = "get_current_health_list", ReadOnly = true),
         Description(
-            "Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions) or 'allergies'. It returns the list from each provider's most recent document, with the date that list was current. search_health_records returns everything ever recorded, including stopped medications and resolved conditions, so use this tool, not search, to answer 'what am I on?' or 'what are my current conditions?'. Report the as-of date, because a list is only as current as the last import. Only records the signed-in person may see are returned."
+            "Use this for what a person has NOW, as opposed to ever: kind is 'medications', 'problems' (conditions), 'allergies' or 'vaccinations' (immunizations). It returns the list from each provider's most recent document, with the date that list was current. search_health_records returns everything ever recorded, including stopped medications and resolved conditions, so use this tool, not search, to answer 'what am I on?' or 'what are my current conditions?'. Report the as-of date, because a list is only as current as the last import. Only records the signed-in person may see are returned."
         )
     ]
     public Task<string> GetCurrentHealthList(string kind, string? person = null) =>
@@ -1100,8 +1100,8 @@ public partial class HealthTools(
                 "vaccinations" or "immunizations" => (new[] { "Immunization" }, "11369-6"),
                 "problems" or "conditions" => (new[] { "Condition" }, "11450-4"),
                 "allergies" => (new[] { "AllergyIntolerance" }, "48765-2"),
-                _ => throw new ArgumentException(
-                    "kind must be medications, problems or allergies."
+                _ => throw new ToolException(
+                    $"kind \"{kind}\" is not medications, problems, allergies or vaccinations. Call get_current_health_list again with one of those four."
                 ),
             };
             var (subject, caller) = await access.ResolveAsync(person, "get_current_health_list");

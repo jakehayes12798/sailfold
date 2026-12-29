@@ -27,7 +27,7 @@ public sealed class RecurringTools(
     private const string UpdateTool = "update_recurring_charge";
     private const string Note =
         "Found in stored bank transactions. nextExpected is a prediction from past charges, not a due date from the merchant or bank. 'candidate' means nobody has confirmed it. Lateness is judged against dataAsOf, the last bank sync.";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     /// <summary>Lists a person's recurring charges.</summary>
     /// <param name="person">A person from list_finance_shares or me.</param>

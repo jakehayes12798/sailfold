@@ -4,8 +4,8 @@ import { act, mobileModule, mount, screen } from "./screen.mjs";
 import * as gatewayModule from "../../mobile/src/gateway.ts";
 
 const pets = [
-  { id: "11111111-1111-4111-8111-111111111111", name: "Pixel", Species: "Cat", Breed: "Domestic Shorthair", Status: "Active" },
-  { id: "22222222-2222-4222-8222-222222222222", name: "Biscuit", Species: "Dog", Breed: "Beagle", Status: "Active" },
+  { id: "11111111-1111-4111-8111-111111111111", name: "Pixel", species: "Cat", breed: "Domestic Shorthair", status: "Active" },
+  { id: "22222222-2222-4222-8222-222222222222", name: "Biscuit", species: "Dog", breed: "Beagle", status: "Active" },
 ];
 const native = { View: "View", Text: "Text", Pressable: "Pressable", Image: "Image" };
 const ui = { Action: "Action", Label: "Label", Card: "Card", Field: "Field", usePalette: () => ({}) };

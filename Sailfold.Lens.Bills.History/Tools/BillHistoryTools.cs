@@ -23,7 +23,7 @@ public sealed class BillHistoryTools(BillHistory history, IBillHistoryAccess acc
     /// </exception>
     [McpServerTool(Name = ToolName, ReadOnly = true)]
     [Description(
-        "Lists up to 250 recent stored household bill observations without contacting bill providers. Each FetchedAt says how old a value is. Through the gateway only adult household members may call it."
+        "Lists up to 250 recent stored household bill observations without contacting bill providers. Each fetchedAt says how old a value is. Through the gateway only adult household members may call it."
     )]
     public Task<string> ListBillHistoryAsync(int limit = 50) =>
         ToolErrors.RunAsync(ToolName, async () =>
@@ -31,7 +31,7 @@ public sealed class BillHistoryTools(BillHistory history, IBillHistoryAccess acc
             await access.RequireAsync(ToolName);
             try
             {
-                return JsonSerializer.Serialize(await history.ReadAsync(limit));
+                return JsonSerializer.Serialize(await history.ReadAsync(limit), ToolJson.Options);
             }
             catch (PostgresException ex)
                 when (ex.SqlState

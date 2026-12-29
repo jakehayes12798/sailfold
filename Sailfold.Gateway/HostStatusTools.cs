@@ -22,7 +22,7 @@ public sealed class HostStatusTools(
     internal const string ToolName = "get_storage_status";
     internal const string FileCheckToolName = "get_file_check";
     private const int ListedProblems = 100;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
     internal static bool Available(GatewayOptions config, ClaimsPrincipal? user, string tool) =>
         tool is not (ToolName or FileCheckToolName)
