@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Sailfold.Core.Tools;
@@ -61,13 +62,7 @@ internal static partial class VehicleInput
     public static DateOnly Date(string? value, string argument, DateOnly today, bool past)
     {
         if (
-            !DateOnly.TryParseExact(
-                value?.Trim(),
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var date
-            ) || date.Year is < 1900 or > 2200
+            !IsoDate.TryParse(value?.Trim(), out var date) || date.Year is < 1900 or > 2200
         )
             throw new ArgumentException($"{argument} must be a date written as yyyy-MM-dd.");
         return past && date > today.AddDays(1)

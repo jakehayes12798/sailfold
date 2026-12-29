@@ -70,13 +70,7 @@ public class FinanceTools(
 
     private static DateOnly? ParseDate(string? s) =>
         string.IsNullOrWhiteSpace(s) ? null
-        : DateOnly.TryParseExact(
-            s.Trim(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var d
-        )
+        : IsoDate.TryParse(s.Trim(), out var d)
             ? d
         : throw new ArgumentException($"'{s}' is not a date. Use yyyy-MM-dd.");
 
@@ -621,13 +615,7 @@ public class FinanceTools(
         });
 
     private static DateOnly ParseSpendingMonth(string? month, string parameter) =>
-        DateOnly.TryParseExact(
-            month?.Trim() + "-01",
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
+        IsoDate.TryParse(month?.Trim() + "-01", out var date)
             ? date
             : throw new ArgumentException(
                 $"The spending summary could not read {parameter}. Supply a calendar month as yyyy-MM, such as 2026-12.",

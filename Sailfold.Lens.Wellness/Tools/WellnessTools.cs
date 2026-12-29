@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
@@ -195,7 +196,7 @@ public sealed class WellnessTools(UsageService usage, TimeProvider? clock = null
 
     private static DateOnly? Date(string? value, string name) =>
         string.IsNullOrWhiteSpace(value) ? null
-        : DateOnly.TryParseExact(value.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date
+        : IsoDate.TryParse(value.Trim(), out var date) ? date
         : throw new ArgumentException($"'{name}' value '{value}' is not a date. Use yyyy-MM-dd.");
 
     private static readonly JsonSerializerOptions Options = new(ToolJson.Options)

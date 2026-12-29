@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -539,13 +540,7 @@ public static class PetPortalImporter
     }
 
     private static DateOnly ParseDate(string? value, string field) =>
-        DateOnly.TryParseExact(
-            value,
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
+        IsoDate.TryParse(value, out var date)
             ? date
             : throw new ArgumentException(
                 $"{field} value '{value}' is not a valid yyyy-MM-dd date. Copy the date shown in the portal using that format."

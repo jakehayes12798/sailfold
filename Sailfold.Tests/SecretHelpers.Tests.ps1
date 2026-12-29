@@ -19,6 +19,9 @@ $denied = Get-ReadFailure 1 ''
 if ($denied -notlike "*$id*exit 1*synthetic bws failure*BWS_ACCESS_TOKEN*") { throw "A failed read lost its cause or next step: $denied" }
 if ((Get-ReadFailure 0 'not json') -notlike '*unreadable response*') { throw 'An unreadable response must be reported.' }
 if ((Get-ReadFailure 0 '{"value":""}') -notlike '*has no value*') { throw 'An empty value must be reported.' }
+$script:exit = 3; $script:response = ''
+$read = Invoke-SailfoldVaultRead $id
+if ($read.ExitCode -ne 3 -or $read.Errors -notlike '*synthetic bws failure*' -or $read.Response) { throw 'A raw vault read must return the exit code and stderr apart from the output.' }
 if (-not (Test-SailfoldSecretId $id) -or (Test-SailfoldSecretId 'not-an-id')) { throw 'Secret id validation is wrong.' }
 $first = New-SailfoldDatabasePassword
 if ($first -notmatch '^[A-Za-z0-9]{32}$' -or $first -eq (New-SailfoldDatabasePassword)) { throw 'Passwords must be 32 safe characters and differ.' }

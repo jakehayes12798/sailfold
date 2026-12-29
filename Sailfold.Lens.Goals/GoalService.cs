@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
@@ -938,13 +939,7 @@ public sealed class GoalService(
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
-        return DateOnly.TryParseExact(
-            value.Trim(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        )
+        return IsoDate.TryParse(value.Trim(), out var date)
             ? date
             : throw new ToolException(
                 $"{name} '{value}' is not a date. Write it as yyyy-MM-dd, such as 2026-01-31."

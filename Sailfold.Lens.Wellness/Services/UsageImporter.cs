@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Sailfold.Core.Auditing;
@@ -209,7 +210,7 @@ public sealed partial class UsageImporter(
             if (upload is null)
                 throw Invalid(at + " is null");
             if (
-                !DateOnly.TryParseExact(upload.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                !IsoDate.TryParse(upload.Date, out var date)
                 || date.Year < 2015
                 || !dates.Add(date)
             )

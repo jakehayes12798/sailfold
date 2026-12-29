@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using Sailfold.Core;
 using System.ComponentModel;
 using System.Globalization;
@@ -789,20 +790,13 @@ public partial class PetsTools(
 
     private static DateOnly? D(string? s) =>
         string.IsNullOrWhiteSpace(s) ? null
-        : DateOnly.TryParseExact(
-            s,
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var d
-        )
+        : IsoDate.TryParse(s, out var d)
             ? d
         : throw new ArgumentException($"'{s}' is not a valid yyyy-MM-dd date. Retry with the date written like 2026-01-31.");
 
     private static Guid? G(string? s) =>
         string.IsNullOrWhiteSpace(s) ? null
-        : Guid.TryParse(s, out var g) ? g
-        : throw new ArgumentException($"'{s}' is not a valid id. Use an id returned by a Pets tool.");
+        : ToolIds.Parse(s, () => new ArgumentException($"'{s}' is not a valid id. Use an id returned by a Pets tool."));
 
     /// <summary>Throws if any of the names is already the name or an alias of a different pet.</summary>
     private static async Task EnsureNamesFree(

@@ -61,10 +61,11 @@ public partial class PetsTools
         );
 
     private static Guid ParseId(string id) =>
-        Guid.TryParse(id, out var parsed)
-            ? parsed
-            : throw new ArgumentException(
+        ToolIds.Parse(
+            id,
+            () => new ArgumentException(
                 $"'{id}' is not a reminder id. Copy the id returned by get_upcoming_due and retry.",
                 nameof(id)
-            );
+            )
+        );
 }

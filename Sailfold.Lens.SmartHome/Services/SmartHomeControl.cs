@@ -82,10 +82,8 @@ public sealed class SmartHomeControl(
     private const string ConfirmTool = "confirm_smart_home_control";
     private const int RecentLines = 20;
 
-    private readonly Lock _pendingLock = new();
-
     // Lost on restart, which only means asking again. One per person, entity and kind, so the list stays small.
-    private readonly Dictionary<string, Pending> _pending = new(StringComparer.Ordinal);
+    private readonly PendingLinks<Pending> _pending = new(clock, p => p.ExpiresAt);
 
     private sealed record Pending(
         Guid RequestId,
@@ -249,9 +247,7 @@ public sealed class SmartHomeControl(
                 "Only the smart home owner or someone who may switch that device can turn its control off. Ask the owner to do it."
             );
         }
-        lock (_pendingLock)
-            foreach (var state in _pending.Where(p => p.Value.EntityId == id).Select(p => p.Key).ToList())
-                _pending.Remove(state);
+        _pending.RemoveWhere(p => p.EntityId == id);
         if (entity is null || entity.ControllerIds.Count == 0)
             return "Control of that device is already off; nothing changed.";
         entity.ControllerIds = [];
@@ -311,10 +307,7 @@ public sealed class SmartHomeControl(
     /// <returns>The description.</returns>
     public async Task<SmartHomePendingControl?> PendingAsync(string? state)
     {
-        Pending? pending;
-        lock (_pendingLock)
-            pending = Peek(state);
-        if (pending is null)
+        if (_pending.Peek(state) is not { } pending)
             return null;
         using var scope = AuditContext.Begin(pending.Login, "web", Guid.NewGuid().ToString("N"));
         var names = await access.PeopleAsync();
@@ -331,10 +324,7 @@ public sealed class SmartHomeControl(
             false,
             "This link has expired, was already used or was cancelled, so nothing changed. Ask your assistant for a new one."
         );
-        Pending? pending;
-        lock (_pendingLock)
-            pending = Peek(state);
-        if (pending is null)
+        if (_pending.Peek(state) is not { } pending)
             return gone;
 
         using var scope = AuditContext.Begin(pending.Login, "web", Guid.NewGuid().ToString("N"));
@@ -344,9 +334,8 @@ public sealed class SmartHomeControl(
             var viewer = await access.ViewerAsync(ConfirmTool);
             using var held = await gate.EnterAsync();
             // Used up only under the gate that turning control off holds, so one of the two always sees the other.
-            lock (_pendingLock)
-                if (!_pending.Remove(state!))
-                    return gone;
+            if (!_pending.Remove(state))
+                return gone;
             await using var db = await factory.CreateDbContextAsync();
             (var connection, entity) = await EntityAsync(db, pending.EntityId, CancellationToken.None);
             if (
@@ -523,34 +512,18 @@ public sealed class SmartHomeControl(
         );
         var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         await RecordAsync(pending.RequestId, me, entity, action, "requested", null);
-        lock (_pendingLock)
-        {
-            var enable = action == SmartHomeControlEvent.Enable;
-            foreach (
-                var old in _pending
-                    .Where(p =>
-                        p.Value.ExpiresAt <= clock.GetUtcNow()
-                        || (p.Value.PersonId == me && p.Value.EntityRowId == entity.Id && p.Value.Action == SmartHomeControlEvent.Enable == enable)
-                    )
-                    .Select(p => p.Key)
-                    .ToList()
-            )
-                _pending.Remove(old);
-            _pending[state] = pending;
-        }
+        var enable = action == SmartHomeControlEvent.Enable;
+        _pending.TryAdd(
+            state,
+            pending,
+            old => old.PersonId == me && old.EntityRowId == entity.Id && old.Action == SmartHomeControlEvent.Enable == enable
+        );
         return new SmartHomeConfirmationLink(
             $"{options.PublicUrl.TrimEnd('/')}/smarthome/confirm?state={state}",
             pending.ExpiresAt,
             willDo
         );
     }
-
-    private Pending? Peek(string? state) =>
-        !string.IsNullOrEmpty(state)
-        && _pending.TryGetValue(state, out var p)
-        && p.ExpiresAt > clock.GetUtcNow()
-            ? p
-            : null;
 
     private async Task RecordAsync(
         Guid requestId,

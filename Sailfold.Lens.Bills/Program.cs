@@ -90,6 +90,19 @@ internal static class Program
                 builder.ClearProviders();
                 builder.AddSerilog();
             })
+            // --== BILLS ==-- //
+            .AddBills()
+            // --== FINALIZE ==-- //
+            .BuildServiceProvider();
+
+        return serviceProvider;
+    }
+
+    /// <summary>Registers what both modes need to fetch bills: the database, history, orchestrator and sources.</summary>
+    /// <param name="services">The services to add to.</param>
+    /// <returns>The same services, for chaining.</returns>
+    internal static IServiceCollection AddBills(this IServiceCollection services) =>
+        services
             // --== ORCHESTRATOR ==-- //
             .AddSingleton(sp =>
                 NpgsqlDataSource.Create(
@@ -103,12 +116,7 @@ internal static class Program
             .AddSingleton<BillsOrchestrator>()
             // --== SOURCES ==-- //
             .AddSingleton<IBillSource, FirstEnergyBillSource>()
-            .AddSingleton<IBillSource, FamilyMobileBillSource>()
-            // --== FINALIZE ==-- //
-            .BuildServiceProvider();
-
-        return serviceProvider;
-    }
+            .AddSingleton<IBillSource, FamilyMobileBillSource>();
 
     // --== MCP SERVER MODE (stdio; this is what Claude/other MCP clients launch) ==-- //
 
@@ -125,23 +133,7 @@ internal static class Program
         builder.Logging.ClearProviders();
         builder.Logging.AddSerilog();
 
-        builder
-            .Services
-            // --== ORCHESTRATOR ==-- //
-            .AddSingleton(sp =>
-                NpgsqlDataSource.Create(
-                    DatabaseConnection.Resolve(
-                        sp.GetRequiredService<IConfiguration>(),
-                        "Sailfold.Lens.Bills"
-                    )
-                )
-            )
-            .AddSingleton<BillHistory>()
-            .AddSingleton<IBillHistoryAccess, HostBillHistoryAccess>()
-            .AddSingleton<BillsOrchestrator>()
-            // --== SOURCES ==-- //
-            .AddSingleton<IBillSource, FirstEnergyBillSource>()
-            .AddSingleton<IBillSource, FamilyMobileBillSource>();
+        builder.Services.AddBills().AddSingleton<IBillHistoryAccess, HostBillHistoryAccess>();
 
         WithBillsTools(builder.Services.AddMcpServer().WithStdioServerTransport())
             .WithRequestFilters(f => f.AddCallToolFilter(ToolArgumentErrors.Filter));

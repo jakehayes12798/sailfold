@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using Sailfold.Lens.Finance.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -115,13 +116,7 @@ internal static class CreditReportImportEndpoints
                             statusCode: StatusCodes.Status400BadRequest
                         );
                     if (
-                        !DateOnly.TryParseExact(
-                            form["reportDate"].FirstOrDefault(),
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture,
-                            DateTimeStyles.None,
-                            out var reportDate
-                        )
+                        !IsoDate.TryParse(form["reportDate"].FirstOrDefault(), out var reportDate)
                     )
                         return Results.Content(
                             CreditReportImportPage.Message(

@@ -1,3 +1,4 @@
+using Sailfold.Core.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -275,13 +276,7 @@ public static class LabResultRows
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
-        return DateOnly.TryParseExact(
-            value.Trim(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out _
-        )
+        return IsoDate.TryParse(value.Trim(), out _)
             ? value.Trim()
             : throw new ToolException(
                 $"Row {row}: {field} must be a complete date in yyyy-MM-dd format."

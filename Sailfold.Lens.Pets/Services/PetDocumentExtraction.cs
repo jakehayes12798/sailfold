@@ -782,9 +782,10 @@ public sealed class PetDocumentExtraction(
         ?? PetCandidateSchema.Fields(kind)[0].Name;
 
     private static Guid ParseId(string value, string argument) =>
-        Guid.TryParse(value, out var id)
-            ? id
-            : throw new ToolException(
+        ToolIds.Parse(
+            value,
+            () => new ToolException(
                 $"{argument} '{value}' is not a valid id. Copy the id exactly as returned by the extraction tools."
-            );
+            )
+        );
 }

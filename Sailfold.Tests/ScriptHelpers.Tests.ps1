@@ -109,6 +109,7 @@ $copies = @{
     'searches for psql itself; use postgres-bin.ps1 -Psql' = 'PostgreSQL\\\*\\bin'
     'checks elevation itself; use Test-SailfoldAdmin' = 'WindowsBuiltInRole'
     'lists User Secrets itself; use Read-SailfoldUserSecrets' = 'user-secrets list --project'
+    'calls bws secret get itself; use Invoke-SailfoldVaultRead' = '&\s*bws\s+secret\s+get'
 }
 $owners = 'sailfold-secret-helpers.ps1', 'elevation.ps1', 'user-secrets.ps1'
 $found = foreach ($file in Get-ChildItem $scripts -Recurse -Filter *.ps1 | Where-Object { $_.Name -notin $owners -and $_.Name -notlike 'test-*' }) {
