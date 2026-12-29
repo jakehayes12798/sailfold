@@ -113,7 +113,7 @@ public interface IFinanceSource
 
     Task<IReadOnlyList<SourceAccount>> GetAccountsAsync(string accessToken, CancellationToken ct);
 
-    /// <summary>One page of <c>/transactions/sync</c>; call again with <see cref="SyncPage.NextCursor"/> while <see cref="SyncPage.HasMore"/> is true.</summary>
+    /// <summary>One page of <c>/transactions/sync</c>; call again with <see cref="SyncPage.NextCursor">SyncPage.NextCursor</see> while <see cref="SyncPage.HasMore">SyncPage.HasMore</see> is true.</summary>
     Task<SyncPage> SyncTransactionsAsync(string accessToken, string? cursor, CancellationToken ct);
 
     /// <summary>

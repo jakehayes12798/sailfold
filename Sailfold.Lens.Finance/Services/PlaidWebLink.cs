@@ -95,8 +95,8 @@ public sealed record SyncSummary(
 }
 
 /// <summary>
-/// Linking a person's bank from chat and keeping it synced, mirroring ADR-0014. <see cref="StartAsync"/> (a tool call) checks the caller
-/// may link that person and returns a link to the gateway's hosted page; <see cref="CompleteAsync"/> (the page's POST) consumes the state,
+/// Linking a person's bank from chat and keeping it synced, mirroring ADR-0014. <see cref="StartAsync">StartAsync</see> (a tool call) checks the caller
+/// may link that person and returns a link to the gateway's hosted page; <see cref="CompleteAsync">CompleteAsync</see> (the page's POST) consumes the state,
 /// exchanges Plaid's one-time public token and stores the access token in Secrets Manager. The assistant never sees a token or secret.
 /// </summary>
 public sealed class PlaidWebLink(

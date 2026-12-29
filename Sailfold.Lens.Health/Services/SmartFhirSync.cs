@@ -37,7 +37,7 @@ public sealed record SmartFhirFetch(
 }
 
 /// <summary>
-/// Reads a patient's own record from a health system�s FHIR R4 endpoint using the SMART standalone launch with PKCE (a public
+/// Reads a patient's own record from a health system's FHIR R4 endpoint using the SMART standalone launch with PKCE (a public
 /// client: no secret). The person signs in on the health system's own page; this code never sees their password. The
 /// access token lives in memory for this one run and is never logged or written. Everything fetched is read-only.
 /// </summary>
@@ -474,8 +474,8 @@ public static class SmartFhirSync
 
     /// <summary>
     /// Trades a refresh token for a new access token with no sign-in. A portal can rotate refresh tokens, so the caller must keep
-    /// <see cref="SmartTokens.Refresh"/> from the result and discard the one it sent. An invalid_grant answer means the token
-    /// is no longer good and raises <see cref="HealthReconnectRequiredException"/>; any other failure is transient.
+    /// <see cref="SmartTokens.Refresh">SmartTokens.Refresh</see> from the result and discard the one it sent. An invalid_grant answer means the token
+    /// is no longer good and raises <see cref="HealthReconnectRequiredException">HealthReconnectRequiredException</see>; any other failure is transient.
     /// </summary>
     public static async Task<SmartTokens> RefreshAsync(
         HttpClient http,
