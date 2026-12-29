@@ -53,8 +53,8 @@ The app is built for current Chrome, Edge, Firefox and Safari, on a computer, ta
 | Window width | Layout |
 |---|---|
 | Up to 600 px | Menu fixed at the bottom; tables stack into blocks |
-| 601 to 1100 px | Menu on its own row under the lockup and account |
-| Wider | One top bar; Ask, Activity, Lenses and Recordings use side-by-side columns where they fit |
+| 601 to 960 px | One top bar with menu icons; names stay for screen readers |
+| Wider | One top bar with menu words; the account name shows from 1101 px. Pages are at most 1088 px wide |
 
 The target is WCAG 2.2 AA: a skip link, landmarks and headings, visible focus that the fixed menu and player do not cover, focus moved to the page after navigation (including Back and Forward), reflow at 320 px (400% zoom), light and dark themes, forced-colors support and no motion when the device asks for less. The automated checks do not replace a screen reader or a real phone, so those are still manual.
 
@@ -116,4 +116,4 @@ npm --prefix web run build
 
 The app imports the Gateway client from [packages/shared](../packages/shared/README.md), so keep the whole repository when building. A Gateway build copies `web/dist`. For local sign-in, a Development run may set `Gateway:Web:ClientSecret`, and `Gateway:PublicUrl` must match the browser address and be registered as a callback.
 
-Design follows the [web design system](design/web-design-system.md), which is being built, and the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.
+Design follows the [web design system](design/web-design-system.md) and the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.

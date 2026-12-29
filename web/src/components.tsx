@@ -59,13 +59,9 @@ export function Note({ tone = 'info', children, action }: { tone?: Tone; childre
   );
 }
 
+/** The plain page header: a sail holding the title and whose page it is. */
 export function PageHeader({ title, context }: { title: string; context?: ReactNode }) {
-  return (
-    <header>
-      {context && <p className="muted">{context}</p>}
-      <h1>{title}</h1>
-    </header>
-  );
+  return <Band title={title} context={context} />;
 }
 
 export function Loading({ what }: { what: string }) {
