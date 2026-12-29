@@ -51,7 +51,7 @@ AS $function$
             || 'SyntheticHealthUser|SyntheticHistoricalClaimUser|SyntheticHistoricalCorrection|'
             || 'SyntheticHistoricalImmunizationCorrection|SyntheticInactiveFacts|SyntheticReportedChild|'
             || 'Str|Svc|SyntheticSecondGuardian|SyntheticSensitiveCorrectionGrantee|SyntheticSensitiveCorrectionOwner|'
-            || 'SyntheticSensitiveUser|SyntheticStranger|SyntheticImport|SyntheticLab|SyntheticOrder|SyntheticOther|SyntheticOwner|'
+            || 'SyntheticSensitiveUser|SyntheticStranger|SyntheticImport|SyntheticLab|SyntheticOrder|SyntheticOrderConflict|SyntheticOther|SyntheticOwner|'
             || 'SyntheticUnchangedCorrection|Usage|UsageChild|UsageGuardian|UsageHttp|UsageOther|UsageOwner|UsageQuery|'
             || 'UsageRevoked|UsageStranger|Viewer|Vin'
             || ')-[0-9a-f]{8}$')

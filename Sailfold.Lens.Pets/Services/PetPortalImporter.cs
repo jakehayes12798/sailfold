@@ -345,12 +345,16 @@ public static class PetPortalImporter
     )
     {
         var existing = await PetExistingRecords.LoadAsync(db, petId);
-        // A record that matches is never added; one that matches but disagrees is reported so the household can decide.
+        // A record that matches is not added; one that matches but disagrees is reported so the household can decide.
+        // A weight is a reading, so a different value on the same day is another reading and is added.
         var differing = new List<string>();
 
         bool Held(string kind, Dictionary<string, string?> values, object record)
         {
-            if (existing.Find(kind, values) is { } match)
+            if (
+                existing.Find(kind, values) is { } match
+                && (match.IsDuplicate || kind != PetCandidateSchema.Measurement)
+            )
             {
                 if (!match.IsDuplicate)
                     differing.Add(match.Description);
