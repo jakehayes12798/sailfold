@@ -94,11 +94,16 @@ public sealed class ChangedMessageTextTests
     /// <summary>A throwaway document root with a Pending folder.</summary>
     private sealed class Scratch : IDisposable
     {
+        /// <summary>The document root, a new folder under the system temporary folder.</summary>
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "sailfold-msg-" + Guid.NewGuid().ToString("N"));
+
+        /// <summary>The Pending folder under <see cref="Root">Root</see>.</summary>
         public string Pending => Path.Combine(Root, "Pending");
 
+        /// <summary>Creates the root and its Pending folder.</summary>
         public Scratch() => Directory.CreateDirectory(Pending);
 
+        /// <summary>Deletes the root and everything in it.</summary>
         public void Dispose() => Directory.Delete(Root, true);
     }
 }
