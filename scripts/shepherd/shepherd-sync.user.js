@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sailfold Shepherd sync
 // @description  Saves the visits, weights and vaccines your signed-in Shepherd pet portal shows into one file for Sailfold.
-// @version      1.0.1
+// @version      1.0.2
 // @match        https://petportal.vet/*
 // @grant        none
 // @noframes

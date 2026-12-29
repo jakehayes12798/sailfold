@@ -33,7 +33,7 @@ const no = (reason: string): Support => ({ status: "unavailable", reason });
 const both = (web: Support) => ({ web, android: yes, ios: yes });
 const androidOnly = (web: string, ios: string) => ({ web: no(web), android: yes, ios: no(ios) });
 
-const phoneSession = "The Gateway offers these tools only to a registered phone session.";
+const phoneSession = "The home server offers these tools only to a registered phone session.";
 
 export const capabilities: readonly Capability[] = [
   { id: "health-reminders", title: "Health reminders", tools: ["get_health_reminders"], support: both(yes) },
@@ -51,7 +51,7 @@ export const capabilities: readonly Capability[] = [
     id: "pet-hosted-ask",
     title: "Ask a hosted model about one pet",
     tools: ["ask_hosted_about_pet"],
-    support: both(no("The web Ask offers only the curated questions, so it adds no model cost; the Gateway offers this tool to phones only.")),
+    support: both(no("The web Ask offers only the curated questions, so it adds no model cost; the home server offers this tool to phones only.")),
   },
   {
     id: "activity-feed",
@@ -137,7 +137,7 @@ export const capabilities: readonly Capability[] = [
     title: "Restore the session with the device unlock",
     tools: [],
     support: androidOnly(
-      "The web app signs in with a Gateway session cookie, not a stored phone credential.",
+      "The web app signs in with a home server session cookie, not a stored phone credential.",
       "The unlock restore is built for Android only.",
     ),
   },
