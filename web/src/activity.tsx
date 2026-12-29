@@ -333,9 +333,9 @@ function NotificationChoices({ gateway }: { gateway: GatewayClient }) {
           {field('Quiet hours end (HH:MM)', 'quietEnd')}
           {field('Most notifications a day (empty for no limit)', 'dailyLimit')}
           {canSave && (
-            <button type="submit" className="button button-primary" disabled={busy}>
+            <Button type="submit" kind="primary" busy={busy}>
               {busy ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           )}
           {saved && <Note tone="success">Notification preferences saved.</Note>}
           {problem && <Note tone="danger">{problem}</Note>}

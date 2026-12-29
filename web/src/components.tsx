@@ -19,8 +19,14 @@ export type ButtonKind = 'primary' | 'secondary' | 'tertiary' | 'destructive';
 
 const buttonClass = (kind: ButtonKind) => (kind === 'secondary' ? 'button' : `button button-${kind}`);
 
-export function Button({ kind = 'secondary', ...props }: ComponentProps<'button'> & { kind?: ButtonKind }) {
-  return <button type="button" className={buttonClass(kind)} {...props} />;
+/** A button. While `busy` it shows a spinner and takes no press; give it words that say what it is doing. */
+export function Button({
+  kind = 'secondary',
+  busy = false,
+  disabled,
+  ...props
+}: ComponentProps<'button'> & { kind?: ButtonKind; busy?: boolean }) {
+  return <button type="button" className={buttonClass(kind)} disabled={busy || disabled} aria-busy={busy || undefined} {...props} />;
 }
 
 /** A link that looks like a button, for actions that are a navigation. */
