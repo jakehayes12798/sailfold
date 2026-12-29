@@ -161,6 +161,10 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         var second = Claim(true, first.Id);
         core.FactClaims.Add(second);
         await core.SaveChangesAsync();
+        // An imported record that rests on a claim, so deletion has to remove the record before the claim.
+        var backed = await health.Resources.Where(r => r.SubjectId == person.Id).Select(r => r.Id).FirstAsync();
+        await health.Resources.Where(r => r.Id == backed)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.FactClaimId, (Guid?)second.Id));
         core.FactConflicts.Add(
             new FactConflict
             {
