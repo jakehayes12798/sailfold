@@ -803,7 +803,7 @@ public sealed class AttachmentStore(
         var kinds = targets.SelectMany(t => t.Kinds).ToArray();
         if (!kinds.Contains(normalized, StringComparer.Ordinal))
             throw new ToolException(
-                $"Photos cannot be attached to '{kind}'. Use one of: {string.Join(", ", kinds)}."
+                $"Photos and videos cannot be attached to '{kind}'. Use one of: {string.Join(", ", kinds)}."
             );
         return await FindTargetAsync(normalized, recordId)
             ?? throw new ToolException(

@@ -441,7 +441,7 @@ public class HealthConnectionImportTests(DbFixture fx) : IClassFixture<DbFixture
             .EnumerateArray()
             .Select(e => e.GetProperty("resource").Clone())
             .ToList();
-        // The importer refuses an identical file for a second person, and the scratch database persists between runs, so make each run's file unique.
+        // The importer refuses an identical file for a second person, and this class's tests share one database, so make each file unique.
         resources.Add(
             J(
                 "{\"resourceType\":\"Observation\",\"id\":\"run-"

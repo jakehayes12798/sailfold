@@ -73,6 +73,8 @@ public static class SerilogSetup
     /// <param name="path">The log file path, passed through <see cref="ResolveLogPath">ResolveLogPath</see>.</param>
     /// <param name="serverUrl">The Seq server URL. If you don't have Seq installed, get it from
     /// https://datalust.co/download.</param>
+    /// <param name="minimumLevel">The lowest level written to the log.</param>
+    /// <param name="quietFrameworkCategories">Whether to raise the minimum level for noisy framework categories.</param>
     public static void Configure(
         bool includeConsoleSink,
         string path,

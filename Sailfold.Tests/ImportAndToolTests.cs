@@ -268,15 +268,14 @@ public class ImportAndToolTests(DbFixture fx) : IClassFixture<DbFixture>
                 null
             );
 
-        string Names(string json) => json;
         using (DbFixture.As(owner.Login))
         {
-            var mine = Names(await Tools.SearchHealthRecords("me"));
+            var mine = await Tools.SearchHealthRecords("me");
             Assert.Contains("Major depressive", mine);
         }
         using (DbFixture.As(friend.Login))
         {
-            var shared = Names(await Tools.SearchHealthRecords(owner.Name));
+            var shared = await Tools.SearchHealthRecords(owner.Name);
             Assert.Contains("Systolic", shared); // standard record visible
             Assert.DoesNotContain("Major depressive", shared); // sensitive one withheld
         }

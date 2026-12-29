@@ -413,7 +413,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(CareReminder.Completed, scheduledAfter.Status);
     }
 
-    /// <summary>Rejects invalid Pets reminder arguments and exercises shared lifecycle validation.</summary>
+    /// <summary>Refuses an unknown health reminder id and records the refusal in the access log.</summary>
     [DbFact]
     public async Task A_health_reminder_id_that_does_not_exist_is_refused_and_audited_as_denied()
     {
@@ -438,6 +438,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         );
     }
 
+    /// <summary>Rejects invalid Pets reminder arguments and exercises shared lifecycle validation.</summary>
     [DbFact]
     public async Task Pet_and_shared_reminder_rejections_preserve_state()
     {

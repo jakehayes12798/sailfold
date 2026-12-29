@@ -866,6 +866,7 @@ public partial class HealthTools(
             : FhirFields.ParseFhirDate(s)
                 ?? throw new ArgumentException($"'{s}' is not a date. Use yyyy-MM-dd.");
 
+    /// <summary>Lists the people whose health records the caller may see.</summary>
     [
         McpServerTool(Name = "list_health_people", ReadOnly = true),
         Description(
@@ -893,6 +894,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists the health providers on record.</summary>
     [
         McpServerTool(Name = "list_health_providers", ReadOnly = true),
         Description(
@@ -1010,6 +1012,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Returns one health record.</summary>
     [
         McpServerTool(Name = "get_health_record", ReadOnly = true),
         Description(
@@ -1067,6 +1070,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists a person's imported health documents.</summary>
     [
         McpServerTool(Name = "list_health_documents", ReadOnly = true),
         Description(
@@ -1103,6 +1107,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Returns a person's current list of one kind, such as medications or allergies.</summary>
     [
         McpServerTool(Name = "get_current_health_list", ReadOnly = true),
         Description(
@@ -1336,6 +1341,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Lists the health shares the caller can see.</summary>
     [
         McpServerTool(Name = "list_health_shares", ReadOnly = true),
         Description(
@@ -1407,6 +1413,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Revokes a health share.</summary>
     [
         McpServerTool(Name = "revoke_health_share", Destructive = true),
         Description(
@@ -1423,6 +1430,7 @@ public partial class HealthTools(
             return Ser(new { revoked = g.Id, at = g.RevokedAt });
         });
 
+    /// <summary>Returns recent entries of the health access log.</summary>
     [
         McpServerTool(Name = "get_health_access_log", ReadOnly = true),
         Description(
@@ -1530,6 +1538,7 @@ public partial class HealthTools(
 
     // --== Local-only tools: not on the gateway allow-list ==-- //
 
+    /// <summary>Shares a person's health records with another person.</summary>
     [
         McpServerTool(Name = "share_health_data"),
         Description(
@@ -1570,6 +1579,7 @@ public partial class HealthTools(
             );
         });
 
+    /// <summary>Adds a health provider.</summary>
     [
         McpServerTool(Name = "add_health_provider"),
         Description(
@@ -1919,6 +1929,7 @@ public partial class HealthTools(
             await db.HealthConnections.CountAsync(c => c.ProviderId == providerId)
         );
 
+    /// <summary>Imports a health file from the pending folder.</summary>
     [
         McpServerTool(Name = "import_health_file"),
         Description(

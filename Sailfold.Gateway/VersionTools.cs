@@ -9,9 +9,12 @@ namespace Sailfold.Gateway;
 /// <summary>One part of Sailfold and the build it is running.</summary>
 public sealed record ComponentVersion(string Component, string Version);
 
+/// <summary>The tool that reports the running build.</summary>
+/// <param name="components">The versions of the components in this build.</param>
 [McpServerToolType]
 public sealed class VersionTools(IReadOnlyList<ComponentVersion> components)
 {
+    /// <summary>Reports the gateway's version and the versions of its components.</summary>
     [
         McpServerTool(Name = "get_sailfold_version", ReadOnly = true),
         Description(

@@ -114,6 +114,7 @@ public static class PetPortalImporter
     /// <param name="recordsJson">The snapshot as JSON.</param>
     /// <returns>Counts of imported and skipped records and the source document id.</returns>
     /// <exception cref="ArgumentException">The JSON is empty, too large, malformed or holds an invalid value.</exception>
+    /// <param name="core">The shared context that receives the fact claims.</param>
     public static async Task<object> ImportAsync(
         PetsDbContext db,
         CoreDbContext core,

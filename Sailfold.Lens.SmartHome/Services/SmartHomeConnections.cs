@@ -42,6 +42,7 @@ public sealed class SmartHomeGate
     {
         private SemaphoreSlim? _gate = gate;
 
+        /// <summary><inheritdoc/></summary>
         public void Dispose() => Interlocked.Exchange(ref _gate, null)?.Release();
     }
 }

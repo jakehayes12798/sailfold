@@ -6,26 +6,40 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Sailfold.Lens.Pets;
 
+/// <summary>The Pets Lens's tables in the <c>pets</c> schema, with read mappings of the shared tables they refer to.</summary>
 public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(options)
 {
+    /// <summary>The database schema that holds the Pets tables.</summary>
     public const string Schema = "pets";
 
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Imported documents.</summary>
     public DbSet<SourceDocument> SourceDocuments => Set<SourceDocument>();
+    /// <summary>Pet profiles.</summary>
     public DbSet<Pet> Pets => Set<Pet>();
+    /// <summary>Veterinary visits.</summary>
     public DbSet<Visit> Visits => Set<Visit>();
+    /// <summary>Vaccinations.</summary>
     public DbSet<Vaccination> Vaccinations => Set<Vaccination>();
+    /// <summary>Medications.</summary>
     public DbSet<Medication> Medications => Set<Medication>();
+    /// <summary>Health conditions.</summary>
     public DbSet<Condition> Conditions => Set<Condition>();
+    /// <summary>Measurements.</summary>
     public DbSet<Measurement> Measurements => Set<Measurement>();
+    /// <summary>The history of changes to and access to pet records.</summary>
     public DbSet<ChangeLogEntry> ChangeLog => Set<ChangeLogEntry>();
+    /// <summary>Records proposed from documents and awaiting review.</summary>
     public DbSet<ExtractionCandidate> ExtractionCandidates => Set<ExtractionCandidate>();
     internal DbSet<PetCareShare> CareShares => Set<PetCareShare>();
 
     /// <summary>The household's veterinary clinics and the addresses of their online pet portals.</summary>
     public DbSet<Clinic> Clinics => Set<Clinic>();
 
+    /// <summary><inheritdoc/></summary>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables are owned by CoreDbContext's migrations; mapped here only so we can reference them.
@@ -198,8 +212,10 @@ public class PetsDbContext(DbContextOptions<PetsDbContext> options) : DbContext(
     }
 }
 
+/// <summary>Builds a <see cref="PetsDbContext">PetsDbContext</see> for the EF Core command-line tools.</summary>
 public class PetsDesignTimeFactory : IDesignTimeDbContextFactory<PetsDbContext>
 {
+    /// <summary><inheritdoc/></summary>
     public PetsDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<PetsDbContext>().UseSailfoldPostgres(

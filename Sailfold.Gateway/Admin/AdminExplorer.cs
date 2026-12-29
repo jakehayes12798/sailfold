@@ -65,6 +65,7 @@ public sealed record AdminRowsQuery(
 /// <summary>A request the explorer refuses. The message names the cause and the next step and holds no stored data.</summary>
 internal sealed class AdminRequestException(string message, int status = StatusCodes.Status400BadRequest) : Exception(message)
 {
+    /// <summary>The HTTP status to answer with.</summary>
     public int Status { get; } = status;
 }
 
@@ -546,6 +547,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
     /// <summary>Counts the rows of each person or pet in an answer, for the access log.</summary>
     internal sealed class Subjects
     {
+        /// <summary>Row counts by table and subject.</summary>
         public Dictionary<(string Table, Guid Subject), int> Rows { get; } = [];
 
         /// <summary>Counts the reader's current row, standing for <c>times</c> records, for everyone named in its subject columns.</summary>

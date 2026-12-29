@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Sailfold.Lens.Finance;
 
+/// <summary>Registers the Finance Lens's services.</summary>
 public static class FinanceServiceCollectionExtensions
 {
     /// <summary>
@@ -96,6 +97,10 @@ public static class PlaidSecrets
         return Read(secretId, "Plaid client id");
     }
 
+    /// <summary>Reads a value from Secrets Manager.</summary>
+    /// <param name="secretId">The id of the secret.</param>
+    /// <param name="what">What the value is, used in error messages.</param>
+    /// <returns>The secret's value.</returns>
     public static string Read(string? secretId, string what)
     {
         if (secretId is not { Length: > 0 })

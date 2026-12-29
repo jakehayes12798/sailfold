@@ -31,6 +31,7 @@ public sealed record PendingPlaidLink(
 /// </summary>
 public sealed class PlaidLinkStore(TimeProvider? clock = null, int capacity = 50)
 {
+    /// <summary>How long a pending link stays usable.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;

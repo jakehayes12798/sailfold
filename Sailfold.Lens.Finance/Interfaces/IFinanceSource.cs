@@ -80,7 +80,7 @@ public sealed record SyncPage(
 
 /// <summary>
 /// Reads and links bank accounts for one household (ADR-0001: named here as the anticipated Finance Source abstraction,
-/// "shaped around Plaid's REST API and token exchange"). One implementation today (<see cref="PlaidFinanceSource">PlaidFinanceSource</see>);
+/// "shaped around Plaid's REST API and token exchange"). One implementation today (<c>PlaidFinanceSource</c>);
 /// the seam exists for a second aggregator later, same rationale as <c>IBillSource</c>.
 /// </summary>
 public interface IFinanceSource
@@ -111,6 +111,10 @@ public interface IFinanceSource
     /// <summary>Exchanges a one-time public token (from Plaid Link's <c>onSuccess</c>) for a durable access token.</summary>
     Task<ExchangeResult> ExchangePublicTokenAsync(string publicToken, CancellationToken ct);
 
+    /// <summary>Lists the accounts behind an access token.</summary>
+    /// <param name="accessToken">The Item's Plaid access token.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The accounts the provider reports.</returns>
     Task<IReadOnlyList<SourceAccount>> GetAccountsAsync(string accessToken, CancellationToken ct);
 
     /// <summary>One page of <c>/transactions/sync</c>; call again with <see cref="SyncPage.NextCursor"/> while <see cref="SyncPage.HasMore"/> is true.</summary>

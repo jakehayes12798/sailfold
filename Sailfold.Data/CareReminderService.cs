@@ -218,6 +218,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The updated reminder.</returns>
     /// <exception cref="ToolException">The reminder identifier does not exist.</exception>
+    /// <param name="domain">The Lens domain the reminder belongs to.</param>
     public async Task<CareReminder> SetOptInAsync(
         string domain,
         Guid id,
@@ -246,6 +247,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// <param name="dueOn">The due date, or null to clear it.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The updated reminder.</returns>
+    /// <param name="domain">The Lens domain the reminder belongs to.</param>
     public async Task<CareReminder> SetDueDateAsync(
         string domain,
         Guid id,
@@ -273,6 +275,7 @@ public sealed class CareReminderService(IDbContextFactory<CoreDbContext> coreFac
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>The updated reminder.</returns>
     /// <exception cref="ArgumentException">The requested lifecycle state is unsupported.</exception>
+    /// <param name="domain">The Lens domain the reminder belongs to.</param>
     public async Task<CareReminder> SetStatusAsync(
         string domain,
         Guid id,

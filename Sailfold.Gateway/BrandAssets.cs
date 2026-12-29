@@ -6,9 +6,13 @@ namespace Sailfold.Gateway;
 /// <summary>The Sailfold brand assets, embedded in the gateway so nothing depends on a public URL. Regenerate with scripts/build-brand-icons.mjs.</summary>
 public static class BrandAssets
 {
+    /// <summary>The name the server reports to MCP clients.</summary>
     public const string ServerName = "Sailfold";
+    /// <summary>The one-line description of the server.</summary>
     public const string Tagline = "A private MCP hub for household records.";
 
+    /// <summary>Reads an embedded brand asset.</summary>
+    /// <param name="name">The asset's file name.</param>
     public static byte[] Bytes(string name)
     {
         using var s = typeof(BrandAssets).Assembly.GetManifestResourceStream("Brand." + name)
@@ -41,6 +45,8 @@ public static class BrandAssets
             },
         ];
 
+    /// <summary>The server name, version and icons sent to MCP clients.</summary>
+    /// <param name="publicUrl">The address clients use to reach the gateway, which the icon addresses start with.</param>
     public static Implementation ServerInfo(string publicUrl) =>
         new()
         {
@@ -51,6 +57,7 @@ public static class BrandAssets
             Icons = McpIcons(),
         };
 
+    /// <summary>The HTML of the gateway's landing page.</summary>
     public static readonly string LandingPage = """
         <!doctype html>
         <html lang="en">

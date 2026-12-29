@@ -57,6 +57,7 @@ public partial class PetsTools
         where T : class =>
         await set.FindAsync(id) ?? throw new ToolException($"No {kind} with id {id}.");
 
+    /// <summary>Corrects a visit's recorded fields.</summary>
     [
         McpServerTool(Name = "update_visit"),
         Description(
@@ -99,6 +100,7 @@ public partial class PetsTools
             return Ser(new { updated = v.Id });
         });
 
+    /// <summary>Corrects a vaccination's recorded fields.</summary>
     [
         McpServerTool(Name = "update_vaccination"),
         Description(
@@ -135,12 +137,6 @@ public partial class PetsTools
             return Ser(new { updated = v.Id });
         });
 
-    [
-        McpServerTool(Name = "update_medication"),
-        Description(
-            "Corrects a medication by id; also use it to set endedOn when a course finishes and nextDueOn when a review or renewal is due. Pass \"\" to clear a field. Logged in the change log."
-        )
-    ]
     /// <summary>Corrects a medication's recorded fields, including its review or renewal due date.</summary>
     /// <param name="id">The medication identifier.</param>
     /// <param name="name">The medication name.</param>
@@ -153,6 +149,12 @@ public partial class PetsTools
     /// <param name="reason">The recorded reason.</param>
     /// <param name="sourceDocumentId">The source document identifier.</param>
     /// <returns>The updated medication identifier.</returns>
+    [
+        McpServerTool(Name = "update_medication"),
+        Description(
+            "Corrects a medication by id; also use it to set endedOn when a course finishes and nextDueOn when a review or renewal is due. Pass \"\" to clear a field. Logged in the change log."
+        )
+    ]
     public Task<string> UpdateMedication(
         string id,
         string? name = null,
@@ -185,6 +187,7 @@ public partial class PetsTools
             return Ser(new { updated = m.Id });
         });
 
+    /// <summary>Corrects a condition's recorded fields.</summary>
     [
         McpServerTool(Name = "update_condition"),
         Description(
@@ -220,6 +223,7 @@ public partial class PetsTools
             return Ser(new { updated = c.Id });
         });
 
+    /// <summary>Corrects a measurement's recorded fields.</summary>
     [
         McpServerTool(Name = "update_measurement"),
         Description(
@@ -303,6 +307,7 @@ public partial class PetsTools
         }
     }
 
+    /// <summary>Deletes one visit, vaccination, medication, condition or measurement, keeping a copy in the change log.</summary>
     [
         McpServerTool(Name = "delete_record", Destructive = true),
         Description(
@@ -372,6 +377,7 @@ public partial class PetsTools
             return Ser(new { deleted = rid, kind = kind.Trim().ToLower() });
         });
 
+    /// <summary>Returns recent entries of the change log.</summary>
     [
         McpServerTool(Name = "get_change_log", ReadOnly = true),
         Description(

@@ -43,6 +43,7 @@ public sealed class HealthSystemConnector(
     IRefreshTokenStore store
 )
 {
+    /// <summary>The longest error message, in characters, saved on a connection.</summary>
     public const int MaxErrorLength = 1000;
 
     /// <summary>Writes the fetched record (and any C-CDA documents) to the Pending folder and imports it, as one person's data from one provider.</summary>
@@ -96,6 +97,16 @@ public sealed class HealthSystemConnector(
     /// <param name="clientId">OAuth client id to store for this connection and reuse on refresh.</param>
     /// <param name="publicClient">Whether this system uses a public PKCE client that must not send a secret.</param>
     /// <param name="trustedAuthorizationHost">Optional separate HTTPS authorization host explicitly trusted for this FHIR system.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="clientSecret">The client secret, or null when there is none.</param>
+    /// <param name="port">The local port that receives the sign-in redirect.</param>
+    /// <param name="say">Shows a message to the person signing in.</param>
+    /// <param name="subjectId">The person whose record is connected.</param>
+    /// <param name="provider">The provider the record comes from.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="redirectUri">The redirect address, when not the local default.</param>
+    /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
     public async Task<HealthImportSummary> ConnectAsync(
         HttpClient http,
         string fhirBase,
@@ -141,6 +152,13 @@ public sealed class HealthSystemConnector(
     /// <param name="clientId">OAuth client id used for this connection and subsequent refreshes.</param>
     /// <param name="publicClient">Whether this connection uses public PKCE and has no client secret.</param>
     /// <param name="trustedAuthorizationHost">Optional separate HTTPS authorization host explicitly trusted for this FHIR system.</param>
+    /// <param name="http">The client used for requests to the health system.</param>
+    /// <param name="fhirBase">The base address of the FHIR server.</param>
+    /// <param name="tokens">The tokens the sign-in returned.</param>
+    /// <param name="subjectId">The person whose record is connected.</param>
+    /// <param name="provider">The provider the record comes from.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="clientSecretId">The Secrets Manager id of the client secret to reuse on refresh.</param>
     public async Task<HealthImportSummary> CompleteConnectionAsync(
         HttpClient http,
         string fhirBase,

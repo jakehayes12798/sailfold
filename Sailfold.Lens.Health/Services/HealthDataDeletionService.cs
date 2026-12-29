@@ -145,6 +145,7 @@ public sealed class HealthDataDeletionService(
         List<Attachment> Attached
     )
     {
+        /// <summary>How many records of each kind the deletion covers.</summary>
         public HealthDataCounts Counts =>
             new(
                 Resources.Count,
@@ -161,6 +162,7 @@ public sealed class HealthDataDeletionService(
                 Attached.Count
             );
 
+        /// <summary>A confirmation code derived from the subject and the records to be deleted.</summary>
         public string Code(Guid subject)
         {
             var ids = Resources

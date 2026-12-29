@@ -16,6 +16,14 @@ public static class PetFhirExporter
     private const string ClinicalStatus =
         "http://terminology.hl7.org/CodeSystem/condition-clinical";
 
+    /// <summary>Exports one pet's records as a FHIR R4 bundle.</summary>
+    /// <param name="pet">The pet.</param>
+    /// <param name="visits">The pet's visits.</param>
+    /// <param name="vaccinations">The pet's vaccinations.</param>
+    /// <param name="medications">The pet's medications.</param>
+    /// <param name="conditions">The pet's conditions.</param>
+    /// <param name="measurements">The pet's measurements.</param>
+    /// <returns>The bundle as JSON.</returns>
     public static string Export(
         Pet pet,
         IReadOnlyCollection<Visit> visits,

@@ -5,22 +5,33 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Sailfold.Lens.Health;
 
+/// <summary>The Health Lens's tables in the <c>health</c> schema, with read mappings of the shared tables they refer to.</summary>
 public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbContext(options)
 {
+    /// <summary>The database schema that holds the Health tables.</summary>
     public const string Schema = "health";
 
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Imported documents.</summary>
     public DbSet<SourceDocument> SourceDocuments => Set<SourceDocument>();
+    /// <summary>Organizations and people that produced records.</summary>
     public DbSet<Provider> Providers => Set<Provider>();
+    /// <summary>Saved patient portal connections.</summary>
     public DbSet<HealthConnection> HealthConnections => Set<HealthConnection>();
+    /// <summary>Health record versions.</summary>
     public DbSet<HealthResource> Resources => Set<HealthResource>();
+    /// <summary>Import runs.</summary>
     public DbSet<IngestRun> IngestRuns => Set<IngestRun>();
+    /// <summary>The history of changes to Health records.</summary>
     public DbSet<HealthChangeLogEntry> ChangeLog => Set<HealthChangeLogEntry>();
 
     /// <summary>Gets the committed deletions of people's Health Lens data.</summary>
     public DbSet<HealthDataDeletion> DataDeletions => Set<HealthDataDeletion>();
 
+    /// <summary><inheritdoc/></summary>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables belong to CoreDbContext's migrations; mapped here only for references.
@@ -170,8 +181,10 @@ public class HealthDbContext(DbContextOptions<HealthDbContext> options) : DbCont
     }
 }
 
+/// <summary>Builds a <see cref="HealthDbContext">HealthDbContext</see> for the EF Core command-line tools.</summary>
 public class HealthDesignTimeFactory : IDesignTimeDbContextFactory<HealthDbContext>
 {
+    /// <summary><inheritdoc/></summary>
     public HealthDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<HealthDbContext>().UseSailfoldPostgres(

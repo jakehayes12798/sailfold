@@ -220,7 +220,7 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
         return new(service, secrets, google, gmail);
     }
 
-    // Aliases are unique per test so that shared mailboxes left by other runs do not collide.
+    // Aliases are unique per test so that shared mailboxes added by other tests in this class do not collide.
     private static string Alias() => "m-" + Guid.NewGuid().ToString("N")[..12];
 
     private static async Task<string> ConnectAsync(

@@ -6,14 +6,21 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Sailfold.Lens.Finance;
 
+/// <summary>The Finance Lens's tables in the <c>finance</c> schema, with read mappings of the shared tables they refer to.</summary>
 public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbContext(options)
 {
+    /// <summary>The database schema that holds the Finance tables.</summary>
     public const string Schema = "finance";
 
+    /// <summary>The household.</summary>
     public DbSet<Household> Households => Set<Household>();
+    /// <summary>The people, pets and household that records are about.</summary>
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
+    /// <summary>Linked Plaid Items.</summary>
     public DbSet<PlaidItem> PlaidItems => Set<PlaidItem>();
+    /// <summary>Bank and investment accounts.</summary>
     public DbSet<FinanceAccount> Accounts => Set<FinanceAccount>();
+    /// <summary>Transaction versions.</summary>
     public DbSet<FinanceTransaction> Transactions => Set<FinanceTransaction>();
 
     /// <summary>Positions from the latest successful investment holdings snapshots.</summary>
@@ -31,7 +38,9 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
     /// <summary>A person's decisions about recurring charges.</summary>
     public DbSet<RecurringDecision> RecurringDecisions => Set<RecurringDecision>();
 
+    /// <summary>Transaction sync runs.</summary>
     public DbSet<IngestRun> IngestRuns => Set<IngestRun>();
+    /// <summary>The history of changes to Finance records.</summary>
     public DbSet<FinanceChangeLogEntry> ChangeLog => Set<FinanceChangeLogEntry>();
 
     internal async Task<PlaidItem?> LockPlaidItemAsync(Guid itemId, CancellationToken ct)
@@ -42,6 +51,7 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
         return rows.SingleOrDefault();
     }
 
+    /// <summary><inheritdoc/></summary>
     protected override void OnModelCreating(ModelBuilder b)
     {
         // core tables belong to CoreDbContext's migrations; mapped here only for references.
@@ -280,8 +290,10 @@ public class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbCo
     }
 }
 
+/// <summary>Builds a <see cref="FinanceDbContext">FinanceDbContext</see> for the EF Core command-line tools.</summary>
 public class FinanceDesignTimeFactory : IDesignTimeDbContextFactory<FinanceDbContext>
 {
+    /// <summary><inheritdoc/></summary>
     public FinanceDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<FinanceDbContext>().UseSailfoldPostgres(
