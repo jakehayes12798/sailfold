@@ -8,4 +8,13 @@
   <PropertyGroup Condition="'$(UseRuntimeAsync)' != 'false'">
     <Features>$(Features);runtime-async=on</Features>
   </PropertyGroup>
+  <!--
+    Each project records the packages it restored, with their content hashes, in packages.lock.json. CI restores in locked
+    mode and fails when the lock files do not match the projects. After changing a package or project reference, run
+    `dotnet restore Sailfold.slnx` and commit the lock files.
+  -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
 </Project>

@@ -73,3 +73,12 @@ updates:
       shared-minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
+  # The hash-pinned requirements CI installs.
+  - package-ecosystem: pip
+    directory: "/.github/scripts"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      ci-python:
+        patterns: ["*"]

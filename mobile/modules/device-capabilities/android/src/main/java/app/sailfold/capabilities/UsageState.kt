@@ -113,41 +113,81 @@ private fun dayTotal(events: List<UsageEvent>, from: Long, through: Long): Pair<
   return if (apps.isEmpty()) null else any / 1000 to apps
 }
 
-/** The phone's usage belongs to another member. */
-internal class UsageOtherAccount : CodedException(
-  "ERR_USAGE_OTHER_ACCOUNT",
-  "This phone's app usage belongs to another Sailfold member. Sync only from your own phone.",
+/** The phone's health and app usage data belongs to another member. */
+internal class PhoneOtherAccount : CodedException(
+  "ERR_PHONE_OTHER_ACCOUNT",
+  "This phone's health and app usage data belongs to another Sailfold member. Sync only from your own phone, " +
+    "or ask that member to release this phone in Household, Devices.",
   null,
 )
 
 /**
- * The install's random device identifier and the member its usage belongs to. A phone's usage history is
- * one person's, so once a member has collected it no other sign-in on the phone may.
+ * The member part of an [account] key, which is the JSON array `[server address, member]`. The phone's owner
+ * is the member alone, so that moving the home server does not lock the owner out. Any other text is
+ * returned unchanged.
+ */
+internal fun ownerIdentity(account: String): String =
+  if (account.startsWith("[\"") && account.endsWith("\"]") && "\",\"" in account)
+    account.substringAfter("\",\"").removeSuffix("\"]")
+  else account
+
+/**
+ * The member the phone's data belongs to, and the install's random app usage device identifier. A phone's
+ * health and usage history is one person's, so once a member has collected either no other sign-in on the
+ * phone may, until that member releases it.
  */
 internal class UsageDevice(
   private val store: TextStore,
   private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-  /** True when [member] has collected usage on this install. */
-  fun isOwner(member: String): Boolean = store.read(OWNER) == memberPreferenceKey(member)
+  /** True when [member] owns the phone and has collected app usage on this install. */
+  fun isRegistered(member: String): Boolean = isOwner(store.read(OWNER), member) && store.read(ID) != null
+
+  /**
+   * Rewrites a claim that an earlier version saved for [member] at this server address, so that it
+   * still holds after the address changes. A failed write is retried by the next claim.
+   */
+  fun migrate(member: String) {
+    if (store.read(OWNER) == memberPreferenceKey(member)) store.write(OWNER, ownerKey(member))
+  }
+
+  /**
+   * Claims the phone's data for [member] on first use.
+   *
+   * @throws PhoneOtherAccount when another member owns it.
+   * @throws IllegalStateException when the claim cannot be saved.
+   */
+  fun claimOwner(member: String) {
+    requireOwnerOrNone(member)
+    requireSaved(store.write(OWNER, ownerKey(member)))
+  }
+
+  /**
+   * Gives up [member]'s claim and the device identifier, so the next member to sync owns the phone.
+   *
+   * @throws PhoneOtherAccount when another member owns it.
+   * @throws IllegalStateException when the removal cannot be saved.
+   */
+  fun release(member: String) {
+    reset(member)
+    requireSaved(store.write(OWNER, null))
+  }
 
   /**
    * Returns the device identifier, claiming the phone for [member] on first use.
    *
-   * @throws UsageOtherAccount when another member owns it.
+   * @throws PhoneOtherAccount when another member owns it.
    * @throws IllegalStateException when the claim cannot be saved.
    */
   fun claim(member: String): String {
-    requireOwnerOrNone(member)
-    val id = store.read(ID) ?: newId().also { requireSaved(store.write(ID, it)) }
-    requireSaved(store.write(OWNER, memberPreferenceKey(member)))
-    return id
+    claimOwner(member)
+    return store.read(ID) ?: newId().also { requireSaved(store.write(ID, it)) }
   }
 
   /**
    * Forgets the identifier, so the next sync registers a new device.
    *
-   * @throws UsageOtherAccount when another member owns it.
+   * @throws PhoneOtherAccount when another member owns it.
    * @throws IllegalStateException when the removal cannot be saved.
    */
   fun reset(member: String) {
@@ -157,11 +197,17 @@ internal class UsageDevice(
 
   private fun requireOwnerOrNone(member: String) {
     val owner = store.read(OWNER)
-    if (owner != null && owner != memberPreferenceKey(member)) throw UsageOtherAccount()
+    if (owner != null && !isOwner(owner, member)) throw PhoneOtherAccount()
   }
 
+  private fun ownerKey(member: String): String = memberPreferenceKey(ownerIdentity(member))
+
+  // Earlier versions saved the claim for the server address and member together.
+  private fun isOwner(owner: String?, member: String): Boolean =
+    owner == ownerKey(member) || owner == memberPreferenceKey(member)
+
   private fun requireSaved(saved: Boolean) {
-    check(saved) { "The app usage setting could not be saved. Check device storage and try again." }
+    check(saved) { "The phone owner setting could not be saved. Check device storage and try again." }
   }
 
   private companion object {
