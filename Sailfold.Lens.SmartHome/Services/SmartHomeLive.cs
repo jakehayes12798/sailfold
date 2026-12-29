@@ -35,6 +35,11 @@ public sealed class SmartHomeLive(
         HashSet<string> Entities
     );
 
+    private int _idleSessions;
+
+    /// <summary>How many sessions have found nothing to read, so that a test can wait for that instead of sleeping.</summary>
+    internal int IdleSessions => Volatile.Read(ref _idleSessions);
+
     /// <summary>
     /// Runs one subscription: waits until there is something to read, subscribes, catches up by polling, then stores what is
     /// pushed. Returns when the connection or allowlist changes, which closes the subscription; call it again to follow the change.
@@ -52,6 +57,7 @@ public sealed class SmartHomeLive(
             if (target is null)
             {
                 // Nothing connected or allowlisted, so there is no reason to receive anything from the hub.
+                Interlocked.Increment(ref _idleSessions);
                 await Task.Delay(options.SyncInterval, session.Token);
                 return;
             }

@@ -216,3 +216,9 @@ test('the Lens styles use no class name that the app-wide styles also define', (
   const reused = new Set(['actions', 'page', 'review']);
   assert.deepEqual([...names('lenses/lenses.css')].filter((name) => shared.has(name) && !reused.has(name)), []);
 });
+
+test('every "Not in the web app" entry can render', async () => {
+  const { elsewhere } = (await vite.ssrLoadModule('/src/lenses/LensPages.tsx')) as { elsewhere: Record<string, string[]> };
+  const { capability } = await import('@sailfold/shared/capabilities');
+  for (const id of Object.values(elsewhere).flat()) assert.notEqual(capability(id).support.web.status, 'available', id);
+});

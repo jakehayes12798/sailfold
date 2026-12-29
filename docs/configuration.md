@@ -162,6 +162,8 @@ dotnet user-secrets set "$($system):FhirBase" 'https://fhir.example.invalid/r4' 
 dotnet user-secrets set "$($system):ClientId" '<client id>' --project Sailfold.Gateway
 ```
 
+The host's `--health-connect` and `--health-sync` commands read `Sailfold:HealthSystems:ClientId` and, for a confidential client, `Sailfold:HealthSystems:ClientSecretId` (the secret's ID) from the Health Lens project's User Secrets, not from a system's entry. A sandbox dry run reads `NonProdClientId` and `SandboxClientSecretId` instead ([health import](health-import.md#host-commands)).
+
 Set `PublicClient` to `true` for a public PKCE client. For a confidential client set `ClientSecretId` to the secret's ID. Set `TrustedAuthorizationHost` when verified SMART metadata uses a different authorization host. Only systems the operator defines appear to assistants; with none, chat-based connections are off. Connecting is described in [health import](health-import.md#connect-a-health-system).
 
 ## Connect Google mailboxes
@@ -189,6 +191,16 @@ Credit reports need no provider account. Set `Gateway:PublicUrl`, then ask to im
 ## Bills
 
 Run `dotnet run --project Sailfold.Lens.Bills -- --migrate` once. `get_all_bills` runs only on the host, with provider logins the Gateway never holds. The Gateway serves stored history (`list_bill_history`) to adults only, so remote values are as old as the last host refresh.
+
+Each provider login is a Bitwarden secret whose ID goes in the Bills project's User Secrets (`scripts/setup-bitwarden-secrets-manager.sh` can set them):
+
+| Setting | Meaning |
+|---|---|
+| `Sailfold:Lens:Bills:SecretIds:<Source>.<Field>` | Secret ID; the shipped sources use `FirstEnergy.Username`, `FirstEnergy.Password`, `FamilyMobile.PhoneNumber` and `FamilyMobile.Password` |
+| `Sailfold:Lens:Bills:Headless` | Whether the browser is hidden; default `true` |
+| `Sailfold:Lens:Bills:MaxConcurrency` | Sources fetched at once, 1 to 8; default 2 |
+
+The process also needs `BWS_ACCESS_TOKEN` and the `bws` CLI.
 
 ## Weather
 

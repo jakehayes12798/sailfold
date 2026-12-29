@@ -82,7 +82,7 @@ SELECT 'CREATE DATABASE sailfold OWNER sailfold' WHERE NOT EXISTS (SELECT FROM p
 "@
     $id = Request-SecretId 'Sailfold:Database:ConnectionString' "Host=localhost;Port=$PostgresPort;Database=sailfold;Username=sailfold;Password=$password"
 }
-# RLS policies must apply to the application role, including when it owns the tables.
+# The application role is never a superuser and never bypasses row security, including one an earlier setup made with more rights.
 $null = Invoke-SailfoldPostgresSql -Sql 'ALTER ROLE sailfold NOSUPERUSER NOBYPASSRLS;' -Purpose 'restrict the application role' -Port $PostgresPort
 
 # The first migration creates folders for documents, which only root can do under /srv.

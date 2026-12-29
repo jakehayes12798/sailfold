@@ -22,8 +22,8 @@
 .PARAMETER Apply              Commit the removal instead of rolling it back.
 .PARAMETER IncludeMonitorHistory
   Off by default. Also removes test people who are kept only because of their reminder monitor events, and deletes
-  those events. This permanently deletes history that is otherwise append-only (docs/adr/0038); only a backup restore
-  brings it back. The delete protection on core.monitor_event is lifted inside the cleanup transaction only, then
+  those events. This permanently deletes history that is otherwise append-only
+  (docs/adr/0024-operational-records-are-pruned.md); only a backup restore brings it back. The delete protection on core.monitor_event is lifted inside the cleanup transaction only, then
   restored and checked. Other writes to that table wait while the run holds it, in a dry run too. Everything else that
   keeps a person still keeps them, and if removing one of these people fails, the whole run is aborted.
 .PARAMETER Database           The database to clean. Default sailfold.

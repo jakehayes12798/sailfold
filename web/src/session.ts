@@ -1,4 +1,6 @@
-import { problemText } from '@sailfold/shared/client';
+import { csrfHeader, webJson } from './webJson.ts';
+
+export { csrfHeader };
 
 /** The Gateway's answer about this browser's session. The session itself is an HttpOnly cookie the page cannot read. */
 export type Session =
@@ -17,36 +19,14 @@ export type Session =
       admin?: { here: boolean; url: string } | null;
     };
 
-/** The header a cookie-authenticated request to the Gateway must carry. The token is held in memory only. */
-export const csrfHeader = 'Sailfold-CSRF';
-
-type Fetch = typeof fetch;
-
-async function answer(response: Response, what: string): Promise<unknown> {
-  if (response.status === 429)
-    throw new Error(`${what} reached the Gateway's rate limit. Wait one minute and try again.`);
-  if (!response.ok) {
-    const told = problemText(await response.json().catch(() => null));
-    throw new Error(
-      `${what} failed with status ${response.status}. ${told || 'Reload the page; if it repeats, check the Gateway log.'}`,
-    );
-  }
-  return response.json();
-}
-
-export async function loadSession(send: Fetch = fetch): Promise<Session> {
-  const response = await send('/api/v1/web/session', { cache: 'no-store', credentials: 'same-origin' });
-  return (await answer(response, 'Checking your sign-in')) as Session;
+export async function loadSession(send: typeof fetch = fetch): Promise<Session> {
+  return webJson<Session>('/api/v1/web/session', { what: 'Checking your sign-in', send });
 }
 
 /** Ends the session and returns the address that also signs out of the identity provider. */
-export async function signOut(csrfToken: string, send: Fetch = fetch): Promise<string> {
-  const response = await send('/api/v1/web/signout', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { [csrfHeader]: csrfToken },
-  });
-  return ((await answer(response, 'Signing out')) as { redirect: string }).redirect;
+export async function signOut(csrfToken: string, send: typeof fetch = fetch): Promise<string> {
+  const answer = await webJson<{ redirect: string }>('/api/v1/web/signout', { what: 'Signing out', method: 'POST', csrfToken, send });
+  return answer.redirect;
 }
 
 /** The sign-in address that comes back to the current page. The Gateway accepts only dashboard pages. */

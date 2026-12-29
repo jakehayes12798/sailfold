@@ -63,7 +63,7 @@ if ($env:Sailfold__Database__ConnectionStringSecretId) {
   $cs = "Host=$PgHost;Port=$PgPort;Database=sailfold;Username=sailfold;Password=$appPw"
 }
 
-# RLS policies must apply to the application role, including when it owns the tables.
+# The application role is never a superuser and never bypasses row security, including one an earlier setup made with more rights.
 Invoke-Psql "postgres" "ALTER ROLE sailfold NOSUPERUSER NOBYPASSRLS" | Out-Null
 
 $dbExists = Invoke-Psql "postgres" "SELECT 1 FROM pg_database WHERE datname='sailfold'"

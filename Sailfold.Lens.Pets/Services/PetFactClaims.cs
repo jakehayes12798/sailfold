@@ -48,7 +48,6 @@ internal static class PetFactClaims
         Guid? sourceDocumentId = null
     )
     {
-        var subject = await core.DataSubjects.FirstAsync(s => s.Id == petId);
         var suffix = $":{recordId:N}";
         var current = await core.FactClaims.FirstOrDefaultAsync(c =>
             c.SubjectId == petId && c.Lens == "pets" && c.IsEffective && c.Source.EndsWith(suffix)
