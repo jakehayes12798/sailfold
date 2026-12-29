@@ -114,4 +114,4 @@ npm --prefix web run build
 
 The app imports the Gateway client from [packages/shared](../packages/shared/README.md), so keep the whole repository when building. A Gateway build copies `web/dist`. For local sign-in, a Development run may set `Gateway:Web:ClientSecret`, and `Gateway:PublicUrl` must match the browser address and be registered as a callback.
 
-Design follows the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.
+Design follows the [web design system](design/web-design-system.md), which is being built, and the [Sailfold brand guide](brand/sailfold/STYLE-GUIDE.md). Colors are in `web/src/design/tokens.css`; build screens from `web/src/components.tsx` inside `web/src/Shell.tsx`. The signed-out page is public: keep household data off it and get the owner's approval before changing its wording.
