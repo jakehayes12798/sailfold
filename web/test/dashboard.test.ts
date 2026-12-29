@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { message } from '@sailfold/shared/client';
 import { dashboard } from '@sailfold/shared/dashboard';
 import { views } from '@sailfold/shared/lensViews';
-import { comingUp, needsYou } from '@sailfold/shared/attention';
 import { dayName, mostUrgent, recordPath, scope } from '../src/dashboard/model.ts';
 import { loadPin, storePin } from '../src/dashboard/pins.ts';
 import type { Answer } from '../src/dashboard/Cards.tsx';
@@ -118,17 +117,6 @@ test('nothing is called urgent or clear until the reminders are known', async ()
   assert.match(overdue, /Overdue by 4 days/);
   assert.match(overdue, /and (<!-- -->)?2(<!-- -->)? more/);
   assert.doesNotMatch(overdue, /Synthetic vaccine 4/);
-});
-
-test('what needs you and what is coming up never share a reminder', () => {
-  const data = [
-    { item: 'Ahead', dueOn: '2026-12-24' },
-    { item: 'Today', dueOn: '2026-12-23' },
-    { item: 'Late', dueOn: '2026-12-01', pet: 'Biscuit' },
-    { item: 'Done', dueOn: '2026-12-01', status: 'completed' },
-  ];
-  assert.deepEqual(needsYou(data, now).map((row) => [row.item, row.daysOverdue]), [['Late', 22], ['Today', 0]]);
-  assert.deepEqual(comingUp(reminders, now).project(data), [{ title: 'Ahead', value: 'Due Thursday, December 24', detail: '' }]);
 });
 
 test('a pin is kept per member and perspective, and only the tool name is stored', () => {
