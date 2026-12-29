@@ -386,6 +386,11 @@ jobs:
         shell: pwsh
         run: ./Sailfold.Tests/LinuxHost.Tests.ps1
 
+      - name: Test the release refuses a plain http Home Assistant address
+        if: matrix.shard == 1
+        shell: pwsh
+        run: ./Sailfold.Tests/SmartHomeOriginPreflight.Tests.ps1
+
       - name: Test Lens publishing and rollback
         if: matrix.shard == 1
         shell: pwsh

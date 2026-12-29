@@ -22,6 +22,21 @@ $script:GatewayBwsIdentifierManifest = @{
     }
 }
 
+function Assert-SmartHomeOriginsAreHttps {
+    # The gateway and its migrator refuse to start while an approved Home Assistant address is http, so this runs before anything is stopped.
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Secrets)
+
+    $configured = @(
+        foreach ($key in $Secrets.Keys) { if ($key -like 'Sailfold:SmartHome:AllowedOrigins:*') { [pscustomobject]@{ Name = $key; Value = [string]$Secrets[$key] } } }
+        Get-ChildItem Env:Sailfold__SmartHome__AllowedOrigins__* | ForEach-Object { [pscustomobject]@{ Name = "environment variable $($_.Name)"; Value = $_.Value } }
+    )
+    $plain = @($configured | Where-Object { $_.Value -match '^\s*http://' } | Sort-Object Name | ForEach-Object { "$($_.Name) = $($_.Value.Trim())" })
+    if ($plain.Count -gt 0) {
+        throw "Sailfold connects to Home Assistant only over https, but Sailfold:SmartHome:AllowedOrigins lists plain http: $($plain -join '; '). Serve the hub over https (docs/smart-home.md), set that address with 'dotnet user-secrets set' for Sailfold.Gateway (or in the environment variable), or remove the entry, then run this again. Nothing was stopped."
+    }
+}
+
 function Get-ConfiguredHealthSystemSlugs {
     # Slugs <slug> of every Sailfold:HealthSystems:Systems:<slug>:FhirBase that has a value.
     [CmdletBinding()]

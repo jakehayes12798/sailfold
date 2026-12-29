@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using System.Net.WebSockets;
 using System.Text.Json;
 
@@ -19,6 +20,17 @@ public sealed class HomeAssistantLiveClient(
     Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null
 )
 {
+    private readonly RemoteCertificateValidationCallback? _certificateCheck;
+
+    /// <summary>Creates a client that validates certificates its own way, for tests.</summary>
+    /// <param name="resolve">Overrides name resolution.</param>
+    /// <param name="certificateCheck">Overrides certificate validation; null keeps the system's.</param>
+    internal HomeAssistantLiveClient(
+        Func<string, CancellationToken, Task<IPAddress[]>>? resolve,
+        RemoteCertificateValidationCallback? certificateCheck
+    )
+        : this(resolve) => _certificateCheck = certificateCheck;
+
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>Connects, signs in and subscribes to state changes.</summary>
@@ -35,14 +47,14 @@ public sealed class HomeAssistantLiveClient(
         CancellationToken ct
     )
     {
-        // http becomes ws and https becomes wss.
+        // https becomes wss. Anything else is refused by the connect callback.
         var address = new Uri("ws" + origin["http".Length..] + "/api/websocket");
         var socket = new ClientWebSocket();
         socket.Options.CollectHttpResponseDetails = true;
         // Finds a connection that died without closing, such as after the hub lost power.
         socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
         socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(30);
-        var invoker = new HttpMessageInvoker(HomeAssistantAddress.CreateHandler(resolve));
+        var invoker = new HttpMessageInvoker(HomeAssistantAddress.CreateHandler(resolve, _certificateCheck));
         var subscription = new HomeAssistantSubscription(socket, invoker, wanted);
         try
         {

@@ -27,7 +27,7 @@ public sealed class SmartHomeWorkerTests
     {
         var factory = new TimingOutFactory();
         var options = new SmartHomeOptions { SyncInterval = TimeSpan.FromMilliseconds(20) };
-        using var client = new HomeAssistantClient();
+        using var client = FakeHomeAssistant.Client();
         var sync = new SmartHomeSync(
             factory,
             options,

@@ -431,7 +431,7 @@ public sealed class SmartHomeConnections(
                     : "Home Assistant rejected the saved token. Use start_home_assistant_connection to enter a new one."
             );
         // The approval can be withdrawn after connecting.
-        HomeAssistantAddress.Approve(connection.Origin, options.AllowedOrigins);
+        HomeAssistantAddress.RequireSavedOrigin(connection.Origin, options.AllowedOrigins);
         return (connection, await secrets.ReadAsync(secretId, ct));
     }
 

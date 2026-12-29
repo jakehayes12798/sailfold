@@ -15,7 +15,7 @@ public sealed class SmartHomeSubscriptionTests
 
     private static async Task<HomeAssistantSubscription> OpenAsync(FakeHomeAssistant hub)
     {
-        var subscription = await new HomeAssistantLiveClient().OpenAsync(
+        var subscription = await FakeHomeAssistant.LiveClient().OpenAsync(
             hub.Origin,
             FakeHomeAssistant.Token,
             Set,
@@ -79,7 +79,7 @@ public sealed class SmartHomeSubscriptionTests
     {
         await using var hub = await FakeHomeAssistant.StartAsync();
         const string wrong = "synthetic-wrong-token-0123456789";
-        var client = new HomeAssistantLiveClient();
+        var client = FakeHomeAssistant.LiveClient();
 
         var rejected = await Assert.ThrowsAsync<HomeAssistantException>(() =>
             client.OpenAsync(hub.Origin, wrong, Set, Soon())
@@ -131,7 +131,7 @@ public sealed class SmartHomeSubscriptionTests
         hub.Handshake = at => at == step ? reply : null;
 
         var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            new HomeAssistantLiveClient().OpenAsync(
+            FakeHomeAssistant.LiveClient().OpenAsync(
                 hub.Origin,
                 FakeHomeAssistant.Token,
                 Set,
@@ -157,7 +157,7 @@ public sealed class SmartHomeSubscriptionTests
         hub.Handshake = at => at == step ? oversized : null;
 
         var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            new HomeAssistantLiveClient().OpenAsync(
+            FakeHomeAssistant.LiveClient().OpenAsync(
                 hub.Origin,
                 FakeHomeAssistant.Token,
                 Set,
@@ -264,11 +264,11 @@ public sealed class SmartHomeSubscriptionTests
     public async Task The_address_rules_apply_to_the_subscription_too()
     {
         var client = new HomeAssistantLiveClient(
-            (_, _) => Task.FromResult(new[] { IPAddress.Parse("203.0.113.9") })
+            (_, _) => Task.FromResult(new[] { IPAddress.Parse("169.254.169.254") })
         );
 
         var refused = await Assert.ThrowsAsync<HomeAssistantException>(() =>
-            client.OpenAsync("http://hub.test:8123", FakeHomeAssistant.Token, Set, Soon())
+            client.OpenAsync("https://hub.test:8123", FakeHomeAssistant.Token, Set, Soon())
         );
 
         Assert.Equal(HomeAssistantFailure.Refused, refused.Failure);

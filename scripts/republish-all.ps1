@@ -80,6 +80,7 @@ if (-not $SkipGateway) {
     # Load and prompt before requesting the postgres password, running migrations, or stopping processes.
     . (Join-Path $PSScriptRoot 'gateway-secret-prompts.ps1')
     $gatewaySecrets = Read-GatewayUserSecrets -ProjectPath $gatewayProject
+    Assert-SmartHomeOriginsAreHttps -Secrets $gatewaySecrets
     if ($fullRelease -and ($gatewaySecrets.ContainsKey('Sailfold:Database:ConnectionString') -or $env:Sailfold__Database__ConnectionString)) {
         throw 'A direct database connection string could point the migrator at a different database than the gateway installer. Remove that override before a full release. Nothing was stopped.'
     }
