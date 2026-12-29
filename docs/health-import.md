@@ -32,7 +32,7 @@ After updating, run the published Health Lens once with `--reflag-sensitive` to 
 The administrator first [configures the system](configuration.md#opt-in-to-a-health-system). Then:
 
 1. Ask for `list_connectable_health_systems`. The provider must already exist.
-2. Ask to connect the record. The assistant calls `start_health_connection` and returns a one-use link (about 10 minutes) that the patient or guardian opens to sign in.
+2. Ask to connect the record. The assistant calls `start_health_connection` and returns a one-use link (about 10 minutes). The patient or guardian who asked opens it in a browser [signed in to the web app](web-app.md) as themself, checks whose record it names and signs in to the portal. Opened any other way it connects nothing. A connection keeps its patient: signing in a different one later changes nothing.
 3. Check status with `list_health_providers` or `--health-status`; failures are in the Gateway log.
 
 On the host, the same can be done with the published Health Lens: `--health-connect --health-base <FHIR address> --person "Name" --provider "Name"`, adding `--health-secret-id` for a confidential client. `--health-sync-all` refreshes every connection, and `scripts\sync-health-connections.ps1 -Register` schedules it daily. Some systems retire a refresh token on each use and limit unused sign-ins, so a connection that cannot refresh is marked needs-reconnect until the person signs in again. Test with synthetic sandboxes only; do not connect a sandbox as household data.

@@ -38,13 +38,14 @@ param(
     [switch]$UseHostBwsToken,
     [string]$InstallDir,
     [string]$ConfigDir,
-    [string]$LogDir,
+    [string]$LogDir = 'C:\Dev\logs',
     [string]$DocumentRoot,
     [string]$PetsLensDir,
     [string]$HealthLensDir
 )
 
 . (Join-Path $PSScriptRoot 'sailfold-console.ps1')
+. (Join-Path $PSScriptRoot 'gateway-document-acl.ps1')
 
 $ErrorActionPreference = 'Stop'
 if ($SkipGateway -and $SkipLenses) { throw 'Both -SkipGateway and -SkipLenses were given, so there is nothing to republish. Remove one of them.' }
@@ -151,7 +152,7 @@ if ($fullRelease) {
     $previousDocumentRoot = $env:Sailfold__Documents__Root
     try {
         $env:Sailfold__Database__ConnectionStringSecretId = $databaseSecretId
-        if ($PSBoundParameters.ContainsKey('LogDir')) { $env:Sailfold__Logging__FilePath = Join-Path $LogDir 'sailfold-gateway.log' }
+        $env:Sailfold__Logging__FilePath = Join-Path (Get-GatewayLogFolder -LogDir $LogDir) 'sailfold-gateway.log'
         if ($PSBoundParameters.ContainsKey('DocumentRoot')) { $env:Sailfold__Documents__Root = $DocumentRoot }
         & dotnet run --project $gatewayProject -c Release --no-build -- --migrate
         if ($LASTEXITCODE -ne 0) {

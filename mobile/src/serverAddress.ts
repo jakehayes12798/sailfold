@@ -53,16 +53,25 @@ export function parseAddress(input: string): string {
 }
 
 /**
- * The built connection moved to another address. The audience follows the address when the build's
- * audience is its own `<address>/mcp`, and stays when the household uses a fixed identifier.
+ * Whether the app may move to another address: only when the build's audience is its own
+ * `<address>/mcp`, so that each sign-in token is tied to the address it is sent to.
+ */
+export function addressCanChange(built: Connection): boolean {
+  return built.audience === built.origin + "/mcp";
+}
+
+/**
+ * The built connection moved to another address, with the audience following it.
+ *
+ * @throws GatewayError when the build's audience is a fixed identifier and the address differs.
  */
 export function connectionAt(built: Connection, origin: string): Connection {
-  return {
-    ...built,
-    origin,
-    audience:
-      built.audience === built.origin + "/mcp" ? origin + "/mcp" : built.audience,
-  };
+  if (origin === built.origin) return built;
+  if (!addressCanChange(built))
+    throw new GatewayError(
+      `This app was built for ${built.origin} with an API identifier that is not tied to the address, so it cannot use ${origin}. Ask the person who builds the app for one with GATEWAY_ORIGIN set to the new address.`,
+    );
+  return { ...built, origin, audience: origin + "/mcp" };
 }
 
 /** The connection to start with: the saved address when there is a usable one, else the built one. */

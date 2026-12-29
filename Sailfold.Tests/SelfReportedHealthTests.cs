@@ -623,4 +623,53 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
             health.Resources.Single(r => r.Id == correctedRecordId).ClaimStatus
         );
     }
+
+    /// <summary>A refused correction is logged under the correction tool, not the add tool.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task A_refused_correction_is_logged_under_the_correction_tool()
+    {
+        var owner = fixture.NewPerson("SyntheticCorrectionOwner");
+        var stranger = fixture.NewPerson("SyntheticCorrectionStranger");
+        var tools = fixture.Get<HealthTools>();
+        using (DbFixture.As(stranger.Login))
+            await Assert.ThrowsAsync<McpException>(() =>
+                tools.CorrectSelfReportedHealthFact(
+                    Guid.NewGuid().ToString(),
+                    "{\"resourceType\":\"MedicationStatement\"}",
+                    owner.Name
+                )
+            );
+
+        await using var core = fixture.Core();
+        var denied = await core
+            .AccessLog.Where(x => x.SubjectId == owner.Id && x.Outcome == "denied")
+            .Select(x => x.Tool)
+            .ToListAsync();
+        Assert.Equal(["correct_self_reported_health_fact"], denied);
+    }
+
+    /// <summary>A name that starts two people's names, or no one's, is refused with the cause and the next step.</summary>
+    /// <returns>A task that completes with the test.</returns>
+    [DbFact]
+    public async Task An_ambiguous_or_unknown_person_name_says_which_and_what_to_do()
+    {
+        var prefix = $"Ambiguous{Guid.NewGuid():N}";
+        var first = fixture.NewPerson(prefix);
+        fixture.NewPerson(prefix);
+        var tools = fixture.Get<HealthTools>();
+        using (DbFixture.As(first.Login))
+        {
+            var several = await Assert.ThrowsAsync<McpException>(() =>
+                tools.GetCurrentHealthList("medications", prefix)
+            );
+            Assert.Contains("more than one person", several.Message);
+            Assert.Contains("list_health_people", several.Message);
+            var none = await Assert.ThrowsAsync<McpException>(() =>
+                tools.GetCurrentHealthList("medications", "Nobody" + prefix)
+            );
+            Assert.Contains("No person in this household is named", none.Message);
+            Assert.Contains("list_health_people", none.Message);
+        }
+    }
 }

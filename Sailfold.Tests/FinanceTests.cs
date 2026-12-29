@@ -709,7 +709,11 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
 
         await using var db = fx.Finance();
         Assert.Equal(0, await db.Transactions.CountAsync(t => t.SubjectId == person.Id));
-        Assert.Null((await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id)).Cursor);
+        var saved = await db.PlaidItems.AsNoTracking().SingleAsync(i => i.Id == item.Id);
+        Assert.Null(saved.Cursor);
+        // The refusal's own cause is kept, not replaced by the exception type.
+        Assert.Contains("account(s) it did not list", saved.LastError);
+        Assert.DoesNotContain(nameof(ToolException), saved.LastError);
         source.Reset();
     }
 
@@ -1260,6 +1264,29 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         AssertShares(new Dictionary<Guid, bool> { [revoked.Id] = true }, await Shares(revoked));
         AssertShares(new Dictionary<Guid, bool> { [expired.Id] = true }, await Shares(expired));
         AssertShares(new Dictionary<Guid, bool> { [unrelated.Id] = true }, await Shares(unrelated));
+    }
+
+    /// <summary>A browser that is not the requester's links nothing: no token exchange and no row.</summary>
+    [DbTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_link_finished_without_the_requesters_session_stores_nothing(bool otherMember)
+    {
+        var person = fx.NewPerson();
+        Guid? browser = otherMember ? fx.NewPerson().Id : null;
+        var plaid = fx.Get<PlaidWebLink>();
+        string url;
+        using (DbFixture.As(person.Login))
+            (url, _, _) = await plaid.StartAsync("me", null);
+        var state = url[(url.IndexOf("state=", StringComparison.Ordinal) + 6)..];
+        var exchanges = fx.Get<FakeFinanceSource>().ExchangeCalls;
+
+        var result = await plaid.CompleteAsync(state, "public-sandbox-token", "Test Bank", OfferedOne, browser);
+
+        Assert.Equal(PlaidCallbackKind.Failed, result.Kind);
+        Assert.Equal(exchanges, fx.Get<FakeFinanceSource>().ExchangeCalls);
+        await using var db = fx.Finance();
+        Assert.False(await db.PlaidItems.AnyAsync(i => i.SubjectId == person.Id));
     }
 
     [DbFact]

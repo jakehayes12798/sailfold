@@ -171,7 +171,11 @@ function Get-OutsideChange {
         "Auth0, web application: set the callback URL $New/web/signin-callback and the logout URL $New/ (docs/web-app.md)."
     }
     "MCP clients (Claude and others): remove the connector and add $New/mcp, then sign in."
-    "Android app: under 'Server address' on the sign-in screen, enter $New and sign in. Set GATEWAY_ORIGIN and GATEWAY_AUDIENCE in mobile/.env before the next build."
+    if ($Settings['Gateway:Audience'] -eq "$New/mcp") {
+        "Android app: under 'Server address' on the sign-in screen, enter $New and sign in. Set GATEWAY_ORIGIN and GATEWAY_AUDIENCE in mobile/.env before the next build."
+    } else {
+        "Android app: Gateway:Audience is not tied to the address, so the installed app cannot change its server address. Set GATEWAY_ORIGIN=$New in mobile/.env, then build and install the app again."
+    }
     if (& $has 'Sailfold:Google:') { "Google Cloud: set the OAuth redirect URI to the new Sailfold:Google:RedirectUri value." }
     if (& $has 'Sailfold:HealthSystems:') { "Health systems: change the redirect URI registered with each portal to the new Sailfold:HealthSystems:RedirectUri value. Some portals need days to approve it." }
     if (& $has 'Sailfold:Plaid:') { "Plaid: banks already linked keep the old webhook address, and Sailfold has no step that updates it. Remove and link them again. Update any redirect URI in the Plaid dashboard." }

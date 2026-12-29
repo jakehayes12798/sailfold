@@ -531,6 +531,8 @@ catch (InvalidOperationException ex)
     Log.Warning("Web sign-in is unavailable. {SettingProblem}", ex.Message);
 }
 builder.Services.AddWebSignIn(options, webClientSecret);
+foreach (var problem in RequesterSession.OtherHostProblems(options.PublicUrl, builder.Configuration))
+    Log.Warning("Sign-in links will fail. {SettingProblem}", problem);
 
 builder
     .Services.AddAuthorizationBuilder()
@@ -546,7 +548,7 @@ var mcpServer = builder
     })
     .WithHttpTransport(o => o.Stateless = true)
     .WithGatewayTools(smartHomeEnabled)
-    .WithRequestFilters(f => GatewayToolFilters.Add(f, options));
+    .WithRequestFilters(f => GatewayToolFilters.Add(f, options, webClientSecret is not null));
 
 try
 {
@@ -728,6 +730,9 @@ foreach (
         })
         .AllowAnonymous();
 
+// A health connection link opens this page first; going on to the portal needs the requester's web session.
+app.MapHealthConnectPage();
+
 // The health system app registers an HTTPS redirect. A sign-in started from chat (start_health_connection) is finished here, and only when the
 // state is one the server issued, once, before it expires. Anything else is the local --health-connect sign-in: the browser (on the same PC) is
 // handed on to its listener. The target is fixed, so it cannot be used to redirect anywhere else; the code in the query is useless without the
@@ -737,7 +742,8 @@ app.MapGet("/health-systems/callback", async (HttpContext c, HealthSystemSignIn 
         var result = await healthSignIn.CompleteAsync(
             c.Request.Query["state"],
             c.Request.Query["code"],
-            c.Request.Query["error"].FirstOrDefault()
+            c.Request.Query["error"].FirstOrDefault(),
+            RequesterSession.Bound(c, HealthConnectPage.Flow, c.Request.Query["state"])
         );
         if (result.Kind == HealthCallbackKind.NotOurs)
             return Results.Redirect("http://localhost:8765/callback" + c.Request.QueryString.Value);
@@ -755,27 +761,11 @@ app.MapGet("/health-systems/callback", async (HttpContext c, HealthSystemSignIn 
 // Connected Google mailboxes and the public privacy page.
 app.MapMailboxPages();
 
-// Plaid Link: a link started from chat (start_plaid_link) is opened on this hosted page by a one-use state, and the page posts Plaid's
-// one-time public token back to /plaid/callback. /plaid/webhook is Plaid's own call, accepted only with a valid signed Plaid-Verification
-// header. All three are anonymous (the browser and Plaid carry no login) and rate limited; pages and replies carry no token, code or secret.
-app.MapGet("/plaid/link", (HttpContext c, PlaidWebLink plaid) =>
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-        var state = c.Request.Query["state"].FirstOrDefault();
-        return plaid.LinkTokenFor(state) is { } token
-            ? Results.Content(
-                PlaidLinkPage.Render(state!, token, (string)c.Items[WebHosting.CspNonceKey]!),
-                "text/html; charset=utf-8"
-            )
-            : Results.Content(
-                "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">This link has expired or was already used. Ask your assistant for a new one.</p>",
-                "text/html; charset=utf-8",
-                statusCode: StatusCodes.Status400BadRequest
-            );
-    })
-    .AllowAnonymous()
-    .RequireRateLimiting("plaid-link");
+// Plaid Link: a link started from chat (start_plaid_link) is opened on a hosted page by a one-use state, and the page posts Plaid's
+// one-time public token back to /plaid/callback. Opening Plaid and finishing both need the requester's web session. /plaid/webhook is
+// Plaid's own call, accepted only with a valid signed Plaid-Verification header. All are rate limited; pages and replies carry no
+// secret.
+app.MapPlaidLinkPage();
 app.MapPost("/plaid/callback", async (HttpContext c, PlaidWebLink plaid) =>
     {
         c.Response.Headers.CacheControl = "no-store";
@@ -813,7 +803,8 @@ app.MapPost("/plaid/callback", async (HttpContext c, PlaidWebLink plaid) =>
             body?.State,
             body?.PublicToken,
             body?.InstitutionName,
-            body?.Accounts
+            body?.Accounts,
+            await RequesterSession.PersonAsync(c)
         );
         return Results.Json(
             new { message = result.Message },
@@ -848,145 +839,7 @@ app.MapPost("/plaid/webhook", async (HttpContext c, PlaidWebLink plaid) =>
 
 app.MapInboundWebhooks(options);
 
-app.MapGet("/finance/credit-report/import", (HttpContext c) =>
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-        return Results.Content(
-            CreditReportImportPage.Upload((string)c.Items[WebHosting.CspNonceKey]!),
-            "text/html; charset=utf-8"
-        );
-    })
-    .AllowAnonymous()
-    .RequireRateLimiting("credit-report-import");
-var creditReportUploads = new CreditReportUploadSlots(2);
-app.MapPost("/finance/credit-report/preview", async (HttpContext c, CreditReportImportFlow flow) =>
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-        // Held from the first byte of the PDF until it has been parsed and cleared.
-        IDisposable? slot = null;
-        try
-        {
-            var (state, pdf) = await CreditReportUploadReader.ReadAsync(
-                c.Request,
-                token =>
-                {
-                    flow.RequireActiveUploadLink(token);
-                    slot = creditReportUploads.Enter();
-                },
-                c.RequestAborted
-            );
-            var preview = await flow.PreviewAsync(state, pdf);
-            return Results.Content(
-                CreditReportImportPage.Preview(preview),
-                "text/html; charset=utf-8"
-            );
-        }
-        catch (CreditReportImportException exception)
-        {
-            return Results.Content(
-                CreditReportImportPage.Message("Report not imported", exception.Message),
-                "text/html; charset=utf-8",
-                statusCode: StatusCodes.Status400BadRequest
-            );
-        }
-        finally
-        {
-            slot?.Dispose();
-        }
-    })
-    .AllowAnonymous()
-    .WithMetadata(
-        new RequestSizeLimitAttribute(CreditReportImportFlow.MaximumPdfBytes + 256 * 1024)
-    )
-    .RequireRateLimiting("credit-report-import");
-app.MapPost("/finance/credit-report/confirm", async (HttpContext c, CreditReportImportFlow flow) =>
-    {
-        c.Response.Headers.CacheControl = "no-store";
-        c.Response.Headers["Referrer-Policy"] = "no-referrer";
-        try
-        {
-            var form = await CreditReportConfirmationForm.ReadAsync(
-                c.Request,
-                flow.RequireActiveReviewDraft,
-                c.RequestAborted
-            );
-            if (!string.Equals(form["reviewed"].FirstOrDefault(), "true", StringComparison.Ordinal))
-                return Results.Content(
-                    CreditReportImportPage.Message(
-                        "Report not saved",
-                        "Confirm that you reviewed the extracted text before saving."
-                    ),
-                    "text/html; charset=utf-8",
-                    statusCode: StatusCodes.Status400BadRequest
-                );
-            if (
-                !DateOnly.TryParseExact(
-                    form["reportDate"].FirstOrDefault(),
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out var reportDate
-                )
-            )
-                return Results.Content(
-                    CreditReportImportPage.Message(
-                        "Report not saved",
-                        "Enter the report's as-of date in the date field, then try again."
-                    ),
-                    "text/html; charset=utf-8",
-                    statusCode: StatusCodes.Status400BadRequest
-                );
-
-            if (
-                !int.TryParse(
-                    form["pageCount"].FirstOrDefault(),
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out var pageCount
-                ) || pageCount is < 1 or > CreditReportPdfParser.MaximumPages
-            )
-                throw new CreditReportImportException(
-                    $"The review form must include between 1 and {CreditReportPdfParser.MaximumPages} report pages."
-                );
-            var pages = Enumerable
-                .Range(0, pageCount)
-                .Select(index => form[$"page_{index}"].FirstOrDefault() ?? "")
-                .ToArray();
-            var result = await flow.ConfirmAsync(
-                form["draftToken"].FirstOrDefault(),
-                form["bureau"].FirstOrDefault(),
-                reportDate,
-                pages
-            );
-            var message = result.WasDuplicate
-                ? $"This report was already saved. No duplicate was created (report id: {result.ReportId})."
-                : $"The reviewed report was saved (report id: {result.ReportId}). The source PDF was not retained.";
-            return Results.Content(
-                CreditReportImportPage.Message("Report saved", message),
-                "text/html; charset=utf-8"
-            );
-        }
-        catch (CreditReportImportException exception)
-        {
-            return Results.Content(
-                CreditReportImportPage.Message("Report not saved", exception.Message),
-                "text/html; charset=utf-8",
-                statusCode: StatusCodes.Status400BadRequest
-            );
-        }
-    })
-    .AllowAnonymous()
-    .WithMetadata(
-        new RequestSizeLimitAttribute(16 * 1024 * 1024),
-        new RequestFormLimitsAttribute
-        {
-            ValueLengthLimit = CreditReportPdfParser.MaximumTextCharacters,
-            ValueCountLimit = CreditReportPdfParser.MaximumPages + 8,
-        }
-    )
-    .RequireRateLimiting("credit-report-import");
+app.MapCreditReportImport();
 
 if (smartHomeEnabled)
 {
