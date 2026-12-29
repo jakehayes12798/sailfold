@@ -1,5 +1,5 @@
 import { preferenceArguments, readPreferences } from '@sailfold/shared/activity';
-import type { GatewayClient } from '@sailfold/shared/client';
+import { GatewayError, type GatewayClient } from '@sailfold/shared/client';
 import { webJson } from './webJson.ts';
 
 /** Where browser notifications stand for this member in this browser. */
@@ -104,7 +104,12 @@ export async function turnOn(server: Server, device: PushBrowser = browser): Pro
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await device.subscribe(key);
+  subscription ??= await device.subscribe(key).catch((cause: unknown) => {
+    const name = cause instanceof Error ? cause.name : 'unknown cause';
+    throw new GatewayError(
+      `This browser could not subscribe to notifications (${name}). Check that this site may use notifications and site storage and that the browser's push service is on, then try again.`,
+    );
+  });
   try {
     await save(server, subscription, true);
   } catch (cause) {

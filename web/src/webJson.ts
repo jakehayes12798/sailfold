@@ -37,12 +37,12 @@ export async function webJson<T>(path: string, { what, csrfToken, body, method, 
     });
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    throw new GatewayError(`${what} could not reach the Gateway (${reason}). Check your network, then try again.`);
+    throw new GatewayError(`${what} could not reach your home server (${reason}). Check your network, then try again.`);
   }
   if (response.status === 401)
     throw new GatewayError(`${what} failed because your sign-in has ended. Sign in again on the website, then reload this page.`);
   if (response.status === 429)
-    throw new GatewayError(`${what} reached the Gateway's rate limit. Wait one minute and try again.`);
+    throw new GatewayError(`${what} reached your home server's rate limit. Wait one minute and try again.`);
   if (!response.ok) {
     const told = problemText(await response.json().catch(() => null));
     throw new GatewayError(

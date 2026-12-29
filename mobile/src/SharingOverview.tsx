@@ -9,7 +9,7 @@ export function SharingOverview({ gateway }: { gateway: Gateway }) {
   if (!views.length)
     return (
       <Label>
-        Sharing information is unavailable. Check your gateway permissions.
+        Sharing information is unavailable. Ask your home server operator to check your permissions.
       </Label>
     );
   return (

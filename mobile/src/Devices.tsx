@@ -102,7 +102,7 @@ export function Devices({
           ) : (
             <Label>
               {selected.current
-                ? "This device loses access and returns to sign-in after the Gateway confirms."
+                ? "This device loses access and returns to sign-in after your home server confirms."
                 : "This device session loses access on its next request. Someone can register it again by signing in."}
             </Label>
           )}

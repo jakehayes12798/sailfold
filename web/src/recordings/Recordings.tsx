@@ -161,7 +161,7 @@ function Player({
       id: item.id,
       text: unsupported
         ? 'This browser cannot play this audio format. Open the recording in a current version of Chrome, Edge, Firefox or Safari.'
-        : 'This recording could not be played. Your access or sign-in may have ended, or the Gateway could not read it. Try again, or choose another recording.',
+        : 'This recording could not be played. Your access or sign-in may have ended, or your home server could not read it. Try again, or choose another recording.',
     });
     // The list says whether the recording is still this member's to see.
     if (!unsupported) onFailed();

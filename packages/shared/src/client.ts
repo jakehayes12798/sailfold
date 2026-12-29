@@ -50,10 +50,17 @@ export function responseResult(
   for (const data of events) {
     const envelope = object(json(data));
     if (envelope.id !== id || envelope.jsonrpc !== "2.0") continue;
-    if (envelope.error)
+    if (envelope.error) {
+      // The error's own text is not shown or logged: it may repeat what was sent.
+      const code = (envelope.error as { code?: unknown }).code;
       throw new GatewayError(
-        "The gateway rejected the MCP request. Refresh access and check the server version.",
+        "Your home server rejected the MCP request (error " +
+          (typeof code === "number" && Number.isSafeInteger(code) ? code : "without a code") +
+          " at " +
+          new Date().toISOString() +
+          "). Refresh access and check the server version. If it repeats, ask your home server operator to check the Gateway log around that time.",
       );
+    }
     if ("result" in envelope) return envelope.result;
   }
   throw malformed();
@@ -162,7 +169,7 @@ export class GatewayClient {
       await beforeSend?.();
       if (this.closed) throw new SessionError();
       if (controller.signal.aborted) throw new RequestOutcomeUnknown(
-        "The gateway request timed out before it could be sent. Check the connection and try again.",
+        "The home server request timed out before it could be sent. Check the connection and try again.",
       );
       // Called as a plain function: a browser refuses fetch invoked as a method of another object.
       const send = this.send;
@@ -197,21 +204,21 @@ export class GatewayClient {
       if (response.status === 403)
         throw new AccessError(
           reason ||
-            "Gateway access denied. Check the account allow-list and API permissions with your administrator." +
+            "Home server access denied. Check the account allow-list and API permissions with your administrator." +
               (this.auth.kind === "cookie"
                 ? " If they are correct, reload the page to renew this browser session."
                 : ""),
         );
       if (response.status === 429)
         throw new GatewayError(
-          reason || "The gateway request limit was reached. Wait a minute before retrying.",
+          reason || "The home server request limit was reached. Wait a minute before retrying.",
         );
       if (reason) throw new GatewayError(reason);
       if (!response.ok)
         throw new GatewayError(
-          "Gateway HTTP " +
+          "Home server HTTP " +
             response.status +
-            ". Check gateway availability before retrying.",
+            ". Check that the home server is running before retrying.",
         );
       if (options.read) {
         const value = await options.read(response);
@@ -230,8 +237,8 @@ export class GatewayClient {
       if (error instanceof GatewayError) throw error;
       throw new RequestOutcomeUnknown(
         controller.signal.aborted
-          ? "The gateway request timed out or was cancelled. Refresh to check the outcome before retrying."
-          : "The gateway could not be reached. Check the network and configured HTTPS address.",
+          ? "The home server request timed out or was cancelled. Refresh to check the outcome before retrying."
+          : "Your home server could not be reached. Check the network and configured HTTPS address.",
       );
     } finally {
       clearTimeout(timeout);
@@ -332,7 +339,7 @@ export class GatewayClient {
             )
           ? "Access denied. Check your account permissions and reconnect."
           : messages.includes("input")
-            ? "The gateway rejected an argument. Check required fields and formats."
+            ? "Your home server rejected an argument. Check required fields and formats."
             : "The tool failed. Check the outcome before retrying.";
       const Rejection = reason.startsWith("Access denied")
         ? AccessError
@@ -343,7 +350,7 @@ export class GatewayClient {
           reason +
           (reference
             ? " Give the operator this " + reference + "."
-            : " Ask the operator to inspect the gateway tool audit for this request time."),
+            : " Ask your home server operator to inspect the Gateway tool audit for this request time."),
       );
     }
     const block = rows(result.content).find((row) => row.type === "text");

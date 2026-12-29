@@ -19,7 +19,7 @@ import type { Screen } from "./Workspace";
 
 const sections = [
   { title: "Services", detail: "Open and manage your household’s other apps." },
-  { title: "Connections", detail: "Check linked banks and patient portals." },
+  { title: "Connections", detail: "Check linked banks, patient portals and app events." },
   {
     title: "Profile photos",
     detail: "Set the photo that shows who is who.",

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { message } from '@sailfold/shared/client';
 import { allowCareReminders, forgetPush, pushState, syncPush, turnOff, turnOn, type PushBrowser, type Subscription } from '../src/push.ts';
 
 const key = 'AQID';
@@ -92,6 +93,17 @@ test('a refused prompt, a refused enrollment and a Gateway without a key leave n
   const unset = device();
   assert.equal(await turnOn(gateway({ publicKey: null }).server, unset.browser), 'unavailable');
   assert.deepEqual(unset.log, ['ask']);
+});
+
+test('a browser that cannot subscribe shows the member why', async () => {
+  const broken = device({
+    subscribe: async () => {
+      throw new DOMException('synthetic detail', 'NotAllowedError');
+    },
+  });
+  await assert.rejects(turnOn(gateway().server, broken.browser), (cause) =>
+    /could not subscribe to notifications \(NotAllowedError\)/.test(message(cause)),
+  );
 });
 
 test('a sign-in keeps its own subscription and drops one the Gateway no longer holds for this member', async () => {

@@ -12,7 +12,7 @@ export function People({ gateway }: { gateway: WebGateway }) {
     <>
       <PageHeader title="Household" context="Profile photos of you and the people whose records you can see." />
       {gateway.has('list_health_people') && gateway.has('list_attachments') ? <List gateway={gateway} /> : <NoAccess />}
-      <p className="muted">Sharing and the other household settings are not in the web app yet.</p>
+      <p className="muted">Adding shares is not in the web app yet.</p>
     </>
   );
 }

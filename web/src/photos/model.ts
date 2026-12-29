@@ -1,4 +1,4 @@
-import { isUuid, object, rows } from '@sailfold/shared/client';
+import { GatewayError, isUuid, object, rows } from '@sailfold/shared/client';
 
 /** The largest photo the Gateway accepts. */
 export const maxBytes = 50 * 1024 * 1024;
@@ -75,7 +75,7 @@ export function photos(data: unknown): Photo[] {
   return rows(data).map((row) => {
     const id = text(row.id);
     if (!isUuid(id))
-      throw new Error('The Gateway listed a photo without an id. Reload the page; if it repeats, update the Gateway.');
+      throw new GatewayError('Your home server listed a photo without an id. Reload the page; if it repeats, ask your home server operator to update Sailfold.');
     return {
       id,
       kind: text(row.kind),

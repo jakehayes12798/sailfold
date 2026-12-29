@@ -57,7 +57,7 @@ export function Approval({
         const proposal = await prepareAction(
           gateway,
           { action, ...(target ? { target } : {}) },
-          'The Gateway returned an invalid or expired proposal. Try again.',
+          'Your home server returned an invalid or expired proposal. Try again.',
         );
         setState({ step: 'review', proposal });
       } catch (cause) {
@@ -70,7 +70,7 @@ export function Approval({
     once(async () => {
       setState((before) => (before.step === 'unknown' ? { ...before, busy: true } : { step: 'review', proposal, busy: true }));
       try {
-        const outcome = await confirmAction(gateway, action, proposal, 'The Gateway did not return a receipt for this approval.');
+        const outcome = await confirmAction(gateway, action, proposal, 'Your home server did not return a receipt for this approval.');
         const result = typeof outcome === 'string' ? outcome : '';
         setState({ step: 'done', outcome: result });
         onSettled?.(result);

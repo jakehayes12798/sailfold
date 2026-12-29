@@ -29,7 +29,7 @@ export function length(seconds: unknown): string {
 export function recordings(data: unknown): Recording[] {
   return rows(object(data).recordings).map((row) => {
     const id = field(row.id);
-    if (!id) throw new GatewayError('The gateway listed a recording without an id. Check the gateway version and reconnect.');
+    if (!id) throw new GatewayError('Your home server listed a recording without an id. Check the server version and reconnect.');
     const subject = field(row.subject);
     const duration = length(row.durationSeconds);
     const called = field(row.calledAt);

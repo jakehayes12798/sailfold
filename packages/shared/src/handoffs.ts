@@ -201,6 +201,6 @@ export function handoff(
       return url.href;
   } catch {}
   throw new GatewayError(
-    "The gateway link is invalid or expired. Check the public gateway address and request a new link.",
+    "The home server link is invalid or expired. Check the public server address and request a new link.",
   );
 }
