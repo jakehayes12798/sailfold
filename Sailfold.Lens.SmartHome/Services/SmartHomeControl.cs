@@ -365,7 +365,7 @@ public sealed class SmartHomeControl(
                 ? await ApplyEnableAsync(db, viewer, pending, connection, entity)
                 : await ApplySwitchAsync(viewer, pending, connection, entity);
         }
-        catch (Exception ex) when (ex is ToolException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ToolException or ICallerFacingException or ArgumentException or UnauthorizedAccessException)
         {
             var message = ex.Message + " Nothing was changed.";
             if (entity is not null)

@@ -105,7 +105,7 @@ public sealed class SmartHomeSync(
                 connection.Status = SmartHomeConnection.NeedsReconnect;
                 gate.NotifyChanged();
             }
-            if (ex is ToolException or ArgumentException or InvalidOperationException)
+            if (ex is ToolException or ArgumentException or ICallerFacingException)
                 errors.Add(ex.Message);
             else
             {
