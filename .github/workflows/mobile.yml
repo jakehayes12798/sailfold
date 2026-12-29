@@ -10,6 +10,7 @@ on:
       - "!mobile/src/**"
       - "!mobile/**/*.md"
       - "packages/shared/package.json"
+      - ".github/tools/pnpm/**"
       - ".github/workflows/mobile.yml"
   workflow_dispatch:
 
@@ -74,7 +75,10 @@ jobs:
             "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - name: Install locked dependencies
         run: |
-          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          # pnpm and its platform binaries, checked against the hashes in .github/tools/pnpm/package-lock.json.
+          npm ci --no-fund --prefix "$GITHUB_WORKSPACE/.github/tools/pnpm"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin:$PATH"
+          echo "$GITHUB_WORKSPACE/.github/tools/pnpm/node_modules/.bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile
       - name: Verify public smoke build configuration
         run: |
