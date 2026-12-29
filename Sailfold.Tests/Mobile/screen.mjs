@@ -44,7 +44,7 @@ export function mobileModule(file, dependencies = {}) {
     "expo-file-system": { Paths: {}, File: class { exists = false; } },
     "./push": { pushDevice: null },
     "./recordingShares": { recordingShares: undefined },
-    "./pushState": { disablePush: async () => {} },
+    "./pushState": { disablePush: async () => {}, retryWithdrawal: async () => {} },
     "./AppEvents": { AppEvents: "AppEvents" },
     "./AppEventSetup": { AppEventSetup: "AppEventSetup" },
     "./icons": Object.fromEntries(

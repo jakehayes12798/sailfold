@@ -319,3 +319,31 @@ test("the setting reflects the member and reports a prompt that did not finish",
     await view.close();
   }
 });
+
+test("only a missing or rejected session counts as ended", async () => {
+  for (const [type, ended] of [
+    ["RENEW_FAILED", true],
+    ["SESSION_EXPIRED", true],
+    ["NO_NETWORK", false],
+    ["API_ERROR", false],
+    [null, false],
+  ]) {
+    const account = session(
+      {
+        hasValidCredentials: async () => true,
+        getCredentials: async () => {
+          if (type) throw failure(type);
+          return {};
+        },
+      },
+      {},
+      "api",
+      "app.auth0",
+    );
+    assert.equal(await account.ended(), ended, String(type));
+  }
+  assert.equal(await phone({ stored: false }).account.ended(), true);
+  const locked = phone({ saved: "member-a" });
+  assert.equal(await locked.account.ended(), false);
+  assert.equal(locked.prompts, 0);
+});

@@ -107,10 +107,8 @@ internal object HealthConnect {
   suspend fun prepare(context: Context, kind: HealthKind, member: String): Map<String, Any> {
     val client = HealthConnectClient.getOrCreate(context)
     requireAccess(client, kind)
-    // Health Connect access is per app, not per member, so the data is bound to the phone's owner.
-    AppUsage.device(context).claimOwner(member)
     val checkpoints = checkpoints(context, kind)
-    val checkpoint = checkpoints.open(member)
+    val checkpoint = openOwnedCheckpoint(AppUsage.device(context), checkpoints, member)
     val window = checkpoints.window(checkpoint)
     val items = when (kind) {
       HealthKind.STEPS -> stepItems(window) { from, through ->

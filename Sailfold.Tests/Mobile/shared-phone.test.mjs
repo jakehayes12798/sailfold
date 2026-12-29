@@ -33,6 +33,7 @@ function app(world) {
         logout: async () => {},
         clear: async () => {},
         restore: async () => {},
+        ended: async () => world.ended === true,
         gateway: (expired, _member, lock) => {
           world.expire = expired;
           world.lock = lock;
@@ -51,6 +52,7 @@ function app(world) {
     },
     "./pushState": {
       disablePush: async () => (world.pushHangs ? new Promise(() => {}) : world.log.push("push-off")),
+      retryWithdrawal: async () => {},
     },
     "./recordingShares": {
       recordingShares: {
@@ -85,6 +87,19 @@ test("signing out discards shared audio drafts", async () => {
     assert.ok(world.log.includes("drafts-cleared"));
   } finally {
     await view.close();
+  }
+});
+
+test("a session that ended while the app was closed stops push and keeps shared audio", async () => {
+  for (const [ended, log] of [[true, ["push-off"]], [false, []]]) {
+    const world = { log: [], member: "member-a", ended };
+    const view = await mount(app(world), {});
+    try {
+      await act(async () => {});
+      assert.deepEqual(world.log, log);
+    } finally {
+      await view.close();
+    }
   }
 });
 
@@ -157,6 +172,24 @@ test("a push token that cannot be withdrawn does not hold up the next sign-in", 
     await signingIn;
     context.mock.timers.reset();
     assert.equal(view.find("Workspace").length, 1);
+  } finally {
+    await view.close();
+  }
+});
+
+test("pet list photos are dropped when the app leaves the screen", async () => {
+  const view = await inSession("PictureCard", imageModules, {
+    title: "Fixture cat",
+    detail: "",
+    placeholder: "No profile photo",
+    load: async () => "data:image/jpeg;base64,/9j/",
+  });
+  try {
+    assert.equal(view.find("Image").length, 1);
+    await view.become({ ready: false });
+    assert.equal(view.find("Image").length, 0);
+    await view.become({ ready: true, revision: 1 });
+    assert.equal(view.find("Image").length, 1);
   } finally {
     await view.close();
   }

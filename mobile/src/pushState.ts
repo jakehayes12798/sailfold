@@ -1,4 +1,5 @@
 import type { Gateway } from "./gateway.ts";
+import { safeErrorCode } from "./session.ts";
 
 export type PushPermission = { granted: boolean; canAskAgain: boolean };
 
@@ -11,11 +12,14 @@ export type PushDevice = {
   onTap(listener: (path: unknown) => void): () => void;
   unregister(): Promise<void>;
   openSettings(): Promise<void>;
+  /** A saved note that this phone's token still has to be withdrawn, so that it outlives the app. */
+  withdrawal: { pending(): boolean; mark(pending: boolean): void };
 };
 
 export type PushState = "unsupported" | "on" | "ask" | "blocked";
 
 type Enroller = Pick<Gateway, "call" | "has">;
+type Failed = (error: unknown) => void;
 const tool = "register_push_device";
 
 function register(gateway: Enroller, token?: string) {
@@ -24,6 +28,40 @@ function register(gateway: Enroller, token?: string) {
     permissionGranted: token !== undefined,
     ...(token === undefined ? {} : { token }),
   });
+}
+
+function noteFailed(error: unknown) {
+  console.warn("Sailfold push diagnostic", { operation: "withdrawal-note", code: safeErrorCode(error) });
+}
+
+function mark(device: PushDevice, pending: boolean, failed: Failed) {
+  try {
+    device.withdrawal.mark(pending);
+  } catch (error) {
+    failed(error);
+  }
+}
+
+// Noted first, so that a failure or a closed app leaves the withdrawal to be retried.
+async function withdraw(device: PushDevice, failed: Failed) {
+  mark(device, true, failed);
+  try {
+    await device.unregister();
+    mark(device, false, failed);
+  } catch (error) {
+    failed(error);
+  }
+}
+
+/** Finishes a token withdrawal that failed or was interrupted. */
+export async function retryWithdrawal(device: PushDevice | null, failed: Failed) {
+  try {
+    if (!device?.withdrawal.pending()) return;
+  } catch (error) {
+    failed(error);
+    return;
+  }
+  await withdraw(device, failed);
 }
 
 /**
@@ -42,6 +80,8 @@ export async function syncPush(
     return permission.canAskAgain ? "ask" : "blocked";
   }
   await register(gateway, await device.token());
+  // The token now belongs to this session, so an older withdrawal must not remove it.
+  mark(device, false, noteFailed);
   return "on";
 }
 
@@ -68,9 +108,5 @@ export async function disablePush(
   } catch (error) {
     failed(error);
   }
-  try {
-    await device.unregister();
-  } catch (error) {
-    failed(error);
-  }
+  await withdraw(device, failed);
 }

@@ -34,6 +34,15 @@ export type Unlock = {
   identify(credentials: Credentials): string;
 };
 
+// Credential manager errors after which only a new sign-in helps.
+const endedTypes = [
+  "NO_CREDENTIALS",
+  "NO_REFRESH_TOKEN",
+  "INVALID_CREDENTIALS",
+  "RENEW_FAILED",
+  "SESSION_EXPIRED",
+];
+
 export function session(
   manager: CredentialsManager,
   browser: WebAuthProvider,
@@ -90,6 +99,31 @@ export function session(
       });
     return renewal;
   }
+  // Whether the stored session can no longer be used. A network or other passing failure is not that.
+  async function ended() {
+    try {
+      if (!(await manager.hasValidCredentials())) return true;
+      // Reading a session kept behind the device unlock is left to the unlock itself.
+      if (await unlock?.preference.isSet()) return false;
+    } catch (error) {
+      report("secure_store", error);
+      return false;
+    }
+    let rejected = false;
+    // Held as the renewal, so that a sign-in waits for it before clearing the store.
+    renewal ??= manager
+      .getCredentials(undefined, 60)
+      .catch((error: unknown) => {
+        const type = (error as { type?: unknown } | null)?.type;
+        rejected = endedTypes.includes(type as string);
+        throw new SessionError();
+      })
+      .finally(() => {
+        renewal = undefined;
+      });
+    await renewal.catch(() => {});
+    return rejected;
+  }
   async function readBehindUnlock() {
     if (!unlock) throw new SessionError();
     // Touching the plain manager first makes the SDK rebuild the locked one for the current
@@ -127,6 +161,7 @@ export function session(
   }
   return {
     unlockSupported: !!unlock,
+    ended,
     /** Whether a stored session is waiting for the device unlock. */
     async restorable() {
       if (!unlock) return false;

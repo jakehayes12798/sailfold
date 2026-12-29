@@ -50,6 +50,7 @@ function app(events) {
     },
     "./pushState": {
       disablePush: async (gateway) => events.log.push(gateway ? "push-server" : "push-local"),
+      retryWithdrawal: async () => {},
     },
     "./Workspace": { Workspace: "Workspace" },
     "./SigningOut": { SigningOut: "SigningOut" },

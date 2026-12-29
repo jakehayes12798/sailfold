@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { Label, usePalette } from "./ui";
+import { useScreenSession } from "./workspaceState";
 
 const pictureSize = 64;
 
@@ -24,8 +25,11 @@ export function PictureCard({
 }) {
   const c = usePalette();
   const [uri, setUri] = useState<string>();
-  // Once per card. The list keys each card by its subject, so it never shows another's picture.
+  const { ready, revision } = useScreenSession();
+  // The list keys each card by its subject, so it never shows another's picture. Leaving the
+  // screen drops the photo, and coming back loads it again.
   useEffect(() => {
+    if (!ready) return;
     let current = true;
     load?.().then(
       (found) => current && setUri(found),
@@ -34,8 +38,9 @@ export function PictureCard({
     );
     return () => {
       current = false;
+      setUri(undefined);
     };
-  }, []);
+  }, [ready, revision]);
   const label = [title, detail, uri ? "Has a profile photo" : placeholder]
     .filter(Boolean)
     .join(". ");

@@ -29,7 +29,7 @@ import { recordingShares } from "./recordingShares";
 import { shouldReconnectOnResume } from "./lifecycle";
 import { Action, Label } from "./ui";
 import { pushDevice } from "./push";
-import { disablePush } from "./pushState";
+import { disablePush, retryWithdrawal } from "./pushState";
 import { notificationRoute } from "./notificationRoute";
 import { SigningOut } from "./SigningOut";
 import { Lockup } from "./Mark";
@@ -83,10 +83,13 @@ function leaveSession() {
   return Promise.all([
     discardDrafts(),
     // The session is already rejected, so only this phone's push token can be withdrawn.
-    disablePush(undefined, pushDevice, (error) =>
-      console.warn("Sailfold push diagnostic", { operation: "expired", code: safeErrorCode(error) }),
-    ),
+    disablePush(undefined, pushDevice, pushFailed("expired")),
   ]);
+}
+
+function pushFailed(operation: string) {
+  return (error: unknown) =>
+    console.warn("Sailfold push diagnostic", { operation, code: safeErrorCode(error) });
 }
 
 // Step durations only, so a slow sign-out can be traced in the device log.
@@ -288,6 +291,19 @@ export default function App() {
       void runRef.current("connect");
   }, [active, offline, privacy]);
 
+  // While signed out: retries a failed withdrawal, and withdraws push for a session that ended
+  // while the app was closed. Shared audio is left for whoever is about to sign in.
+  useEffect(() => {
+    if (privacy !== "ready" || offline || authenticated.current) return;
+    async function withdrawStale() {
+      await retryWithdrawal(pushDevice, pushFailed("retry"));
+      if (!(await client?.ended?.())) return;
+      if (!authenticated.current && !running.current)
+        await disablePush(undefined, pushDevice, pushFailed("ended"));
+    }
+    cleanup.current = Promise.all([cleanup.current, withdrawStale().catch(pushFailed("ended"))]);
+  }, [privacy, offline]);
+
   // Hide household data while keeping the stored session for another unlock attempt.
   function lock(reason: string) {
     authenticated.current = false;
@@ -376,7 +392,8 @@ export default function App() {
         if (mounted.current) setStage("signed-out");
         return;
       }
-      if (operation === "login" || operation === "unlock") await briefly(cleanup.current);
+      if (operation === "login" || operation === "unlock")
+        await briefly(Promise.all([cleanup.current, retryWithdrawal(pushDevice, pushFailed("retry"))]));
       if (operation === "unlock") {
         discard();
         setStage("connecting");

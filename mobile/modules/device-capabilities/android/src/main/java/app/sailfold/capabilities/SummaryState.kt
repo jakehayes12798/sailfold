@@ -150,6 +150,17 @@ internal class SummaryCheckpoints(
   }
 }
 
+/**
+ * Claims the phone's data for [member], then pins the window to read. Health Connect access is per app,
+ * not per member, so nothing may be read or saved for anyone but the phone's owner.
+ *
+ * @throws PhoneOtherAccount when another member owns the phone.
+ */
+internal fun openOwnedCheckpoint(device: UsageDevice, checkpoints: SummaryCheckpoints, member: String): String {
+  device.claimOwner(member)
+  return checkpoints.open(member)
+}
+
 /** The text of one kind's batches that are waiting to be uploaded. */
 internal class SummaryUploadQueue(private val store: TextStore) {
   /** Returns the saved upload queue text for the member, or null when nothing is waiting. */
