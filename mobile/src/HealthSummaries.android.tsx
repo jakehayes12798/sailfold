@@ -10,13 +10,58 @@ import { discardQueue, queuedCount } from "./uploadQueue";
 
 const bridge = requireOptionalNativeModule<HealthBridge>("SailfoldCapabilities");
 const native = bridge?.inspectHealthSync ? bridge : undefined;
+const release = (bridge as { releasePhone?: (account: string) => Promise<void> } | null)?.releasePhone;
 
 /** One card for each kind of summary, each with its own permission, checkpoint and saved uploads. */
-export function HealthSummaries(props: { gateway: Gateway; member: string }) {
+export function HealthSummaries(props: { gateway: Gateway; member: string; onReleased?: () => void }) {
   return (
     <>
       {healthSources.map((source) => <HealthCard key={source.kind} source={source} {...props} />)}
+      {release && <PhoneOwner {...props} />}
     </>
+  );
+}
+
+/** Lets the phone's owner give it up, so another member can sync its health and app usage data. */
+function PhoneOwner({ gateway, member, onReleased }: { gateway: Gateway; member: string; onReleased?: () => void }) {
+  const { ready } = useScreenSession();
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  async function confirm() {
+    setConfirming(false);
+    setNotice("");
+    setError("");
+    try {
+      await release!(JSON.stringify([gateway.origin, member]));
+      setNotice("This phone is released. The next member to sync health or app usage from it becomes its owner.");
+      onReleased?.();
+    } catch (cause) {
+      const code = safeErrorCode(cause);
+      console.warn("Sailfold health sync diagnostic", { operation: "release phone", code });
+      setError(code === "ERR_PHONE_OTHER_ACCOUNT"
+        ? "Only the member this phone’s data belongs to can release it. Ask them to sign in here and release it. If that is you and the server address changed before Sailfold was updated, clear Sailfold’s storage in Android settings, then sign in again."
+        : "Sailfold couldn’t release this phone (" + code + "). Check device storage and try again.");
+    }
+  }
+
+  return (
+    <Card>
+      <Label kind="heading">Phone owner</Label>
+      <Label>Health Connect and app usage belong to the first member who syncs either one from this phone. Release it before you hand the phone to someone else.</Label>
+      {confirming ? (
+        <>
+          <Label kind="warning">The next member to sync receives the health and app usage history this phone still holds. Turn off Sailfold’s access in Android first, or clear that history, if it is yours alone.</Label>
+          <Action title="Confirm release" destructive disabled={!ready} onPress={() => void confirm()} />
+          <Action title="Keep this phone" onPress={() => setConfirming(false)} />
+        </>
+      ) : (
+        <Action title="Release this phone" disabled={!ready} onPress={() => setConfirming(true)} />
+      )}
+      {!!notice && <Label kind="status">{notice}</Label>}
+      {!!error && <Label kind="alert">{error}</Label>}
+    </Card>
   );
 }
 
@@ -38,6 +83,8 @@ function HealthCard({ source, gateway, member }: { source: HealthSource; gateway
     const code = safeErrorCode(cause);
     console.warn("Sailfold health sync diagnostic", { kind: source.kind, operation, code });
     if (cause instanceof GatewayError) return cause.message;
+    if (code === "ERR_PHONE_OTHER_ACCOUNT")
+      return "This phone’s health data belongs to another Sailfold member, so nothing was collected. Sync only from your own phone, or ask that member to release it.";
     if (code === "ERR_MISSING_HEALTH_PERMISSION")
       return "Android " + noun + " access was revoked. Grant it in Health Connect, then retry.";
     if (code === "ERR_TOO_MANY_RECORDS")

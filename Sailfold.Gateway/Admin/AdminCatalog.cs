@@ -18,6 +18,12 @@ internal sealed record AdminColumn(string Name, string Type, bool Nullable, bool
 
     /// <summary>Whether the column may be searched, filtered and sorted. Hidden and raw payload columns may not, so they cannot be probed.</summary>
     internal bool Queryable => Visible && !IsJson && !IsBinary;
+
+    /// <summary>Whether the value is text, which can carry a credential the explorer redacts.</summary>
+    internal bool IsText =>
+        Type.StartsWith("text", StringComparison.Ordinal)
+        || Type.StartsWith("character", StringComparison.Ordinal)
+        || Type.StartsWith("citext", StringComparison.Ordinal);
 }
 
 /// <summary>A foreign key between two explorable tables.</summary>

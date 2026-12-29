@@ -45,6 +45,8 @@ export function RecordPhotos({
   const alive = useRef(true);
   const busy = useRef(false);
   const keys = useRef(0);
+  // Moves on each session change, so a picture still loading from before it is not shown.
+  const session = useRef(0);
   const [working, setWorking] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [photos, setPhotos] = useState<Photo[]>();
@@ -69,9 +71,11 @@ export function RecordPhotos({
     [],
   );
 
-  // A locked or changed session stops a video, which would otherwise keep its old sign-in.
+  // Leaving the screen or a changed session drops what was loaded, as access may have changed since.
   useEffect(() => {
-    setShown((before) => (before?.video ? undefined : before));
+    session.current++;
+    setPhotos(undefined);
+    setShown(undefined);
   }, [ready, revision]);
 
   useEffect(() => {
@@ -86,7 +90,10 @@ export function RecordPhotos({
           setPhotos(photoList(data).filter((photo) => photo.kind !== "profile"));
       })
       .catch((reason) => {
-        if (current) setListError(message(reason));
+        if (!current) return;
+        setPhotos(undefined);
+        setShown(undefined);
+        setListError(message(reason));
       });
     return () => {
       current = false;
@@ -191,10 +198,11 @@ export function RecordPhotos({
   const view = ({ id, video }: Photo) =>
     run(async () => {
       setShown(undefined);
+      const started = session.current;
       const next = video
         ? { id, video: await gateway.attachmentVideo(id) }
         : { id, uri: dataUri(await gateway.photoContent(id)) };
-      if (alive.current) setShown(next);
+      if (alive.current && session.current === started) setShown(next);
     });
 
   // Reloads after a write even when it failed, because a timed-out write may still have happened.
