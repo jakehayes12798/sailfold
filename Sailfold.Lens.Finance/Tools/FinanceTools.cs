@@ -78,6 +78,7 @@ public class FinanceTools(
             ? d
         : throw new ArgumentException($"'{s}' is not a date. Use yyyy-MM-dd.");
 
+    /// <summary>Lists a person's bank and brokerage connections.</summary>
     [
         McpServerTool(Name = "list_plaid_connections", ReadOnly = true),
         Description(
@@ -180,6 +181,7 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Lists a person's accounts.</summary>
     [
         McpServerTool(Name = "list_finance_accounts", ReadOnly = true),
         Description(
@@ -231,6 +233,7 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Returns the latest synced account balances.</summary>
     [
         McpServerTool(Name = "get_account_balances", ReadOnly = true),
         Description(
@@ -389,6 +392,7 @@ public class FinanceTools(
         : item.LastError is not null || item.LastSyncedAt is null ? "Retry with sync_finance_item."
         : null;
 
+    /// <summary>Returns a person's synced transactions.</summary>
     [
         McpServerTool(Name = "get_transactions", ReadOnly = true),
         Description(
@@ -633,6 +637,7 @@ public class FinanceTools(
         Guid subjectId
     ) => db.Transactions.AsNoTracking().Where(t => t.SubjectId == subjectId && t.IsCurrent);
 
+    /// <summary>Syncs a person's linked connections now.</summary>
     [
         McpServerTool(Name = "sync_finance_item"),
         Description(
@@ -665,6 +670,7 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Starts linking a bank or brokerage account and returns the link page's address.</summary>
     [
         McpServerTool(Name = "start_plaid_link"),
         Description(
@@ -699,15 +705,15 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Starts a user-authorized credit-report upload and review flow.</summary>
+    /// <param name="person">The person's name or <c>me</c>.</param>
+    /// <returns>A one-use upload link and its expiration time.</returns>
     [
         McpServerTool(Name = "start_credit_report_import"),
         Description(
             "Use this to import a manually obtained credit report for a person (person is a name or 'me'). Only the person or their active guardian may start an import. Returns a one-use upload link that expires in about 15 minutes; give it only to the person who asked, who opens it in a browser signed in to the Sailfold web app as themself, selects a text-based PDF from Equifax, Experian, or TransUnion, reviews the extracted text, and confirms or discards it. Guide them to the official AnnualCreditReport.com for free weekly reports; checking their own report is a soft inquiry and does not affect their credit score. Sailfold never asks for bureau credentials or stores the uploaded PDF."
         )
     ]
-    /// <summary>Starts a user-authorized credit-report upload and review flow.</summary>
-    /// <param name="person">The person's name or <c>me</c>.</param>
-    /// <returns>A one-use upload link and its expiration time.</returns>
     public Task<string> StartCreditReportImport(string? person = null) =>
         ToolErrors.RunAsync("start_credit_report_import", async () =>
         {
@@ -723,15 +729,15 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Lists a person's saved credit reports and 90-day freshness status.</summary>
+    /// <param name="person">The person's name or <c>me</c>.</param>
+    /// <returns>Report metadata and a context-specific refresh reminder.</returns>
     [
         McpServerTool(Name = "list_credit_reports", ReadOnly = true),
         Description(
             "Use this to list a person's imported credit-report snapshots and check whether an in-context refresh reminder is due (person is a name or 'me'). Credit-report access requires the person, an active guardian, or a finance share that explicitly includes sensitive data. Remind them when the newest report is at least 90 days past its as-of date; uploading an old report does not reset freshness. Reports are bureau snapshots, not live servicer balances."
         )
     ]
-    /// <summary>Lists a person's saved credit reports and 90-day freshness status.</summary>
-    /// <param name="person">The person's name or <c>me</c>.</param>
-    /// <returns>Report metadata and a context-specific refresh reminder.</returns>
     public Task<string> ListCreditReports(string? person = null) =>
         ToolErrors.RunAsync("list_credit_reports", async () =>
         {
@@ -764,17 +770,17 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Returns one page of reviewed text from a saved credit report.</summary>
+    /// <param name="reportId">An id from <see cref="ListCreditReports">ListCreditReports</see>.</param>
+    /// <param name="person">The person's name or <c>me</c>.</param>
+    /// <param name="page">The 1-based report page to return.</param>
+    /// <returns>Report provenance and the selected page of text.</returns>
     [
         McpServerTool(Name = "get_credit_report_data", ReadOnly = true),
         Description(
             "Use this to retrieve one page of a person's reviewed credit-report text and its best-effort structured section fields (person is a name or 'me'; reportId comes from list_credit_reports; page is 1-based). Section categories and label/value pairs preserve source wording and may be incomplete; compare with the report. This is report-as-of data, not a current servicer balance."
         )
     ]
-    /// <summary>Returns one page of reviewed text from a saved credit report.</summary>
-    /// <param name="reportId">An id from <see cref="ListCreditReports">ListCreditReports</see>.</param>
-    /// <param name="person">The person's name or <c>me</c>.</param>
-    /// <param name="page">The 1-based report page to return.</param>
-    /// <returns>Report provenance and the selected page of text.</returns>
     public Task<string> GetCreditReportData(string reportId, string? person = null, int page = 1) =>
         ToolErrors.RunAsync("get_credit_report_data", async () =>
         {
@@ -819,18 +825,18 @@ public class FinanceTools(
             );
         });
 
-    [
-        McpServerTool(Name = "search_credit_report_data", ReadOnly = true),
-        Description(
-            "Use this to find text within a person's reviewed credit report (person is a name or 'me'; reportId comes from list_credit_reports; query is a phrase such as a creditor or account status). Returns matching lines and structured fields with page numbers. Section categories and label/value pairs preserve source wording and may be incomplete; use get_credit_report_data to inspect a full page."
-        )
-    ]
     /// <summary>Searches a saved report for matching extracted text lines.</summary>
     /// <param name="reportId">An id from <see cref="ListCreditReports">ListCreditReports</see>.</param>
     /// <param name="query">A phrase of 1 to 100 characters.</param>
     /// <param name="person">The person's name or <c>me</c>.</param>
     /// <param name="limit">The maximum number of matching lines, from 1 to 50.</param>
     /// <returns>Matching text lines with their page numbers.</returns>
+    [
+        McpServerTool(Name = "search_credit_report_data", ReadOnly = true),
+        Description(
+            "Use this to find text within a person's reviewed credit report (person is a name or 'me'; reportId comes from list_credit_reports; query is a phrase such as a creditor or account status). Returns matching lines and structured fields with page numbers. Section categories and label/value pairs preserve source wording and may be incomplete; use get_credit_report_data to inspect a full page."
+        )
+    ]
     public Task<string> SearchCreditReportData(
         string reportId,
         string query,
@@ -909,16 +915,16 @@ public class FinanceTools(
             );
         });
 
+    /// <summary>Deletes an imported report and all of its extracted text.</summary>
+    /// <param name="reportId">An id from <see cref="ListCreditReports">ListCreditReports</see>.</param>
+    /// <param name="person">The person's name or <c>me</c>.</param>
+    /// <returns>A deletion confirmation.</returns>
     [
         McpServerTool(Name = "delete_credit_report", Destructive = true),
         Description(
             "Use this to permanently delete one imported credit report and all of its extracted text (reportId comes from list_credit_reports; person is a name or 'me'). Only the person or their active guardian can delete it. Review the exact report and wait for explicit approval before deleting. The original PDF is never retained."
         )
     ]
-    /// <summary>Deletes an imported report and all of its extracted text.</summary>
-    /// <param name="reportId">An id from <see cref="ListCreditReports">ListCreditReports</see>.</param>
-    /// <param name="person">The person's name or <c>me</c>.</param>
-    /// <returns>A deletion confirmation.</returns>
     public Task<string> DeleteCreditReport(string reportId, string? person = null) =>
         ToolErrors.RunAsync("delete_credit_report", async () =>
         {

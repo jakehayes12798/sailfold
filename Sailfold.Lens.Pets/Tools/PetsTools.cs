@@ -34,6 +34,7 @@ public partial class PetsTools(
 
     // --== READ ==-- //
 
+    /// <summary>Lists the household's pets.</summary>
     [
         McpServerTool(Name = "list_pets", ReadOnly = true),
         Description(
@@ -161,6 +162,7 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Exports one pet's records as FHIR R4 JSON.</summary>
     [
         McpServerTool(Name = "export_pet_fhir", ReadOnly = true),
         Description(
@@ -188,6 +190,7 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Returns a pet's measurements of one kind over time.</summary>
     [
         McpServerTool(Name = "get_measurement_history", ReadOnly = true),
         Description(
@@ -209,15 +212,15 @@ public partial class PetsTools(
             return Ser(rows);
         });
 
+    /// <summary>Lists scheduled vaccine and medication reminders for living pets.</summary>
+    /// <param name="days">Number of days in the look-ahead window, from 0 to 3650.</param>
+    /// <returns>Upcoming and overdue items with reminder lifecycle and opt-in status.</returns>
     [
         McpServerTool(Name = "get_upcoming_due", ReadOnly = true),
         Description(
             "Pets-only: lists scheduled vaccine and medication reminders that are overdue or due within the next N days (default 60) across this household's living pets. Use returned reminder ids to opt in, complete or dismiss; those actions do not change medical records. Items without an explicit due date are excluded. This does not include people or Health Lens records. id is null until the reminder is stored, which a caller who may only read can see; the gateway stores it within an hour."
         )
     ]
-    /// <summary>Lists scheduled vaccine and medication reminders for living pets.</summary>
-    /// <param name="days">Number of days in the look-ahead window, from 0 to 3650.</param>
-    /// <returns>Upcoming and overdue items with reminder lifecycle and opt-in status.</returns>
     public Task<string> GetUpcomingDue([Description("Look-ahead window in days")] int days = 60) =>
         ToolErrors.RunAsync("get_upcoming_due", async () =>
         {
@@ -248,6 +251,7 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Lists imported pet documents.</summary>
     [
         McpServerTool(Name = "list_documents", ReadOnly = true),
         Description(
@@ -289,6 +293,7 @@ public partial class PetsTools(
 
     // --== WRITE ==-- //
 
+    /// <summary>Adds a pet.</summary>
     [
         McpServerTool(Name = "add_pet"),
         Description(
@@ -361,6 +366,7 @@ public partial class PetsTools(
             return Ser(new { subject.Id, name });
         });
 
+    /// <summary>Changes a pet's profile.</summary>
     [
         McpServerTool(Name = "update_pet"),
         Description(
@@ -483,6 +489,7 @@ public partial class PetsTools(
             return Ser(new { updated = p.Subject!.DisplayName });
         });
 
+    /// <summary>Records a veterinary visit.</summary>
     [
         McpServerTool(Name = "record_visit"),
         Description(
@@ -520,6 +527,7 @@ public partial class PetsTools(
             return Ser(new { v.Id });
         });
 
+    /// <summary>Records a vaccination.</summary>
     [
         McpServerTool(Name = "record_vaccination"),
         Description("Records a vaccination, with the next due date if the record gives one.")
@@ -555,12 +563,6 @@ public partial class PetsTools(
             return Ser(new { v.Id });
         });
 
-    [
-        McpServerTool(Name = "record_medication"),
-        Description(
-            "Records a medication a pet is or was on, including an optional explicit review or renewal due date."
-        )
-    ]
     /// <summary>Records a pet medication and its optional explicit review or renewal date.</summary>
     /// <param name="pet">The pet's name.</param>
     /// <param name="name">The medication name.</param>
@@ -573,6 +575,12 @@ public partial class PetsTools(
     /// <param name="reason">The recorded reason.</param>
     /// <param name="sourceDocumentId">The source document identifier.</param>
     /// <returns>The new medication identifier.</returns>
+    [
+        McpServerTool(Name = "record_medication"),
+        Description(
+            "Records a medication a pet is or was on, including an optional explicit review or renewal due date."
+        )
+    ]
     public Task<string> RecordMedication(
         string pet,
         string name,
@@ -608,6 +616,7 @@ public partial class PetsTools(
             return Ser(new { m.Id });
         });
 
+    /// <summary>Records a health condition.</summary>
     [
         McpServerTool(Name = "record_condition"),
         Description(
@@ -643,6 +652,7 @@ public partial class PetsTools(
             return Ser(new { c.Id });
         });
 
+    /// <summary>Records a measurement.</summary>
     [
         McpServerTool(Name = "record_measurement"),
         Description(
@@ -682,6 +692,7 @@ public partial class PetsTools(
             return Ser(new { m.Id });
         });
 
+    /// <summary>Imports a pet document from the pending folder.</summary>
     [
         McpServerTool(Name = "import_document"),
         Description(
@@ -715,16 +726,16 @@ public partial class PetsTools(
             );
         });
 
+    /// <summary>Imports owner-visible portal visits, weights and vaccinations for one pet after the owner confirmed them.</summary>
+    /// <param name="pet">The existing household pet's name.</param>
+    /// <param name="recordsJson">The visible portal records as JSON.</param>
+    /// <returns>JSON with the source document id and imported and skipped counts.</returns>
     [
         McpServerTool(Name = "import_pet_portal_records"),
         Description(
             "Imports visits, weights, and vaccinations copied from one pet's user-visible clinic portal into the local Pets record. The agent must not call a clinic-only API or pass login credentials. Ask the user to sign in themself, use only records visible in their session, and get the user's confirmation before calling this write tool. Include only fields actually shown; do not infer missing details. The submitted structured snapshot is retained as a private source document and each imported record links to it. This tool is local-only and is not exposed by the remote Gateway."
         )
     ]
-    /// <summary>Imports owner-visible portal visits, weights and vaccinations for one pet after the owner confirmed them.</summary>
-    /// <param name="pet">The existing household pet's name.</param>
-    /// <param name="recordsJson">The visible portal records as JSON.</param>
-    /// <returns>JSON with the source document id and imported and skipped counts.</returns>
     public Task<string> ImportPetPortalRecords(
         [Description("The existing household pet's name")] string pet,
         [Description(

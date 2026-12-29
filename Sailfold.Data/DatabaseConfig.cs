@@ -6,9 +6,12 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
 namespace Sailfold.Data;
 
+/// <summary>The database connection settings and provider setup shared by every context.</summary>
 public static class DatabaseConfig
 {
+    /// <summary>The configuration key that holds the connection string.</summary>
     public const string ConnectionStringKey = "Sailfold:Database:ConnectionString";
+    /// <summary>The environment variable that supplies the connection string to design-time tooling.</summary>
     public const string DesignTimeEnvVar = "SAILFOLD_DB";
 
     /// <summary>Applies Npgsql with the standard per-context migrations history table.</summary>
@@ -31,8 +34,10 @@ public static class DatabaseConfig
         ?? "Host=localhost;Database=sailfold;Username=sailfold;Password=design-time-only";
 }
 
+/// <summary>Builds a <see cref="CoreDbContext">CoreDbContext</see> for the EF Core command-line tools.</summary>
 public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>
 {
+    /// <inheritdoc/>
     public CoreDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<CoreDbContext>().UseSailfoldPostgres(
@@ -43,6 +48,7 @@ public class CoreDesignTimeFactory : IDesignTimeDbContextFactory<CoreDbContext>
     }
 }
 
+/// <summary>Database settings helpers that are not tied to one context type.</summary>
 public static class DatabaseConfigNonGeneric
 {
     /// <summary>Applies Npgsql on an existing data source, with the standard per-context migrations history table.</summary>

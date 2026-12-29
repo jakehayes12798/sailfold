@@ -217,9 +217,7 @@ jobs:
           else
             base="$BASE_SHA"
             git cat-file -e "$base^{commit}" 2>/dev/null || base="$(git rev-parse HEAD^)"
-            # A base from before the rename (issue #613) has the project under its old folder name.
             project=Sailfold.Gateway
-            git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null || project=Sailfold.Gateway
             if ! git cat-file -e "$base:$project/OpenApiExport.cs" 2>/dev/null; then
               echo "::notice::No released OpenAPI document yet, and $base cannot generate one. This change establishes the first baseline."
               exit 0

@@ -842,7 +842,7 @@ public sealed class AttachmentStore(
         {
             var kinds = targets.SelectMany(t => t.Kinds);
             throw new ToolException(
-                $"Photos cannot be attached to '{kind}'. Use one of: {string.Join(", ", kinds)}."
+                $"Photos and videos cannot be attached to '{kind}'. Use one of: {string.Join(", ", kinds)}."
             );
         }
         var target = await lens.FindAsync(normalized!, recordId);

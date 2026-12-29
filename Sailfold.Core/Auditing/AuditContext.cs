@@ -17,6 +17,7 @@ public static class AuditContext
 
     private static readonly AsyncLocal<Identity?> Ambient = new();
 
+    /// <summary>The identity in effect for the current asynchronous flow.</summary>
     public static Identity Current =>
         Ambient.Value ?? new Identity("local", "local", Guid.NewGuid().ToString("N"));
 

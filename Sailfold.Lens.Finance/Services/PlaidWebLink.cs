@@ -37,6 +37,7 @@ public sealed class PlaidLinkOptions
 
     /// <summary>Legacy Secrets Manager id for the public client id; used only when <see cref="ClientId">ClientId</see> is empty.</summary>
     public string? ClientIdSecretId { get; set; }
+    /// <summary>The Secrets Manager id of the Plaid client secret.</summary>
     public string? ClientSecretSecretId { get; set; }
 
     /// <summary>The Secrets Manager project new access-token secrets are created in.</summary>
@@ -51,6 +52,9 @@ public sealed class PlaidLinkOptions
     /// <summary>The gateway's public https address; the hosted link page and the webhook are served under it.</summary>
     public string? PublicUrl { get; set; }
 
+    /// <summary>Reads the Plaid settings from configuration.</summary>
+    /// <param name="config">The application configuration.</param>
+    /// <returns>The settings.</returns>
     public static PlaidLinkOptions From(IConfiguration config)
     {
         var o = new PlaidLinkOptions();
@@ -72,11 +76,17 @@ public sealed class PlaidLinkOptions
 /// <summary>What the callback did, in terms the gateway turns into a response.</summary>
 public enum PlaidCallbackKind
 {
+    /// <summary>The bank was linked.</summary>
     Connected,
+    /// <summary>The link was no longer valid.</summary>
     Expired,
+    /// <summary>Linking failed.</summary>
     Failed,
 }
 
+/// <summary>The outcome of a finished bank link.</summary>
+/// <param name="Kind">What happened.</param>
+/// <param name="Message">The text to show.</param>
 public sealed record PlaidCallbackResult(PlaidCallbackKind Kind, string Message);
 
 /// <summary>What one sync did.</summary>
@@ -111,6 +121,7 @@ public sealed class PlaidWebLink(
     IDbContextFactory<CoreDbContext> coreFactory
 )
 {
+    /// <summary>Whether bank linking is set up.</summary>
     public bool IsConfigured => options.IsConfigured;
 
     /// <summary>Whether this server allows investment accounts to be linked and synced.</summary>

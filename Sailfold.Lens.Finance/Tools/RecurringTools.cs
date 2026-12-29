@@ -520,6 +520,7 @@ public sealed class RecurringTools(
         IReadOnlyList<string> MergedSeriesIds
     )
     {
+        /// <summary>Whether the series needs attention because its charges or cadence changed.</summary>
         public bool Changed =>
             ChargedAfterCancellation
             || CadenceDiffers

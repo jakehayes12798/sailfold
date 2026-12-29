@@ -259,8 +259,11 @@ public sealed record PendingHealthSignIn(
 /// <summary>What became of a state value that came back from the portal.</summary>
 public enum StateLookup
 {
+    /// <summary>No sign-in matches the value.</summary>
     Unknown,
+    /// <summary>The sign-in expired or was already used.</summary>
     Expired,
+    /// <summary>The sign-in is waiting to be finished.</summary>
     Pending,
 }
 
@@ -271,6 +274,7 @@ public enum StateLookup
 /// </summary>
 public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity = 50)
 {
+    /// <summary>How long a started sign-in stays usable.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan Remembered = TimeSpan.FromHours(1);
 
@@ -383,6 +387,9 @@ public sealed class HealthSignInStore(TimeProvider? clock = null, int capacity =
 /// </summary>
 public class HealthSyncGate(string name = "Global\\Sailfold.SmartFhirSync")
 {
+    /// <summary>Takes the machine-wide sync lock.</summary>
+    /// <param name="wait">How long to wait for it.</param>
+    /// <returns>A handle that releases the lock when disposed, or null when it was not free in time.</returns>
     public virtual async Task<IDisposable?> TryEnterAsync(TimeSpan wait)
     {
         var entered = new TaskCompletionSource<bool>(
@@ -463,12 +470,19 @@ public class HealthSyncGate(string name = "Global\\Sailfold.SmartFhirSync")
 /// <summary>What the callback did, in terms the gateway turns into a page. <see cref="NotOurs">NotOurs</see> means the state is not a server-side sign-in (the local <c>--health-connect</c> listener's), so the caller forwards it as before.</summary>
 public enum HealthCallbackKind
 {
+    /// <summary>The return does not belong to a sign-in started here.</summary>
     NotOurs,
+    /// <summary>The record was connected.</summary>
     Connected,
+    /// <summary>The sign-in was no longer valid.</summary>
     Expired,
+    /// <summary>Connecting failed.</summary>
     Failed,
 }
 
+/// <summary>The outcome of a finished sign-in.</summary>
+/// <param name="Kind">What happened.</param>
+/// <param name="Message">The text to show.</param>
 public sealed record HealthCallbackResult(HealthCallbackKind Kind, string Message);
 
 /// <summary>
@@ -489,8 +503,10 @@ public sealed class HealthSystemSignIn(
     HealthSyncGate gate
 )
 {
+    /// <summary>How long finishing a connection may take.</summary>
     public static readonly TimeSpan CompletionLimit = TimeSpan.FromMinutes(10);
 
+    /// <summary>Whether connecting from chat is set up.</summary>
     public bool IsConfigured => options.IsConfigured;
 
     /// <summary>Lists health systems available for a new sign-in.</summary>

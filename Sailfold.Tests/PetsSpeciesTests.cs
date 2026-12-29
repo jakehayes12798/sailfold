@@ -131,9 +131,8 @@ public class PetsSpeciesTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     [DbFact]
-    public async Task The_database_schema_needs_no_change_for_a_new_species()
+    public async Task The_pets_migrations_are_in_step_with_the_model()
     {
-        // Species is a plain string column, so a new species is data. Migrations are also in step with the model.
         await using var db = await fx.Get<IDbContextFactory<PetsDbContext>>()
             .CreateDbContextAsync();
         Assert.False(db.Database.HasPendingModelChanges());

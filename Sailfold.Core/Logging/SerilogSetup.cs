@@ -73,7 +73,9 @@ public static class SerilogSetup
     /// </summary>
     /// <param name="includeConsoleSink">Whether to also log to the console. Must be false in MCP stdio server
     /// mode, since stdout is the MCP transport.</param>
-    /// <param name="path">The log file path, passed through <see cref="ResolveLogPath">ResolveLogPath</see>.</param>
+    /// <param name="path">The log file path, passed through <see cref="ResolveLogPath(string)">ResolveLogPath</see>.</param>
+    /// <param name="minimumLevel">The lowest level written to the log.</param>
+    /// <param name="quietFrameworkCategories">Whether to raise the minimum level for noisy framework categories.</param>
     public static void Configure(
         bool includeConsoleSink,
         string path,

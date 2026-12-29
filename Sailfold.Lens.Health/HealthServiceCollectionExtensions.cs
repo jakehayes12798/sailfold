@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Sailfold.Lens.Health;
 
+/// <summary>Registers the Health Lens's services.</summary>
 public static class HealthServiceCollectionExtensions
 {
     /// <summary>Registers the database contexts, access service and importer the Health tools need.</summary>

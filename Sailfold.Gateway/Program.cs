@@ -988,4 +988,5 @@ public sealed record PlaidCallbackBody(
     List<LinkedAccountInfo?>? Accounts
 );
 
+/// <summary>The gateway's entry point, public so tests can host it.</summary>
 public partial class Program;

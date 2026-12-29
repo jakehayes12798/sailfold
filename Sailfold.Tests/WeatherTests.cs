@@ -213,7 +213,7 @@ public class WeatherServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         return (service, nws, clock);
     }
 
-    // Names are unique per test so that shared locations left by other runs do not collide.
+    // Names are unique per test so that shared locations added by other tests in this class do not collide.
     private static string Name() => "l-" + Guid.NewGuid().ToString("N")[..12];
 
     private Guid NewChild(Guid guardian, out string login)
