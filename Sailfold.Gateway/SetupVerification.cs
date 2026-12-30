@@ -20,6 +20,35 @@ namespace Sailfold.Gateway;
 /// <summary>One installation check with a result and a safe operator action.</summary>
 public sealed record SetupCheck(string Check, bool Passed, string Message);
 
+/// <summary>Registers what <see cref="SetupVerification">SetupVerification</see> reads from the database.</summary>
+public static class SetupVerificationServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers every database context that <see cref="SetupVerification.CheckAsync">CheckAsync</see> checks.
+    /// The <c>--verify-setup</c> host and its tests share this, so a schema added to the check is registered for both.
+    /// </summary>
+    /// <param name="services">The services to add to.</param>
+    /// <param name="connectionString">The PostgreSQL connection string.</param>
+    /// <param name="configuration">The installation's configuration.</param>
+    /// <returns>The same services, for chaining.</returns>
+    public static IServiceCollection AddSetupVerificationData(
+        this IServiceCollection services,
+        string connectionString,
+        IConfiguration configuration
+    )
+    {
+        var documentRoot = DocumentFiles.RootFrom(configuration);
+        services.AddPetsLens(connectionString, documentRoot);
+        services.AddHealthLens(connectionString, documentRoot);
+        services.AddFinanceLens(connectionString, configuration);
+        services.AddSmartHomeLens(connectionString, configuration);
+        services.AddVehiclesLens(connectionString);
+        services.AddWellnessLens(connectionString);
+        services.AddRemoteBillHistory(connectionString);
+        return services;
+    }
+}
+
 /// <summary>Reports installation readiness without writing configuration or household data.</summary>
 [McpServerToolType]
 public sealed class SetupVerification(

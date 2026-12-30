@@ -20,8 +20,7 @@ internal static class CreditReportImportEndpoints
     {
         app.MapGet("/finance/credit-report/import", (HttpContext c) =>
             {
-                c.Response.Headers.CacheControl = "no-store";
-                c.Response.Headers["Referrer-Policy"] = "no-referrer";
+                SmallPage.NoStore(c);
                 return Results.Content(
                     CreditReportImportPage.Upload((string)c.Items[WebHosting.CspNonceKey]!),
                     "text/html; charset=utf-8"
@@ -54,8 +53,7 @@ internal static class CreditReportImportEndpoints
         var creditReportUploads = new CreditReportUploadSlots(2);
         app.MapPost("/finance/credit-report/preview", async (HttpContext c, CreditReportImportFlow flow) =>
             {
-                c.Response.Headers.CacheControl = "no-store";
-                c.Response.Headers["Referrer-Policy"] = "no-referrer";
+                SmallPage.NoStore(c);
                 // Held from the first byte of the PDF until it has been parsed and cleared.
                 IDisposable? slot = null;
                 try
@@ -96,8 +94,7 @@ internal static class CreditReportImportEndpoints
             .RequireRateLimiting(GatewayRateLimit.CreditReportImportLimit);
         app.MapPost("/finance/credit-report/confirm", async (HttpContext c, CreditReportImportFlow flow) =>
             {
-                c.Response.Headers.CacheControl = "no-store";
-                c.Response.Headers["Referrer-Policy"] = "no-referrer";
+                SmallPage.NoStore(c);
                 try
                 {
                     var person = await RequesterSession.PersonAsync(c);

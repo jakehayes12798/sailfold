@@ -719,14 +719,13 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
         var stored = await db.Resources.SingleAsync(r => r.FactClaimId == selected);
         Assert.Equal("ServiceRequest", stored.ResourceType);
         Assert.Equal(
-            Convert.ToHexString(
+            Convert.ToHexStringLower(
                     System.Security.Cryptography.SHA256.HashData(
                         System.Text.Encoding.UTF8.GetBytes(
                             FactClaims.CanonicalizeHealthResourceJson(stored.Resource)
                         )
                     )
-                )
-                .ToLowerInvariant(),
+                ),
             stored.ContentHash
         );
     }
