@@ -1,0 +1,33 @@
+# GuardianAI confirmed actions
+
+**Status** Proposed. [#142](https://github.com/jakehayes12798/sailfold/issues/142) tracks the first application-held chat proposal. [#324](https://github.com/jakehayes12798/sailfold/issues/324) extends that path after the first action is approved and verified.
+
+## Eligible action candidates
+
+Each action needs a typed adapter, server-side eligibility and target checks, an exact preview, and tests covering the operation and its failure paths. Approval applies to an individually named action. The table is the proposed scope for review.
+
+| Candidate | Exact effect shown before approval | Rule at confirmation |
+| --- | --- | --- |
+| Pause my personal reminder monitor | The signed-in account and change from active to paused. Existing preferences and history stay saved. | Require the same account and the reviewed active monitor version. Reuse the existing pause action. |
+| Change the state of my own goal | Goal name, current state and requested state. | Require ownership, a permitted transition and the reviewed version. |
+| Update my own commitment's status | Commitment name and the reviewed status transition. | Require permission to change that exact commitment and a matching version. |
+| Add a title to my watch list | Exact title and destination list. | Require an eligible title and the member's own list. An existing item yields one saved outcome. |
+
+Deletion, access and sharing changes, provider connections or credentials, money movement, external messages, physical device control and privileged maintenance stay in their dedicated workflows. Actions with an external side effect or a target that cannot be verified against the member's authority require a separate design decision.
+
+## Proposal and app approval
+
+Reuse the Gateway's [confirmed action service](../Sailfold.Gateway/ConfirmedActionTools.cs) and the signed [member session](../Sailfold.Gateway/MemberSession.cs). Keep one proposal store and one transactional receipt path.
+
+1. A model may suggest an allow-listed action and its typed arguments. The Gateway checks the action, validates the arguments, and resolves the resource using the signed-in member. Unknown names, unsupported actions and fields outside the typed contract produce no proposal.
+2. The Gateway holds the canonical operation, target and reviewed version. It returns the server-built effect and expiry to the app separately from model text. The model cannot call the proposal approval tools, and its text cannot serve as an approval.
+3. The app shows the exact target, before and after values, and the effect. An explicit confirm or decline from that member goes directly to the Gateway under the app session. The approval request identifies the stored proposal and its confirmation fields. The app does not send replacement action arguments.
+4. The Gateway checks the member and session binding, expiry, content binding, target version and current authority before applying a change. A concurrent identical confirmation returns the saved receipt. Declined, expired, altered and cross-member requests cannot apply the action.
+5. Record the action type, proposal reference, decision and outcome for the member and operator. Keep model text and sensitive payload values out of operational logs.
+
+## Verification before extending the catalog
+
+- Test that the model cannot call either decision tool even while the member can use both through the app.
+- Verify the first [#142](https://github.com/jakehayes12798/sailfold/issues/142) action on the deployed web app before enabling the broader catalog.
+- For each approved candidate, check preparation permission, confirmation permission after access changes, stale versions, duplicate or concurrent decisions, expiry, decline and member isolation with synthetic data.
+- Verify the exact preview and both decisions in browser and Android emulator tests. Verify cross-account isolation with two synthetic identities.

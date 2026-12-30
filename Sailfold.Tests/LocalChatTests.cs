@@ -190,6 +190,26 @@ public sealed class LocalChatTests
         Assert.Contains("It was not run", model.ToolResults);
     }
 
+    /// <summary>A member who can use the real confirmation service cannot approve a proposal through model output.</summary>
+    [Fact]
+    public async Task The_model_cannot_prepare_or_decide_a_member_confirmation()
+    {
+        var model = new FakeModel()
+            .Calls(
+                (ConfirmedActionTools.PrepareTool, new { action = "pause_personal_reminder_monitor" }),
+                (ConfirmedActionTools.ConfirmTool, new { proposalId = Guid.NewGuid() }),
+                (ConfirmedActionTools.DenyTool, new { proposalId = Guid.NewGuid() }))
+            .Says("Use the app to review your actions.");
+        var answer = await Ask(model, Member("write"), "Pause my reminder monitor.",
+            tools: (_, server) => server.WithTools<ConfirmedActionTools>());
+
+        Assert.DoesNotContain(ConfirmedActionTools.PrepareTool, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.ConfirmTool, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.DenyTool, model.Offered);
+        Assert.Empty(answer.Sources);
+        Assert.Contains("It was not run", model.ToolResults);
+    }
+
     /// <summary>A sign-in without access is offered nothing and can run nothing.</summary>
     [Fact]
     public async Task A_caller_without_access_reads_nothing()
