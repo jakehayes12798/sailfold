@@ -413,14 +413,6 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             .Clone();
     }
 
-    private sealed class Clock : TimeProvider
-    {
-        internal DateTimeOffset Now = DateTimeOffset.UtcNow;
-
-        /// <summary>Supplies a controlled UTC time for consent and check intervals.</summary>
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     private static Guid Version(string json) =>
         JsonSerializer.Deserialize<JsonElement>(json).GetProperty("version").GetGuid();
 
@@ -434,7 +426,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var otherSession = Assert.IsType<MobileSession>(await Check(owner.Login, "action-two"));
         var stranger = Assert.IsType<MobileSession>(await Check(unrelated.Login, "action-one"));
         var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var http = ContextFor(session);
         var monitor = new MonitorTools(factory, http, fx.Get<HealthTools>(), clock);
         var actions = new ConfirmedActionTools(
@@ -502,7 +494,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "expiry"));
         var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var http = ContextFor(session);
         var monitor = new MonitorTools(factory, http, fx.Get<HealthTools>(), clock);
         var actions = new ConfirmedActionTools(
@@ -548,7 +540,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var otherSession = Assert.IsType<MobileSession>(await Check(owner.Login, "report-other"));
         var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
         var finance = fx.Get<IDbContextFactory<FinanceDbContext>>();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var http = ContextFor(session);
         using var scope = DbFixture.As(owner.Login);
         var creditReports = fx.Get<CreditReportImportFlow>();
@@ -559,17 +551,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ConfirmedActionTools>.Instance,
             creditReports: creditReports
         );
-        var guardianship = new Guardianship
-        {
-            GuardianId = owner.Id,
-            ChildId = child.Id,
-            StartsOn = TimeProvider.System.Today().AddDays(-1),
-        };
-        await using (var core = await factory.CreateDbContextAsync())
-        {
-            core.Guardianships.Add(guardianship);
-            await core.SaveChangesAsync();
-        }
+        var guardianship = fx.AddGuardianship(owner.Id, child.Id, TimeProvider.System.Today().AddDays(-1));
 
         CreditReport Report(Guid subject) =>
             new()
@@ -724,7 +706,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var access = fx.Get<Sailfold.Lens.Health.Services.AccessService>();
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "share-revoke"));
         var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var http = ContextFor(session);
         var actions = new ConfirmedActionTools(
             factory,
@@ -818,7 +800,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "delete-health"));
         var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var actions = new ConfirmedActionTools(
             factory,
             ContextFor(session),
@@ -911,7 +893,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var actions = new ConfirmedActionTools(
             factory,
             http,
-            new Clock(),
+            new TestClock(DateTimeOffset.UtcNow),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ConfirmedActionTools>.Instance,
             healthConnections: disconnection
         );
@@ -996,7 +978,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "deny-one"));
         var stranger = Assert.IsType<MobileSession>(await Check(unrelated.Login, "deny-one"));
         var factory = fx.Get<IDbContextFactory<CoreDbContext>>();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var http = ContextFor(session);
         var monitor = new MonitorTools(factory, http, fx.Get<HealthTools>(), clock);
         var actions = new ConfirmedActionTools(
@@ -1077,7 +1059,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         var session = Assert.IsType<MobileSession>(await Check(owner.Login, "one"));
         var second = Assert.IsType<MobileSession>(await Check(owner.Login, "two"));
         var unrelated = Assert.IsType<MobileSession>(await Check(other.Login, "one"));
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var http = ContextFor(session);
         var tools = new MonitorTools(
             fx.Get<IDbContextFactory<CoreDbContext>>(),

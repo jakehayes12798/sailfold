@@ -212,7 +212,6 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(1, replay.Duplicates);
         Assert.Single(provider.Sent);
 
-        await Task.Delay(20);
         await fx.Get<CareReminderService>()
             .SetDueDateAsync("health", reminder.Id, new DateOnly(2031, 3, 4));
         var revised = await dispatcher.DispatchAsync(reminder.Id, Noon);
@@ -353,14 +352,7 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Equal(1, (await dispatcher.DispatchAsync(reminder.Id, Noon)).Sent);
     }
 
-    private sealed class Clock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private PushDispatchWorker Worker(FakeProvider provider, Clock clock) =>
+    private PushDispatchWorker Worker(FakeProvider provider, TestClock clock) =>
         new(
             fx.Get<IDbContextFactory<CoreDbContext>>(),
             Dispatcher(provider),
@@ -376,7 +368,7 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = await Enroll(token);
         var reminder = await HealthEvent(owner.Id);
         var provider = new FakeProvider();
-        var worker = Worker(provider, new Clock(DateTimeOffset.UtcNow));
+        var worker = Worker(provider, new TestClock(DateTimeOffset.UtcNow));
 
         // Other tests' household pet reminders also reach this phone, so count only this event.
         var link = $"/activity/health/{reminder.Id}";
@@ -386,7 +378,6 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         await worker.SweepAsync(default);
         Assert.Equal(1, Announced());
 
-        await Task.Delay(20);
         await fx.Get<CareReminderService>()
             .SetDueDateAsync("health", reminder.Id, new DateOnly(2031, 3, 4));
         await worker.SweepAsync(default);
@@ -408,7 +399,7 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         var reminder = await HealthEvent(owner.Id);
         var link = $"/activity/health/{reminder.Id}";
         var provider = new FakeProvider();
-        var clock = new Clock(now);
+        var clock = new TestClock(now);
         var worker = Worker(provider, clock);
 
         Assert.True((await worker.SweepAsync(default)).QuietHours >= 1);
@@ -428,7 +419,7 @@ public sealed class PushDispatchTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = await Enroll(token);
         await HealthEvent(owner.Id);
         var provider = new FakeProvider();
-        var clock = new Clock(
+        var clock = new TestClock(
             DateTimeOffset.UtcNow + PushDispatchWorker.Lookback + TimeSpan.FromMinutes(5)
         );
 

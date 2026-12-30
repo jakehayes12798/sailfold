@@ -30,15 +30,7 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
         string[] domains = ["health", "recordings", "finance", "vehicles", "attachments"];
         await using (var core = fx.Core())
         {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
-            await core.SaveChangesAsync();
+            fx.AddGuardianship(parent.Id, child.Id, TimeProvider.System.Today().AddDays(-1));
             var caller = new HouseholdCaller(viewer.Login, viewer.Id, viewer.Name);
             foreach (var domain in domains)
                 foreach (var subject in new Guid?[] { parent.Id, child.Id, other.Id, null })
@@ -115,18 +107,7 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var parent = fx.NewPerson();
         var child = fx.NewPerson();
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, TimeProvider.System.Today().AddDays(-1));
         Assert.Equal(Reach.All, await ReachOf(parent.Id, child.Id));
         Assert.Equal(Reach.None, await ReachOf(child.Id, parent.Id));
     }
@@ -138,27 +119,8 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
         var ended = fx.NewPerson();
         var future = fx.NewPerson();
         var today = TimeProvider.System.Today();
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = ended.Id,
-                    StartsOn = today.AddYears(-10),
-                    EndsOn = today.AddDays(-1),
-                }
-            );
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = future.Id,
-                    StartsOn = today.AddDays(5),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, ended.Id, today.AddYears(-10), today.AddDays(-1));
+        fx.AddGuardianship(parent.Id, future.Id, today.AddDays(5));
         Assert.Equal(Reach.None, await ReachOf(parent.Id, ended.Id));
         Assert.Equal(Reach.None, await ReachOf(parent.Id, future.Id));
     }

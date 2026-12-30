@@ -56,7 +56,7 @@ function Get-VaultValue([string]$id) {
     if (-not (Get-Command bws -ErrorAction SilentlyContinue)) { throw 'bws was not found on PATH. Install the Bitwarden Secrets Manager CLI, add it to PATH and run this script again.' }
     if (-not $env:BWS_ACCESS_TOKEN) { throw 'BWS_ACCESS_TOKEN is not set in this session. Set it from your password manager and run this script again.' }
     $read = Invoke-SailfoldVaultRead $id
-    if ($read.ExitCode -ne 0) { throw "Could not read Bitwarden secret '$id' (bws exit $($read.ExitCode)). Check that BWS_ACCESS_TOKEN is current and can read this secret, then run this script again." }
+    if ($read.ExitCode -ne 0) { throw "Could not read Bitwarden secret '$id' (bws exit $($read.ExitCode)): $($read.Errors) Check that BWS_ACCESS_TOKEN is current and can read this secret, then run this script again." }
     $value = ($read.Response | ConvertFrom-Json).value
     if (-not $value) { throw "Bitwarden secret '$id' has no value. Set its value in Secrets Manager, then run this script again." }
     return [string]$value

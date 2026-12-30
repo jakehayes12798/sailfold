@@ -81,12 +81,12 @@ class DeviceCapabilitiesModule : Module() {
 
     AsyncFunction("getCaptureAllowed") { member: String ->
       reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
-        .getBoolean("capture:" + memberPreferenceKey(member), false)
+        .getBoolean(captureKey(member), false)
     }
 
     AsyncFunction("setCaptureAllowed") { member: String, allowed: Boolean ->
       val saved = reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
-        .edit().putBoolean("capture:" + memberPreferenceKey(member), allowed).commit()
+        .edit().putBoolean(captureKey(member), allowed).commit()
       check(saved) { "The screenshot preference could not be saved. Check device storage and try again." }
     }
 
@@ -95,9 +95,7 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("setAppearance") { value: String ->
-      require(value == "system" || value == "light" || value == "dark") {
-        "The appearance value is invalid. Open Settings and select System, Light, or Dark."
-      }
+      requireAppearance(value)
       val saved = reactContext.getSharedPreferences("sailfold_ui", Context.MODE_PRIVATE)
         .edit().putString("appearance", value).commit()
       check(saved) { "The appearance preference could not be saved. Check device storage and try again." }
@@ -183,9 +181,7 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("setHomePin") { member: String, household: Boolean, tool: String ->
-      require(tool.length <= 80 && tool.matches(Regex("[a-z_]*"))) {
-        "The Home card identifier is invalid. Reopen Home and choose an available card."
-      }
+      requireHomeCard(tool)
       val preferences = reactContext.getSharedPreferences("sailfold_dashboard", Context.MODE_PRIVATE)
       val key = pinKey(member, household)
       val editor = preferences.edit()
@@ -194,11 +190,7 @@ class DeviceCapabilitiesModule : Module() {
     }
 
     AsyncFunction("inspect") {
-      val health = when (HealthConnectClient.getSdkStatus(reactContext)) {
-        HealthConnectClient.SDK_AVAILABLE -> "available"
-        HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "update"
-        else -> "unavailable"
-      }
+      val health = healthStatus(HealthConnectClient.getSdkStatus(reactContext))
       val notifications = reactContext.getSystemService(NotificationManager::class.java)
       mapOf(
         "health" to health,
@@ -219,6 +211,4 @@ class DeviceCapabilitiesModule : Module() {
     }
     return changed
   }
-
-  private fun pinKey(member: String, household: Boolean): String = memberPreferenceKey(member) + ":$household"
 }

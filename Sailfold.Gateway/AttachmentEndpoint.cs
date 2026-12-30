@@ -116,10 +116,9 @@ internal static class AttachmentEndpoint
 
     private static IResult Page(HttpContext http, string what, string media)
     {
-        http.Response.Headers.CacheControl = "no-store";
-        http.Response.Headers["Referrer-Policy"] = "no-referrer";
+        SmallPage.NoStore(http);
         return Results.Content(
-            $"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sailfold {what}</title><body style="font-family:sans-serif;margin:1rem">{media}<p><a href="/">Sign in to Sailfold</a>, then reload this page, if the {what} does not show.</p>""",
+            $"""{SmallPage.Head($"Sailfold {what}")}<body style="font-family:sans-serif;margin:1rem">{media}<p><a href="/">Sign in to Sailfold</a>, then reload this page, if the {what} does not show.</p>""",
             "text/html; charset=utf-8"
         );
     }
