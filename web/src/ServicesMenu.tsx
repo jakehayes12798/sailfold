@@ -1,7 +1,7 @@
 import { connectedServices, serviceLink, type ConnectedService } from '@sailfold/shared/services';
 import { Grip } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Failed, Icon, Mark, followLink } from './components.tsx';
+import { Failed, Icon, Mark, closeOnLeave, followLink } from './components.tsx';
 import { servicesPath } from './routes.ts';
 import { checkServices } from './services/health.ts';
 import { iconFor } from './services/icons.ts';
@@ -14,7 +14,7 @@ export function ServicesMenu({ gateway, navigate }: { gateway?: Caller; navigate
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="services-button" popoverTarget="services" aria-label="Services">
+      <button type="button" className="services-button" popoverTarget="services" aria-label="Services" onBlur={closeOnLeave('services')}>
         <Icon of={Grip} />
         <span>Services</span>
       </button>
@@ -23,6 +23,7 @@ export function ServicesMenu({ gateway, navigate }: { gateway?: Caller; navigate
         className="account-menu services-menu"
         popover="auto"
         aria-label="Services"
+        onBlur={closeOnLeave('services')}
         onToggle={(event: { newState: string }) => {
           setOpen(event.newState === 'open');
           if (event.newState === 'open') setOpened((count) => count + 1);

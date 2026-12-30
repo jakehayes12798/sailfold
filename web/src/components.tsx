@@ -1,7 +1,7 @@
 import { dayName } from '@sailfold/shared/attention';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { Calendar, CircleAlert, CircleCheck, Clock, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
-import { useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentProps, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 
 /** A Lucide line icon at the guide's size and stroke. Decorative: the words beside it carry the meaning. */
 export function Icon({ of: Glyph }: { of: LucideIcon }) {
@@ -13,6 +13,20 @@ export function followLink(event: MouseEvent<HTMLAnchorElement>, path: string, n
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   navigate(path);
+}
+
+/**
+ * Closes a popover once the keyboard leaves it and the button that opens it, so it never covers what has focus. Put it
+ * on `onBlur` of both.
+ */
+export function closeOnLeave(id: string) {
+  return (event: FocusEvent) => {
+    const popover = document.getElementById(id);
+    const next = event.relatedTarget as Element | null;
+    // No next element is a click on something that takes no focus, which the browser's popover handles itself.
+    if (!popover || !next || popover.contains(next) || next.getAttribute('popovertarget') === id) return;
+    popover.hidePopover?.();
+  };
 }
 
 export type ButtonKind = 'primary' | 'secondary' | 'tertiary' | 'destructive';

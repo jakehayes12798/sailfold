@@ -1,6 +1,6 @@
 import { Activity, Database, House, LayoutGrid, LogOut, MessageCircle, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
-import { Button, ButtonLink, Icon, Lockup, Offline, PrivacyFooter, followLink } from './components.tsx';
+import { Button, ButtonLink, Icon, Lockup, Offline, PrivacyFooter, closeOnLeave, followLink } from './components.tsx';
 import { sections, type SectionId } from './routes.ts';
 import { ServicesMenu } from './ServicesMenu.tsx';
 import type { Caller } from './useToolQuery.ts';
@@ -64,12 +64,12 @@ export function Shell({
         </nav>}
         <div className="topbar-actions">
           {menu && <ServicesMenu gateway={gateway} navigate={navigate} />}
-          <button type="button" className="account-button" popoverTarget="account" aria-label={`Account: ${name}`}>
+          <button type="button" className="account-button" popoverTarget="account" aria-label={`Account: ${name}`} onBlur={closeOnLeave('account')}>
             <span className="tile" aria-hidden="true" data-initial={name.trim().charAt(0).toUpperCase()} />
             <span className="account-name">{name}</span>
           </button>
         </div>
-        <div id="account" className="account-menu" popover="auto">
+        <div id="account" className="account-menu" popover="auto" onBlur={closeOnLeave('account')}>
           <p>
             Signed in as <strong>{name}</strong>
           </p>

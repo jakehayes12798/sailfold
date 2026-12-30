@@ -54,38 +54,34 @@
   min-width: 0;
 }
 
-.explorer button {
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--sf-control);
-  border-radius: var(--sf-radius-control);
-  background: var(--sf-surface);
-  color: var(--sf-ink);
-  font: inherit;
-  cursor: pointer;
+/* The shared buttons at their 44px target, with less side padding so the view stays dense. */
+.explorer .button {
+  min-width: 2.75rem;
+  padding: 4px 12px;
+}
+
+/* A word on a button or a column name is never split; a wide table scrolls instead. */
+.explorer .button:not(.button-tertiary),
+.explorer th {
   white-space: nowrap;
 }
 
-.explorer button:hover:not(:disabled) {
+/* Names that open something read as text, wrap anywhere and line up with the text around them. */
+.explorer .button-tertiary {
+  justify-content: flex-start;
+  padding-inline: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.explorer .button[aria-pressed='true'] {
+  border-color: var(--sf-accent);
   background: var(--sf-accent-soft);
 }
 
-.explorer button:disabled {
-  border-style: dashed;
-  background: var(--sf-sunk);
-  color: var(--sf-muted);
-  cursor: not-allowed;
-}
-
-.explorer button.link {
-  min-height: 1.5rem;
+.explorer nav ul {
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--sf-accent);
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  list-style: none;
 }
 
 .scroll {
@@ -103,10 +99,10 @@
 
 .explorer th,
 .explorer td {
-  padding: 0.25rem 0.75rem 0.25rem 0;
+  padding: 2px 12px 2px 0;
   border-bottom: 1px solid var(--sf-line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
   max-width: 24rem;
   overflow-wrap: anywhere;
 }
