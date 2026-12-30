@@ -2,6 +2,7 @@ import { message } from '@sailfold/shared/client';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { formatJson } from './json.ts';
 import { Button, Failed, Loading } from './components.tsx';
+import { Approval } from './approval.tsx';
 import { chatQuestionLimit, type ChatAnswer, type ChatState, type WebGateway } from './gateway.ts';
 
 type Exchange = { id: number; question: string; answer?: ChatAnswer; error?: string };
@@ -44,13 +45,17 @@ function conversationOf(gateway: WebGateway) {
   return found;
 }
 
-function Answer({ answer }: { answer: ChatAnswer }) {
+function Answer({ answer, gateway }: { answer: ChatAnswer; gateway: WebGateway }) {
   return (
     <>
       <p className="chat-text">{answer.answer}</p>
-      {answer.sources.length === 0 ? (
+      {answer.proposal && (
+        <Approval key={answer.proposal.proposalId} gateway={gateway} action={answer.proposal.action}
+          prepared={answer.proposal} name="Pause reminder checks" label="Pause reminder checks" />
+      )}
+      {answer.sources.length === 0 && !answer.proposal ? (
         <p className="muted small">No records were read for this answer, so do not rely on it for facts about your household.</p>
-      ) : (
+      ) : answer.sources.length > 0 && (
         <details>
           <summary>Records this came from ({answer.sources.length})</summary>
           {answer.sources.map((source, index) => (
@@ -116,7 +121,8 @@ export function Chat({ gateway }: { gateway: WebGateway }) {
     <section aria-label="Your own questions">
       <h2>Ask in your own words</h2>
       <p className="muted small">
-        A model on your home server reads records you have access to and cannot change them. It can be wrong, so check the records.
+        A model on your home server reads records you have access to. If you ask it to pause your reminder checks, review
+        the exact change before approving it. Check the records behind answers.
         Each question is answered on its own. Email questions search your mail provider, film and show questions search your media
         server, and weather comes from the National Weather Service.
       </p>
@@ -146,7 +152,7 @@ export function Chat({ gateway }: { gateway: WebGateway }) {
         <article className="answer" key={item.id} aria-live="polite">
           <h2>{item.question}</h2>
           {item.answer ? (
-            <Answer answer={item.answer} />
+            <Answer answer={item.answer} gateway={gateway} />
           ) : item.error ? (
             <Failed
               message={`This question could not be answered. ${item.error}`}

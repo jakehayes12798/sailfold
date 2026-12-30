@@ -15,6 +15,8 @@ for (const [name, value] of Object.entries({
   navigator: window.navigator,
   addEventListener: window.addEventListener.bind(window),
   removeEventListener: window.removeEventListener.bind(window),
+  getComputedStyle: window.getComputedStyle.bind(window),
+  innerHeight: window.innerHeight,
   scrollTo: () => {},
   // jsdom lays nothing out, so nothing ever changes size.
   ResizeObserver: class {
