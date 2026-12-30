@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Text.Json;
 using Sailfold.Data;
 using Sailfold.Lens.Coordination;
@@ -24,7 +25,7 @@ public sealed class ToolRoundTripTests(DbFixture fx) : IClassFixture<DbFixture>
         var title = "Synthetic walk " + Guid.NewGuid().ToString("N")[..8];
 
         // CreateGoal refuses a start more than a year ahead, so the dates follow the clock.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.Today();
         var startsOn = today.AddDays(7).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var endsOn = today.AddDays(60).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Core.Configuration;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
@@ -1150,7 +1151,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             await core.SaveChangesAsync();
@@ -1232,7 +1233,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = guardian.Id,
                     ChildId = target.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             await core.SaveChangesAsync();

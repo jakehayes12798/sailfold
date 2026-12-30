@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Gateway;
 using System.Net;
 using System.Text;
@@ -341,7 +342,7 @@ public partial class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFix
             {
                 GuardianId = parent,
                 ChildId = child,
-                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                StartsOn = TimeProvider.System.Today().AddDays(-1),
                 EndsOn = endsOn,
             }
         );
@@ -465,7 +466,7 @@ public partial class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFix
         var (other, _, otherName) = fx.NewPerson("Other");
         var (parent, parentLogin, _) = fx.NewPerson("Parent");
         var (child, _, childName) = fx.NewPerson("Child");
-        await Guardian(parent, child, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)); // ended yesterday
+        await Guardian(parent, child, TimeProvider.System.Today().AddDays(-1)); // ended yesterday
         var provider = await NewProvider();
         var s = Make();
 
@@ -971,7 +972,7 @@ public partial class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFix
             var g = await core.Guardianships.SingleAsync(x =>
                 x.GuardianId == parent && x.ChildId == child
             );
-            g.EndsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+            g.EndsOn = TimeProvider.System.Today().AddDays(-1);
             await core.SaveChangesAsync();
         }
 

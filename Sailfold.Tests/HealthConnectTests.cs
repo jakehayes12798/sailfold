@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -253,7 +254,7 @@ public sealed class HealthConnectTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                    StartsOn = TimeProvider.System.Today(),
                 }
             );
             await core.SaveChangesAsync();

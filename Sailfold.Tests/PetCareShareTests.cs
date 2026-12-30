@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -76,7 +77,7 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         var shares = Service(clock);
         var allowedName = "Included-" + Guid.NewGuid().ToString("N");
         var omittedName = "Excluded-" + Guid.NewGuid().ToString("N");
-        var today = DateOnly.FromDateTime(clock.Current.UtcDateTime);
+        var today = clock.Today();
         NewPetCareShare live;
         NewPetCareShare revoked;
         using (DbFixture.As(owner.Login))

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Text.Json;
 using Sailfold.Data;
 using Sailfold.Lens.Health.Tools;
@@ -22,7 +23,7 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                 {
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                    StartsOn = TimeProvider.System.Today(),
                 }
             );
             core.SaveChanges();
@@ -567,7 +568,7 @@ public class SelfReportedHealthTests(DbFixture fixture) : IClassFixture<DbFixtur
                     {
                         GuardianId = guardian.Id,
                         ChildId = child.Id,
-                        StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                        StartsOn = TimeProvider.System.Today(),
                     }
                 );
             core.SaveChanges();

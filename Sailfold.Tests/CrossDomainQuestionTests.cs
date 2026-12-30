@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Globalization;
 using System.Text.Json;
 using Sailfold.Data;
@@ -49,7 +50,7 @@ public class CrossDomainQuestionTests(DbFixture fx) : IClassFixture<DbFixture>
     private static string Iso(DateOnly date) =>
         date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => TimeProvider.System.Today();
 
     /// <summary>The synthetic household slice that every question in the catalogue reads.</summary>
     private sealed record Scenario(

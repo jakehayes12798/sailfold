@@ -41,8 +41,13 @@ public sealed class GatewayInstallDatabaseTests(DbFixture fx) : IClassFixture<Db
             var login = new NpgsqlConnectionStringBuilder(fx.ConnectionString) { Username = role, Password = oldPassword };
             await using (await Open(login.ConnectionString!)) { }
             login.Password = newPassword;
-            var rejected = await Assert.ThrowsAsync<PostgresException>(async () => await (await Open(login.ConnectionString!)).DisposeAsync());
-            Assert.Equal(PostgresErrorCodes.InvalidPassword, rejected.SqlState);
+            var rejected = await Record.ExceptionAsync(async () => await (await Open(login.ConnectionString!)).DisposeAsync());
+            Assert.True(
+                rejected is not null,
+                "The test server accepted the password that the failed script tried to set. It is most likely using 'trust' "
+                    + "authentication, which accepts any password. Next step: set scram-sha-256 for this host in pg_hba.conf, reload the server and rerun."
+            );
+            Assert.Equal(PostgresErrorCodes.InvalidPassword, Assert.IsType<PostgresException>(rejected).SqlState);
         }
         finally
         {

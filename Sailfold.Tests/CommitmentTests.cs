@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Text.Json;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
@@ -31,7 +32,7 @@ public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 GuardianId = guardian,
                 ChildId = child,
-                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                StartsOn = TimeProvider.System.Today(),
             }
         );
         core.SaveChanges();

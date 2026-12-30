@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Text.Json;
 using Sailfold.Data;
 using Sailfold.Lens.Health.Tools;
@@ -34,7 +35,7 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = parent.Id,
                     ChildId = child.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             await core.SaveChangesAsync();
@@ -121,7 +122,7 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = parent.Id,
                     ChildId = child.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             await core.SaveChangesAsync();
@@ -136,7 +137,7 @@ public class AccessTests(DbFixture fx) : IClassFixture<DbFixture>
         var parent = fx.NewPerson();
         var ended = fx.NewPerson();
         var future = fx.NewPerson();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.Today();
         await using (var core = fx.Core())
         {
             core.Guardianships.Add(

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Sailfold.Core.Import;
@@ -186,7 +187,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 GuardianId = parent.Id,
                 ChildId = child.Id,
-                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                StartsOn = TimeProvider.System.Today(),
             });
             await core.SaveChangesAsync();
         }
@@ -251,7 +252,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 GuardianId = parent.Id,
                 ChildId = child.Id,
-                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                StartsOn = TimeProvider.System.Today(),
             });
             core.AccessGrants.Add(new AccessGrant { SubjectId = sharer.Id, GranteeId = parent.Id, Domain = "health" });
             await core.SaveChangesAsync();

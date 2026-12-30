@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Sailfold.Core.Import;
@@ -17,7 +18,7 @@ namespace Sailfold.Tests;
 /// </summary>
 public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = TimeProvider.System.Today();
 
     private (CallRecordingService Service, string Root) NewService(
         bool encrypted = true,
