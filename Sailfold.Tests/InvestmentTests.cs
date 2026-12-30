@@ -439,6 +439,8 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
         Assert.Null(snapshot.Holdings[1].Name);
     }
 
+    /// <summary>A new transactions link asks for 730 days of history, and an update link does not send the option.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
     public async Task A_new_transactions_link_asks_for_730_days_and_an_update_link_does_not()
     {
