@@ -9,7 +9,7 @@ import subprocess
 import threading
 import time
 
-from runtime import LocalService, Ollama, local_endpoint, nvidia_smi
+from runtime import EvaluationError, LocalService, Ollama, local_endpoint, nvidia_smi
 
 
 def loopback(value):
@@ -55,6 +55,7 @@ def command(*args):
 
 def metrics():
     counters = """
+    $ErrorActionPreference = 'Stop'
     $cpu = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'"
     $ram = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory
     $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'"
@@ -83,13 +84,17 @@ def cause(error):
 def sample(args, phase):
     # The request waits well past the latency limit, so a slow Gateway is recorded with its host readings.
     wait = max(30, args.gateway_limit * 2)
+    failures = []
     start = time.monotonic()
-    health = LocalService(args.gateway, "Sailfold Gateway").request("/healthz", timeout=wait)
-    if health != {"status": "ok"}:
-        raise ValueError(f"Sailfold /healthz reported {health} instead of OK. Check the Gateway before continuing.")
+    # A Gateway failure is recorded, not raised, so the host readings taken while it fails are kept.
+    try:
+        health = LocalService(args.gateway, "Sailfold Gateway").request("/healthz", timeout=wait)
+        if health != {"status": "ok"}:
+            failures.append(f"Sailfold /healthz reported {health} instead of OK. Check the Gateway before continuing.")
+    except (EvaluationError, OSError) as error:
+        failures.append(f"Sailfold /healthz failed ({cause(error)}). Check the Gateway before continuing.")
     delay = time.monotonic() - start
     host = metrics()
-    failures = []
     if delay > args.gateway_limit:
         failures.append("Sailfold /healthz exceeded the approved latency limit.")
     if host["ram_available_mib"] < args.ram_floor:

@@ -105,6 +105,26 @@ class HostSmokeTests(unittest.TestCase):
         self.assertEqual(readings, result["host"])
         self.assertIn("latency limit", result["failures"][0])
 
+    def test_a_failed_gateway_request_or_status_keeps_the_host_readings(self):
+        readings = {"ram_available_mib": 4096, "gpus": []}
+        for outcome, expected in (
+            ({"side_effect": runtime.EvaluationError("Synthetic refusal.")}, "Synthetic refusal."),
+            ({"side_effect": TimeoutError("Synthetic timeout.")}, "Synthetic timeout."),
+            ({"return_value": {"status": "degraded"}}, "degraded"),
+        ):
+            with self.subTest(expected=expected), patch.object(runtime.LocalService, "request", **outcome):
+                with patch.object(host_smoke, "metrics", return_value=readings):
+                    result = host_smoke.sample(self.args, "load")
+                self.assertEqual(readings, result["host"])
+                self.assertIn(expected, result["failures"][0])
+
+    def test_a_counter_error_stops_the_powershell_script(self):
+        failed = subprocess.CalledProcessError(1, "powershell.exe", stderr="Synthetic CIM fault")
+        with patch.object(host_smoke, "command", side_effect=failed) as command:
+            with self.assertRaises(subprocess.CalledProcessError):
+                host_smoke.metrics()
+        self.assertTrue(command.call_args.args[-1].lstrip().startswith("$ErrorActionPreference = 'Stop'"))
+
     def test_model_load_failure_leaves_an_evidence_report(self):
         with patch.object(host_smoke, "sample", return_value={"failures": []}):
             with patch.object(runtime.Ollama, "request", return_value={"version": "test"}):
