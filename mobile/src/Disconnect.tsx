@@ -118,7 +118,7 @@ export function Disconnect({
         </Label>
       )}
       {step.at === "review" && (
-        <Action title="Disconnect" destructive disabled={busy} onPress={() => void confirm(step.proposal)} />
+        <Action title="Disconnect" primary disabled={busy} onPress={() => void confirm(step.proposal)} />
       )}
       {step.at === "unknown" && (
         <Action title="Send the approval again" primary disabled={busy} onPress={() => void confirm(step.proposal)} />
