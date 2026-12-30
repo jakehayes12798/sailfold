@@ -464,11 +464,8 @@ public sealed partial class MailboxService(
         CoreDbContext core
     )
     {
-        var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        if (caller.PersonId is not { } me)
-            throw new UnauthorizedAccessException(
-                "This login is not linked to a person, so it has no mailboxes."
-            );
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "mailboxes");
+        var me = caller.PersonId!.Value;
         return (me, await HouseholdAccess.IsAdultAsync(core, me), caller);
     }
 

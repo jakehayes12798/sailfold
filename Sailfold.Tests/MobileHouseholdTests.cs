@@ -19,17 +19,7 @@ public sealed class MobileHouseholdTests(DbFixture fx) : IClassFixture<DbFixture
         {
             var child = fx.NewPerson();
             var reader = fx.NewPerson();
-            await using var core = fx.Core();
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = child.Id,
-                    StartsOn = today.AddDays(offset),
-                    EndsOn = today.AddDays(offset),
-                }
-            );
-            await core.SaveChangesAsync();
+            fx.AddGuardianship(guardian.Id, child.Id, today.AddDays(offset), today.AddDays(offset));
             using (DbFixture.As(child.Login))
                 await tools.ShareHealthData(reader.Name);
             using (DbFixture.As(reader.Login))

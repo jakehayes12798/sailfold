@@ -258,6 +258,21 @@ public sealed class DbFixture : IDisposable
         return (s.Id, login, s.DisplayName);
     }
 
+    /// <summary>Saves one person as another's guardian.</summary>
+    /// <param name="guardian">The adult.</param>
+    /// <param name="child">The child.</param>
+    /// <param name="startsOn">The first day it applies; left out, the model's own default.</param>
+    /// <param name="endsOn">The last day it applies, or null while it is open-ended.</param>
+    /// <returns>The saved guardianship.</returns>
+    public Guardianship AddGuardianship(Guid guardian, Guid child, DateOnly startsOn = default, DateOnly? endsOn = null)
+    {
+        var guardianship = new Guardianship { GuardianId = guardian, ChildId = child, StartsOn = startsOn, EndsOn = endsOn };
+        using var core = Core();
+        core.Guardianships.Add(guardianship);
+        core.SaveChanges();
+        return guardianship;
+    }
+
     public static IDisposable As(string login) =>
         AuditContext.Begin(login, "test", Guid.NewGuid().ToString("N"));
 
