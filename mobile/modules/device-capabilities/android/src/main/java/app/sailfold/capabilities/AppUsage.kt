@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -20,13 +21,21 @@ internal object AppUsage {
 
   /** The phone's owner claim, shared by app usage and Health Connect. */
   internal fun device(context: Context) =
-    UsageDevice(HealthConnect.preferences(context, "sailfold_usage_device"), { savedAccounts(context) })
+    UsageDevice(
+      HealthConnect.preferences(context, "sailfold_usage_device"),
+      { savedAccounts(context) },
+      { hasSavedPreferences(File(context.applicationInfo.dataDir, "shared_prefs"), syncStores) },
+    )
 
   private const val QUEUE_STORE = "sailfold_usage_upload_queue"
 
+  /** The preference files that only a sync writes. */
+  private val syncStores: List<String>
+    get() = HealthKind.entries.flatMap { listOf(it.checkpointStore, it.queueStore) } + QUEUE_STORE
+
   /** The member keys of every checkpoint and upload queue saved on this phone. */
   private fun savedAccounts(context: Context): Set<String> =
-    (HealthKind.entries.flatMap { listOf(it.checkpointStore, it.queueStore) } + QUEUE_STORE)
+    syncStores
       .flatMapTo(HashSet()) { context.getSharedPreferences(it, Context.MODE_PRIVATE).all.keys }
 
   private fun queue(context: Context) =

@@ -1,6 +1,7 @@
 package app.sailfold.capabilities
 
 import expo.modules.kotlin.exception.CodedException
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -121,6 +122,19 @@ internal class PhoneOtherAccount : CodedException(
   null,
 )
 
+/** The phone synced before Sailfold recorded owners, and nothing saved says for whom. */
+internal class PhoneOwnerUnknown : CodedException(
+  "ERR_PHONE_OWNER_UNKNOWN",
+  "This phone synced health or app usage data before Sailfold recorded who it belongs to, so nothing was " +
+    "collected. If the history on this phone is yours, choose Release this phone in Household, Devices, " +
+    "then sync again. If it may be someone else's, ask them first.",
+  null,
+)
+
+/** True when any of the preference files [names] exists in [directory]. Android keeps a file after its last key is removed. */
+internal fun hasSavedPreferences(directory: File, names: List<String>): Boolean =
+  names.any { File(directory, "$it.xml").exists() }
+
 /**
  * The member part of an [account] key, which is the JSON array `[server address, member]`. The phone's owner
  * is the member alone, so that moving the home server does not lock the owner out. Any other text is
@@ -138,10 +152,13 @@ internal fun ownerIdentity(account: String): String =
  *
  * @param earlierAccounts the member storage keys that syncs have left on this phone. Versions before the
  * owner claim saved none, so while no claim or release is recorded these say whose data the phone holds.
+ * @param earlierSync says whether a sync ever saved anything here. When it did and no member's key is left,
+ * the owner is unknown, so nobody claims the phone until someone releases it on purpose.
  */
 internal class UsageDevice(
   private val store: TextStore,
   private val earlierAccounts: () -> Set<String> = { emptySet() },
+  private val earlierSync: () -> Boolean = { false },
   private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
   /** True when [member] owns the phone and has collected app usage on this install. */
@@ -159,6 +176,7 @@ internal class UsageDevice(
    * Claims the phone's data for [member] on first use.
    *
    * @throws PhoneOtherAccount when another member owns it.
+   * @throws PhoneOwnerUnknown when an earlier sync left nothing that says whose it is.
    * @throws IllegalStateException when the claim cannot be saved.
    */
   fun claimOwner(member: String) {
@@ -208,10 +226,13 @@ internal class UsageDevice(
 
   private fun requireOwnerOrNone(member: String) {
     val owner = store.read(OWNER)
-    val allowed =
-      if (owner != null) isOwner(owner, member)
-      else unclaimedAccounts().all { it == memberPreferenceKey(member) }
-    if (!allowed) throw PhoneOtherAccount()
+    if (owner != null) {
+      if (!isOwner(owner, member)) throw PhoneOtherAccount()
+      return
+    }
+    val accounts = unclaimedAccounts()
+    if (accounts.any { it != memberPreferenceKey(member) }) throw PhoneOtherAccount()
+    if (accounts.isEmpty() && store.read(RELEASED) == null && earlierSync()) throw PhoneOwnerUnknown()
   }
 
   // A release hands the phone on, so data saved before it no longer says who owns the phone.

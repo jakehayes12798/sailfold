@@ -1,5 +1,7 @@
 package app.sailfold.capabilities
 
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -183,6 +185,36 @@ class UsageStateTest {
     assertThrows(PhoneOtherAccount::class.java) { device.release("third") }
     device.release("second")
     device.claimOwner("third")
+  }
+
+  @Test
+  fun aPhoneThatSyncedWithNoMemberRecordedIsClaimedOnlyAfterARelease() {
+    val device = UsageDevice(MapStore(), earlierSync = { true }) { "id" }
+    assertThrows(PhoneOwnerUnknown::class.java) { device.claimOwner("second") }
+    assertThrows(PhoneOwnerUnknown::class.java) { device.claim("second") }
+    device.release("first")
+    device.claimOwner("first")
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("second") }
+  }
+
+  @Test
+  fun aMemberWithSavedDataStillClaimsAPhoneThatSynced() {
+    val device = UsageDevice(MapStore(), { setOf(memberPreferenceKey("first")) }, { true }) { "id" }
+    assertThrows(PhoneOtherAccount::class.java) { device.claimOwner("second") }
+    device.claimOwner("first")
+  }
+
+  @Test
+  fun anEmptiedPreferenceFileStillShowsAnEarlierSync() {
+    val directory = createTempDirectory().toFile()
+    try {
+      val names = listOf("sailfold_health_steps", "sailfold_health_sleep")
+      assertEquals(false, hasSavedPreferences(directory, names))
+      File(directory, "sailfold_health_sleep.xml").writeText("<map />")
+      assertEquals(true, hasSavedPreferences(directory, names))
+    } finally {
+      directory.deleteRecursively()
+    }
   }
 
   @Test
