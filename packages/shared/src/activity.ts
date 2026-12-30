@@ -131,15 +131,19 @@ const actionNames: Record<string, string> = {
   delete_health_data: "Delete health data",
   disconnect_health_connection: "Disconnect a health system",
   pause_personal_reminder_monitor: "Pause reminder checks",
+  set_goal_state: "Change goal state",
+  set_commitment_status: "Update commitment status",
+  add_to_watch_list: "Add to household watch list",
 };
 
 // "proposed" still waits for the member; "pending" was approved but is not finished.
 const statuses: Record<string, [ApprovalState, string]> = {
   pending: ["proposed", "Proposed, waiting for approval"],
   applied: ["completed", "Completed"],
+  unchanged: ["completed", "Already matched your request. Nothing changed."],
   denied: ["denied", "Denied, nothing changed"],
   expired: ["denied", "Expired, nothing changed"],
-  "resource-changed": ["failed", "Failed, the record changed first"],
+  "resource-changed": ["failed", "The record changed after review. Prepare a new proposal."],
   "provider-failed": ["failed", "Failed, the provider refused"],
   "sync-running": ["failed", "Not run, a health sync was running"],
   "disconnect-pending": ["pending", "Pending, the provider has not confirmed"],
@@ -151,13 +155,18 @@ export function approvalStatus(status: unknown): [ApprovalState, string] {
   return statuses[field(status)] ?? ["failed", "Unknown outcome. Check the record before trying again"];
 }
 
+/** The verified action name shown in a review or receipt. */
+export function approvalName(action: unknown): string {
+  return actionNames[field(action)] ?? field(action, "Action").replaceAll("_", " ");
+}
+
 /** The rows of `list_sailfold_action_history`, newest first as the Gateway sends them. */
 export function approvals(data: unknown): Approval[] {
   return rows(data).map((row) => {
     const [state, label] = approvalStatus(row.status);
     return {
       id: field(row.proposalId),
-      title: actionNames[field(row.action)] ?? field(row.action, "Action").replaceAll("_", " "),
+      title: approvalName(row.action),
       state,
       label,
       at: field(row.completedAt) || field(row.preparedAt),

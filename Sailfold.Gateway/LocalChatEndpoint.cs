@@ -94,7 +94,7 @@ internal static class LocalChatEndpoint
                 "askChat",
                 "Chat",
                 "Ask the local model a question",
-                "Answers one question from the member's records. A request to pause reminders may return a short-lived proposal for the member to review. No conversation is saved.",
+                "Answers one question from the member's records. A supported change may return a short-lived proposal for the member to review. No conversation is saved.",
                 new(ApiAuth.Web, [400, 409, 502, 503], typeof(ChatQuestion))
             );
         app.MapApi(HttpMethods.Get, MobilePath, (HttpContext http, State state) =>
@@ -109,7 +109,7 @@ internal static class LocalChatEndpoint
             .RequireRateLimiting(Limit)
             .Produces<LocalChatAnswer>()
             .Documented("askMobileChat", "Chat", "Ask the local model from the phone",
-                "Answers one question using the signed-in member's lookups. A request to pause reminders may return a pending proposal for the member's review.",
+                "Answers one question using the signed-in member's lookups. A supported change may return a pending proposal for the member's review.",
                 new(ApiAuth.Phone, [400, 409, 502, 503], typeof(ChatQuestion)));
     }
 

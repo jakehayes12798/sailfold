@@ -9,7 +9,10 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 function gateway(state: unknown, reply: Reply, approvals = false) {
-  const fake = { questions: [] as string[], decisions: [] as unknown[], signedIn: true, reply };
+  const fake = {
+    questions: [] as string[], decisions: [] as unknown[], signedIn: true, reply,
+    action: 'pause_personal_reminder_monitor', outcome: 'applied',
+  };
   globalThis.fetch = (async (url: string, options?: RequestInit) => {
     if (url === '/api/v1/web/session')
       return json(
@@ -31,9 +34,9 @@ function gateway(state: unknown, reply: Reply, approvals = false) {
       fake.decisions.push(request.params);
       result = { content: [{ type: 'text', text: JSON.stringify({
         id: request.params.arguments.proposalId,
-        action: 'pause_personal_reminder_monitor',
+        action: fake.action,
         receiptId: '33333333-3333-4333-8333-333333333333',
-        outcome: request.params.name === 'confirm_sailfold_action' ? 'applied' : 'denied',
+        outcome: request.params.name === 'confirm_sailfold_action' ? fake.outcome : 'denied',
       }) }] };
     }
     return json({ jsonrpc: '2.0', id: request.id, result });
@@ -144,3 +147,34 @@ test('a chat proposal shows the exact effect and waits for an explicit decision'
     name: 'deny_sailfold_action', arguments: { proposalId: declined.proposalId },
   });
 });
+
+for (const [action, heading, effect, outcome, message] of [
+  ['set_goal_state', 'Change goal state', 'Pause Synthetic Reading through May 4.',
+    'applied', 'Completed'],
+  ['set_commitment_status', 'Update commitment status', 'Change Synthetic Chore from open to done.',
+    'resource-changed', 'The record changed after review. Prepare a new proposal.'],
+  ['add_to_watch_list', 'Add to household watch list', 'Keep Synthetic Feature on the shared household watch list.',
+    'unchanged', 'Already matched your request. Nothing changed.'],
+]) {
+  test(`the browser reviews the exact effect of ${action} and displays its receipt`, async () => {
+    const proposal = {
+      action, effect, expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      proposalId: '11111111-1111-4111-8111-111111111111',
+      idempotencyKey: '22222222-2222-4222-8222-222222222222', hash: 'a'.repeat(64),
+    };
+    const fake = gateway({ enabled: true }, () => json({ answer: 'Review the pending change.', sources: [], proposal }), true);
+    fake.action = action;
+    fake.outcome = outcome;
+    await open('/dashboard/ask');
+    await ask('Prepare a synthetic change');
+    await until(() => text().includes(effect), 'the effect');
+    assert.ok(window.document.querySelector(`[aria-label="Review: ${heading}"]`));
+    assert.deepEqual(fake.decisions, []);
+    await click('Approve');
+    await until(() => text().includes(message), 'the receipt');
+    assert.deepEqual(fake.decisions, [{
+      name: 'confirm_sailfold_action',
+      arguments: { proposalId: proposal.proposalId, hash: proposal.hash, idempotencyKey: proposal.idempotencyKey },
+    }]);
+  });
+}

@@ -386,6 +386,7 @@ builder.Services.AddCoordinationLens();
 builder.Services.AddWellnessLens(connectionString);
 builder.Services.AddWeatherLens(builder.Configuration);
 builder.Services.AddMediaLens();
+builder.Services.AddTransient<ChatActionProposals>();
 var smartHomeEnabled = builder.Services.AddSmartHomeLens(connectionString, builder.Configuration);
 
 // Which build each part is (git version stamped at build time), reported by the get_sailfold_version tool and logged at startup.

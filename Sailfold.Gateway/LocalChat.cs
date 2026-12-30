@@ -57,7 +57,7 @@ internal sealed class LocalChat(
     internal const int MaxQuestionChars = 600;
     internal const int MaxModelTurns = 6;
     internal const int MaxResultChars = 8000;
-    internal const string ProposePause = "propose_pause_personal_reminder_monitor";
+    internal const string ProposeAction = "propose_sailfold_change";
 
     // Tokens the tool definitions, the instructions and the answer take before any record.
     private const int ReservedTokens = 10_000;
@@ -143,19 +143,41 @@ internal sealed class LocalChat(
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = ProposePause,
-                    ["description"] = "Prepare a review screen to pause the signed-in member's personal reminder monitor. Use only when the member directly asks to pause their own reminders. This takes no arguments and makes no change.",
+                    ["name"] = ProposeAction,
+                    ["description"] = "Show a pending change for review only when directly requested by the member. For pause_personal_reminder_monitor omit details. For set_goal_state supply goalId from list_goals, state, and optional from/until dates only for pause. For set_commitment_status supply commitmentId from list_commitments and status. For add_to_watch_list supply title, kind and optional release year. Resolve record IDs with reads, never guess them. Proposing cannot apply a change.",
                     ["parameters"] = new JsonObject
                     {
                         ["type"] = "object",
-                        ["properties"] = new JsonObject(),
+                        ["required"] = new JsonArray("action"),
+                        ["properties"] = new JsonObject
+                        {
+                            ["action"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["enum"] = new JsonArray(ConfirmedActionTools.Pause, ChatActionProposals.GoalState,
+                                    ChatActionProposals.CommitmentStatus, ChatActionProposals.WatchListAdd),
+                            },
+                            ["details"] = JsonNode.Parse("""
+                                {"type":"object","additionalProperties":false,"properties":{
+                                  "goalId":{"type":"string","format":"uuid"},
+                                  "state":{"type":"string","enum":["pause","resume","archive","restore"]},
+                                  "from":{"type":"string","format":"date"},
+                                  "until":{"type":"string","format":"date"},
+                                  "commitmentId":{"type":"string","format":"uuid"},
+                                  "status":{"type":"string","enum":["open","done","cancelled"]},
+                                  "title":{"type":"string","maxLength":200},
+                                  "kind":{"type":"string","enum":["movie","show"]},
+                                  "year":{"type":"integer","minimum":1870,"maximum":2200}
+                                }}
+                                """),
+                        },
                         ["additionalProperties"] = false,
                     },
                 },
             });
         var today = clock.GetLocalNow().ToString("dddd yyyy-MM-dd", CultureInfo.InvariantCulture);
         var authority = canPropose
-            ? "You can look up records and suggest pausing the member's own reminder monitor. Only a member's decision in the app can apply it. Never say a change was applied."
+            ? "You can look up records and propose one approved change: pause the member's reminder monitor, change the state of their own goal, update the status of their own commitment, or add a movie or show to the shared household watch list. Only the member's explicit decision in the app can apply it. Never say a change was applied."
             : "You can only read: you cannot add, change, share or delete anything, so never say you did.";
         var messages = new JsonArray(
             new JsonObject
@@ -190,11 +212,14 @@ internal sealed class LocalChat(
                 string result;
                 var failed = true;
                 var ran = false;
-                if (canPropose && request.Name == ProposePause)
+                if (canPropose && request.Name == ProposeAction)
                 {
-                    if (request.HasObjectArguments && request.Arguments.Count == 0)
-                        return await PreparePauseAsync(tools, sources, ct);
-                    result = "The personal reminder pause proposal takes no arguments. It is only for the signed-in account.";
+                    if (request.HasObjectArguments && request.Arguments.All(field => field.Key is "action" or "details")
+                        && request.Arguments["action"] is JsonValue choice && choice.TryGetValue<string>(out var action)
+                        && (action == ConfirmedActionTools.Pause ? request.Arguments["details"] is null
+                            : ChatActionProposals.Handles(action) && request.Arguments["details"] is JsonObject))
+                        return await PrepareActionAsync(tools, sources, action, request.Arguments["details"], ct);
+                    result = "The change cannot be proposed with those fields. Choose one approved action and use only its documented details.";
                 }
                 else if (!allowed.Contains(request.Name))
                     result = $"Chat has no tool named '{request.Name}' for this question. It was not run.";
@@ -237,14 +262,17 @@ internal sealed class LocalChat(
         );
     }
 
-    private static async Task<LocalChatAnswer> PreparePauseAsync(
-        McpClient tools, IReadOnlyList<LocalChatSource> sources, CancellationToken ct)
+    private static async Task<LocalChatAnswer> PrepareActionAsync(
+        McpClient tools, IReadOnlyList<LocalChatSource> sources, string action, JsonNode? details, CancellationToken ct)
     {
-        // The app chooses the operation. Model arguments and confirmation fields never cross this boundary.
+        var arguments = new JsonObject { ["action"] = action };
+        if (details is not null)
+            arguments["details"] = details.DeepClone();
+        // The action service validates the proposed inputs. Only the app receives the review and decision fields.
         var (result, failed) = await CallAsync(tools,
-            new LocalToolRequest(ConfirmedActionTools.PrepareTool, new JsonObject { ["action"] = ConfirmedActionTools.Pause }), ct);
+            new LocalToolRequest(ConfirmedActionTools.PrepareTool, arguments), ct);
         if (failed)
-            return new LocalChatAnswer("The reminder pause could not be prepared. Check your reminder monitor in Authority and try again. " + result, sources);
+            return new LocalChatAnswer("The change could not be prepared. Check the target and details, then ask again. " + result, sources);
 
         LocalChatProposal? proposal;
         try
@@ -255,12 +283,12 @@ internal sealed class LocalChat(
         {
             proposal = null;
         }
-        if (proposal is null || proposal.Action != ConfirmedActionTools.Pause || proposal.ProposalId == Guid.Empty
+        if (proposal is null || proposal.Action != action || proposal.ProposalId == Guid.Empty
             || proposal.IdempotencyKey == Guid.Empty || proposal.Hash is not { Length: 64 }
             || !proposal.Hash.All(char.IsAsciiHexDigit) || string.IsNullOrWhiteSpace(proposal.Effect)
             || proposal.ExpiresAt == default)
-            throw new LocalChatException("The Gateway returned an invalid pause proposal. Open Authority to check the monitor, then ask again.");
-        return new LocalChatAnswer("Review the pending reminder pause.", sources, proposal);
+            throw new LocalChatException("The Gateway returned an invalid proposal. Ask again to review a new request.");
+        return new LocalChatAnswer("Review the pending change.", sources, proposal);
     }
 
     private static async Task<(string Result, bool Failed)> CallAsync(

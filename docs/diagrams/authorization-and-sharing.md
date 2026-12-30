@@ -1,7 +1,7 @@
 # Data ownership and sharing
 
 - **Status:** Implemented
-- **Purpose / scope:** record access, GuardianAI read tool selection and the first chat approval, pausing the signed-in member's reminder monitor. [Household Lenses](../adr/0021-household-lenses.md) describes vehicles, app usage and other areas. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
+- **Purpose / scope:** record access, GuardianAI read tool selection and approval for eligible chat changes. [Household Lenses](../adr/0021-household-lenses.md) describes vehicles, app usage and other areas. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
 - **Source of truth:** [per-person access](../adr/0006-access-is-per-person.md), [health disconnection](../../Sailfold.Lens.Health/Services/HealthConnectionDisconnectService.cs), [shared rules](../../Sailfold.Data/HouseholdAccess.cs), [Health](../../Sailfold.Lens.Health/Services/AccessService.cs), [Finance](../../Sailfold.Lens.Finance/Services/AccessService.cs), [call recordings](../../Sailfold.Data/CallRecordingService.cs), [commitments](../../Sailfold.Lens.Coordination/CommitmentService.cs), [mailboxes](../../Sailfold.Lens.Mail/MailboxService.cs), [smart home reads](../../Sailfold.Lens.SmartHome/Services/SmartHomeQueries.cs), [pet care links](../../Sailfold.Gateway/PetCareShareEndpoint.cs), [admin explorer](../web-app.md), [chat selector](../../Sailfold.Gateway/ChatToolSelector.cs), [chat runner](../../Sailfold.Gateway/LocalChat.cs)
 
 ```mermaid
@@ -14,7 +14,7 @@ flowchart TD
 
   Tools --> Link["Person linked to the account"]
   Tools --> Select["GuardianAI selects eligible reads using the question, session and Lens restrictions"]
-  Select --> Model["Local model receives read schemas and an eligible pause suggestion schema"]
+  Select --> Model["Local model receives read schemas and, for write-enabled app sessions, an eligible change suggestion schema"]
   Model -->|Requests an offered read| Call["Gateway invokes the tool as the member"]
   Call --> Link
   Call --> Pets
@@ -64,7 +64,7 @@ Being on the member list decides which tools an account may call. It does not ch
 
 Chat excludes host and operator tools and direct writes. A selected read can still require a per-record permission or make a provider request as documented in the [tool inventory](../mcp-tools.md#guardianai-chat-eligibility).
 
-The [chat runner](../../Sailfold.Gateway/LocalChat.cs) can ask the [existing confirmation service](../../Sailfold.Gateway/ConfirmedActionTools.cs) to hold a reminder pause for a write-enabled app session. The review and decision use that session.
+The [chat runner](../../Sailfold.Gateway/LocalChat.cs) can ask the [confirmation service](../../Sailfold.Gateway/ConfirmedActionTools.cs) to hold a reminder pause, an owned goal or commitment change, or a shared watch list addition. The review and decision use the same write-enabled app session.
 
 ```mermaid
 sequenceDiagram
@@ -73,14 +73,21 @@ sequenceDiagram
   participant GW as Gateway
   participant Model as Local model
   participant Actions as Confirmation service
-  Member->>App: Ask to pause personal reminders
+  participant DB as Sailfold database
+  Member->>App: Ask to make an eligible change
   App->>GW: Send question as signed-in member
-  GW->>Model: Offer pause suggestion to eligible member
-  Model-->>GW: Suggest pause
-  GW->>Actions: Prepare own-account pause
+  GW->>Model: Offer the eligible change suggestion
+  Model-->>GW: Suggest an action and its details
+  GW->>Actions: Validate and prepare the action
+  Actions->>DB: Store proposal with reviewed state
   Actions-->>App: Exact effect and pending proposal via Gateway
   App-->>Member: Show effect and approval buttons
   Member->>App: Approve or decline
   App->>Actions: Submit decision under current session via Gateway
+  alt Accept and reviewed state still matches
+    Actions->>DB: Save change and receipt together
+  else Declined, expired, or record changed
+    Actions->>DB: Save outcome
+  end
   Actions-->>App: Recorded outcome
 ```

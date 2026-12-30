@@ -1271,6 +1271,7 @@ erDiagram
 | `completed_at` | timestamptz | yes |  |  |
 | `outcome` | varchar(32) | yes |  |  |
 | `updated_at` | timestamptz |  |  |  |
+| `review_payload` | jsonb | yes |  |  |
 
 </details>
 
