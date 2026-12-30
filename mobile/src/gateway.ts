@@ -1,4 +1,5 @@
 import { isUuid } from "@sailfold/shared/validation";
+import { readActionProposal } from "@sailfold/shared/actions";
 import {
   GatewayClient,
   GatewayError,
@@ -76,7 +77,10 @@ export class Gateway extends GatewayClient {
         throw new GatewayError("The home server sent an unreadable chat source. Retry the question.");
       return { tool, records, arguments: args, truncated, failed };
     });
-    return { answer, sources };
+    const proposal = result.proposal == null ? undefined : readActionProposal(
+      result.proposal, "The home server sent an invalid or expired proposal. Ask again to review a fresh request.",
+    );
+    return { answer, sources, proposal };
   }
 
   importHealthSummaries(batch: HealthBatch, beforeSend: () => Promise<void>) {

@@ -61,7 +61,7 @@ The person comes from the signed-in session, never from the request body. The un
 
 ## Phone chat
 
-Phone chat uses the same phone-session verification and accepts read and write accounts. [The chat endpoint](../../Sailfold.Gateway/LocalChatEndpoint.cs) answers under the verified member's authority, using [the local model and read-tool dispatcher](../../Sailfold.Gateway/LocalChat.cs). Both status and answers use `Cache-Control: no-store`.
+Phone chat uses the same phone-session verification and accepts read and write accounts. [The chat endpoint](../../Sailfold.Gateway/LocalChatEndpoint.cs) answers under the verified member's authority, using [the local model and read-tool dispatcher](../../Sailfold.Gateway/LocalChat.cs). A write-enabled phone can review and decide a proposed pause for its own reminder monitor through [the confirmation service](../../Sailfold.Gateway/ConfirmedActionTools.cs). Both status and answers use `Cache-Control: no-store`.
 
 ```mermaid
 sequenceDiagram
@@ -69,6 +69,7 @@ sequenceDiagram
   participant GW as Gateway
   participant Lens as Authorized read tools
   participant Model as Loopback model server
+  participant Actions as Confirmation service
   Phone->>GW: POST /api/v1/mobile/chat with bearer token and question
   GW->>GW: Require HTTPS and verify the current phone session
   alt Verified member and configured model
@@ -80,7 +81,14 @@ sequenceDiagram
       GW->>Model: Supply bounded lookup results
       Model-->>GW: Answer
     end
-    GW-->>Phone: Answer and sources
+    alt Model suggests an eligible reminder pause
+      GW->>Actions: Prepare a pending pause for this phone session
+      GW-->>Phone: Exact effect and proposal fields
+      Phone->>Actions: Send the member's explicit decision via Gateway
+      Actions-->>Phone: Recorded outcome
+    else Question was read only
+      GW-->>Phone: Answer and sources
+    end
   else Request refused or model unavailable
     GW-->>Phone: Status and actionable error
   end

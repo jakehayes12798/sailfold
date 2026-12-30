@@ -53,3 +53,48 @@ test("a cancelled question cannot publish a late answer", async () => {
     await view.close();
   }
 });
+
+const proposal = {
+  proposalId: "11111111-1111-4111-8111-111111111111",
+  idempotencyKey: "22222222-2222-4222-8222-222222222222",
+  hash: "a".repeat(64),
+  action: "pause_personal_reminder_monitor",
+  effect: "Pause the synthetic monitor across this login.",
+};
+
+for (const choice of ["approve", "decline"]) {
+  test(`phone chat sends a proposal decision only when the member taps ${choice}`, async () => {
+    const LocalChatPanel = screen("LocalChatPanel");
+    const calls = [];
+    const gateway = {
+      has: () => true,
+      async chatStatus() { return { enabled: true }; },
+      async askChat() { return { answer: "Review the pause.", sources: [], proposal }; },
+      async call(tool, args) {
+        calls.push([tool, args]);
+        return {
+          action: proposal.action, id: proposal.proposalId,
+          receiptId: "33333333-3333-4333-8333-333333333333",
+          outcome: choice === "approve" ? "applied" : "denied",
+        };
+      },
+    };
+    const view = await mount(LocalChatPanel, { gateway });
+    try {
+      await act(() => view.find("Field")[0].onChangeText("Pause my reminders"));
+      await view.press("Ask");
+      assert.ok(view.find("Label").some((label) => label.children === proposal.effect));
+      assert.deepEqual(calls, []);
+      await view.press(choice === "approve" ? "Approve change" : "Decline change");
+      assert.deepEqual(calls, choice === "approve" ? [[
+        "confirm_sailfold_action",
+        { proposalId: proposal.proposalId, hash: proposal.hash, idempotencyKey: proposal.idempotencyKey },
+      ]] : [["deny_sailfold_action", { proposalId: proposal.proposalId }]]);
+      assert.ok(view.find("Label").some((label) =>
+        label.children === (choice === "approve" ? "Completed" : "Denied, nothing changed")));
+      assert.ok(view.find("Action").every((action) => action.title !== "Approve change"));
+    } finally {
+      await view.close();
+    }
+  });
+}

@@ -106,7 +106,7 @@ internal static class LocalChatEndpoint
             .RequireRateLimiting(Limit)
             .Produces<LocalChatAnswer>()
             .Documented("askMobileChat", "Chat", "Ask the local model from the phone",
-                "Answers one question using the signed-in member's read-only lookups. Asking again is safe.",
+                "Answers one question using the signed-in member's lookups. A request to pause reminders may return a pending proposal for the member's review.",
                 new(ApiAuth.Phone, [400, 409, 502, 503], typeof(ChatQuestion)));
     }
 
