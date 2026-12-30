@@ -496,3 +496,32 @@ test("Home reports a read diagnostic and still lets a member choose a new pin", 
     await view.close();
   }
 });
+
+test("saving a pin shows only the pressed card's button as working", async () => {
+  let finish;
+  const Home = screen("Home", {
+    "./Authority": { MonitorSignal: "MonitorSignal" },
+    "./preferences": {
+      loadPin: async () => "",
+      storePin: () => new Promise((resolve) => (finish = resolve)),
+      pinFailure: () => "",
+    },
+    "react-native": { View: "View" },
+  });
+  const view = await mount(Home, {
+    gateway: { has: () => true, call: async () => ({ firstName: null }) },
+    member: "fixture-member",
+    open() {},
+  });
+  const pins = () => view.find("Action").filter((action) => /^(Pin to top|Unpin this card)$/.test(action.title));
+  try {
+    assert.ok(pins().length > 1, "the fixture needs more than one card");
+    await act(async () => void pins()[1].onPress());
+    assert.deepEqual(pins().map((action) => !!action.busy), pins().map((_, index) => index === 1));
+    assert.ok(pins().every((action) => action.disabled), "no second pin can start while one is saving");
+    await act(async () => finish());
+    assert.ok(pins().every((action) => !action.busy && !action.disabled));
+  } finally {
+    await view.close();
+  }
+});
