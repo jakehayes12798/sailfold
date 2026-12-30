@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Npgsql;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Configuration;
@@ -17,13 +18,13 @@ namespace Sailfold.Lens.Finance.Services;
 /// <param name="Investments">Whether the connection is an investments connection.</param>
 /// <param name="ConnectedAt">When the connection was made.</param>
 public sealed record CarriedBankLink(
-    string ItemId,
-    string AccessTokenSecretId,
-    string Institution,
-    string Person,
-    string Status,
-    bool Investments,
-    DateTimeOffset ConnectedAt
+    [property: JsonRequired] string ItemId,
+    [property: JsonRequired] string AccessTokenSecretId,
+    [property: JsonRequired] string Institution,
+    [property: JsonRequired] string Person,
+    [property: JsonRequired] string Status,
+    [property: JsonRequired] bool Investments,
+    [property: JsonRequired] DateTimeOffset ConnectedAt
 );
 
 /// <summary>What an import did.</summary>
@@ -38,12 +39,19 @@ public sealed record BankLinkImport(int Added, int AlreadyThere, int Disconnecte
 /// </summary>
 public static class BankLinkTransfer
 {
-    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    // A missing "investments" would default to false, and an investments connection must never reach /transactions/sync
+    // (it adds the Transactions product). So every field is required, and a misspelled one is refused by name.
+    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
 
     /// <summary>Reads every linked bank. It uses plain SQL, so it also reads a database an earlier release migrated, and changes nothing.</summary>
     /// <param name="connectionString">The database to read.</param>
     /// <param name="ct">Cancels the read.</param>
     /// <returns>The linked banks, oldest first.</returns>
+    /// <exception cref="InvalidOperationException">The database's tables predate the names this export reads.</exception>
     public static async Task<IReadOnlyList<CarriedBankLink>> ReadAsync(
         string connectionString,
         CancellationToken ct = default
@@ -60,7 +68,7 @@ public static class BankLinkTransfer
             """,
             connection
         );
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using var reader = await ExecuteAsync(command, ct);
         var links = new List<CarriedBankLink>();
         while (await reader.ReadAsync(ct))
             links.Add(
@@ -77,6 +85,23 @@ public static class BankLinkTransfer
         return links;
     }
 
+    private static async Task<NpgsqlDataReader> ExecuteAsync(NpgsqlCommand command, CancellationToken ct)
+    {
+        try
+        {
+            return await command.ExecuteReaderAsync(ct);
+        }
+        catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.UndefinedColumn)
+        {
+            throw new InvalidOperationException(
+                $"The linked banks could not be read: {ex.MessageText}. This database has no linked-bank tables under the names this release reads, "
+                    + "so it was made by a release older than the current naming standard (Issue #188), or it is not a Sailfold database. "
+                    + "Next step: check which database is configured. If it is that old install, disconnect its banks and link them again (docs/rename-to-sailfold.md).",
+                ex
+            );
+        }
+    }
+
     /// <summary>Writes the links as the text of a carry-over file.</summary>
     /// <param name="links">The linked banks.</param>
     /// <returns>The file's text.</returns>
@@ -85,7 +110,7 @@ public static class BankLinkTransfer
     /// <summary>Reads the text of a carry-over file.</summary>
     /// <param name="text">The file's text.</param>
     /// <returns>The linked banks.</returns>
-    /// <exception cref="InvalidOperationException">The text is not a carry-over file.</exception>
+    /// <exception cref="InvalidOperationException">The text is not a carry-over file, or an entry lacks a field or has an unknown one.</exception>
     public static IReadOnlyList<CarriedBankLink> Parse(string text)
     {
         try
@@ -167,11 +192,12 @@ public static class BankLinkTransfer
                 problems.Add($"{label}: its item id or secret id appears twice in the file. Remove the duplicate entry.");
                 continue;
             }
-            var owners = subjects.Where(s => string.Equals(s.DisplayName, link.Person, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (owners.Count != 1)
+            // The database keeps person names unique whatever their case (ux_data_subject_kind_name), so at most one matches.
+            var owner = subjects.FirstOrDefault(s => string.Equals(s.DisplayName, link.Person, StringComparison.OrdinalIgnoreCase));
+            if (owner is null)
             {
                 problems.Add(
-                    $"{label}: {(owners.Count == 0 ? "no person" : "more than one person")} in the new database is named '{link.Person}'. "
+                    $"{label}: no person in the new database is named '{link.Person}'. "
                         + "Add that person, or change \"person\" in the file to the name of one who is there."
                 );
                 continue;
@@ -179,7 +205,7 @@ public static class BankLinkTransfer
             var held = existing.FirstOrDefault(e => e.ItemId == link.ItemId || e.AccessTokenSecretId == link.AccessTokenSecretId);
             if (held is not null)
             {
-                if (held.ItemId == link.ItemId && held.AccessTokenSecretId == link.AccessTokenSecretId && held.SubjectId == owners[0].Id)
+                if (held.ItemId == link.ItemId && held.AccessTokenSecretId == link.AccessTokenSecretId && held.SubjectId == owner.Id)
                     alreadyThere++;
                 else
                     problems.Add(
@@ -207,7 +233,7 @@ public static class BankLinkTransfer
             toAdd.Add(
                 new PlaidItem
                 {
-                    SubjectId = owners[0].Id,
+                    SubjectId = owner.Id,
                     ItemId = link.ItemId,
                     AccessTokenSecretId = link.AccessTokenSecretId,
                     InstitutionName = link.Institution,

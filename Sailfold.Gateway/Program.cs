@@ -232,56 +232,13 @@ if (args.Contains("--migrate"))
 
 // --== Administrative: carry linked banks into an empty database without relinking (Issue #339) ==-- //
 // Export with the old database configured, import with the new one (docs/postgresql-upgrade.md). Neither touches an access token's value in the file.
-if (args.Contains("--export-bank-links") || args.Contains("--import-bank-links"))
+if (args.Contains(BankLinkCommand.ExportVerb) || args.Contains(BankLinkCommand.ImportVerb))
 {
-    var exporting = args.Contains("--export-bank-links");
-    var verb = exporting ? "--export-bank-links" : "--import-bank-links";
-    var file = args.SkipWhile(a => a != verb).Skip(1).FirstOrDefault();
-    if (file is null)
-    {
-        Console.WriteLine($"{verb} needs a file path. Next step: run it as {verb} <path>, with a path outside the repository.");
-        Environment.ExitCode = 2;
-        return;
-    }
-
     var transferBuilder = Host.CreateApplicationBuilder();
     transferBuilder.Configuration.AddUserSecrets<GatewayOptions>(optional: true);
     LoadServiceConfiguration(transferBuilder.Configuration);
     transferBuilder.Logging.ClearProviders();
-    try
-    {
-        var transferConnection = DatabaseConnection.Resolve(transferBuilder.Configuration, "Sailfold.Gateway");
-        if (exporting)
-        {
-            var links = await BankLinkTransfer.ReadAsync(transferConnection);
-            // CreateNew: a second export, run after switching to the empty database, must not wipe the first.
-            await using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
-            await using (var writer = new StreamWriter(stream))
-                await writer.WriteAsync(BankLinkTransfer.Serialize(links));
-            Console.WriteLine($"Exported {links.Count} linked bank(s). The file names people and banks, so keep it private and delete it after the import.");
-        }
-        else
-        {
-            var text = await File.ReadAllTextAsync(file);
-            transferBuilder.Services.AddFinanceLens(transferConnection, transferBuilder.Configuration);
-            using var transferHost = transferBuilder.Build();
-            using var scope = AuditContext.Begin("bank-link-import", "host", Guid.NewGuid().ToString("N"));
-            var done = await BankLinkTransfer.ImportAsync(
-                BankLinkTransfer.Parse(text),
-                transferHost.Services.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
-                transferHost.Services.GetRequiredService<IDbContextFactory<FinanceDbContext>>(),
-                transferHost.Services.GetRequiredKeyedService<ISecretStore>(FinanceServiceCollectionExtensions.PlaidTokenStoreKey)
-            );
-            Console.WriteLine(
-                $"Imported {done.Added} bank(s); {done.AlreadyThere} already there; {done.Disconnected} disconnected and left out. Sync each bank to read its history again."
-            );
-        }
-    }
-    catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or Npgsql.NpgsqlException or DbUpdateException)
-    {
-        Console.WriteLine($"{verb} failed: {ex.Message}{(ex.InnerException is { } inner ? $" ({inner.Message})" : "")} Next step: fix that cause and run it again.");
-        Environment.ExitCode = 1;
-    }
+    Environment.ExitCode = await BankLinkCommand.RunAsync(args, transferBuilder, Console.Out);
     return;
 }
 

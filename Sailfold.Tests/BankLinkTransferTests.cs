@@ -1,4 +1,5 @@
 using Sailfold.Data;
+using Sailfold.Gateway;
 using Sailfold.Lens.Finance;
 using Sailfold.Lens.Finance.Interfaces;
 using Sailfold.Lens.Finance.Models;
@@ -102,6 +103,83 @@ public sealed class BankLinkTransferTests(DbFixture fx) : IClassFixture<DbFixtur
     }
 
     [DbFact]
+    public async Task An_entry_with_an_empty_or_overlong_field_or_a_repeated_secret_or_item_is_refused()
+    {
+        var person = fx.NewPerson("Owner");
+        var (good, _) = await Carried(person.Name);
+        var (other, _) = await Carried(person.Name);
+        var cases = new (CarriedBankLink[] Links, string Expected)[]
+        {
+            ([good with { ItemId = " " }], "is empty"),
+            ([good with { AccessTokenSecretId = "" }], "is empty"),
+            ([good with { Institution = "" }], "is empty"),
+            ([good with { ItemId = new string('i', 101) }], "is too long"),
+            ([good with { AccessTokenSecretId = new string('s', 101) }], "is too long"),
+            ([good with { Institution = new string('n', 201) }], "is too long"),
+            ([good, other with { AccessTokenSecretId = good.AccessTokenSecretId }], "appears twice"),
+            ([good, other with { ItemId = good.ItemId }], "appears twice"),
+        };
+
+        foreach (var (links, expected) in cases)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Import(links));
+            Assert.Contains(expected, error.Message);
+        }
+        Assert.Equal(0, await CountOf(good, other));
+    }
+
+    [DbFact]
+    public async Task A_database_without_the_tables_is_reported_with_the_next_step()
+    {
+        var elsewhere = new Npgsql.NpgsqlConnectionStringBuilder(fx.ConnectionString!) { Database = "postgres" };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => BankLinkTransfer.ReadAsync(elsewhere.ConnectionString));
+
+        Assert.Contains("disconnect its banks and link them again", error.Message);
+    }
+
+    private static async Task<(int Code, string Output)> Run(string? connectionString, params string[] args)
+    {
+        var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
+        if (connectionString is not null)
+            builder.Configuration[Sailfold.Core.Configuration.DatabaseConnection.ConnectionStringKey] = connectionString;
+        var output = new StringWriter();
+        var code = await BankLinkCommand.RunAsync(args, builder, output);
+        return (code, output.ToString());
+    }
+
+    [Theory]
+    [InlineData(BankLinkCommand.ExportVerb)]
+    [InlineData(BankLinkCommand.ImportVerb)]
+    public async Task A_command_without_a_file_path_is_refused(string verb)
+    {
+        var (code, output) = await Run(null, verb);
+
+        Assert.Equal(2, code);
+        Assert.Contains("needs a file path", output);
+    }
+
+    [DbFact]
+    public async Task An_export_never_overwrites_a_file()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, "the first export");
+
+            var (code, output) = await Run(fx.ConnectionString, BankLinkCommand.ExportVerb, file);
+
+            Assert.Equal(1, code);
+            Assert.Contains("--export-bank-links failed", output);
+            Assert.Equal("the first export", await File.ReadAllTextAsync(file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [DbFact]
     public async Task An_item_already_held_by_someone_else_is_refused()
     {
         var owner = fx.NewPerson("Owner");
@@ -129,6 +207,24 @@ public sealed class BankLinkTransferTests(DbFixture fx) : IClassFixture<DbFixtur
         Assert.Equal(link.AccessTokenSecretId, exported.AccessTokenSecretId);
         Assert.Equal(person.Name, exported.Person);
         Assert.DoesNotContain(token, text);
+    }
+
+    [Theory]
+    [InlineData("investments", null)]
+    [InlineData("connectedAt", null)]
+    [InlineData("investments", "investment")]
+    public void An_entry_with_a_missing_or_misspelled_field_is_refused(string field, string? renamed)
+    {
+        var text = BankLinkTransfer.Serialize([new CarriedBankLink("item", "secret", "Bank", "Owner", PlaidItem.Active, true, DateTimeOffset.UnixEpoch)]);
+        var entry = System.Text.Json.Nodes.JsonNode.Parse(text)![0]!.AsObject();
+        var value = entry[field]!.DeepClone();
+        entry.Remove(field);
+        if (renamed is not null)
+            entry[renamed] = value;
+
+        var error = Assert.Throws<InvalidOperationException>(() => BankLinkTransfer.Parse($"[{entry.ToJsonString()}]"));
+
+        Assert.Contains(renamed ?? field, error.Message);
     }
 
     [Theory]

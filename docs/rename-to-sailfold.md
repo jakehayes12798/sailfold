@@ -93,7 +93,7 @@ Folders now default to `C:\Dev\sailfold`, `C:\Dev\sailfold-documents` and `D:\Sa
 ## Enter the records again
 
 1. Add each household member and pair their phones ([quickstart](quickstart.md)).
-2. Reconnect each bank and each health system.
+2. If you exported your linked banks, import them (step 4 of [the PostgreSQL move](postgresql-upgrade.md)) before linking any bank, and do not link those banks again: that uses another Plaid slot and leaves two connections to one bank. Link only the banks that were not carried over, and reconnect each health system.
 3. Import your files again.
 
 ## Backups

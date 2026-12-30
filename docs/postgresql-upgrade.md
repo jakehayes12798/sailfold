@@ -10,6 +10,20 @@ Follow "Before you change anything" and "Stop and remove the old installation" i
 
 Linked banks can move to the new database without relinking, so they use no new slots on a capped Plaid plan. The access tokens stay in Secrets Manager: do not delete the `Plaid:Item:` secrets, do not disconnect the banks, and keep the same Plaid settings on the new install. From a checkout of this release, while its settings still point at the old database, and with the file outside the repository:
 
+A GuardianEye host has not renamed its settings yet (that happens in step 4), and this release reads only the `Sailfold:` names. Point it at the old database for this terminal only. Find the old secret ID:
+
+```powershell
+dotnet user-secrets list --project Sailfold.Gateway
+```
+
+Then set it under the new name, using the value shown for `GuardianEye:Database:ConnectionStringSecretId`:
+
+```powershell
+$env:Sailfold__Database__ConnectionStringSecretId = '<old-secret-id>'
+```
+
+If the old install keeps the connection string itself (`GuardianEye:Database:ConnectionString`), set `$env:Sailfold__Database__ConnectionString` to that value instead. Close the terminal after the export so the old setting cannot reach the new install. Then export:
+
 ```powershell
 dotnet run --project Sailfold.Gateway -- --export-bank-links "$HOME\bank-links.json"
 ```
