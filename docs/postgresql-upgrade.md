@@ -4,9 +4,17 @@ Draft: these steps have not been rehearsed on a real host. Read them through fir
 
 An older install cannot be migrated and must start over. The migrations were rebuilt (Issue #195), so this release refuses a database that an earlier one migrated. Do not dump and restore the old database into 18. Start with a new, empty one and enter the records again.
 
-## 1. Back up and disconnect
+## 1. Back up and export linked banks
 
 Follow "Before you change anything" and "Stop and remove the old installation" in [moving to the Sailfold names](rename-to-sailfold.md). That backup and the old checkout are the only way back to the old records.
+
+Linked banks can move to the new database without relinking, so they use no new slots on a capped Plaid plan. The access tokens stay in Secrets Manager: do not delete the `Plaid:Item:` secrets, do not disconnect the banks, and keep the same Plaid settings on the new install. From a checkout of this release, while its settings still point at the old database, and with the file outside the repository:
+
+```powershell
+dotnet run --project Sailfold.Gateway -- --export-bank-links "$HOME\bank-links.json"
+```
+
+The file holds no access token, but it names people and banks. The export does not read a database whose tables predate the current naming standard (Issue #188). For one of those, disconnect the banks as [moving to the Sailfold names](rename-to-sailfold.md) says and link them again.
 
 ## 2. Install 18 beside 17
 
@@ -61,6 +69,14 @@ sudo pg_ctlcluster 18 main restart
 ## 4. Create the database and set up again
 
 Follow the rest of [moving to the Sailfold names](rename-to-sailfold.md), from "Rename settings and secrets". The setup scripts create the database with PostgreSQL's built-in `C.UTF-8` locale.
+
+Once the new database is migrated and its people are added, and before you link any bank, import the file:
+
+```powershell
+dotnet run --project Sailfold.Gateway -- --import-bank-links "$HOME\bank-links.json"
+```
+
+Each bank goes to the person with the same name; to choose another owner, edit `person` in the file. If any entry is refused, nothing is written and each cause is listed. Then ask your assistant to sync each bank, check that its accounts and transactions return, and delete the file. A carried-over link keeps the history window it was created with.
 
 ## 5. Check the new host
 
