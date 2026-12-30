@@ -46,7 +46,12 @@ public sealed class PlaidFinanceSource(Lazy<PlaidClient> lazyClient) : IFinanceS
         if (updateModeAccessToken is { Length: > 0 })
             request.AccessToken = updateModeAccessToken;
         else
+        {
             request.Products = [investments ? Products.Investments : Products.Transactions];
+            // Plaid fixes the history length when the Item is created, and returns 90 days unless asked for more.
+            if (!investments)
+                request.Transactions = new LinkTokenTransactions { DaysRequested = 730 };
+        }
 
         var response = Ensure(await client.LinkTokenCreateAsync(request));
         return new LinkTokenResult(response.LinkToken);
