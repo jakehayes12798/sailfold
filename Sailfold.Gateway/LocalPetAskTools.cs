@@ -55,7 +55,7 @@ internal sealed class LocalPetAskTools(
                     new JsonObject
                     {
                         ["role"] = "user",
-                        ["content"] = JsonSerializer.Serialize(new { question, history, petFacts = facts }),
+                        ["content"] = JsonSerializer.Serialize(new { question, history, petFacts = facts }, ToolJson.Options),
                     },
                 ],
                 [],
