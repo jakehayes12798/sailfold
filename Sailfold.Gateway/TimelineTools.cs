@@ -161,7 +161,7 @@ public sealed class TimelineTools(
             }
 
             var found = new List<TimelineEvent>();
-            if (lens is null or "pets" && petNames.Count > 0)
+            if (lens is null or AttachmentStore.PetsDomain && petNames.Count > 0)
                 found.AddRange(await PetEventsAsync(pets, petNames, query));
             if (lens is null or "health")
                 foreach (var subject in people)
@@ -221,7 +221,7 @@ public sealed class TimelineTools(
             throw new ToolException(
                 $"The timeline limit {limit} is outside 1 to {MaximumLimit}. Choose a value in that range and retry."
             );
-        if (domain is not null && domain.Trim().ToLowerInvariant() is not ("health" or "pets"))
+        if (domain is not null && domain.Trim().ToLowerInvariant() is not (AttachmentStore.HealthDomain or AttachmentStore.PetsDomain))
             throw new ToolException(
                 $"The timeline has no domain '{domain}'. Use 'health' or 'pets', or omit domain for both."
             );
@@ -374,14 +374,14 @@ public sealed class TimelineTools(
             new(
                 $"pets:{type}:{id}",
                 type,
-                "pets",
+                AttachmentStore.PetsDomain,
                 petId,
                 pets[petId],
                 on,
                 title,
                 status,
                 new Provenance(
-                    "pets",
+                    AttachmentStore.PetsDomain,
                     kind,
                     id,
                     documentId is null ? "record" : "document",

@@ -16,14 +16,7 @@ namespace Sailfold.Tests;
 /// <summary>Opt-in control of lights and plugs (ADR-0023) against the fake hub, with synthetic people and devices.</summary>
 public sealed partial class SmartHomeTests
 {
-    private sealed class MovableClock : TimeProvider
-    {
-        public TimeSpan Ahead { get; set; }
-
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
-    }
-
-    private readonly MovableClock _clock = new();
+    private readonly OffsetClock _clock = new();
 
     private SmartHomeControl Control => Get<SmartHomeControl>();
 

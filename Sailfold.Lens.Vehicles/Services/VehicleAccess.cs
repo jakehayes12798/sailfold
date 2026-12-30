@@ -34,12 +34,7 @@ public sealed class VehicleAccess(IDbContextFactory<CoreDbContext> coreFactory)
     public async Task<HouseholdCaller> CallerAsync()
     {
         await using var core = await coreFactory.CreateDbContextAsync();
-        var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        return caller.PersonId is null
-            ? throw new UnauthorizedAccessException(
-                "This login is not linked to a person, so it has no vehicle records. Link the login to a household person and retry."
-            )
-            : caller;
+        return await HouseholdAccess.ResolveMemberAsync(core, "vehicle records");
     }
 
     /// <summary>Returns every vehicle the caller manages or drives.</summary>

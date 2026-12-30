@@ -144,7 +144,7 @@ public class ProviderDirectoryTests(DbFixture fx) : IClassFixture<DbFixture>
         await Connect(child.Id, provider);
         await using (var core = fx.Core())
         {
-            core.Guardianships.Add(new Guardianship { GuardianId = parent.Id, ChildId = child.Id });
+            fx.AddGuardianship(parent.Id, child.Id);
             core.AccessGrants.Add(
                 new AccessGrant
                 {

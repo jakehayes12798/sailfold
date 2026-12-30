@@ -423,23 +423,8 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         var today = TimeProvider.System.Today();
         await using (var core = fx.Core())
         {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = today.AddDays(-10),
-                }
-            );
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = former.Id,
-                    ChildId = child.Id,
-                    StartsOn = today.AddDays(-10),
-                    EndsOn = today.AddDays(-1),
-                }
-            );
+            fx.AddGuardianship(parent.Id, child.Id, today.AddDays(-10));
+            fx.AddGuardianship(former.Id, child.Id, today.AddDays(-10), today.AddDays(-1));
             core.AccessGrants.Add(
                 new AccessGrant
                 {
