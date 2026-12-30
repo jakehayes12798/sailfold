@@ -1,4 +1,5 @@
 using Sailfold.Core.Configuration;
+using Sailfold.Core.Import;
 using Sailfold.Data;
 using Microsoft.Extensions.Configuration;
 
@@ -36,7 +37,7 @@ public class DatabaseConnectionTests
         var result = DatabaseConnection.Resolve(config, "Proj", id =>
         {
             asked = id;
-            return "Host=vault;Database=d";
+            return ("Host=vault;Database=d", null);
         });
 
         Assert.Equal("secret-123", asked);
@@ -52,7 +53,7 @@ public class DatabaseConnectionTests
         var config = id is null ? Config() : Config((DatabaseConnection.SecretIdKey, id));
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            DatabaseConnection.Resolve(config, "Sailfold.Lens.Pets", _ => "unused")
+            DatabaseConnection.Resolve(config, "Sailfold.Lens.Pets", _ => ("unused", null))
         );
 
         Assert.Contains(DatabaseConnection.SecretIdKey, ex.Message);
@@ -69,12 +70,59 @@ public class DatabaseConnectionTests
         var config = Config((DatabaseConnection.SecretIdKey, "secret-abc"));
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            DatabaseConnection.Resolve(config, "Proj", _ => value)
+            DatabaseConnection.Resolve(config, "Proj", _ => (value, null))
         );
 
         Assert.Contains("BWS_ACCESS_TOKEN", ex.Message);
         Assert.Contains("secret-abc", ex.Message);
     }
+
+    [Fact]
+    public void An_unreadable_secret_says_why_bws_could_not_read_it()
+    {
+        var config = Config((DatabaseConnection.SecretIdKey, "secret-abc"));
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            DatabaseConnection.Resolve(config, "Proj", FailingRead)
+        );
+
+        Assert.Contains("secret-abc", ex.Message);
+        Assert.Contains("bws exited with code 7: synthetic cause", ex.Message);
+        Assert.Contains("BWS_ACCESS_TOKEN", ex.Message);
+    }
+
+    [Fact]
+    public void An_unreadable_document_key_says_why_bws_could_not_read_it()
+    {
+        var config = Config((DocumentFiles.SecretId, "secret-key"));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => DocumentFiles.FromConfiguration(config, FailingRead));
+
+        Assert.Contains(DocumentFiles.SecretId, ex.Message);
+        Assert.Contains("secret-key", ex.Message);
+        Assert.Contains("bws exited with code 7: synthetic cause", ex.Message);
+        Assert.Contains("restart", ex.Message);
+    }
+
+    [Fact]
+    public void A_document_key_of_the_wrong_shape_is_reported_without_its_value()
+    {
+        var config = Config((DocumentFiles.SecretId, "secret-key"));
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            DocumentFiles.FromConfiguration(config, _ => ("synthetic-not-a-key", null))
+        );
+
+        Assert.Contains("not 32 bytes in base64", ex.Message);
+        Assert.DoesNotContain("synthetic-not-a-key", ex.Message);
+    }
+
+    private static (string? Value, string? Failure) FailingRead(string id) =>
+        SecretsManagerConfigurationExtensions.TryReadSecret(
+            id,
+            (_, _) => Task.FromResult((7, "", "synthetic cause")),
+            _ => { }
+        );
 
     [Fact]
     public void The_two_copies_of_the_connection_string_key_agree() =>

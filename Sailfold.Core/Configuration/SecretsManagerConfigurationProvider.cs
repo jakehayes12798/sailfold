@@ -110,7 +110,7 @@ public class SecretsManagerConfigurationProvider : ConfigurationProvider
             ? text.Replace(token, "[redacted]", StringComparison.Ordinal)
             : text;
 
-    private static void Report(string message)
+    internal static void Report(string message)
     {
         Log.Warning("{Message}", message);
         Console.Error.WriteLine(message);
@@ -137,10 +137,40 @@ public static class SecretsManagerConfigurationExtensions
     /// the environment as it is.
     /// </param>
     /// <returns>The value, or null when it could not be read; the cause is logged.</returns>
-    public static string? ReadSecret(string secretId, IConfiguration? tokenSource = null)
+    public static string? ReadSecret(string secretId, IConfiguration? tokenSource = null) =>
+        TryReadSecret(secretId, tokenSource).Value;
+
+    /// <summary>Reads one secret's value and keeps why it could not be read, for a caller that has to say so in its own error.</summary>
+    /// <param name="secretId">The secret's id in Bitwarden Secrets Manager.</param>
+    /// <param name="tokenSource">Configuration that may carry the machine-account token, as for <see cref="ReadSecret">ReadSecret</see>.</param>
+    /// <returns>
+    /// The value, or a null value and the logged failure message: the secret id, the cause and what to check. The message never
+    /// holds the secret's value or the access token.
+    /// </returns>
+    public static (string? Value, string? Failure) TryReadSecret(string secretId, IConfiguration? tokenSource = null)
     {
         if (tokenSource is not null)
             BwsAccessToken.Apply(tokenSource);
-        return new ConfigurationBuilder().AddSecretsManager([new SecretMapping(secretId, "Secret")]).Build()["Secret"];
+        return TryReadSecret(secretId, BwsCli.RunAsync, SecretsManagerConfigurationProvider.Report);
+    }
+
+    internal static (string? Value, string? Failure) TryReadSecret(
+        string secretId,
+        Func<string[], CancellationToken, Task<(int ExitCode, string Output, string Error)>> run,
+        Action<string> report
+    )
+    {
+        string? failure = null;
+        var provider = new SecretsManagerConfigurationProvider(
+            [new SecretMapping(secretId, "Secret")],
+            run,
+            message =>
+            {
+                failure = message;
+                report(message);
+            }
+        );
+        provider.Load();
+        return (provider.TryGet("Secret", out var value) ? value : null, failure);
     }
 }
