@@ -58,7 +58,7 @@ public sealed class ToolRoundTripTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson("Owner");
         var nws = new FakeNws();
-        var tools = new WeatherTools(new WeatherService(Core, nws.Client(), new WeatherClock()));
+        var tools = new WeatherTools(new WeatherService(Core, nws.Client(), new TestClock(FakeNws.Now)));
         using var _ = DbFixture.As(owner.Login);
         var name = "l-" + Guid.NewGuid().ToString("N")[..12];
 

@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../scripts/sailfold-backup-dump.ps1')
-$stub = Join-Path ([IO.Path]::GetTempPath()) ('ge-pgdump-' + [guid]::NewGuid().ToString('N') + '.ps1')
+$stub = Join-Path ([IO.Path]::GetTempPath()) ('sf-pgdump-' + [guid]::NewGuid().ToString('N') + '.ps1')
 
 function Get-DumpFailure([string]$Body) {
     Set-Content -LiteralPath $stub -Value $Body

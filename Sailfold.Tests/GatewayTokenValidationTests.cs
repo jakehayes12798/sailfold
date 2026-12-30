@@ -73,7 +73,7 @@ public sealed class GatewayTokenValidationTests
             ),
         ];
 
-        var folder = Directory.CreateTempSubdirectory("ge-gateway-").FullName;
+        var folder = Directory.CreateTempSubdirectory("sf-gateway-").FullName;
         try
         {
             var address = $"http://127.0.0.1:{AdminExplorerGateTests.FreePort()}";

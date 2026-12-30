@@ -12,7 +12,7 @@ public static class PetReminderSources
     /// <summary>How far ahead reminders are listed and stored when the caller gives no window.</summary>
     public const int DefaultLookAheadDays = 60;
 
-    private const string Domain = "pets";
+    private const string Domain = PetAttachmentTargets.Domain;
 
     /// <summary>Returns the vaccine and medication events of living pets that are due within the window.</summary>
     /// <param name="db">The Pets context.</param>

@@ -20,7 +20,7 @@ public sealed partial class DocumentFiles
     /// <returns>The configured folder, or <see cref="DefaultRoot">the default</see> when the setting is absent.</returns>
     public static string RootFrom(IConfiguration configuration) => configuration[RootKey] ?? DefaultRoot;
 
-    private const string SecretId = "Sailfold:Documents:EncryptionKeySecretId";
+    internal const string SecretId = "Sailfold:Documents:EncryptionKeySecretId";
     // Compatibility: the settings key before the rename. Read only to refuse to start, never to load a key.
     private const string RetiredSecretId = "GuardianEye:Documents:EncryptionKeySecretId";
     private const int NonceSize = 12;
@@ -115,7 +115,13 @@ public sealed partial class DocumentFiles
     /// <exception cref="InvalidOperationException">
     /// The key is only named by the settings key from before the rename, or the referenced secret does not hold a usable key.
     /// </exception>
-    public static DocumentFiles FromConfiguration(IConfiguration configuration)
+    public static DocumentFiles FromConfiguration(IConfiguration configuration) =>
+        FromConfiguration(configuration, id => SecretsManagerConfigurationExtensions.TryReadSecret(id, configuration));
+
+    internal static DocumentFiles FromConfiguration(
+        IConfiguration configuration,
+        Func<string, (string? Value, string? Failure)> readSecret
+    )
     {
         var secretId = configuration[SecretId];
         if (string.IsNullOrWhiteSpace(secretId))
@@ -127,7 +133,7 @@ public sealed partial class DocumentFiles
                 );
             return new();
         }
-        var encoded = SecretsManagerConfigurationExtensions.ReadSecret(secretId, configuration);
+        var (encoded, failure) = readSecret(secretId);
         Span<byte> key = stackalloc byte[32];
         try
         {
@@ -137,7 +143,9 @@ public sealed partial class DocumentFiles
                 || count != key.Length
             )
                 throw new InvalidOperationException(
-                    $"Could not load a 32-byte base64 document encryption key from {SecretId}. Check BWS access and the referenced secret, then restart."
+                    encoded is null
+                        ? $"Could not load the document encryption key named by {SecretId}. {failure ?? $"Secret id '{secretId}' gave no value. Check BWS access and that the secret is not empty."} Then restart."
+                        : $"Could not load a 32-byte base64 document encryption key from {SecretId}: secret '{secretId}' was read, but its value is not 32 bytes in base64. Point the setting at the secret that holds the document key, or restore that key's value, then restart."
                 );
             return new DocumentFiles(key.ToArray());
         }

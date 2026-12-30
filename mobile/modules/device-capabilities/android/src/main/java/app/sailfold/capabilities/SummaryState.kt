@@ -89,6 +89,9 @@ internal data class SummaryWindow(val zone: ZoneId, val end: LocalDate) {
 
   /** The first instant after the window. */
   val through: Instant get() = end.atStartOfDay(zone).toInstant()
+
+  /** True when a session that ended at [instant] belongs to this window. */
+  fun holds(instant: Instant): Boolean = !instant.isBefore(from) && instant.isBefore(through)
 }
 
 /** The retry checkpoint that pins a sync window until its batch is saved for upload. */
@@ -276,7 +279,7 @@ internal fun <T> sessionItems(
 ): List<Map<String, Any>> {
   val included = records.filter {
     val value = session(it)
-    !value.end.isBefore(window.from) && value.end.isBefore(window.through) &&
+    window.holds(value.end) &&
       value.start.truncatedTo(ChronoUnit.SECONDS).isBefore(value.end.truncatedTo(ChronoUnit.SECONDS))
   }.sortedWith(compareBy({ session(it).end }, { session(it).origin }, { session(it).id }))
   if (included.size > maxSessions) throw TooManyRecords()

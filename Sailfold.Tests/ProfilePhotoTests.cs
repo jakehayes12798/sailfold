@@ -28,8 +28,8 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var person = fx.NewPerson();
         using var caller = DbFixture.As(person.Login);
         // Sizes no other test here uses: identical bytes on another record would rightly keep the file.
-        var first = Jpeg(31, 17);
-        var second = Jpeg(33, 19);
+        var first = TestImages.Jpeg(31, 17);
+        var second = TestImages.Jpeg(33, 19);
 
         var added = await store.AddAsync(Kind, person.Id, "first.jpg", first, null);
         Assert.True((await store.AddAsync(Kind, person.Id, "first.jpg", first, null)).AlreadyAttached);
@@ -80,8 +80,8 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var pet = (await PetLookup.MatchPetsAsync(pets, name)).Single().SubjectId;
         using var caller = DbFixture.As(fx.NewPerson().Login);
 
-        var added = await store.AddAsync(Kind, pet, "first.jpg", Jpeg(35, 21), null);
-        var replacement = await store.AddAsync(Kind, pet, "second.jpg", Jpeg(37, 23), null);
+        var added = await store.AddAsync(Kind, pet, "first.jpg", TestImages.Jpeg(35, 21), null);
+        var replacement = await store.AddAsync(Kind, pet, "second.jpg", TestImages.Jpeg(37, 23), null);
         Assert.Equal(replacement.Attachment.Id, Assert.Single(await store.ListAsync(pet, null)).Id);
         Assert.Null(await store.ReadAsync(added.Attachment.Id));
 
@@ -112,7 +112,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var other = fx.NewPerson();
         Guid id;
         using (DbFixture.As(owner.Login))
-            id = (await store.AddAsync(Kind, owner.Id, "owner.jpg", Jpeg(8, 8), null)).Attachment.Id;
+            id = (await store.AddAsync(Kind, owner.Id, "owner.jpg", TestImages.Jpeg(8, 8), null)).Attachment.Id;
 
         async Task SeesNothing()
         {
@@ -121,7 +121,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
             await Assert.ThrowsAsync<ToolException>(() => store.RemoveAsync(id));
             await Assert.ThrowsAsync<ToolException>(() => store.CaptionAsync(id, "no"));
             await Assert.ThrowsAsync<ToolException>(() =>
-                store.AddAsync(Kind, owner.Id, "other.jpg", Jpeg(9, 9), null)
+                store.AddAsync(Kind, owner.Id, "other.jpg", TestImages.Jpeg(9, 9), null)
             );
         }
 
@@ -154,13 +154,13 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 () => store.RemoveAsync(id),
                 () => store.CaptionAsync(id, "no"),
-                () => store.AddAsync(Kind, owner.Id, "other.jpg", Jpeg(9, 9), null),
+                () => store.AddAsync(Kind, owner.Id, "other.jpg", TestImages.Jpeg(9, 9), null),
             })
                 Assert.Contains("Only that person or their guardian", (await Assert.ThrowsAsync<ToolException>(change)).Message);
         }
         // The share is one way: it does not show the grantee's photo to the owner.
         using (DbFixture.As(other.Login))
-            await store.AddAsync(Kind, other.Id, "mine.jpg", Jpeg(7, 7), null);
+            await store.AddAsync(Kind, other.Id, "mine.jpg", TestImages.Jpeg(7, 7), null);
         using (DbFixture.As(owner.Login))
             Assert.Empty(await store.ListAsync(other.Id, null));
 
@@ -181,16 +181,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var (store, _) = NewStore();
         var parent = fx.NewPerson();
         var child = fx.NewPerson();
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(new Guardianship
-            {
-                GuardianId = parent.Id,
-                ChildId = child.Id,
-                StartsOn = TimeProvider.System.Today(),
-            });
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, TimeProvider.System.Today());
         var name = "Pet-" + Guid.NewGuid().ToString("N")[..8];
         await fx.Get<PetsTools>().AddPet(name, "Cat");
         await using var pets = fx.Pets();
@@ -198,9 +189,9 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
 
         using (DbFixture.As(parent.Login))
         {
-            await store.AddAsync(Kind, child.Id, "child.jpg", Jpeg(8, 8), null);
+            await store.AddAsync(Kind, child.Id, "child.jpg", TestImages.Jpeg(8, 8), null);
             var missing = await Assert.ThrowsAsync<ToolException>(() =>
-                store.AddAsync(Kind, Guid.NewGuid(), "nobody.jpg", Jpeg(8, 8), null)
+                store.AddAsync(Kind, Guid.NewGuid(), "nobody.jpg", TestImages.Jpeg(8, 8), null)
             );
             Assert.Contains("use its current id", missing.Message);
         }
@@ -208,7 +199,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
             Assert.Single(await store.ListAsync(child.Id, null));
         using (DbFixture.As(fx.NewPerson().Login))
         {
-            var photo = (await store.AddAsync(Kind, pet, "pet.jpg", Jpeg(10, 10), null)).Attachment;
+            var photo = (await store.AddAsync(Kind, pet, "pet.jpg", TestImages.Jpeg(10, 10), null)).Attachment;
             Assert.Equal(photo.Id, Assert.Single(await store.ListAsync(pet, null)).Id);
             await store.RemoveAsync(photo.Id);
         }
@@ -223,7 +214,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         using (DbFixture.As(owner.Login))
         {
-            var id = (await store.AddAsync(Kind, owner.Id, "owner.jpg", Jpeg(8, 8), null)).Attachment.Id;
+            var id = (await store.AddAsync(Kind, owner.Id, "owner.jpg", TestImages.Jpeg(8, 8), null)).Attachment.Id;
             Assert.Contains(id.ToString(), await tools.ListAsync(person: "me"));
             Assert.Contains(id.ToString(), await tools.ListAsync(person: owner.Name));
         }
@@ -248,12 +239,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var stranger = fx.NewPerson();
         await using (var core = fx.Core())
         {
-            core.Guardianships.Add(new Guardianship
-            {
-                GuardianId = parent.Id,
-                ChildId = child.Id,
-                StartsOn = TimeProvider.System.Today(),
-            });
+            fx.AddGuardianship(parent.Id, child.Id, TimeProvider.System.Today());
             core.AccessGrants.Add(new AccessGrant { SubjectId = sharer.Id, GranteeId = parent.Id, Domain = "health" });
             await core.SaveChangesAsync();
         }
@@ -269,7 +255,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.False(people.ContainsKey(stranger.Id));
         foreach (var (id, canManage) in people)
         {
-            Task Set() => store.AddAsync(Kind, id, "synthetic.jpg", Jpeg(12, 12), null);
+            Task Set() => store.AddAsync(Kind, id, "synthetic.jpg", TestImages.Jpeg(12, 12), null);
             if (canManage)
                 await Set();
             else
@@ -311,7 +297,7 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
         var other = fx.NewPerson();
         Guid id;
         using (DbFixture.As(owner.Login))
-            id = (await store.AddAsync(Kind, owner.Id, "owner.jpg", Jpeg(6, 6), null)).Attachment.Id;
+            id = (await store.AddAsync(Kind, owner.Id, "owner.jpg", TestImages.Jpeg(6, 6), null)).Attachment.Id;
         async Task<int> Denied()
         {
             await using var core = fx.Core();
@@ -337,12 +323,4 @@ public sealed class ProfilePhotoTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     private static readonly byte[] Key = RandomNumberGenerator.GetBytes(32);
-
-    private static byte[] Jpeg(int width, int height)
-    {
-        using var bitmap = new SKBitmap(width, height);
-        bitmap.Erase(SKColors.CornflowerBlue);
-        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
-        return data.ToArray();
-    }
 }

@@ -27,6 +27,7 @@ function Get-SailfoldTestRunArguments {
 }
 
 . (Join-Path $PSScriptRoot 'sailfold-secret-helpers.ps1')
+. (Join-Path $PSScriptRoot 'database-locale.ps1')
 
 function Get-SailfoldTestConnection {
     <#
@@ -168,7 +169,7 @@ function Initialize-SailfoldTestDatabase {
             throw "Could not drop the scratch database '$TestDb', so it was left as it was: $($dropped.Output) If it is being accessed by other users, close the other test run, psql or pgAdmin session that is connected to it and run the script again. To run against the existing contents instead, add -Reuse; to use a separate database, pass another name with -TestDb."
         }
     }
-    $created = & $Psql "create database $TestDb owner $Owner"
+    $created = & $Psql "create database $TestDb owner $Owner $SailfoldDatabaseLocale"
     if ($created.ExitCode -ne 0) {
         $state = if ($exists) { 'The old scratch database was already dropped.' } else { 'Nothing was changed.' }
         throw "Could not create the scratch database '$TestDb': $($created.Output) $state Check that the role '$Owner' exists, then run the script again."

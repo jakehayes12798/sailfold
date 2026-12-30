@@ -16,7 +16,7 @@ partial class VehiclesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228060308_ApplyNamingStandard";
+    public override string LastMigrationId => "20261230000006_InitialVehicles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {

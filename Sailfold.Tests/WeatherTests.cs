@@ -86,14 +86,6 @@ internal sealed class FakeNws : HttpMessageHandler
     public NwsClient Client(string? userAgent = null) => new(new HttpClient(this), userAgent);
 }
 
-/// <summary>A clock a test can move.</summary>
-internal sealed class WeatherClock : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = FakeNws.Now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>What is sent to the provider and how its answers and failures are read.</summary>
 public class NwsClientTests
 {
@@ -201,10 +193,10 @@ public class NwsClientTests
 /// <summary>Who may use which location, and stale or missing provider answers, against a real database.</summary>
 public class WeatherServiceTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private (WeatherService Service, FakeNws Nws, WeatherClock Clock) New()
+    private (WeatherService Service, FakeNws Nws, TestClock Clock) New()
     {
         var nws = new FakeNws();
-        var clock = new WeatherClock();
+        var clock = new TestClock(FakeNws.Now);
         var service = new WeatherService(
             fx.Get<IDbContextFactory<CoreDbContext>>(),
             nws.Client(),
@@ -220,16 +212,7 @@ public class WeatherServiceTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var child = fx.NewPerson("Child");
         login = child.Login;
-        using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = guardian,
-                ChildId = child.Id,
-                StartsOn = new DateOnly(2020, 1, 1),
-            }
-        );
-        core.SaveChanges();
+        fx.AddGuardianship(guardian, child.Id, new DateOnly(2020, 1, 1));
         return child.Id;
     }
 
