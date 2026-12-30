@@ -87,8 +87,8 @@ public static partial class SensitivityRules
     ];
 
     // CPT ranges, by number only (the descriptions are licensed): psychiatry, molecular pathology and genomic
-    // sequencing, maternity care and delivery, and contraception, sterilisation, fertility, pregnancy testing and
-    // obstetric ultrasound.
+    // sequencing, maternity care and delivery, contraception, sterilisation, fertility, pregnancy testing, obstetric
+    // ultrasound, and tests for HIV and sexually transmitted infections.
     private static readonly (int First, int Last)[] CptRanges =
     [
         (90785, 90899), (81105, 81479), (59000, 59899),
@@ -99,6 +99,14 @@ public static partial class SensitivityRules
         (58565, 58565), (58600, 58615), (58670, 58671), (58750, 58750), // tubal sterilisation and its reversal
         (76801, 76828), // obstetric ultrasound and fetal echocardiography
         (81025, 81025), (84702, 84704), (81507, 81512), // pregnancy tests and prenatal screening
+        // HIV tests, viral drug resistance included.
+        (86689, 86689), (86701, 86703), (87389, 87391), (87534, 87539), (87806, 87806), (87900, 87901), (87903, 87904),
+        (87906, 87906),
+        // Syphilis, chlamydia, gonorrhoea and tests for several organisms at once.
+        (86592, 86593), (86631, 86632), (86780, 86780), (87110, 87110), (87164, 87166), (87270, 87270), (87285, 87285),
+        (87320, 87320), (87490, 87492), (87494, 87494), (87590, 87592), (87800, 87801), (87810, 87810), (87850, 87850),
+        // Herpes simplex, human papillomavirus, trichomonas and Mycoplasma genitalium.
+        (86694, 86696), (87273, 87274), (87528, 87530), (87563, 87563), (87623, 87626), (87660, 87661), (87808, 87808),
     ];
 
     // RxNorm concepts for medicines that treat substance use disorders, so an order that carries only the code is
