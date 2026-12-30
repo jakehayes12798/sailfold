@@ -59,7 +59,7 @@ public class DocumentStore(
 
         return await StoreAsync(
             subjectId,
-            "pets",
+            PetAttachmentTargets.Domain,
             fileName,
             "application/json",
             ".json",

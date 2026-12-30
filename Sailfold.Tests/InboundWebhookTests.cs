@@ -62,12 +62,7 @@ public sealed class InboundWebhookTests(DbFixture fx) : IClassFixture<DbFixture>
 {
     private static readonly byte[] DocumentKey = RandomNumberGenerator.GetBytes(32);
 
-    private readonly FixedClock _clock = new(new DateTimeOffset(2026, 1, 31, 12, 0, 0, TimeSpan.Zero));
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
+    private readonly TestClock _clock = new(new DateTimeOffset(2026, 1, 31, 12, 0, 0, TimeSpan.Zero));
 
     private InboundWebhookStore Store(bool encrypted = true) =>
         new(fx.Get<IDbContextFactory<CoreDbContext>>(), new DocumentFiles(encrypted ? DocumentKey : null), _clock);

@@ -14,15 +14,10 @@ public sealed class GoalSuggestionTests(DbFixture fx) : IClassFixture<DbFixture>
 {
     private const string App = "com.example.reader";
 
-    private sealed class Clock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
-    }
-
     private GoalService Service() =>
         new(
             fx.Get<IDbContextFactory<CoreDbContext>>(),
-            new Clock(),
+            new TestClock(new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero)),
             new AppUsageGoalSource(
                 new UsageService(
                     fx.Get<IDbContextFactory<WellnessDbContext>>(),

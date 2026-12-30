@@ -537,18 +537,7 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
         var parent = fx.NewPerson("Parent");
         var child = fx.NewPerson("Child");
         var adult = fx.NewPerson("Adult");
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = new DateOnly(2020, 1, 1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, new DateOnly(2020, 1, 1));
         var entity = Id("bedroom_presence", "binary_sensor");
         _hub.Set(entity, "off", Ago(60));
         await ConnectAsync();

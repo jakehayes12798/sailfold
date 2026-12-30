@@ -604,11 +604,8 @@ public sealed class CommitmentService(
 
     private async Task<Me> CallerAsync(CoreDbContext core, CancellationToken ct)
     {
-        var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        if (caller.PersonId is not { } id)
-            throw new UnauthorizedAccessException(
-                "This login is not linked to a person, so it has no commitments. Next step: the household administrator must link it."
-            );
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "commitments", ct);
+        var id = caller.PersonId!.Value;
         var children = await HouseholdAccess
             .ActiveGuardianships(core)
             .Where(g => g.GuardianId == id)

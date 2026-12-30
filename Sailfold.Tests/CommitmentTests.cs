@@ -11,31 +11,17 @@ namespace Sailfold.Tests;
 /// <summary>Who may see and change household commitments, against a real database with synthetic people.</summary>
 public class CommitmentTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     private static readonly DateOnly Today = new(2030, 6, 15);
 
     private CommitmentService Service() =>
         new(
             fx.Get<IDbContextFactory<CoreDbContext>>(),
-            new FixedClock(new DateTimeOffset(2030, 6, 15, 12, 0, 0, TimeSpan.Zero))
+            new TestClock(new DateTimeOffset(2030, 6, 15, 12, 0, 0, TimeSpan.Zero))
         );
 
     private void MakeGuardian(Guid guardian, Guid child)
     {
-        using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = guardian,
-                ChildId = child,
-                StartsOn = TimeProvider.System.Today(),
-            }
-        );
-        core.SaveChanges();
+        fx.AddGuardianship(guardian, child, TimeProvider.System.Today());
     }
 
     private async Task<CommitmentView> AddAsync(
