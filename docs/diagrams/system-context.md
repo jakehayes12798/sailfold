@@ -28,7 +28,7 @@ flowchart LR
     Services["Plaid, health systems, Gmail, National Weather Service"]
     Home["Home Assistant"]
     Push["Push services"]
-    HostedAI["Hosted model for pet questions, opt-in"]
+    HostedAI["Hosted model for pet questions, when local chat is off and explicitly opted in"]
     Senders["Webhook senders"]
     Billers["Bill provider websites"]
   end
@@ -39,7 +39,7 @@ flowchart LR
   Tunnel --> Gateway
   Senders -->|"signed webhooks, through the tunnel"| Tunnel
   Gateway --> Lenses
-  Gateway -->|"loopback"| LocalAI
+  Gateway -->|"loopback chat and selected-pet questions"| LocalAI
   Gateway -.->|"token validation and web sign-in"| OIDC
   Gateway -.-> Secrets
   Gateway -.->|"wake-up notices"| Push

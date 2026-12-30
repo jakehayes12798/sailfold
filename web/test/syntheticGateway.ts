@@ -147,7 +147,17 @@ export const state = {
   /** Tools and admin paths that fail until a test clears them, and ones that never answer. */
   failing: new Set<string>(),
   stalled: new Set<string>(),
+  /** Tools whose answer waits for {@link release}, so a test can choose when content arrives. */
+  held: new Set<string>(),
 };
+
+const waiting: (() => void)[] = [];
+
+/** Sends the answers that `state.held` kept back, and keeps none back after this. */
+export function release() {
+  state.held.clear();
+  for (const answer of waiting.splice(0)) answer();
+}
 
 /** Answers the session, chat, admin and MCP requests. Other requests go on to the dev server. */
 export function handle(request: IncomingMessage, response: ServerResponse, next: () => void) {
@@ -203,6 +213,8 @@ export function handle(request: IncomingMessage, response: ServerResponse, next:
     if (state.stalled.has(params.name)) return;
     if (state.failing.has(params.name))
       return reply({ isError: true, content: [{ type: 'text', text: 'Synthetic failure. Try again.' }] });
-    return reply({ content: [{ type: 'text', text: JSON.stringify(tools[params.name](params.arguments ?? {})) }] });
+    const answer = () => reply({ content: [{ type: 'text', text: JSON.stringify(tools[params.name](params.arguments ?? {})) }] });
+    if (state.held.has(params.name)) return void waiting.push(answer);
+    return answer();
   });
 }

@@ -16,6 +16,11 @@ for (const [name, value] of Object.entries({
   addEventListener: window.addEventListener.bind(window),
   removeEventListener: window.removeEventListener.bind(window),
   scrollTo: () => {},
+  // jsdom lays nothing out, so nothing ever changes size.
+  ResizeObserver: class {
+    observe() {}
+    disconnect() {}
+  },
   IS_REACT_ACT_ENVIRONMENT: true,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });

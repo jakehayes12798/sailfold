@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createServer, type ViteDevServer } from 'vite';
 import { browserPath, launch, type Page } from './headless.ts';
-import { handle, petId, state } from './syntheticGateway.ts';
+import { handle, petId, release, state } from './syntheticGateway.ts';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -91,7 +91,14 @@ const otherScreens: Screen[] = [
   { name: 'Explorer rows', path: '/dashboard/admin', ready: says('Schema versions'), given: () => void (state.adminSite = true), then: `document.querySelector('.explorer nav li button').click()`, after: says('Synthetic value 2') },
   { name: 'Explorer record', path: '/dashboard/admin', ready: says('Schema versions'), given: () => void (state.adminSite = true), then: `document.querySelector('.explorer section li button').click()`, after: says('Related records') },
   { name: 'Signed out', path: '/', ready: says('Sign in with Google'), given: () => void (state.signedIn = false) },
-  { name: 'Loading', path: '/dashboard/activity', ready: says('Loading '), given: () => void state.stalled.add('list_activity_events'), busy: true },
+  // Ready once only the stalled list is still loading: an answer arriving during a walk would move what has focus.
+  {
+    name: 'Loading',
+    path: '/dashboard/activity',
+    ready: `${says('Loading Care activity')} && document.querySelectorAll('[aria-busy="true"]').length === 1 && !${says('Loading approvals')} && !${says('Loading notification')}`,
+    given: () => void state.stalled.add('list_activity_events'),
+    busy: true,
+  },
   { name: 'Failed', path: '/dashboard/services', ready: says('The tool failed'), given: () => void state.failing.add('list_connected_services') },
   { name: 'Explorer failed', path: '/dashboard/admin', ready: says('Synthetic failure'), given: () => void ((state.adminSite = true), state.failing.add('tables')) },
   { name: 'No access', path: '/dashboard/admin', ready: says('You do not have access'), given: () => void ((state.adminSite = true), (state.adminHere = false)) },
@@ -101,6 +108,7 @@ const otherScreens: Screen[] = [
 
 /** Puts the synthetic Gateway back to the household every test starts with. */
 function reset() {
+  release();
   Object.assign(state, { signedIn: true, adminSite: false, adminHere: true, adminElsewhere: false, pets: 1 });
   state.failing.clear();
   state.stalled.clear();
@@ -289,6 +297,35 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
       assert.deepEqual([...new Set(problems)], []);
     });
 
+  test('content arriving above the focused control does not push it under the bottom menu', async () => {
+    await page.size(320, 568);
+    await page.media('light');
+    const active = `document.activeElement.textContent === 'All events'`;
+    try {
+      reset();
+      state.held.add('list_webhook_events');
+      // Everything but the app events has arrived, so the only thing left to move the page is the held answer.
+      await show({
+        name: 'Activity still reading app events',
+        path: '/dashboard/activity',
+        ready: `${says('Loading Events from your apps')} && document.querySelectorAll('[aria-busy="true"]').length === 1 && !${says('Loading approvals')} && !${says('Loading notification')}`,
+        busy: true,
+      });
+      for (let presses = 0; presses < 60 && !(await page.evaluate<boolean>(active)); presses++) await page.press('Tab');
+      assert.ok(await page.evaluate<boolean>(active), 'Tab reaches All events');
+      assert.equal(await page.evaluate<string>(focusProblem), '');
+      const top = `document.activeElement.getBoundingClientRect().top + scrollY`;
+      const before = await page.evaluate<number>(top);
+      release();
+      await page.until(`!(${says('Loading Events from your apps')})`, 'the app events');
+      await page.evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`);
+      assert.ok((await page.evaluate<number>(top)) > before, 'the new content is above the control');
+      assert.equal(await page.evaluate<string>(focusProblem), '');
+    } finally {
+      reset();
+    }
+  });
+
   test('the keyboard opens a place from the menu and lands on the new page', async () => {
     await page.size(1440, 900);
     await show(screens[0]);
@@ -299,6 +336,27 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
     await page.evaluate(`document.querySelector('nav[aria-label="Main"] a').focus(); history.back()`);
     await page.until(`location.pathname === '/dashboard'`, 'Home to come back');
     await page.until(`document.activeElement.id === 'main'`, 'focus to follow Back to the page');
+  });
+
+  test('a page opened from the menu by keyboard stays at its top while its content arrives', async () => {
+    const problems: string[] = [];
+    try {
+      for (const [width, height, path] of [[1440, 900, '/dashboard/activity'], [320, 568, '/dashboard/household']] as const) {
+        reset();
+        await page.size(width, height);
+        await page.media('light');
+        await show(screens[0]);
+        await page.evaluate(`scrollTo(0, 0); document.querySelector('nav[aria-label="Main"] a[href="${path}"]').focus()`);
+        await page.press('Enter');
+        await page.until(`location.pathname === '${path}' && !document.querySelector('[aria-busy="true"]')`, `${path} to load`);
+        await page.evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`);
+        const scrolled = await page.evaluate<number>('scrollY');
+        if (scrolled) problems.push(`${path} at ${width}px scrolled down ${scrolled}px`);
+      }
+    } finally {
+      reset();
+    }
+    assert.deepEqual(problems, []);
   });
 
   const focus = (selector: string) => page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
