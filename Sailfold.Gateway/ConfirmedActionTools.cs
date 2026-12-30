@@ -21,6 +21,7 @@ namespace Sailfold.Gateway;
 /// <param name="creditReports">Finance service for credit-report deletion; null where Finance is not configured.</param>
 /// <param name="healthData">Deletes a person's Health Lens data; null where Health is not configured.</param>
 /// <param name="healthConnections">Disconnects a health system connection; null where Health is not configured.</param>
+/// <param name="chatActions">The typed reversible action adapters for member chat.</param>
 [McpServerToolType]
 public sealed class ConfirmedActionTools(
     IDbContextFactory<CoreDbContext> factory,
@@ -31,7 +32,8 @@ public sealed class ConfirmedActionTools(
     HealthAccess? access = null,
     CreditReportImportFlow? creditReports = null,
     HealthDataDeletionService? healthData = null,
-    HealthConnectionDisconnectService? healthConnections = null
+    HealthConnectionDisconnectService? healthConnections = null,
+    ChatActionProposals? chatActions = null
 )
 {
     internal const string ListTool = "list_sailfold_actions";
@@ -81,6 +83,39 @@ public sealed class ConfirmedActionTools(
                             risk = "internal-reversible",
                             requiresExplicitApproval = true,
                             effect = Effect,
+                        },
+                        new
+                        {
+                            action = ChatActionProposals.GoalState,
+                            domain = "goals",
+                            resource = "a goal the signed-in member owns; pass goalId, state and optional pause dates in details",
+                            scope = "own goals",
+                            permission = "write",
+                            risk = "internal-reversible",
+                            requiresExplicitApproval = true,
+                            effect = "Pause, resume, archive or restore the reviewed goal.",
+                        },
+                        new
+                        {
+                            action = ChatActionProposals.CommitmentStatus,
+                            domain = "commitments",
+                            resource = "a commitment the signed-in member owns; pass commitmentId and status in details",
+                            scope = "own commitments",
+                            permission = "write",
+                            risk = "internal-reversible",
+                            requiresExplicitApproval = true,
+                            effect = "Change the reviewed commitment's status to open, done or cancelled.",
+                        },
+                        new
+                        {
+                            action = ChatActionProposals.WatchListAdd,
+                            domain = "media",
+                            resource = "the household watch list; pass title, kind and an optional release year in details",
+                            scope = "shared household watch list",
+                            permission = "write",
+                            risk = "internal-reversible",
+                            requiresExplicitApproval = true,
+                            effect = "Add the reviewed title or fill in an unspecified release year on the existing entry.",
                         },
                         new
                         {
@@ -147,19 +182,24 @@ public sealed class ConfirmedActionTools(
     /// <param name="action">An exact action name from the catalog.</param>
     /// <param name="ct">Request cancellation.</param>
     /// <param name="target">For actions on one resource, its identifier from the associated listing tool.</param>
+    /// <param name="details">Typed input for an owned goal, owned commitment or shared watch-list change.</param>
     /// <returns>The proposal, exact effect, expiry and confirmation fields.</returns>
     [McpServerTool(Name = PrepareTool)]
     [Description(
         "Prepare a supported action for review. Show its exact effect and wait for the member's explicit approval before confirming."
     )]
-    public Task<string> Prepare(string action, CancellationToken ct, string? target = null) =>
+    public Task<string> Prepare(string action, CancellationToken ct, string? target = null, JsonElement? details = null) =>
         ToolErrors.RunAsync(PrepareTool, async () =>
         {
-            if (action is not (Pause or DisconnectBankAction or RevokeShare or DeleteReport or DeleteHealth or DisconnectHealth))
+            var reviewed = ChatActionProposals.Handles(action);
+            if (!reviewed && action is not (Pause or DisconnectBankAction or RevokeShare or DeleteReport or DeleteHealth or DisconnectHealth))
                 throw Rejected(
                     "unknown-action",
                     "The requested action is unavailable. Use list_sailfold_actions to choose an action."
                 );
+            if (reviewed ? target is not null : details is not null)
+                throw Rejected("unexpected-arguments",
+                    "This action received the wrong proposal fields. Check list_sailfold_actions and prepare it with the fields shown there.");
 
             var caller = MemberSession.Require(http.HttpContext);
             await using var db = await factory.CreateDbContextAsync(ct);
@@ -167,8 +207,17 @@ public sealed class ConfirmedActionTools(
             var owner = await MonitorTools.LockOwnerAsync(db, caller, ct);
             var effect = Effect;
             var version = Guid.Empty;
+            string? payload = null;
             string expectedState = "active";
-            if (action == Pause)
+            if (reviewed)
+            {
+                if (chatActions is null)
+                    throw Rejected("chat-actions-unavailable",
+                        "The Gateway cannot prepare this reversible action. Ask the operator to restore the action service.");
+                (effect, payload) = await chatActions.PrepareAsync(db, caller.PersonId, action, details, ct);
+                expectedState = "reviewed";
+            }
+            else if (action == Pause)
             {
                 var current = await MonitorTools.CurrentAsync(db, caller, ct);
                 if (current?.State != "active")
@@ -307,6 +356,7 @@ public sealed class ConfirmedActionTools(
                 SessionId = caller.Id,
                 Action = action,
                 ResourceVersion = version,
+                ReviewPayload = payload,
                 IdempotencyKey = Guid.NewGuid(),
                 PreparedAt = now,
                 ExpiresAt = now + Lifetime,
@@ -392,6 +442,10 @@ public sealed class ConfirmedActionTools(
                         : null;
                 if (now < proposal.PreparedAt || now >= proposal.ExpiresAt)
                     proposal.Outcome = "expired";
+                else if (ChatActionProposals.Handles(proposal.Action))
+                    proposal.Outcome = chatActions is null
+                        ? "resource-changed"
+                        : await chatActions.ApplyAsync(db, proposal, ct);
                 else if (proposal.Action == DisconnectBankAction && disconnect is not null)
                 {
                     var result = await disconnect.DisconnectAsync(proposal.ResourceVersion, ct);
@@ -444,6 +498,7 @@ public sealed class ConfirmedActionTools(
                 }
                 proposal.ReceiptId = Guid.NewGuid();
                 proposal.CompletedAt = now;
+                proposal.ReviewPayload = null;
                 await db.SaveChangesAsync(ct);
             }
             await transaction.CommitAsync(ct);
@@ -479,6 +534,12 @@ public sealed class ConfirmedActionTools(
                             "Nothing was changed by this approval: a health portal sync is running and uses the saved sign-in. Wait a minute, then prepare disconnect_health_connection again.",
                         "resource-changed" when proposal.Action == DisconnectHealth =>
                             "Nothing was changed by this approval: the connection differs from what you reviewed or is already gone. Call list_health_providers before preparing a new proposal.",
+                        "applied" when proposal.Action == ChatActionProposals.GoalState => "The reviewed goal state changed.",
+                        "applied" when proposal.Action == ChatActionProposals.CommitmentStatus => "The reviewed commitment status changed.",
+                        "applied" when proposal.Action == ChatActionProposals.WatchListAdd => "The reviewed watch-list change was saved.",
+                        "unchanged" => "The record already matched your request. Nothing was changed.",
+                        "resource-changed" when ChatActionProposals.Handles(proposal.Action) =>
+                            "The record or your access changed after the review. Nothing was applied. Ask again for a fresh proposal.",
                         "applied" => "Foreground reminder checks are paused.",
                         "expired" => "The approval expired. Prepare and review a new proposal.",
                         "denied" =>
@@ -562,6 +623,7 @@ public sealed class ConfirmedActionTools(
                 proposal.ReceiptId = Guid.NewGuid();
                 proposal.CompletedAt = now;
                 proposal.Outcome = now >= proposal.ExpiresAt ? "expired" : "denied";
+                proposal.ReviewPayload = null;
                 await db.SaveChangesAsync(ct);
             }
             await transaction.CommitAsync(ct);
@@ -616,26 +678,26 @@ public sealed class ConfirmedActionTools(
         });
 
     /// <summary>The digest of a proposal's immutable fields and the effect the member reviewed.</summary>
-    private static string HashOf(ConfirmedActionProposal proposal, string effect) =>
-        Convert.ToHexString(
-            SHA256.HashData(
-                JsonSerializer.SerializeToUtf8Bytes(
-                    new
-                    {
-                        proposal.Id,
-                        proposal.AccountId,
-                        proposal.PersonId,
-                        proposal.SessionId,
-                        proposal.Action,
-                        proposal.ResourceVersion,
-                        proposal.IdempotencyKey,
-                        proposal.ExpiresAt,
-                        Effect = effect,
-                    },
-                    Json
-                )
-            )
-        );
+    private static string HashOf(ConfirmedActionProposal proposal, string effect)
+    {
+        var binding = new
+        {
+            proposal.Id,
+            proposal.AccountId,
+            proposal.PersonId,
+            proposal.SessionId,
+            proposal.Action,
+            proposal.ResourceVersion,
+            proposal.IdempotencyKey,
+            proposal.ExpiresAt,
+            Effect = effect,
+        };
+        // Preserve the original format for legacy proposals whose preview is rehashed at confirmation.
+        var bytes = proposal.ReviewPayload is null
+            ? JsonSerializer.SerializeToUtf8Bytes(binding, Json)
+            : JsonSerializer.SerializeToUtf8Bytes(new { Binding = binding, proposal.ReviewPayload }, Json);
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
 
     private static string HealthDeletionEffect(HealthDataPreview preview) =>
         $"{DeleteHealthEffect} Person: {preview.Person}. Counts: {JsonSerializer.Serialize(preview.Counts, Json)}. Preview code {preview.Code}. {HealthDataDeletionService.KeptStatement}";

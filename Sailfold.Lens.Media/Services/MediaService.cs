@@ -22,6 +22,18 @@ public sealed record WatchListItem(
     DateTimeOffset AddedAt
 );
 
+/// <summary>A normalized watch-list addition and the entry, if any, that was reviewed.</summary>
+/// <param name="Title">The requested title.</param>
+/// <param name="Kind">Movie or show.</param>
+/// <param name="Year">The requested release year.</param>
+/// <param name="ExistingId">The matching entry seen at review time.</param>
+/// <param name="ExistingTitle">The matching entry's stored title.</param>
+/// <param name="ExistingYear">The matching entry's stored release year.</param>
+/// <param name="Effect">The exact change the member reviews.</param>
+public sealed record WatchListAdditionReview(
+    string Title, string Kind, int? Year, Guid? ExistingId, string? ExistingTitle, int? ExistingYear, string Effect
+);
+
 /// <summary>The household watch list: one list every member reads and changes. It stores only what members type.</summary>
 /// <param name="coreFactory">The household-scoped database.</param>
 /// <param name="clock">The clock.</param>
@@ -49,6 +61,82 @@ public sealed class MediaService(IDbContextFactory<CoreDbContext> coreFactory, T
         CancellationToken ct = default
     )
     {
+        var addition = NormalizeAddition(title, kind, year);
+        await using var core = await coreFactory.CreateDbContextAsync(ct);
+        var (me, caller) = await CallerAsync(core);
+        await using var transaction = await core.Database.BeginTransactionAsync(ct);
+        await LockTitleAsync(core, addition.Key, addition.Kind, ct);
+        var listed = await ListedAsync(core, addition.Key, addition.Kind, addition.Year, ct);
+        var (entry, changed) = StageAddition(core, me, addition, listed);
+        try
+        {
+            if (changed)
+            {
+                await core.SaveChangesAsync(ct);
+                await LogAsync(core, caller, me, "add_to_watch_list");
+            }
+        }
+        catch (DbUpdateException ex)
+            when (listed is null && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            core.ChangeTracker.Clear();
+            var other = await ListedAsync(core, addition.Key, addition.Kind, addition.Year, ct);
+            if (other is null)
+                throw;
+            await transaction.CommitAsync(ct);
+            return (other.Id, other.Title, other.Year, true);
+        }
+        await transaction.CommitAsync(ct);
+        return (entry.Id, entry.Title, entry.Year, listed is not null);
+    }
+
+    /// <summary>Describes what an authorized addition would do to the shared household watch list.</summary>
+    /// <param name="core">The existing proposal transaction's context.</param>
+    /// <param name="title">The requested title.</param>
+    /// <param name="kind">Movie or show.</param>
+    /// <param name="year">The requested release year, if known.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The canonical request, current match and review text.</returns>
+    public async Task<WatchListAdditionReview> ReviewAdditionAsync(
+        CoreDbContext core, string? title, string? kind, int? year, CancellationToken ct)
+    {
+        var addition = NormalizeAddition(title, kind, year);
+        await CallerAsync(core);
+        await LockTitleAsync(core, addition.Key, addition.Kind, ct);
+        var listed = await ListedAsync(core, addition.Key, addition.Kind, addition.Year, ct);
+        var effect = listed is null
+            ? $"Add “{addition.Title}” ({addition.Kind}, {YearLabel(addition.Year)}) to the shared household watch list."
+            : listed.Year is null && addition.Year is not null
+                ? $"Fill in the release year of “{listed.Title}” ({addition.Kind}) from unspecified to {YearLabel(addition.Year)} on the shared household watch list."
+                : $"Keep “{listed.Title}” ({addition.Kind}, {YearLabel(listed.Year)}) on the shared household watch list. The matching entry stays as it is.";
+        return new(addition.Title, addition.Kind, addition.Year, listed?.Id, listed?.Title, listed?.Year, effect);
+    }
+
+    /// <summary>Applies an approved addition only when the matching entry still agrees with the member's preview.</summary>
+    /// <param name="core">The confirmation transaction's context.</param>
+    /// <param name="review">The server-held review.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The receipt outcome, saved by the caller in the same transaction.</returns>
+    public async Task<string> ApplyReviewedAdditionAsync(
+        CoreDbContext core, WatchListAdditionReview review, CancellationToken ct)
+    {
+        var addition = NormalizeAddition(review.Title, review.Kind, review.Year);
+        var (me, caller) = await CallerAsync(core);
+        await LockTitleAsync(core, addition.Key, addition.Kind, ct);
+        var listed = await ListedAsync(core, addition.Key, addition.Kind, addition.Year, ct);
+        if (listed?.Id != review.ExistingId || listed?.Title != review.ExistingTitle || listed?.Year != review.ExistingYear)
+            return "resource-changed";
+        var (_, changed) = StageAddition(core, me, addition, listed);
+        if (!changed)
+            return "unchanged";
+        await LogAsync(core, caller, me, "add_to_watch_list");
+        return "applied";
+    }
+
+    private sealed record Addition(string Title, string Key, string Kind, int? Year);
+
+    private static Addition NormalizeAddition(string? title, string? kind, int? year)
+    {
         var text = title?.Trim() ?? "";
         var key = NameKey.Normalize(text);
         if (key.Length == 0 || text.Length > MaxTitleLength)
@@ -62,48 +150,39 @@ public sealed class MediaService(IDbContextFactory<CoreDbContext> coreFactory, T
             throw new ToolException(
                 $"year must be a release year from 1870 to 2200, not {year}. Retry with that year, or leave it out."
             );
+        return new(text, key, type, year);
+    }
 
-        await using var core = await coreFactory.CreateDbContextAsync(ct);
-        var (me, caller) = await CallerAsync(core);
-        if (await ListedAsync(core, key, type, year, ct) is { } listed)
+    private (WatchListEntry Entry, bool Changed) StageAddition(
+        CoreDbContext core, Guid personId, Addition addition, WatchListEntry? listed)
+    {
+        if (listed is not null)
         {
-            // A year given later completes an entry that had none.
-            if (listed.Year is null && year is not null)
-            {
-                listed.Year = year;
-                await core.SaveChangesAsync(ct);
-                await LogAsync(core, caller, me, "add_to_watch_list");
-            }
-            return (listed.Id, listed.Title, listed.Year, true);
+            if (listed.Year is not null || addition.Year is null)
+                return (listed, false);
+            listed.Year = addition.Year;
+            return (listed, true);
         }
 
         var entry = new WatchListEntry
         {
-            Title = text,
-            TitleKey = key,
-            Kind = type,
-            Year = year,
-            AddedByPersonId = me,
+            Title = addition.Title,
+            TitleKey = addition.Key,
+            Kind = addition.Kind,
+            Year = addition.Year,
+            AddedByPersonId = personId,
             AddedAt = clock.GetUtcNow(),
         };
         core.WatchList.Add(entry);
-        try
-        {
-            await core.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            // Someone else added it between the check and the save.
-            core.ChangeTracker.Clear();
-            var other = await ListedAsync(core, key, type, year, ct);
-            if (other is null)
-                throw;
-            return (other.Id, other.Title, other.Year, true);
-        }
-        await LogAsync(core, caller, me, "add_to_watch_list");
-        return (entry.Id, entry.Title, entry.Year, false);
+        return (entry, true);
     }
+
+    private static string YearLabel(int? year) =>
+        year is { } number ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : "release year unspecified";
+
+    // All changes for a normalized title and kind use one lock, including when a matching row does not exist yet.
+    private static Task LockTitleAsync(CoreDbContext core, string key, string kind, CancellationToken ct) =>
+        core.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"sailfold:watch-list:" + kind + ":" + key}, 0))", ct);
 
     /// <summary>Lists the watch list.</summary>
     /// <param name="ct">Cancels the call.</param>
@@ -137,12 +216,18 @@ public sealed class MediaService(IDbContextFactory<CoreDbContext> coreFactory, T
             throw new ToolException("That is not a watch list entry id. " + next);
         await using var core = await coreFactory.CreateDbContextAsync(ct);
         var (me, caller) = await CallerAsync(core);
+        await using var transaction = await core.Database.BeginTransactionAsync(ct);
+        var match = await core.WatchList.AsNoTracking().Where(entry => entry.Id == entryId)
+            .Select(entry => new { entry.TitleKey, entry.Kind }).FirstOrDefaultAsync(ct)
+            ?? throw new ToolException("No watch list entry has that id; it may already have been removed. " + next);
+        await LockTitleAsync(core, match.TitleKey, match.Kind, ct);
         var row =
             await core.WatchList.FirstOrDefaultAsync(e => e.Id == entryId, ct)
             ?? throw new ToolException("No watch list entry has that id; it may already have been removed. " + next);
         core.WatchList.Remove(row);
         await core.SaveChangesAsync(ct);
         await LogAsync(core, caller, me, "remove_from_watch_list");
+        await transaction.CommitAsync(ct);
         return row.Title;
     }
 
@@ -160,6 +245,7 @@ public sealed class MediaService(IDbContextFactory<CoreDbContext> coreFactory, T
             // The same year first, then the oldest.
             .OrderByDescending(e => e.Year == year)
             .ThenBy(e => e.AddedAt)
+            .ThenBy(e => e.Id)
             .FirstOrDefaultAsync(ct);
 
     private static async Task<(Guid Me, HouseholdCaller Caller)> CallerAsync(CoreDbContext core)

@@ -468,6 +468,7 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbContext(
             entity.ToTable("confirmed_action_proposal", DatabaseSchemas.Mobile);
             entity.Property(proposal => proposal.Action).HasMaxLength(80);
             entity.Property(proposal => proposal.Hash).HasMaxLength(64);
+            entity.Property(proposal => proposal.ReviewPayload).HasColumnType("jsonb");
             entity.Property(proposal => proposal.Outcome).HasMaxLength(32);
         });
         DatabaseNaming.Apply(modelBuilder);

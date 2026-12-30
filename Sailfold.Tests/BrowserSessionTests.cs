@@ -193,7 +193,7 @@ public sealed class BrowserSessionTests(DbFixture fx) : IClassFixture<DbFixture>
         await monitor.Change("approve", schedule, default);
 
         Task<LocalChatAnswer> AskPause() => LocalChatTests.Ask(
-            new LocalChatTests.FakeModel().Calls((LocalChat.ProposePause, new { })),
+            new LocalChatTests.FakeModel().Calls((LocalChat.ProposeAction, new { action = ConfirmedActionTools.Pause })),
             browser, "Pause my reminders.", tools: (services, server) =>
             {
                 services.AddSingleton(fx.Get<IDbContextFactory<CoreDbContext>>());

@@ -243,12 +243,13 @@ public sealed class LocalChatTests
         var ran = new List<string>();
         var model = new FakeModel()
             .Calls((ConfirmedActionTools.ConfirmTool, new { }),
-                (LocalChat.ProposePause, new { target = "another-account" }))
-            .Calls((LocalChat.ProposePause, new { }), (LocalChat.ProposePause, new { }));
+                (LocalChat.ProposeAction, new { action = ConfirmedActionTools.Pause, target = "another-account" }))
+            .Calls((LocalChat.ProposeAction, new { action = ConfirmedActionTools.Pause }),
+                (LocalChat.ProposeAction, new { action = ConfirmedActionTools.Pause }));
         var answer = await Ask(model, Member("write"), "Pause my reminders.", ran,
             tools: (_, server) => server.WithTools<FakeActions>());
 
-        Assert.Contains(LocalChat.ProposePause, model.Offered);
+        Assert.Contains(LocalChat.ProposeAction, model.Offered);
         Assert.DoesNotContain(ConfirmedActionTools.PrepareTool, model.Offered);
         Assert.DoesNotContain(ConfirmedActionTools.ConfirmTool, model.Offered);
         Assert.DoesNotContain(ConfirmedActionTools.DenyTool, model.Offered);
@@ -269,10 +270,11 @@ public sealed class LocalChatTests
         if (!app)
             http.Features.Set<BrowserSession>(null);
         var ran = new List<string>();
-        var model = new FakeModel().Calls((LocalChat.ProposePause, new { })).Says("A pause is unavailable.");
+        var model = new FakeModel().Calls((LocalChat.ProposeAction, new { action = ConfirmedActionTools.Pause }))
+            .Says("A pause is unavailable.");
         var answer = await Ask(model, http, "Pause my reminders.", ran,
             tools: (_, server) => server.WithTools<FakeActions>());
-        Assert.DoesNotContain(LocalChat.ProposePause, model.Offered);
+        Assert.DoesNotContain(LocalChat.ProposeAction, model.Offered);
         Assert.Null(answer.Proposal);
         Assert.Empty(ran);
     }

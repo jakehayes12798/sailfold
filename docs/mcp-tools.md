@@ -18,7 +18,7 @@ Stage 2 member chat can select **Member-safe read** tools and the named **Side-e
 
 - **Member-safe read** reads stored data or app metadata under the existing permissions. Billing history, Smart Home entity names, and phone session tools retain the narrower rules in their rows.
 - **Side-effecting read** can contact a provider or refresh local reminder state during a read. Gmail receives queries or message identifiers. The National Weather Service may receive the coordinates of a saved location. The reminder reads can refresh local derived reminder rows for authorized writers. The Smart Home owner's entity listing calls the household's Home Assistant with the saved token. The Gateway does not send the chat transcript to those services.
-- **Proposed write** marks a candidate for the separate [confirmed-action policy](guardianai-confirmed-actions.md) ([#324](https://github.com/jakehayes12798/sailfold/issues/324)). Each needs an approved operation, a pending proposal with its exact effect, and explicit member confirmation. The MCP tool selector offers reads only. The first chat proposal, pausing the member's personal reminder monitor, uses an internal suggestion handled by the Gateway and the existing app confirmation service.
+- **Proposed write** marks an operation for the separate [confirmed-action policy](guardianai-confirmed-actions.md) ([#324](https://github.com/jakehayes12798/sailfold/issues/324)). The MCP tool selector offers reads only. Chat uses a Gateway suggestion for the four approved actions, and the app shows their pending proposals and exact effects for explicit member confirmation.
 - **Privileged/operator-only** covers host stdio, server diagnostics, and owner-level provider configuration. Use the documented operator workflow.
 - **Unsupported** covers separate consent and setup workflows, changes outside the proposed set, and hosted inference. Use the documented app or direct MCP workflow where one is available.
 
@@ -50,7 +50,7 @@ The [selector suite](../Sailfold.Tests/ChatToolSelectorTests.cs) checks the inve
 | `list_activity_events` | Remote, read and write accounts, phone and web app sessions only | List recent care reminder activity for your own Health Lens and your household's Pets Lens in the signed-in phone or web app. | Member-safe read |
 | `list_attachments` | Remote, read and write accounts | Lists the photos and videos attached to a pet, a pet record, a health record or a call recording, and the profile photo of a pet or person: file name, media type, caption, what each is attached to and a link to view or play it. | Member-safe read |
 | `list_connected_services` | Remote, read and write accounts | Lists the other apps the household opens from Sailfold's launcher, in launcher order: id, name, subtitle, address (null when none is entered), icon and whether it is enabled. | Member-safe read |
-| `list_sailfold_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, denied, expired, resource-changed, sync-running, disconnect-pending or cleanup-pending) and whose authority was used. | Member-safe read. Reads the member's own action history. |
+| `list_sailfold_action_history` | Remote, read and write accounts, phone and web app sessions only | List recent action proposals with status (pending, applied, unchanged, denied, expired, resource-changed, sync-running, disconnect-pending or cleanup-pending) and whose authority was used. | Member-safe read. Reads the member's own action history. |
 | `list_sailfold_actions` | Remote, read and write accounts, phone and web app sessions only | List supported actions and their approval rules. | Member-safe read. Reads the app's action catalog for this member. |
 | `list_mailboxes` | Remote, read and write accounts | Lists the connected Google mailboxes you may search: your own, and shared ones if you are an adult. | Member-safe read |
 | `list_mobile_devices` | Remote, read and write accounts, mobile sessions only | List the current member's active mobile sessions and last contact times. | Member-safe read. Requires the member's phone session. |
@@ -200,7 +200,7 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `add_commitment` | Remote, write accounts | Adds a household commitment with an owner (you, or a child you are guardian of). | Proposed write. An app could show the new private commitment before creation. |
 | `get_commitment` | Remote, read and write accounts | Reads one commitment and its history: who created, changed, completed, reopened or cancelled it, and when. | Member-safe read |
 | `list_commitments` | Remote, read and write accounts | Lists household commitments you may see (yours, your children's, and ones shared with you), soonest due first, with overdue ones marked. | Member-safe read |
-| `set_commitment_status` | Remote, write accounts | Marks a commitment you own, or your child's, done or cancelled, or open to reopen it. | Proposed write. An app could show the exact status change, which can be reversed. |
+| `set_commitment_status` | Remote, write accounts | Marks a commitment you own, or your child's, done or cancelled, or open to reopen it. | Proposed write. Chat can prepare the exact status change for a commitment the signed-in member owns. |
 | `set_commitment_visibility` | Remote, write accounts | Shares or unshares a commitment you own, or your child's: private, selected (sharedWith replaces the whole list) or household. | Unsupported. Changes what other household members may read. |
 | `update_commitment` | Remote, write accounts | Changes the title or due date of a commitment you own, or your child's. | Proposed write. An app could show the exact title or due date change. |
 
@@ -216,7 +216,7 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 | `list_goals` | Remote, read and write accounts | Lists your goals, your children's goals and goals others shared with you. | Member-safe read |
 | `record_goal_check_in` | Remote, write accounts | Records what the person says they did, in the goal's unit; 0 records that nothing was done. | Unsupported. Creates or changes a goal or its activity records. |
 | `revoke_goal_share` | Remote, write accounts | Ends a person's access to one shared goal. | Unsupported. Deletes data or revokes access. |
-| `set_goal_state` | Remote, write accounts | pause, resume, archive or restore a goal. | Proposed write. An app could show the exact goal state change, which can be reversed. |
+| `set_goal_state` | Remote, write accounts | Pause, resume, archive or restore a goal. | Proposed write. Chat can prepare the exact change for a goal the signed-in member owns. |
 | `share_goal` | Remote, write accounts | Lets one household person read one goal: its definition, progress and check-in amounts, never its notes. | Unsupported. Discloses records or widens access. |
 | `suggest_goal_check_ins` | Remote, read and write accounts | Suggests check-ins from the stored phone usage of one app; records nothing. | Member-safe read |
 
@@ -262,7 +262,7 @@ Issuing or replacing the webhook address and secrets has no tool: the assistant 
 
 | Tool | Availability | Purpose | GuardianAI chat eligibility |
 | --- | --- | --- | --- |
-| `add_to_watch_list` | Remote, write accounts | Adds a movie or show to the household's shared watch list. | Proposed write. An app could show the exact title and shared destination. |
+| `add_to_watch_list` | Remote, write accounts | Adds a movie or show to the household's shared watch list. | Proposed write. Chat can prepare the exact title, kind, year and shared destination. |
 | `list_watch_list` | Remote, read and write accounts | Lists the household's shared watch list, oldest first. | Member-safe read |
 | `remove_from_watch_list` | Remote, write accounts | Removes one entry from the household's shared watch list, using its id from list_watch_list. | Unsupported. Deletes data or revokes access. |
 

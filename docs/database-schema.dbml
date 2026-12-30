@@ -755,6 +755,7 @@ Table mobile.confirmed_action_proposal {
   "completed_at" "timestamptz"
   "outcome" "varchar(32)"
   "updated_at" "timestamptz" [not null]
+  "review_payload" "jsonb"
 }
 
 Table mobile.monitor_event {
