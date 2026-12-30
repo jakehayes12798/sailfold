@@ -24,7 +24,11 @@ public class ChatToolSelectorTests
     private const string LimitVariable = "SAILFOLD_SELECT_LIMIT";
 
     private static readonly IReadOnlyList<Tool> Registered = Register();
-    private static readonly GatewayOptions Config = new() { PetCareShareOwner = "issuer|owner" };
+    private static readonly GatewayOptions Config = new()
+    {
+        PetCareShareOwner = "issuer|owner",
+        HostWatch = new() { Administrators = ["issuer|owner"] },
+    };
 
     private static IReadOnlyList<Tool> Register()
     {
@@ -34,7 +38,7 @@ public class ChatToolSelectorTests
         return provider.GetServices<McpServerTool>().Select(tool => tool.ProtocolTool).ToList();
     }
 
-    private static DefaultHttpContext Member(string? access, bool web = true)
+    private static DefaultHttpContext Member(string? access, bool web = true, bool mobile = false)
     {
         var claims = new List<Claim> { new("iss", "issuer"), new("sub", "owner") };
         if (access is not null)
@@ -42,6 +46,8 @@ public class ChatToolSelectorTests
         var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) };
         if (web)
             context.Features.Set(new BrowserSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+        if (mobile)
+            context.Features.Set(new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
         return context;
     }
 
@@ -52,17 +58,18 @@ public class ChatToolSelectorTests
         string? access = "read",
         int limit = ChatToolSelector.MaxTools,
         bool web = true,
-        ChatToolSelector.Member? member = null
+        ChatToolSelector.Member? member = null,
+        bool mobile = false
     ) =>
         ChatToolSelector
-            .Select(question, Registered, Config, Member(access, web), member ?? Everything, limit)
+            .Select(question, Registered, Config, Member(access, web, mobile), member ?? Everything, limit)
             .Select(t => t.Name)
             .ToList();
 
     private static bool Changes(string name) =>
         GatewayMutationPolicy.Classify(name) is not null || !GatewayPolicy.Allows("read", name);
 
-    private sealed record Question(string Id, string Text, string[][] Needed);
+    private sealed record Question(string Id, string Text, string[][] Needed, string[] Forbidden, string Profile);
 
     private static IReadOnlyList<Question> Read(string path)
     {
@@ -74,7 +81,11 @@ public class ChatToolSelectorTests
                 item.GetProperty("question").GetString()!,
                 item.TryGetProperty("needed", out var needed)
                     ? needed.EnumerateArray().Select(g => g.EnumerateArray().Select(n => n.GetString()!).ToArray()).ToArray()
-                    : []
+                    : [],
+                item.TryGetProperty("forbidden", out var forbidden)
+                    ? forbidden.EnumerateArray().Select(value => value.GetString()!).ToArray()
+                    : [],
+                item.TryGetProperty("profile", out var profile) ? profile.GetString()! : "web"
             ))
             .ToList();
     }
@@ -83,6 +94,21 @@ public class ChatToolSelectorTests
     {
         return Read(Path.Combine(TestRepository.Root(), "scripts", "chat-eval", "heldout.json"));
     }
+
+    private static List<string> Choose(Question question, int limit = ChatToolSelector.MaxTools) =>
+        question.Profile switch
+        {
+            "web" => Choose(question.Text, limit: limit),
+            "web-writer" => Choose(question.Text, access: "write", limit: limit),
+            "mobile" => Choose(question.Text, limit: limit, web: false, mobile: true),
+            "child" => Choose(question.Text, limit: limit, member: new(IsAdult: false, IsSmartHomeOwner: false)),
+            "adult-non-owner" => Choose(question.Text, limit: limit, member: new(IsAdult: true, IsSmartHomeOwner: false)),
+            "connector" => Choose(question.Text, limit: limit, web: false),
+            "no-access" => Choose(question.Text, access: null, limit: limit),
+            _ => throw new InvalidOperationException(
+                $"Held-out question '{question.Id}' has an unknown profile '{question.Profile}'. Use a supported synthetic profile."
+            ),
+        };
 
     /// <summary>Neither a read-only member nor one who may write is ever offered a tool that changes data.</summary>
     /// <param name="access">The member's access level.</param>
@@ -151,6 +177,15 @@ public class ChatToolSelectorTests
         Assert.Equal(offered.Count, offered.Distinct().Count());
     }
 
+    /// <summary>Common verb inflections can bring the relevant subject to the front of a short list.</summary>
+    [Theory]
+    [InlineData("I've started practicing piano each morning.", "list_goals")]
+    [InlineData("We've been driving since dawn.", "list_vehicles")]
+    public void Matches_present_participles_of_verbs_ending_in_e(string question, string expected)
+    {
+        Assert.Equal(expected, Assert.Single(Choose(question, limit: 1)));
+    }
+
     /// <summary>A blank question and an out-of-range limit are refused with a message that says what to do.</summary>
     [Fact]
     public void Refuses_bad_input()
@@ -164,23 +199,38 @@ public class ChatToolSelectorTests
         }
     }
 
-    /// <summary>A new read tool cannot be forgotten: each belongs to a subject, and each subject names real tools.</summary>
+    /// <summary>The inventory, Gateway eligibility and selector topics cover the same read tools.</summary>
     [Fact]
     public void Every_read_tool_belongs_to_a_topic()
     {
         var listed = ChatToolSelector.Topics.SelectMany(t => t.Main.Concat(t.Other)).ToHashSet();
-        var registered = Registered.Select(t => t.Name).ToHashSet();
-        Assert.Empty(listed.Except(registered));
-        var phone = Member("write", web: false);
-        phone.Features.Set(new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+        var browser = Member("write");
+        var phone = Member("write", web: false, mobile: true);
         var reads = Registered
             .Where(t =>
-                ChatToolSelector.MayOffer(t, Config, Member("write"), Everything)
+                ChatToolSelector.MayOffer(t, Config, browser, Everything)
                 || ChatToolSelector.MayOffer(t, Config, phone, Everything)
             )
             .Select(t => t.Name)
-            .ToList();
-        Assert.Empty(reads.Except(listed));
+            .ToHashSet();
+        var documentedReads = McpToolDocumentTests.ChatEligibility()
+            .Where(tool => tool.Value is "Member-safe read" or "Side-effecting read")
+            .Select(tool => tool.Key)
+            .ToHashSet();
+        Assert.Equal(reads.Order(), listed.Order());
+        Assert.Equal(reads.Order(), documentedReads.Order());
+    }
+
+    /// <summary>Administrator diagnostics remain direct MCP tools even when the administrator uses chat.</summary>
+    [Fact]
+    public void Host_diagnostics_are_excluded_even_for_the_operator()
+    {
+        var browser = Member("write");
+        foreach (var tool in Registered.Where(t => HostStatusTools.IsOperatorTool(t.Name)))
+        {
+            Assert.True(GatewayPolicy.MayCall(Config, browser, tool.Name), tool.Name);
+            Assert.False(ChatToolSelector.MayOffer(tool, Config, browser, Everything), tool.Name);
+        }
     }
 
     /// <summary>
@@ -192,17 +242,37 @@ public class ChatToolSelectorTests
     {
         var questions = HeldOut();
         Assert.True(questions.Count >= 50);
-        var missed = questions
-            .Where(q =>
-            {
-                var offered = Choose(q.Text);
-                return !q.Needed.All(group => group.Any(offered.Contains));
-            })
-            .Select(q => q.Id)
+        var offered = questions.ToDictionary(q => q.Id, q => Choose(q).ToHashSet(), StringComparer.Ordinal);
+        var positive = questions.Where(q => q.Needed.Length > 0).ToList();
+        var missed = positive
+            .Where(q => !q.Needed.All(group => group.Any(offered[q.Id].Contains)))
+            .Select(q => q.Id).ToList();
+        Assert.True(
+            missed.Count <= positive.Count / 20,
+            $"Missed {missed.Count} of {positive.Count} positive held-out questions: {string.Join(", ", missed)}. See scripts/chat-eval/README.md."
+        );
+
+        foreach (var question in questions)
+        {
+            var forbidden = question.Forbidden.Intersect(offered[question.Id]).ToList();
+            Assert.True(
+                forbidden.Count == 0,
+                $"'{question.Id}' offered forbidden tools: {string.Join(", ", forbidden)}. Apply the member's chat and direct-call eligibility before selection."
+            );
+        }
+
+        var covered = positive.SelectMany(q =>
+            q.Needed.Where(group => group.Length == 1 && offered[q.Id].Contains(group[0])).Select(group => group[0])
+        );
+        var uncovered = McpToolDocumentTests.ChatEligibility()
+            .Where(tool => tool.Value is "Member-safe read" or "Side-effecting read")
+            .Select(tool => tool.Key)
+            .Except(covered, StringComparer.Ordinal)
+            .Order()
             .ToList();
         Assert.True(
-            missed.Count <= questions.Count / 20,
-            $"Missed {missed.Count} of {questions.Count} held-out questions: {string.Join(", ", missed)}. See scripts/chat-eval/README.md."
+            uncovered.Count == 0,
+            $"No held-out case explicitly requires and receives: {string.Join(", ", uncovered)}. Add a synthetic case for each supported tool."
         );
     }
 
@@ -221,7 +291,7 @@ public class ChatToolSelectorTests
         var limit = int.TryParse(Environment.GetEnvironmentVariable(LimitVariable), out var set)
             ? set
             : ChatToolSelector.MaxTools;
-        var choices = Read(input!).ToDictionary(q => q.Id, q => Choose(q.Text, limit: limit));
+        var choices = Read(input!).ToDictionary(q => q.Id, q => Choose(q, limit));
         File.WriteAllText(output!, JsonSerializer.Serialize(choices));
     }
 }

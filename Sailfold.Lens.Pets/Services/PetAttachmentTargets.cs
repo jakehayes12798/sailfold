@@ -12,7 +12,7 @@ public sealed class PetAttachmentTargets(IDbContextFactory<PetsDbContext> dbFact
     : IAttachmentTargets
 {
     /// <summary>The attachment domain of pet records.</summary>
-    public const string Domain = "pets";
+    public const string Domain = AttachmentStore.PetsDomain;
 
     /// <summary>The kind for a photo attached to the pet itself.</summary>
     public const string Pet = "pet";

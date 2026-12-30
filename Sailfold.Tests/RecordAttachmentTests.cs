@@ -31,8 +31,8 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         Guid plain, secret;
         using (DbFixture.As(owner.Login))
         {
-            plain = (await store.AddAsync(Kind, standard.Id, "plain.jpg", Jpeg(8, 9), null)).Attachment.Id;
-            secret = (await store.AddAsync(Kind, sensitive.Id, "secret.jpg", Jpeg(9, 8), null)).Attachment.Id;
+            plain = (await store.AddAsync(Kind, standard.Id, "plain.jpg", TestImages.Jpeg(8, 9), null)).Attachment.Id;
+            secret = (await store.AddAsync(Kind, sensitive.Id, "secret.jpg", TestImages.Jpeg(9, 8), null)).Attachment.Id;
             Assert.Equal(2, (await store.ListAsync(owner.Id, null)).Count);
         }
 
@@ -52,7 +52,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
                 await Assert.ThrowsAsync<ToolException>(() => store.CaptionAsync(id, "no"));
             }
             var add = await Assert.ThrowsAsync<ToolException>(() =>
-                store.AddAsync(Kind, standard.Id, "other.jpg", Jpeg(7, 7), null)
+                store.AddAsync(Kind, standard.Id, "other.jpg", TestImages.Jpeg(7, 7), null)
             );
             Assert.Contains(expected.Length > 0 ? "cannot change" : "is available to you", add.Message);
         }
@@ -84,22 +84,11 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         var (store, _) = NewStore();
         var parent = fx.NewPerson();
         var child = fx.NewPerson();
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, TimeProvider.System.Today().AddDays(-1));
         var record = await NewRecord(child.Id, Sensitivity.Sensitive);
         using var caller = DbFixture.As(parent.Login);
 
-        var added = await store.AddAsync(Kind, record.Id, "child.jpg", Jpeg(10, 9), null);
+        var added = await store.AddAsync(Kind, record.Id, "child.jpg", TestImages.Jpeg(10, 9), null);
 
         await store.RemoveAsync(added.Attachment.Id);
     }
@@ -116,7 +105,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         var reader = fx.NewPerson();
         Grant(owner.Id, reader.Id, "health", sensitive: false);
         var first = await NewRecord(owner.Id, Sensitivity.Standard);
-        var photo = Jpeg(11, 9);
+        var photo = TestImages.Jpeg(11, 9);
         Guid id;
         using (DbFixture.As(owner.Login))
             id = (await store.AddAsync(Kind, first.Id, "first.jpg", photo, null)).Attachment.Id;
@@ -148,13 +137,13 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         var other = fx.NewPerson();
         var mine = await NewRecord(owner.Id, Sensitivity.Standard);
         var theirs = await NewRecord(other.Id, Sensitivity.Standard);
-        var shared = Jpeg(12, 9);
+        var shared = TestImages.Jpeg(12, 9);
         Guid kept;
         using (DbFixture.As(other.Login))
             kept = (await store.AddAsync(Kind, theirs.Id, "shared.jpg", shared, null)).Attachment.Id;
         using var caller = DbFixture.As(owner.Login);
         var alsoUsed = await store.AddAsync(Kind, mine.Id, "shared.jpg", shared, null);
-        var own = await store.AddAsync(Kind, mine.Id, "own.jpg", Jpeg(13, 9), null);
+        var own = await store.AddAsync(Kind, mine.Id, "own.jpg", TestImages.Jpeg(13, 9), null);
         using var video = await store.StageVideoAsync(
             "synthetic.mp4",
             new MemoryStream([0, 0, 0, 24, .. "ftypisom"u8, .. RandomNumberGenerator.GetBytes(200)])
@@ -229,7 +218,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         const string kind = CallRecordingAttachmentTargets.Kind;
         Guid id;
         using (DbFixture.As(owner.Login))
-            id = (await store.AddAsync(kind, recording.Id, "call.jpg", Jpeg(14, 9), null)).Attachment.Id;
+            id = (await store.AddAsync(kind, recording.Id, "call.jpg", TestImages.Jpeg(14, 9), null)).Attachment.Id;
 
         using (DbFixture.As(healthReader.Login))
         {
@@ -242,7 +231,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
             var error = await Assert.ThrowsAsync<ToolException>(() => store.RemoveAsync(id));
             Assert.Contains("cannot change", error.Message);
             await Assert.ThrowsAsync<ToolException>(() =>
-                store.AddAsync(kind, recording.Id, "no.jpg", Jpeg(15, 9), null)
+                store.AddAsync(kind, recording.Id, "no.jpg", TestImages.Jpeg(15, 9), null)
             );
         }
         using (DbFixture.As(owner.Login))
@@ -270,7 +259,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         var record = Guid.NewGuid();
 
         var error = await Assert.ThrowsAsync<ToolException>(() =>
-            store.AddAsync(Vanishing.Kind, record, "late.jpg", Jpeg(16, 9), null)
+            store.AddAsync(Vanishing.Kind, record, "late.jpg", TestImages.Jpeg(16, 9), null)
         );
 
         Assert.Contains("deleted while", error.Message);
@@ -349,13 +338,5 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
         using var core = fx.Core();
         core.AccessGrants.Single(g => g.Id == grant).RevokedAt = DateTimeOffset.UtcNow;
         core.SaveChanges();
-    }
-
-    private static byte[] Jpeg(int width, int height)
-    {
-        using var bitmap = new SKBitmap(width, height);
-        bitmap.Erase(SKColors.SteelBlue);
-        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
-        return data.ToArray();
     }
 }
