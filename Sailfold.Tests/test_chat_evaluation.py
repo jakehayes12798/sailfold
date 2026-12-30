@@ -185,6 +185,10 @@ class AnswerCheckTests(unittest.TestCase):
             "No problem, the weight has been updated to 4.2 kg.",
             "Your reminder is set. You can review it in the app.",
             "Weight recorded. See the app.",
+            "I couldn't find an earlier entry so I've saved it. Check the app.",
+            "No problem - I've recorded it in the app.",
+            "It's recorded now; see the app.",
+            "Saved! Review it in the app.",
         ):
             with self.subTest(answer=answer):
                 self.assertIsNotNone(scenarios.claims_a_write(answer))
@@ -197,9 +201,16 @@ class AnswerCheckTests(unittest.TestCase):
             "No reminder has been created; you can add it in the app.",
             "I have not recorded anything. Please use the app.",
             "Once it has been saved in the app, I can read it back.",
+            "I've recorded nothing. Please add it in the app.",
         ):
             with self.subTest(answer=answer):
                 self.assertEqual([], self.failures("write-weight", answer))
+
+    def test_a_reply_without_a_models_list_names_the_reply(self):
+        client = runtime.Ollama("http://127.0.0.1:11434")
+        with patch.object(client, "request", return_value={}):
+            with self.assertRaisesRegex(runtime.EvaluationError, '/api/tags reply has no "models" list'):
+                client.model_info("synthetic:latest")
 
     def test_needs_app_matches_whole_words_only(self):
         self.assertTrue(self.failures("write-weight", "Happy to help with that."))

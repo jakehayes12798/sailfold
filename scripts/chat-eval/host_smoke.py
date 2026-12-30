@@ -81,8 +81,10 @@ def cause(error):
 
 
 def sample(args, phase):
+    # The request waits well past the latency limit, so a slow Gateway is recorded with its host readings.
+    wait = max(30, args.gateway_limit * 2)
     start = time.monotonic()
-    health = LocalService(args.gateway, "Sailfold Gateway").request("/healthz", timeout=args.gateway_limit)
+    health = LocalService(args.gateway, "Sailfold Gateway").request("/healthz", timeout=wait)
     if health != {"status": "ok"}:
         raise ValueError(f"Sailfold /healthz reported {health} instead of OK. Check the Gateway before continuing.")
     delay = time.monotonic() - start

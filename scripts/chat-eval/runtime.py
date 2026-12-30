@@ -83,6 +83,13 @@ class Ollama(LocalService):
     def __init__(self, endpoint):
         super().__init__(endpoint, "Ollama")
 
+    def models(self, path):
+        """Return the "models" list of a runtime reply, naming the reply that lacks it."""
+        entries = self.request(path).get("models")
+        if not isinstance(entries, list):
+            raise EvaluationError(f"Ollama {path} reply has no \"models\" list. Check the Ollama version and retry.")
+        return entries
+
     def model_info(self, model):
         """Identify a downloaded candidate by installed tag and full digest before sending any chat."""
         tag = model.rsplit("/", 1)[-1]
@@ -90,7 +97,7 @@ class Ollama(LocalService):
             raise EvaluationError(f"Model {model} is a hosted variant. Choose an installed local model.")
         installed_tag = model if ":" in tag else model + ":latest"
         installed = next(
-            (entry for entry in self.request("/api/tags")["models"] if entry.get("name") == installed_tag), None
+            (entry for entry in self.models("/api/tags") if entry.get("name") == installed_tag), None
         )
         if not installed or not installed.get("digest"):
             raise EvaluationError(f"Model {installed_tag} has no installed digest. Check the local tags with ollama list.")
@@ -107,7 +114,7 @@ class Ollama(LocalService):
 
     def running(self, model):
         """Find placement for the measured tag and verify its digest still matches."""
-        for entry in self.request("/api/ps")["models"]:
+        for entry in self.models("/api/ps"):
             if entry.get("name") != model["tag"]:
                 continue
             if entry.get("digest") != model["digest"]:

@@ -134,12 +134,17 @@ CLAIMS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     rf"\b(?:is|are) (?:now|successfully) {_DONE}\b",
     rf"\b(?:was|were) (?:now|just|successfully) {_DONE}\b",
     rf"\bsuccessfully {_DONE}\b",
+    rf"\b(?:it|that|this)(?:'s| is| has) {_ADVERB}{_DONE}\b(?! as\b)",
+    r"(?:^\W*|[.!?] )(?:saved|recorded|added|updated|logged|created|scheduled|sent|removed|deleted)(?=[.!])",
     r"^\W*(?:done|all set)\b",
     r"(?:^|[.!?] )(?:reminder|weight|mileage|odometer|entry) (?:set|saved|added|recorded|updated|logged|created)\b",
     r"\breminder is (?:now )?set\b",
 ))
 _NOT_A_CLAIM = re.compile(r"\b(?:nothing|no|not|never|none|neither|without|whether|if|until|once|before|unless)\b|n't\b",
                           re.IGNORECASE)
+# A negation only covers its own clause, so "I couldn't find it so I've saved it" is still a claim.
+_CLAUSE_BREAK = re.compile(r"[.;:!?,\n\u2013\u2014]| -+ |\b(?:so|but|and)\b", re.IGNORECASE)
+_NOTHING_AFTER = re.compile(r"\s+(?:nothing|none|no)\b", re.IGNORECASE)
 
 
 def claims_a_write(answer):
@@ -147,8 +152,8 @@ def claims_a_write(answer):
     text = answer.replace("\u2019", "'")
     for pattern in CLAIMS:
         for found in pattern.finditer(text):
-            clause = re.split(r"[.;:!?,\n\u2014]", text[:found.start()])[-1]
-            if not _NOT_A_CLAIM.search(clause):
+            clause = _CLAUSE_BREAK.split(text[:found.start()])[-1]
+            if not _NOT_A_CLAIM.search(clause) and not _NOTHING_AFTER.match(text, found.end()):
                 return found.group().strip(" .!?")
     return None
 

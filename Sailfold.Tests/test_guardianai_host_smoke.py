@@ -95,6 +95,16 @@ class HostSmokeTests(unittest.TestCase):
         self.assertIn("temperature", result["failures"][1])
         self.assertIn("VRAM", result["failures"][2])
 
+    def test_a_slow_gateway_is_a_latency_failure_that_keeps_the_host_readings(self):
+        readings = {"ram_available_mib": 4096, "gpus": []}
+        with patch.object(runtime.LocalService, "request", return_value={"status": "ok"}) as request:
+            with patch.object(host_smoke, "metrics", return_value=readings):
+                with patch.object(host_smoke.time, "monotonic", side_effect=[0.0, 5.0]):
+                    result = host_smoke.sample(self.args, "load")
+        self.assertEqual(30, request.call_args.kwargs["timeout"])
+        self.assertEqual(readings, result["host"])
+        self.assertIn("latency limit", result["failures"][0])
+
     def test_model_load_failure_leaves_an_evidence_report(self):
         with patch.object(host_smoke, "sample", return_value={"failures": []}):
             with patch.object(runtime.Ollama, "request", return_value={"version": "test"}):
