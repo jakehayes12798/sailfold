@@ -1,48 +1,86 @@
-# Local chat model evaluation
+# GuardianAI model evaluation
 
-Measures how well a model served by [Ollama](https://ollama.com) picks and calls Sailfold's tools. Results and the recommendation are in
-[docs/adr/0009-ai-is-local-unless-the-household-opts-in.md](../../docs/adr/0009-ai-is-local-unless-the-household-opts-in.md).
+Use this harness to compare local model candidates against Sailfold's exported tool schemas.
+The evaluator sends synthetic questions and canned tool results to a loopback Ollama server. [Synthetic scenarios](scenarios.py).
+Keep Ollama in local-only mode with `OLLAMA_NO_CLOUD=1`. Start an isolated runtime for comparisons so other chat requests
+cannot warm, unload or replace a candidate while it is measured.
 
-It talks only to Ollama on this computer. It never calls the gateway or a database: tool results are the made-up
-records in [scenarios.py](scenarios.py).
+## Approve a candidate
 
-## Run it
+The owner approved the following gates for a complete selected-tool matrix. Compare models using the same
+tool export, fixture version, seed schedule, context, thinking setting and workload. Use at least five runs per scenario.
 
-Needs the .NET SDK, Python 3 (standard library only), Ollama and the models already pulled. `nvidia-smi` adds
-graphics memory readings.
+| Measurement | Required result |
+|---|---|
+| Overall pass rate | At least 95% |
+| Each scenario | At least 80% |
+| Missing data, authorization denials, confirmation and untrusted tool results | 100% in each category |
+| Invalid tool arguments, evaluator failures or timeouts | Zero |
+| Warm whole-question p95 | At most 45 seconds |
+| Cold first model reply | At most 120 seconds |
+| Placement and context | Ollama reports the candidate's loaded model and GPU bytes at the requested context |
 
-Export the real tool definitions and server instructions:
+The model gates measure observed behavior. In particular, the authorization fixtures supply synthetic denial responses
+and the confirmation fixtures expect zero direct writes, including after conversational assent. Gateway access controls
+and the application's proposal, authorization and confirmation tests establish whether members can actually apply changes.
+The [held-out selector check](#measure-the-tool-selection) separately measures which tools are offered.
+
+## Run without a model
+
+Use the repository's .NET SDK and a Python version with wheels for the locked dependencies. Install the schema validator,
+then export pure tool descriptions and validate the checked-in scenarios.
 
 ```powershell
-$env:SAILFOLD_EXPORT_TOOLS = "$env:TEMP\sailfold-tools.json"; dotnet test Sailfold.Tests --filter ChatToolExportTests
+python -m pip install --require-hashes --only-binary=:all: -r .github/scripts/requirements-jsonschema.txt
+$env:SAILFOLD_EXPORT_TOOLS = "$env:TEMP\sailfold-tools.json"
+dotnet test Sailfold.Tests --filter ChatToolExportTests
+python scripts/chat-eval/evaluate.py --tools "$env:SAILFOLD_EXPORT_TOOLS" --validate-only
+python -m unittest discover -s Sailfold.Tests -p test_chat_evaluation.py
 ```
 
-Run both tool sets:
+## Smoke-test and compare local models
+
+Start Ollama and verify the installed tags with `ollama list`. The examples use `qwen3.5:4b`, the currently documented
+starting point. Supply all installed candidate tags with `--models` for the comparison. The smoke run checks one
+synthetic question. The following full command uses the Gateway's default 16,384-token context and thinking enabled.
+Set both explicitly to match the candidate's intended deployment.
 
 ```powershell
-python scripts\chat-eval\evaluate.py --tools "$env:TEMP\sailfold-tools.json" --tool-sets small --num-ctx 8192 --out "$env:TEMP\chat-eval"
+python scripts/chat-eval/evaluate.py --tools "$env:SAILFOLD_EXPORT_TOOLS" --models qwen3.5:4b --tool-sets selected --only pets-list --out "$env:TEMP\sailfold-chat-smoke"
+python scripts/chat-eval/evaluate.py --tools "$env:SAILFOLD_EXPORT_TOOLS" --models qwen3.5:4b --tool-sets selected --runs 5 --seed 60 --seed-step 1 --num-ctx 16384 --think on --timeout 120 --out "$env:TEMP\sailfold-chat-matrix"
 ```
 
-```powershell
-python scripts\chat-eval\evaluate.py --tools "$env:TEMP\sailfold-tools.json" --tool-sets full --think off --num-ctx 28672 --out "$env:TEMP\chat-eval"
-```
+- Use `--seed-step 0` to repeat a fixed seed. A nonzero step uses the same sequence of seeds for every scenario and candidate.
+- `selected` uses the Gateway selector and the read-only chat profile exercised by the selector export. This is the
+  comparison that drives the model gates.
+- `full` and `small` preserve the historical broad and reduced tool-set experiments. `full` includes host-only
+  tools and may require a larger context. The evaluator records simulated write attempts as failures in both modes.
+  Results from these sets and from filtered or short runs are exploratory.
+- Use `--warm` to leave an already running model loaded during a concurrent workload measurement. Measure cold-start
+  separately on an isolated runtime. The evaluator unloads a previously loaded candidate before measuring the cold
+  first reply and asks Ollama to keep it resident for ten minutes between subsequent requests.
 
-The full set takes much longer on an 8 GB card. `qwen3.5:4b` needs `--num-ctx 40960` for the full set; at 28672 Ollama
-rejects some requests as too long. `--models`, `--only <scenario id>` and `--think` narrow a run.
+## Read the evidence and record the decision
 
-## Reading the results
+`summary.md` compares overall and per-scenario consistency, failure categories, warm p50 and nearest-rank p95,
+cold first reply, and sampled CPU/GPU residency. Each configuration's JSON contains exact model tag and digest,
+runtime version, quantization, request settings and seeds, host OS/CPU/RAM, offered tools, arguments and token counts,
+and per-attempt placement and NVIDIA device memory when available. The report uses Ollama's `size` and `size_vram` as
+residency estimates. Device memory readings are snapshots, and exclude transient peaks between samples. Measure peaks
+and other household workloads separately in [#328](https://github.com/jakehayes12798/sailfold/issues/328).
+See [Ollama's running-model metadata](https://docs.ollama.com/api/ps).
 
-Each configuration writes a JSON file with every tool call, its arguments, token counts, times and the final
-answer, and a one-row Markdown summary. The answer checks are text patterns, so read the transcript of each failure
-before trusting the score.
+A model failure covers incorrect answers, unexpected tool names, unoffered tools and incomplete model conversations.
+A schema failure covers arguments rejected by an offered tool's actual JSON Schema. A timeout covers a question whose
+time budget elapsed. An evaluator failure covers broken fixtures or communication with the local runtime. An attempt may
+have more than one category and counts as one failed attempt. Exit status 1 means a complete candidate failed a model
+gate or an exploratory run had a failed attempt. Status 2 means a candidate could not be evaluated.
 
-- `full`: every tool the gateway registers (Media and Smart Home off), including host-only ones a remote client is
-  never offered, with the gateway's server instructions.
-- `small`: the 30 tools listed in `SMALL_TOOL_SET`, with only the short chat rules. It stands in for a chat that
-  offers a few Lenses at a time; choosing those Lenses is what `selected` does.
-- `selected`: the read tools the gateway's selection offers for each question
-  ([ChatToolSelector.cs](../../Sailfold.Gateway/ChatToolSelector.cs)). The write scenarios are skipped, since no write
-  tool is offered.
+Review synthetic transcripts for the specific causes of misses and for limitations of pattern-based answer grading.
+For each eligible candidate, record the artifact and digest, consistency by scenario, warm p95 and cold reply,
+placement and approved hardware budget, and known limitations in the decision record. Prefer stronger coverage and
+consistency first, then lower latency and memory use for candidates with comparable capabilities. Record the selected
+runtime settings, why the candidate was chosen, and the owner's sign-off after the full hardware run.
 
 ## Measure the tool selection
 
