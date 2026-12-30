@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Sailfold.Gateway;
 using Sailfold.Lens.Health.Tools;
@@ -51,6 +52,28 @@ public sealed class LocalChatTests
 
         [McpServerTool(Name = "add_pet", ReadOnly = false), Description("Adds a pet.")]
         public string AddPet(string name) => Run("add_pet", "added");
+    }
+
+    [McpServerToolType]
+    private sealed class FakeActions(List<string> ran)
+    {
+        [McpServerTool(Name = ConfirmedActionTools.PrepareTool)]
+        public string Prepare(string action)
+        {
+            ran.Add(action);
+            return JsonSerializer.Serialize(new
+            {
+                action, proposalId = Guid.NewGuid(), idempotencyKey = Guid.NewGuid(),
+                hash = new string('a', 64), effect = "Pause the synthetic monitor.",
+                expiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
+            });
+        }
+
+        [McpServerTool(Name = ConfirmedActionTools.ConfirmTool)]
+        public string Confirm() => throw new InvalidOperationException("The model must never reach confirmation.");
+
+        [McpServerTool(Name = ConfirmedActionTools.DenyTool)]
+        public string Deny() => throw new InvalidOperationException("The model must never reach denial.");
     }
 
     /// <summary>Answers each request with the next scripted reply and keeps what was sent.</summary>
@@ -188,6 +211,70 @@ public sealed class LocalChatTests
         Assert.Empty(ran);
         Assert.Empty(answer.Sources);
         Assert.Contains("It was not run", model.ToolResults);
+    }
+
+    /// <summary>A member who can use the real confirmation service cannot approve a proposal through model output.</summary>
+    [Fact]
+    public async Task The_model_cannot_prepare_or_decide_a_member_confirmation()
+    {
+        var model = new FakeModel()
+            .Calls(
+                (ConfirmedActionTools.PrepareTool, new { action = ConfirmedActionTools.Pause }),
+                (ConfirmedActionTools.ConfirmTool, new { proposalId = Guid.NewGuid() }),
+                (ConfirmedActionTools.DenyTool, new { proposalId = Guid.NewGuid() }))
+            .Says("Use the app to review your actions.");
+        var answer = await Ask(model, Member("write"), "Pause my reminder monitor.",
+            tools: (_, server) => server.WithTools<ConfirmedActionTools>());
+
+        Assert.DoesNotContain(ConfirmedActionTools.PrepareTool, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.ConfirmTool, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.DenyTool, model.Offered);
+        // The service's read tools are offered, so the three absences above are not an empty or unregistered catalog.
+        Assert.Contains(ConfirmedActionTools.ListTool, model.Offered);
+        Assert.Empty(answer.Sources);
+        Assert.Null(answer.Proposal);
+        Assert.Equal(3, Regex.Matches(model.ToolResults, "It was not run").Count);
+    }
+
+    /// <summary>The model gets a fixed proposal tool and the signed-in app gets the review fields.</summary>
+    [Fact]
+    public async Task Chat_can_prepare_one_pause_without_giving_the_model_the_approval()
+    {
+        var ran = new List<string>();
+        var model = new FakeModel()
+            .Calls((ConfirmedActionTools.ConfirmTool, new { }),
+                (LocalChat.ProposePause, new { target = "another-account" }))
+            .Calls((LocalChat.ProposePause, new { }), (LocalChat.ProposePause, new { }));
+        var answer = await Ask(model, Member("write"), "Pause my reminders.", ran,
+            tools: (_, server) => server.WithTools<FakeActions>());
+
+        Assert.Contains(LocalChat.ProposePause, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.PrepareTool, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.ConfirmTool, model.Offered);
+        Assert.DoesNotContain(ConfirmedActionTools.DenyTool, model.Offered);
+        Assert.Contains("It was not run", model.ToolResults);
+        Assert.Equal([ConfirmedActionTools.Pause], ran);
+        var proposal = Assert.IsType<LocalChatProposal>(answer.Proposal);
+        Assert.Equal("Pause the synthetic monitor.", proposal.Effect);
+        Assert.DoesNotContain(proposal.IdempotencyKey.ToString(), model.Requests[^1].ToJsonString());
+    }
+
+    /// <summary>The proposal requires both write access and an app-member session.</summary>
+    [Theory]
+    [InlineData("read", true)]
+    [InlineData("write", false)]
+    public async Task Read_only_accounts_and_connector_sessions_cannot_prepare_a_pause(string access, bool app)
+    {
+        var http = Member(access);
+        if (!app)
+            http.Features.Set<BrowserSession>(null);
+        var ran = new List<string>();
+        var model = new FakeModel().Calls((LocalChat.ProposePause, new { })).Says("A pause is unavailable.");
+        var answer = await Ask(model, http, "Pause my reminders.", ran,
+            tools: (_, server) => server.WithTools<FakeActions>());
+        Assert.DoesNotContain(LocalChat.ProposePause, model.Offered);
+        Assert.Null(answer.Proposal);
+        Assert.Empty(ran);
     }
 
     /// <summary>A sign-in without access is offered nothing and can run nothing.</summary>

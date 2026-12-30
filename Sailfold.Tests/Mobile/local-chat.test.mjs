@@ -98,3 +98,34 @@ for (const choice of ["approve", "decline"]) {
     }
   });
 }
+
+test("a reply lost after approval leaves only a retry of the same pending request", async () => {
+  const LocalChatPanel = screen("LocalChatPanel");
+  const calls = [];
+  const gateway = {
+    has: () => true,
+    async chatStatus() { return { enabled: true }; },
+    async askChat() { return { answer: "Review the pause.", sources: [], proposal }; },
+    async call(tool, args) {
+      calls.push([tool, args]);
+      if (calls.length === 1) throw new Error("Synthetic connection interrupted.");
+      return {
+        action: proposal.action, id: proposal.proposalId,
+        receiptId: "33333333-3333-4333-8333-333333333333", outcome: "applied",
+      };
+    },
+  };
+  const view = await mount(LocalChatPanel, { gateway });
+  try {
+    await act(() => view.find("Field")[0].onChangeText("Pause my reminders"));
+    await view.press("Ask");
+    await view.press("Approve change");
+    assert.ok(view.find("Action").every((action) => action.title !== "Decline change"));
+    await view.press("Retry approval");
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[1], calls[0]);
+    assert.ok(view.find("Label").some((label) => label.children === "Completed"));
+  } finally {
+    await view.close();
+  }
+});

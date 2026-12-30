@@ -27,6 +27,7 @@ export function Approval({
   name,
   onSettled,
   hints,
+  prepared,
 }: {
   gateway: GatewayClient;
   action: string;
@@ -38,8 +39,10 @@ export function Approval({
   onSettled?: (outcome?: string) => void;
   /** This action's likely causes and next steps, added to a failure to prepare or confirm it. */
   hints?: { prepare: string; confirm: string };
+  /** A proposal the Gateway already prepared and the member has yet to review. */
+  prepared?: Proposal;
 }) {
-  const [state, setState] = useState<State>({ step: 'idle' });
+  const [state, setState] = useState<State>(() => prepared ? { step: 'review', proposal: prepared } : { step: 'idle' });
   // Each step shows its own failure, so only the one-send-at-a-time guard is used.
   const { run: once } = useSend();
   const panel = useRef<HTMLDivElement>(null);
@@ -82,9 +85,9 @@ export function Approval({
     once(async () => {
       setState({ step: 'review', proposal, busy: true });
       try {
-        await denyAction(gateway, proposal);
-        setState({ step: 'done', outcome: 'denied' });
-        onSettled?.('denied');
+        const outcome = await denyAction(gateway, proposal, prepared ? action : undefined) ?? 'denied';
+        setState({ step: 'done', outcome });
+        onSettled?.(outcome);
         return;
       } catch (cause) {
         setState({

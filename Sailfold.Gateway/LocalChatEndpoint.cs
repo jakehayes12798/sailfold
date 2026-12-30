@@ -29,7 +29,7 @@ internal static class LocalChatEndpoint
     /// <summary>Reads the settings and registers the model client when they are usable. Chat stays off otherwise.</summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The Gateway configuration.</param>
-    internal static void AddLocalChat(this IServiceCollection services, IConfiguration configuration)
+    internal static State AddLocalChat(this IServiceCollection services, IConfiguration configuration)
     {
         State state;
         try
@@ -43,7 +43,7 @@ internal static class LocalChatEndpoint
         }
         services.AddSingleton(state);
         if (state.Options is not { } options)
-            return;
+            return state;
         services
             .AddHttpClient(LocalChatModel.HttpClientName, client =>
             {
@@ -56,15 +56,18 @@ internal static class LocalChatEndpoint
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false }
             )
             .RemoveAllLoggers();
-        services.AddTransient(sp => new LocalChat(
-            new LocalChatModel(
+        services.AddTransient(sp => new LocalChatModel(
                 sp.GetRequiredService<IHttpClientFactory>().CreateClient(LocalChatModel.HttpClientName),
                 options
-            ),
+        ));
+        services.AddTransient(sp => new LocalChat(
+            sp.GetRequiredService<LocalChatModel>(),
             options,
             sp.GetRequiredService<GatewayOptions>(),
             sp.GetRequiredService<TimeProvider>()
         ));
+        services.AddSingleton(options);
+        return state;
     }
 
     /// <summary>Maps the chat routes for signed-in browsers and verified phone sessions.</summary>
@@ -91,7 +94,7 @@ internal static class LocalChatEndpoint
                 "askChat",
                 "Chat",
                 "Ask the local model a question",
-                "Answers one question from the member's records with read-only lookups. No conversation is kept, so asking again is safe.",
+                "Answers one question from the member's records. A request to pause reminders may return a short-lived proposal for the member to review. No conversation is saved.",
                 new(ApiAuth.Web, [400, 409, 502, 503], typeof(ChatQuestion))
             );
         app.MapApi(HttpMethods.Get, MobilePath, (HttpContext http, State state) =>

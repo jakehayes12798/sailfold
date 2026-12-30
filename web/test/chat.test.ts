@@ -8,13 +8,13 @@ type Reply = () => Response | Promise<Response>;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-function gateway(state: unknown, reply: Reply) {
-  const fake = { questions: [] as string[], signedIn: true, reply };
+function gateway(state: unknown, reply: Reply, approvals = false) {
+  const fake = { questions: [] as string[], decisions: [] as unknown[], signedIn: true, reply };
   globalThis.fetch = (async (url: string, options?: RequestInit) => {
     if (url === '/api/v1/web/session')
       return json(
         fake.signedIn
-          ? { configured: true, signedIn: true, access: 'read', name: 'Alex', csrfToken: 'synthetic-token' }
+          ? { configured: true, signedIn: true, access: approvals ? 'write' : 'read', name: 'Alex', csrfToken: 'synthetic-token' }
           : { configured: true, signedIn: false },
       );
     if (url === '/api/v1/web/chat') {
@@ -23,8 +23,19 @@ function gateway(state: unknown, reply: Reply) {
       return fake.reply();
     }
     const request = JSON.parse(options!.body as string);
-    const result =
-      request.method === 'initialize' ? { protocolVersion: '2025-11-25' } : request.method === 'tools/list' ? { tools: [] } : {};
+    let result: unknown = {};
+    if (request.method === 'initialize') result = { protocolVersion: '2025-11-25' };
+    if (request.method === 'tools/list')
+      result = { tools: approvals ? ['prepare_sailfold_action', 'confirm_sailfold_action', 'deny_sailfold_action'].map((name) => ({ name })) : [] };
+    if (request.method === 'tools/call') {
+      fake.decisions.push(request.params);
+      result = { content: [{ type: 'text', text: JSON.stringify({
+        id: request.params.arguments.proposalId,
+        action: 'pause_personal_reminder_monitor',
+        receiptId: '33333333-3333-4333-8333-333333333333',
+        outcome: request.params.name === 'confirm_sailfold_action' ? 'applied' : 'denied',
+      }) }] };
+    }
     return json({ jsonrpc: '2.0', id: request.id, result });
   }) as typeof fetch;
   return fake;
@@ -100,4 +111,36 @@ test('a refused setting is explained', async () => {
   await open('/dashboard/ask');
   await until(() => text().includes('must be on this computer'), 'the problem');
   assert.equal(button('Ask'), undefined);
+});
+
+test('a chat proposal shows the exact effect and waits for an explicit decision', async () => {
+  const proposal = {
+    action: 'pause_personal_reminder_monitor',
+    proposalId: '11111111-1111-4111-8111-111111111111',
+    idempotencyKey: '22222222-2222-4222-8222-222222222222',
+    hash: 'a'.repeat(64),
+    effect: 'Pause the synthetic reminder monitor across this login.',
+    expiresAt: new Date(Date.now() + 300_000).toISOString(),
+  };
+  const fake = gateway({ enabled: true }, () => json({ answer: 'Review the pause.', sources: [], proposal }), true);
+  await open('/dashboard/ask');
+  await ask('Pause my reminders');
+  await until(() => text().includes(proposal.effect), 'the pause preview');
+  assert.deepEqual(fake.decisions, []);
+  await click('Approve');
+  await until(() => fake.decisions.length === 1, 'the approval');
+  assert.deepEqual(fake.decisions, [{
+    name: 'confirm_sailfold_action',
+    arguments: { proposalId: proposal.proposalId, hash: proposal.hash, idempotencyKey: proposal.idempotencyKey },
+  }]);
+
+  const declined = { ...proposal, proposalId: '44444444-4444-4444-8444-444444444444' };
+  fake.reply = () => json({ answer: 'Review the pause.', sources: [], proposal: declined });
+  await ask('Please pause my reminders');
+  await until(() => !!button('Deny'), 'another pause preview');
+  await click('Deny');
+  await until(() => fake.decisions.length === 2, 'the denial');
+  assert.deepEqual(fake.decisions[1], {
+    name: 'deny_sailfold_action', arguments: { proposalId: declined.proposalId },
+  });
 });

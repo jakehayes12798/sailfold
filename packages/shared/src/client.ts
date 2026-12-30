@@ -273,13 +273,15 @@ export class GatewayClient {
     return { credentials: "omit", headers: { Authorization: "Bearer " + access } };
   }
 
-  private post(method: string, params: object, notification = false) {
+  private post(method: string, params: object, notification = false, options?: Pick<RequestOptions, "timeoutMs">) {
     const id = notification ? undefined : ++this.sequence;
     return this.request(
       "/mcp",
       "POST",
       JSON.stringify({ jsonrpc: "2.0", id, method, params }),
       id === undefined ? undefined : (text, type) => responseResult(text, type, id),
+      undefined,
+      options,
     );
   }
 
@@ -316,13 +318,13 @@ export class GatewayClient {
     this.tools = available;
   }
 
-  async call(name: string, args: Arguments = {}): Promise<unknown> {
+  async call(name: string, args: Arguments = {}, options?: Pick<RequestOptions, "timeoutMs">): Promise<unknown> {
     if (!this.has(name))
       throw new AccessError(
         "This operation is unavailable for your account. Reconnect to refresh permissions.",
       );
     const result = object(
-      await this.post("tools/call", { name, arguments: args }),
+      await this.post("tools/call", { name, arguments: args }, false, options),
     );
     if (result.isError) {
       const messages = Array.isArray(result.content)
