@@ -4,14 +4,16 @@
 
 ## Eligible action candidates
 
-Each action needs a typed adapter, server-side eligibility and target checks, an exact preview, and tests covering the operation and its failure paths. Approval applies to an individually named action. The table is the proposed scope for review.
+Each action needs a typed adapter, server-side eligibility and target checks, an exact preview, and tests covering the operation and its failure paths. Approval applies to an individually named action. The table is the proposed first set for review. The [#323](https://github.com/jakehayes12798/sailfold/issues/323) tool inventory marks a wider pool of tools as proposed writes; none outside this table is part of the first set.
+
+The chat allow-list for proposals is separate from the confirmation service's existing action catalog. That catalog also holds destructive actions, such as deleting health data or disconnecting a bank, which a chat proposal must never offer.
 
 | Candidate | Exact effect shown before approval | Rule at confirmation |
 | --- | --- | --- |
 | Pause my personal reminder monitor | The signed-in account and change from active to paused. Existing preferences and history stay saved. | Require the same account and the reviewed active monitor version. Reuse the existing pause action. |
 | Change the state of my own goal | Goal name, current state and requested state. | Require ownership, a permitted transition and the reviewed version. |
 | Update my own commitment's status | Commitment name and the reviewed status transition. | Require permission to change that exact commitment and a matching version. |
-| Add a title to my watch list | Exact title and destination list. | Require an eligible title and the member's own list. An existing item yields one saved outcome. |
+| Add a title to the household's watch list | Exact title, and that the list is shared so the household sees it. | Require an eligible title and permission to write to the shared list. An existing item yields one saved outcome. |
 
 Deletion, access and sharing changes, provider connections or credentials, money movement, external messages, physical device control and privileged maintenance stay in their dedicated workflows. Actions with an external side effect or a target that cannot be verified against the member's authority require a separate design decision.
 

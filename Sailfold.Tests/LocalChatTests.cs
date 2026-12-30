@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Sailfold.Gateway;
 using Sailfold.Lens.Health.Tools;
@@ -206,8 +207,10 @@ public sealed class LocalChatTests
         Assert.DoesNotContain(ConfirmedActionTools.PrepareTool, model.Offered);
         Assert.DoesNotContain(ConfirmedActionTools.ConfirmTool, model.Offered);
         Assert.DoesNotContain(ConfirmedActionTools.DenyTool, model.Offered);
+        // The service's read tools are offered, so the three absences above are not an empty or unregistered catalog.
+        Assert.Contains(ConfirmedActionTools.ListTool, model.Offered);
         Assert.Empty(answer.Sources);
-        Assert.Contains("It was not run", model.ToolResults);
+        Assert.Equal(3, Regex.Matches(model.ToolResults, "It was not run").Count);
     }
 
     /// <summary>A sign-in without access is offered nothing and can run nothing.</summary>
