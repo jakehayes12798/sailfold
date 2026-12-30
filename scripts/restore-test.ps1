@@ -74,7 +74,7 @@ try {
 
     $env:PGPASSWORD = $adminPass
     & $psql -h localhost -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -c "drop database if exists $Scratch" | Out-Null
-    & $psql -h localhost -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -c "create database $Scratch" | Out-Null
+    & $psql -h localhost -U $PostgresAdmin -d postgres -v ON_ERROR_STOP=1 -c "create database $Scratch $SailfoldDatabaseLocale" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create the scratch database '$Scratch' as '$PostgresAdmin' (psql exit $LASTEXITCODE). Check the password and that nothing is connected to it, then run the restore test again." }
     $created = $true
 

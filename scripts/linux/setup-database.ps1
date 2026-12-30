@@ -33,6 +33,7 @@ $gateway = Join-Path $RepoRoot 'Sailfold.Gateway'
 $pets = Join-Path $RepoRoot 'Sailfold.Lens.Pets'
 . (Join-Path $PSScriptRoot 'linux-host.ps1')
 . (Join-Path $ScriptsDir 'sailfold-secret-helpers.ps1')
+. (Join-Path $ScriptsDir 'database-locale.ps1')
 . (Join-Path $ScriptsDir 'user-secrets.ps1')
 
 Assert-SailfoldLinux
@@ -78,7 +79,7 @@ if (-not $id) {
     $null = Invoke-SailfoldPostgresSql -Port $PostgresPort -Purpose 'create the application role and database' -Sql @"
 SELECT 'CREATE ROLE sailfold LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'sailfold') \gexec
 ALTER ROLE sailfold WITH LOGIN PASSWORD '$password' NOSUPERUSER NOBYPASSRLS;
-SELECT 'CREATE DATABASE sailfold OWNER sailfold' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'sailfold') \gexec
+SELECT 'CREATE DATABASE sailfold OWNER sailfold $($SailfoldDatabaseLocale.Replace("'", "''"))' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'sailfold') \gexec
 "@
     $id = Request-SecretId 'Sailfold:Database:ConnectionString' "Host=localhost;Port=$PostgresPort;Database=sailfold;Username=sailfold;Password=$password"
 }
