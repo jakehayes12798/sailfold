@@ -1,0 +1,177 @@
+<#
+.SYNOPSIS
+  Registers and checks the Windows host's loopback-only Sailfold Ollama task.
+.DESCRIPTION
+  Run from an elevated PowerShell prompt. See docs/local-inference-windows.md for the
+  versioned standalone package layout, model approval, update and rollback steps.
+  Install and task controls affect only Ollama. Pull downloads a model from its registry.
+  Check reports metadata. Warmup runs one synthetic inference. Neither prints model output.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory, Position = 0)]
+    [ValidateSet('Install', 'Start', 'Stop', 'Restart', 'Pull', 'Copy', 'Check', 'Warmup', 'Unload')][string]$Action,
+    [string]$RuntimeVersion,
+    [string]$Model,
+    [string]$DestinationModel,
+    [string]$ExpectedDigest,
+    [ValidateRange(10, 600)][int]$KeepAliveSeconds = 300,
+    [ValidateRange(12288, 262144)][int]$ContextLength = 16384,
+    [ValidateRange(5, 600)][int]$TimeoutSeconds = 120,
+    [bool]$Think = $true
+)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'local-inference.ps1')
+. (Join-Path $PSScriptRoot 'elevation.ps1')
+. (Join-Path $PSScriptRoot 'set-private-folder-acl.ps1')
+
+if ($env:OS -ne 'Windows_NT' -or -not (Test-SailfoldAdmin)) {
+    throw 'The local inference task and listener checks require an elevated Windows PowerShell session. Open PowerShell with Run as administrator and retry.'
+}
+
+$taskName = 'Sailfold local inference'
+$runtimeRoot = Join-Path $env:ProgramFiles 'SailfoldOllama'
+$dataRoot = Join-Path $env:ProgramData 'SailfoldOllama'
+$modelDirectory = Join-Path $dataRoot 'models'
+$task = Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue
+
+function Get-OllamaListener {
+    Get-NetTCPConnection -State Listen | Where-Object LocalPort -EQ 11434
+}
+
+function Wait-OllamaStopped {
+    $ended = [diagnostics.stopwatch]::StartNew()
+    do {
+        if (-not (Get-OllamaListener)) { return }
+        Start-Sleep -Milliseconds 500
+    } while ($ended.Elapsed.TotalSeconds -lt 10)
+    throw 'Port 11434 is still in use. Close the Ollama tray app or stop the other server listening on that port, then retry.'
+}
+
+function Get-OllamaRuntime {
+    $listeners = @(Get-OllamaListener)
+    Assert-SailfoldOllamaLoopback -ListenAddresses $listeners.LocalAddress
+    if ($listeners.LocalAddress -notcontains '127.0.0.1') {
+        throw 'Ollama is unavailable on 127.0.0.1:11434. Start the Sailfold local inference task and check its Task Scheduler result.'
+    }
+    $runningTask = Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($runningTask.State -ne 'Running') {
+        throw 'A server is listening on port 11434 outside the running Sailfold task. Close the Ollama tray app or other server and run Start.'
+    }
+    foreach ($listener in $listeners) {
+        $program = (Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue).Path
+        if ($program -notmatch ('^' + [regex]::Escape($runtimeRoot) + '\\[0-9]+\.[0-9]+\.[0-9]+\\ollama\.exe$')) {
+            throw 'Port 11434 is owned by a process outside the versioned Sailfold Ollama directory. Stop the conflicting server and run Start.'
+        }
+    }
+    Get-SailfoldOllamaRuntimeVersion
+}
+
+function Start-OllamaTask {
+    Start-ScheduledTask -TaskPath '\' -TaskName $taskName
+    $startup = [diagnostics.stopwatch]::StartNew()
+    do {
+        try { return (Get-OllamaRuntime) } catch { $problem = $_.Exception.Message }
+        Start-Sleep -Milliseconds 750
+    } while ($startup.Elapsed.TotalSeconds -lt 30)
+    $result = (Get-ScheduledTaskInfo -TaskPath '\' -TaskName $taskName).LastTaskResult
+    Stop-ScheduledTask -TaskPath '\' -TaskName $taskName
+    throw "The Sailfold Ollama task did not pass startup checks in 30 seconds (last task result $result). $problem"
+}
+
+if ($Action -eq 'Install') {
+    $version = Get-SailfoldOllamaVersion $RuntimeVersion
+    $bin = Join-Path $runtimeRoot $version
+    $program = Join-Path $bin 'ollama.exe'
+    if (-not (Test-Path -LiteralPath $program -PathType Leaf)) {
+        throw "Ollama $version was not found in '$bin'. Extract the complete standalone archive there and run Install again."
+    }
+    $owner = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $localService = ([Security.Principal.SecurityIdentifier]'S-1-5-19').Translate([Security.Principal.NTAccount]).Value
+    $null = New-Item -Path $dataRoot -ItemType Directory -Force
+    foreach ($folder in @($runtimeRoot, $bin, $dataRoot)) {
+        if ((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "'$folder' is a link. Use the documented local folder for Sailfold Ollama and run Install again."
+        }
+    }
+    if (Get-SailfoldTreeItem -Path $bin | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1) {
+        throw "The Ollama $version tree contains a link. Extract a fresh standalone archive into '$bin' and run Install again."
+    }
+    Assert-SailfoldTrustedTreeOwner -Path $bin -InteractiveAccount $owner
+    Protect-SailfoldFolderPath -Path $bin -InteractiveAccount $owner
+    Set-SailfoldPrivateFolderAcl -Path $bin -InteractiveAccount $owner -ServiceAccount $localService -ServiceAccess RX
+    Assert-SailfoldTrustedOwner -Path $dataRoot -InteractiveAccount $owner
+    Set-SailfoldPrivateFolderAcl -Path $dataRoot -InteractiveAccount $owner -ServiceAccount $localService -ServiceAccess M
+
+    if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }
+    Wait-OllamaStopped
+    $encoded = New-SailfoldOllamaCommand -Executable $program -ModelDirectory $modelDirectory -KeepAliveSeconds $KeepAliveSeconds
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $taskAction = New-ScheduledTaskAction -Execute $powershell -Argument "-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded" -WorkingDirectory $bin
+    $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
+        -ExecutionTimeLimit ([timespan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $taskAction -Principal $principal -Trigger $trigger -Settings $settings -Force
+    $reported = Start-OllamaTask
+    if ($reported -ne $version) {
+        Stop-ScheduledTask -TaskPath '\' -TaskName $taskName
+        throw "The standalone directory is named '$version', but Ollama reported '$reported'. Install the matching release archive before starting the task."
+    }
+    [pscustomobject]@{ State = 'Started'; RuntimeVersion = $reported; Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true; KeepAliveSeconds = $KeepAliveSeconds }
+    return
+}
+
+if (-not $task) {
+    throw 'The Sailfold local inference task is missing. Follow docs/local-inference-windows.md and run Install first.'
+}
+if ($Action -in 'Stop', 'Restart') {
+    if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }
+    Wait-OllamaStopped
+    if ($Action -eq 'Stop') { return [pscustomobject]@{ State = 'Stopped' } }
+}
+if ($Action -in 'Start', 'Restart') {
+    return [pscustomobject]@{ State = 'Started'; RuntimeVersion = (Start-OllamaTask); Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true }
+}
+
+$Model = Get-SailfoldOllamaModel $Model
+$ExpectedDigest = $ExpectedDigest -replace '^sha256:', ''
+if ($ExpectedDigest -and $ExpectedDigest -notmatch '^[a-f0-9]{64}$') {
+    throw 'The expected digest must contain all 64 hexadecimal digits. Copy the digest recorded by Check or in the approved evaluation.'
+}
+$version = Get-OllamaRuntime
+if ($Action -eq 'Pull') {
+    $result = Invoke-SailfoldOllamaRequest -Path 'api/pull' -TimeoutSeconds 7200 -Body @{ model = $Model; stream = $false } `
+        -NextStep "Check free disk space and access to the Ollama model registry, then retry Pull -Model '$Model'."
+    if ($result.status -ne 'success') {
+        throw "Ollama did not confirm the download of '$Model'. Check disk space and access to the model registry, then retry Pull."
+    }
+}
+$state = Get-SailfoldOllamaModelState -Model $Model -ExpectedDigest $ExpectedDigest -RuntimeVersion $version
+if ($Action -eq 'Copy') {
+    $destination = Get-SailfoldOllamaModel $DestinationModel
+    $inventory = Invoke-SailfoldOllamaRequest -Path 'api/tags'
+    if ($inventory.models | Where-Object name -IEQ $destination) {
+        throw "The destination tag '$destination' already exists. Keep it for rollback and choose a new versioned tag."
+    }
+    # Ollama's copy endpoint has no response body.
+    Invoke-SailfoldOllamaRequest -Path 'api/copy' -NoContent -Body @{ source = $Model; destination = $destination }
+    $state = Get-SailfoldOllamaModelState -Model $destination -ExpectedDigest $state.Digest -RuntimeVersion $version
+}
+if ($Action -eq 'Warmup') {
+    $duration = Invoke-SailfoldOllamaWarmup -Model $Model -ContextLength $ContextLength -Think $Think -TimeoutSeconds $TimeoutSeconds
+    $state = Get-SailfoldOllamaModelState -Model $Model -ExpectedDigest $state.Digest -RuntimeVersion $version
+    if ($state.State -ne 'Loaded' -or $state.LoadedContextLength -lt $ContextLength) {
+        throw "Synthetic inference completed, but Ollama did not report a resident model at context $ContextLength. Check keep-alive and available memory, then rerun Warmup."
+    }
+    $state | Add-Member -NotePropertyMembers @{ SyntheticDurationMs = $duration; RequestedContextLength = $ContextLength; Think = $Think }
+}
+if ($Action -eq 'Unload') {
+    $null = Invoke-SailfoldOllamaRequest -Path 'api/generate' -Body @{ model = $Model; keep_alive = 0; stream = $false }
+    $state = Get-SailfoldOllamaModelState -Model $Model -ExpectedDigest $state.Digest -RuntimeVersion $version
+    if ($state.State -eq 'Loaded') {
+        throw "Model '$Model' is still loaded. Wait for active chat requests to finish and retry Unload."
+    }
+}
+return $state

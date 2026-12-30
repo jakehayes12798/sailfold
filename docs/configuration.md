@@ -230,7 +230,7 @@ Forecasts and alerts use the US National Weather Service: free, no key, US only.
 
 The web app's Ask page answers free-text questions with a model on the Gateway's own computer. It is read only and stores no conversation.
 
-1. Install [Ollama](https://ollama.com), keep it listening on this computer only, disable its hosted models (`OLLAMA_NO_CLOUD=1`), and download a model that supports tools (tested choice: `qwen3.5:4b`).
+1. On the household Windows host, follow the [local inference runbook](local-inference-windows.md) to install Ollama, disable its cloud features and verify a local model with tool support.
 2. Set `Sailfold:LocalChat:Endpoint` to `http://127.0.0.1:11434` and `Sailfold:LocalChat:Model`, then reinstall.
 
 Only loopback endpoints are accepted and hosted models are refused. Optional: `ContextLength` (12288 to 262144, default 16384), `TimeoutSeconds` (5 to 600, default 120), `Think` (default `true`). The model is offered at most 40 read tools the member may call, with the normal permission checks and audit. Some questions reach the service the data comes from, such as email search or weather.

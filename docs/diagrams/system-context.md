@@ -1,8 +1,8 @@
 # System context
 
 - **Status:** Implemented
-- **Purpose / scope:** the clients, the parts that run on the household's host, the external services and the trust boundaries. It does not show classes, tables, or the install and update scripts. External services other than sign-in are optional.
-- **Source of truth:** [Gateway startup](../../Sailfold.Gateway/Program.cs), [architecture](../architecture.md), [MCP tools](../mcp-tools.md), [self-hosting](../adr/0003-self-hosted-by-the-household.md), [local AI unless opted in](../adr/0009-ai-is-local-unless-the-household-opts-in.md)
+- **Purpose / scope:** the clients, household host, optional local inference startup, external services and trust boundaries.
+- **Source of truth:** [Gateway startup](../../Sailfold.Gateway/Program.cs), [architecture](../architecture.md), [MCP tools](../mcp-tools.md), [self-hosting](../adr/0003-self-hosted-by-the-household.md), [local AI unless opted in](../adr/0009-ai-is-local-unless-the-household-opts-in.md), [Ollama host task](../../scripts/manage-local-inference.ps1)
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,8 @@ flowchart LR
     Gateway["Gateway, loopback only: sign-in checks, access rules, API and MCP tools"]
     Lenses["Lenses, in the Gateway process"]
     Local["Local stdio Lens servers: Pets, Health, Bills"]
-    LocalAI["Local model server, optional"]
+    LocalAI["Ollama, optional local model server"]
+    Tasks["Windows Task Scheduler"]
     DB[("PostgreSQL")]
     Files[("Stored files, encrypted when a key is configured")]
   end
@@ -29,6 +30,7 @@ flowchart LR
     Home["Home Assistant"]
     Push["Push services"]
     HostedAI["Hosted model for pet questions, opt-in"]
+    Registry["Ollama model registry"]
     Senders["Webhook senders"]
     Billers["Bill provider websites"]
   end
@@ -40,6 +42,8 @@ flowchart LR
   Senders -->|"signed webhooks, through the tunnel"| Tunnel
   Gateway --> Lenses
   Gateway -->|"loopback"| LocalAI
+  Tasks -->|"starts at boot and retries failures"| LocalAI
+  LocalAI -.->|"operator-initiated model download"| Registry
   Gateway -.->|"token validation and web sign-in"| OIDC
   Gateway -.-> Secrets
   Gateway -.->|"wake-up notices"| Push

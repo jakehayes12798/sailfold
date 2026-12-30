@@ -472,6 +472,14 @@ jobs:
         shell: powershell
         run: ./Sailfold.Tests/HostAlwaysOn.Tests.ps1
 
+      - name: Test local inference provisioning and readiness (PowerShell 7)
+        shell: pwsh
+        run: ./Sailfold.Tests/LocalInferenceWindows.Tests.ps1
+
+      - name: Test local inference provisioning and readiness (Windows PowerShell)
+        shell: powershell
+        run: ./Sailfold.Tests/LocalInferenceWindows.Tests.ps1
+
   # The one check to require on main is named build-and-test, so this job reports the result of every other job. A job
   # may be skipped only when the change cannot affect it.
   build-and-test:
