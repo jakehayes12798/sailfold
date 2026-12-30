@@ -15,7 +15,7 @@ function Test-GatewaySettingCopied([string]$key) {
     $key -like 'Gateway:*' -or $key -in 'Sailfold:Documents:Root', 'Sailfold:Documents:EncryptionKeySecretId', 'Sailfold:Attachments:Root', 'Sailfold:HouseholdName', 'Sailfold:Logging:MinimumLevel', 'Sailfold:Logging:FilePath' -or
         $key -in $script:GatewayHealthSystemKeys -or $key -like 'Sailfold:HealthSystems:Systems:*' -or
         $key -like 'Sailfold:Google:*' -or $key -like 'Sailfold:WebPush:*' -or $key -like 'Sailfold:Plaid:*' -or $key -like 'Sailfold:SmartHome:*' -or $key -like 'Sailfold:Oracle:*' -or $key -like 'Sailfold:LocalChat:*' -or
-        $key -in 'Sailfold:HostedPetAsk:Endpoint', 'Sailfold:HostedPetAsk:Model', 'Sailfold:HostedPetAsk:ApiKeySecretId'
+        $key -in 'Sailfold:HostedPetAsk:Enabled', 'Sailfold:HostedPetAsk:Endpoint', 'Sailfold:HostedPetAsk:Model', 'Sailfold:HostedPetAsk:ApiKeySecretId'
 }
 
 # Adds a:b:c keys to a nested object (list indexes become "0", "1", ...).
@@ -126,7 +126,8 @@ function New-GatewayServiceSettings {
     # same locked-down settings file (the service and host administrators only) and the gateway hands it to bws. It is the GATEWAY'S OWN token for a
     # machine account limited to the gateway project (docs/adr/0004-secrets-stay-on-the-host.md); the resolver refuses to fall back to the host's broad token.
     $googleOn = -not [string]::IsNullOrWhiteSpace($Secrets['Sailfold:Google:TokenProjectId'])
-    $hostedPetAskOn = -not [string]::IsNullOrWhiteSpace($Secrets['Sailfold:HostedPetAsk:ApiKeySecretId'])
+    $localChatConfigured = $Secrets['Sailfold:LocalChat:Endpoint'] -or $Secrets['Sailfold:LocalChat:Model']
+    $hostedPetAskOn = -not $localChatConfigured -and "$($Secrets['Sailfold:HostedPetAsk:Enabled'])".Trim() -eq 'true'
     $smartHomeOn = @($Secrets.Keys | Where-Object { $_ -like 'Sailfold:SmartHome:AllowedOrigins:*' }).Count -gt 0
     $webSignInOn = -not [string]::IsNullOrWhiteSpace($Secrets['Gateway:Web:ClientSecretSecretId'])
     $webPushOn = -not [string]::IsNullOrWhiteSpace($Secrets['Sailfold:WebPush:VapidKeySecretId'])

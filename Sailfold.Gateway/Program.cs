@@ -416,7 +416,7 @@ builder.Services.AddHostedService<RecordPruningWorker>();
 builder.Services.AddTransient<HealthTools>();
 builder.Services.AddSingleton<SetupVerification>();
 builder.Services.AddApiDocs();
-builder.Services.AddLocalChat(builder.Configuration);
+var localChat = builder.Services.AddLocalChat(builder.Configuration);
 builder.Services.AddSingleton<Sailfold.Gateway.Admin.AdminExplorer>();
 
 // The Gateway binds only to loopback. Trust one forwarded client address only when the direct peer is local; remote callers
@@ -546,7 +546,9 @@ var mcpServer = builder
 
 try
 {
-    if (HostedPetModel.Load(builder.Configuration) is { } createHostedPetModel)
+    if (localChat.Options is not null)
+        mcpServer.WithTools<LocalPetAskTools>();
+    else if (localChat.Problem is null && HostedPetModel.Load(builder.Configuration) is { } createHostedPetModel)
     {
         builder
             .Services.AddHttpClient(HostedPetModel.HttpClientName, http =>

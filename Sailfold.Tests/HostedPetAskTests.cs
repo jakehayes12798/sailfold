@@ -27,6 +27,7 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
             return null;
         }
         Assert.Null(HostedPetModel.Load(new ConfigurationBuilder().Build(), ReadSecret));
+        Assert.Null(HostedPetModel.Load(Config(Provider.AbsoluteUri, enabled: false), ReadSecret));
         foreach (
             var endpoint in new[]
             {
@@ -321,12 +322,13 @@ public sealed class HostedPetAskTests(DbFixture fixture) : IClassFixture<DbFixtu
     private static HostedPetModel Model(HttpClient http) =>
         new(http, Provider, "fixture-model", "fixture-credential");
 
-    private static IConfiguration Config(string endpoint) =>
+    private static IConfiguration Config(string endpoint, bool enabled = true) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["Sailfold:HostedPetAsk:Endpoint"] = endpoint,
+                    ["Sailfold:HostedPetAsk:Enabled"] = enabled.ToString(),
                     ["Sailfold:HostedPetAsk:Model"] = "fixture-model",
                     ["Sailfold:HostedPetAsk:ApiKeySecretId"] =
                         "11111111-1111-4111-8111-111111111111",

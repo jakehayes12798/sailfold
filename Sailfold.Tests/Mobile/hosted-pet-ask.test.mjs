@@ -5,6 +5,28 @@ import { act, mount, screen } from "./screen.mjs";
 const petId = "11111111-1111-4111-8111-111111111111";
 const tool = "ask_hosted_about_pet";
 
+test("selected pet Ask prefers the local model without hosted permission or fallback", async () => {
+  const HostedPetAsk = screen("HostedPetAsk");
+  const calls = [];
+  const gateway = {
+    has: (name) => name === tool || name === "ask_local_about_pet",
+    async call(name, args) {
+      calls.push([name, args]);
+      throw new Error("Synthetic local outage.");
+    },
+  };
+  const view = await mount(HostedPetAsk, { gateway, petId, openRecord() {} });
+  try {
+    await act(() => view.find("Field")[0].onChangeText("Synthetic question"));
+    await view.press("Ask local model");
+    assert.deepEqual(calls, [["ask_local_about_pet", { petId, question: "Synthetic question", history: [] }]]);
+    assert.ok(view.find("Label").some((label) => label.kind === "alert"));
+    assert.ok(view.find("Action").every((action) => action.title !== "Review hosted sharing"));
+  } finally {
+    await view.close();
+  }
+});
+
 test("selected pet Ask needs explicit hosted sharing and identifies the source separately", async () => {
   const HostedPetAsk = screen("HostedPetAsk");
   const calls = [];

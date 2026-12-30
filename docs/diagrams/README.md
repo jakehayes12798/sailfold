@@ -4,7 +4,7 @@ Focused views of how Sailfold works, kept in step with the code by [ADR-0028](..
 
 | Diagram | Answers | Status | Format |
 |---|---|---|---|
-| [System context](system-context.md) | What are the parts, what is outside the household, and where do the boundaries run? | Implemented | Mermaid |
+| [System context](system-context.md) | Where do the household, local model and optional external-service boundaries run? | Implemented | Mermaid |
 | [Request lifecycle](request-lifecycle.md) | What does an authenticated API request pass through? | Implemented | Mermaid |
 | [Authorization and sharing](authorization-and-sharing.md) | Who may read whose records, and who may disconnect a health system? | Implemented | Mermaid |
 | [Data ingestion and provenance](data-ingestion-and-provenance.md) | How does a health file become facts with a known source, and what states does a health system connection have? | Implemented | Mermaid |

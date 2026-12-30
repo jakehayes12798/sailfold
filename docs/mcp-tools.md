@@ -18,6 +18,7 @@ Every tool that replies with JSON writes it compactly, with camelCase property n
 | --- | --- | --- |
 | `add_connected_service` | Remote, write accounts | Adds one app to the household's launcher, at the end. |
 | `ask_hosted_about_pet` | Remote, read and write accounts, mobile sessions only, when hosted pet Ask is configured | Answer one selected-pet question with the configured external AI provider. |
+| `ask_local_about_pet` | Remote, read and write accounts, mobile sessions only, when local chat is configured | Answer one selected-pet question with the household's local model. The phone-only entry duplicates a connected assistant. |
 | `change_mobile_monitor` | Remote, write accounts, phone and web app sessions only | Prepare a daily or weekly reminder check, approve or deny that pending version, pause, revoke, or emergency-stop all foreground monitors on your own login. |
 | `confirm_sailfold_action` | Remote, write accounts, phone and web app sessions only | Confirm the exact prepared proposal only after the member explicitly approves its displayed effect. |
 | `create_pet_care_share` | Remote, write accounts, pet care share owner only | Create a private, read-only care link for selected pets. |
