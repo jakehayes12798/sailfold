@@ -15,7 +15,7 @@ public sealed class HostStatusTests : IDisposable
     private const string Admin = "https://test.example/|admin";
     private const string Member = "https://test.example/|member";
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
-    private readonly string path = Path.Combine(Path.GetTempPath(), $"ge-host-status-{Guid.NewGuid():N}.json");
+    private readonly string path = Path.Combine(Path.GetTempPath(), $"sf-host-status-{Guid.NewGuid():N}.json");
 
     private sealed class FixedClock : TimeProvider
     {

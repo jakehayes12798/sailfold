@@ -67,7 +67,7 @@ public sealed class DbFixture : IDisposable
     /// <summary>The connection string of this class's database, or null when database tests are skipped.</summary>
     public string? ConnectionString { get; }
     public string DocumentRoot { get; } =
-        Path.Combine(Path.GetTempPath(), "ge-tests-" + Guid.NewGuid().ToString("N"));
+        Path.Combine(Path.GetTempPath(), "sf-tests-" + Guid.NewGuid().ToString("N"));
     public ServiceProvider? Services { get; }
     public Guid HouseholdId { get; private set; }
 

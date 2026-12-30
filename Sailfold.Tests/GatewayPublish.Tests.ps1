@@ -2,7 +2,7 @@
 # provider logins. The Gateway references Sailfold.Lens.Bills.History only. Needs the .NET SDK; no database.
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '../Sailfold.Gateway/Sailfold.Gateway.csproj'
-$output = Join-Path ([IO.Path]::GetTempPath()) ('ge-gateway-publish-' + [guid]::NewGuid().ToString('N'))
+$output = Join-Path ([IO.Path]::GetTempPath()) ('sf-gateway-publish-' + [guid]::NewGuid().ToString('N'))
 try {
     & dotnet publish $project -c Release -o $output --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish of '$project' failed with exit code $LASTEXITCODE. Fix the build error above, then run this test again." }

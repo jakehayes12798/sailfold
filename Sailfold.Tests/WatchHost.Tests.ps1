@@ -1,7 +1,7 @@
 # Checks scripts/watch-host.ps1 with a synthetic drive and synthetic services. Registers no task and needs no elevation.
 $ErrorActionPreference = 'Stop'
 $watch = Join-Path $PSScriptRoot '../scripts/watch-host.ps1'
-$dir = Join-Path ([IO.Path]::GetTempPath()) ('ge-watch-' + [guid]::NewGuid().ToString('N'))
+$dir = Join-Path ([IO.Path]::GetTempPath()) ('sf-watch-' + [guid]::NewGuid().ToString('N'))
 $drive = Join-Path $dir 'drive'
 $logs = Join-Path $dir 'logs'
 $statusPath = Join-Path $logs 'host-status.json'

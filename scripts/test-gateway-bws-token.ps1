@@ -104,7 +104,7 @@ Assert-True ($republish -match 'GatewayBwsAccessToken' -and $republish -match 'U
 # --== host-bws-token.ps1 (Windows DPAPI) ==-- #
 $onWindows = (Get-Variable -Name IsWindows -ValueOnly -ErrorAction SilentlyContinue) -or $PSVersionTable.PSVersion.Major -lt 6
 $savedEnv = $env:BWS_ACCESS_TOKEN
-$tempDir = Join-Path ([IO.Path]::GetTempPath()) ('ge-token-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$tempDir = Join-Path ([IO.Path]::GetTempPath()) ('sf-token-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $tokenPath = Join-Path $tempDir 'host-bws-token.dpapi'
 try {
     Remove-Item Env:BWS_ACCESS_TOKEN -ErrorAction SilentlyContinue

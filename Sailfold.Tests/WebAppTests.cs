@@ -447,7 +447,7 @@ public sealed class WebAppTests
         )
         {
             var host = new Host();
-            var root = host.staticRoot = Directory.CreateTempSubdirectory("ge-web-").FullName;
+            var root = host.staticRoot = Directory.CreateTempSubdirectory("sf-web-").FullName;
             if (built)
             {
                 Directory.CreateDirectory(Path.Combine(root, "assets"));

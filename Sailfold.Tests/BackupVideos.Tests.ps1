@@ -1,7 +1,7 @@
 # Checks the attached-video copy: the free-space guard with a stand-in for rclone, then a real copy to a local folder when rclone is installed.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../scripts/sailfold-backup-videos.ps1')
-$work = Join-Path ([IO.Path]::GetTempPath()) ('ge-videos-' + [guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('sf-videos-' + [guid]::NewGuid().ToString('N'))
 $source = Join-Path $work 'videos'
 $stub = Join-Path $work 'rclone-stub.ps1'
 $calls = Join-Path $work 'calls.txt'

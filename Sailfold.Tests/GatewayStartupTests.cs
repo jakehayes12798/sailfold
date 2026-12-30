@@ -115,7 +115,7 @@ public sealed class GatewayStartupTests
     [Fact]
     public async Task The_Gateway_does_not_start_with_a_development_key_in_Production()
     {
-        var folder = Directory.CreateTempSubdirectory("ge-gateway-").FullName;
+        var folder = Directory.CreateTempSubdirectory("sf-gateway-").FullName;
         try
         {
             using var gateway = GatewayRouteTests.Launch(
