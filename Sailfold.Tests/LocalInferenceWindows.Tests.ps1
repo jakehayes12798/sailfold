@@ -37,6 +37,59 @@ Assert-True ($command.Contains('$env:OLLAMA_NO_CLOUD = ''1''')) 'The task launch
 Assert-True ($command.Contains('$env:OLLAMA_DEBUG = ''false''')) 'The task launch disables debug output.'
 Assert-True ($command.Contains('$env:OLLAMA_KEEP_ALIVE = ''120s''')) 'The boot task uses the requested keep-alive.'
 Assert-True ($command.Contains("Synthetic App''s")) 'The launcher quotes the executable path safely.'
+Assert-True ($command.Contains('foreach ($attempt in 0..3)')) 'The launcher itself retries an exited runtime.'
+
+$work = Join-Path ([IO.Path]::GetTempPath()) "sailfold-inference-$([guid]::NewGuid().ToString('N'))"
+$null = New-Item -ItemType Directory -Path "$work/content"
+try {
+    Set-Content -LiteralPath "$work/content/ollama.exe" -Value 'synthetic'
+    $zip = "$work/ollama-windows-amd64.zip"
+    Compress-Archive -Path "$work/content/ollama.exe" -DestinationPath $zip
+    $sums = "$work/sha256sum.txt"
+    $destination = "$work/0.17.0"
+    Set-Content -LiteralPath $sums -Value "$('b' * 64)  ./ollama-windows-amd64.zip"
+    Assert-Failure { Expand-SailfoldOllamaRuntime -Archive $zip -ChecksumFile $sums -Destination $destination } 'does not match' 'official release'
+    Assert-True (-not (Test-Path $destination) -and -not (Test-Path "$destination.partial")) 'A failed checksum leaves nothing extracted.'
+    Set-Content -LiteralPath $sums -Value "$('b' * 64)  ./other.zip"
+    Assert-Failure { Expand-SailfoldOllamaRuntime -Archive $zip -ChecksumFile $sums -Destination $destination } 'no SHA256 entry' 'same Ollama release'
+    Assert-Failure { Expand-SailfoldOllamaRuntime -Destination $destination } 'not yet extracted' '-ChecksumFile'
+    Set-Content -LiteralPath $sums -Value "$((Get-FileHash -LiteralPath $zip).Hash)  ./ollama-windows-amd64.zip"
+    Expand-SailfoldOllamaRuntime -Archive $zip -ChecksumFile $sums -Destination $destination
+    Assert-True ((Test-Path "$destination/ollama.exe") -and (Test-Path "$destination/sailfold-verified.sha256")) 'A matching archive is extracted and marked verified.'
+} finally { Remove-Item -LiteralPath $work -Recurse -Force }
+
+# The real request code against a one-reply loopback server, to check which failures repeat Ollama's reason.
+function Get-StubFailure([switch]$ReportError) {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    $server = [powershell]::Create()
+    $null = $server.AddScript({
+        param($listener)
+        $client = $listener.AcceptTcpClient()
+        $stream = $client.GetStream()
+        $null = $stream.Read([byte[]]::new(8192), 0, 8192)
+        $body = '{"error":"synthetic model not found"}'
+        $reply = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 500 Error`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n$body")
+        $stream.Write($reply, 0, $reply.Length)
+        Start-Sleep -Milliseconds 200
+        $client.Close()
+    }).AddArgument($listener)
+    $pending = $server.BeginInvoke()
+    $previous = $script:SailfoldOllamaAddress
+    $script:SailfoldOllamaAddress = "127.0.0.1:$($listener.LocalEndpoint.Port)"
+    try { $null = Invoke-SailfoldOllamaRequest -Path 'api/pull' -ReportError:$ReportError; throw 'The stub failure was not raised.' }
+    catch { return $_.Exception.Message }
+    finally {
+        $script:SailfoldOllamaAddress = $previous
+        $null = $server.EndInvoke($pending)
+        $server.Dispose()
+        $listener.Stop()
+    }
+}
+$reported = Get-StubFailure -ReportError
+Assert-True ($reported -like '*HTTP 500*synthetic model not found*') "Pull failures name Ollama's reason: $reported"
+$hidden = Get-StubFailure
+Assert-True ($hidden -like '*HTTP 500*' -and $hidden -notlike '*synthetic model*') "Other failures do not repeat the body: $hidden"
 
 $script:modelTag = 'synthetic/model:8b'
 $script:digest = 'a' * 64
@@ -64,7 +117,7 @@ function Invoke-SailfoldOllamaRequest {
         }
         'api/ps' {
             $entries = if ($script:loaded) {
-                @{ name = $script:modelTag; digest = $script:digest; size = 150; size_vram = 120; context_length = 16384 }
+                @{ name = $(if ($script:residentTag) { $script:residentTag } else { $script:modelTag }); digest = $script:digest; size = 150; size_vram = 120; context_length = 16384 }
             }
             @{ models = @($entries) }
         }
@@ -96,6 +149,11 @@ Assert-Failure { Get-SailfoldOllamaModelState @verify } 'hosted inference' 'down
 $script:hosted = $false
 $script:tools = @('completion')
 Assert-Failure { Get-SailfoldOllamaModelState @verify } 'tool calling' 'evaluated local model'
+$script:tools = @('tools')
+$script:residentTag = 'synthetic/source:8b'
+$state = Get-SailfoldOllamaModelState @verify
+Assert-True ($state.State -eq 'Loaded' -and $state.LoadedContextLength -eq 16384) 'A copied tag is resident when its source tag loaded the same digest.'
+$script:residentTag = $null
 $script:missing = $true
 Assert-Failure { Get-SailfoldOllamaModelState @verify } 'is missing' 'Pull'
 
@@ -105,4 +163,5 @@ Assert-True ($duration -eq 123.5) 'Warmup emits timing without the reply content
 $script:ready = $false
 Assert-Failure { Invoke-SailfoldOllamaWarmup @warmup } 'completed synthetic inference' 'available RAM, VRAM'
 
+& (Join-Path $PSScriptRoot 'LocalInferenceManagement.ps1')
 Write-Host 'Local inference configuration and readiness checks passed.'

@@ -40,10 +40,73 @@ $env:OLLAMA_DEBUG = 'false'
 $env:OLLAMA_KEEP_ALIVE = '{2}s'
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_MAX_LOADED_MODELS = '1'
-& '{3}' serve *> $null
+# Retry here: Task Scheduler's restart setting is not relied on to notice a nonzero exit code.
+foreach ($attempt in 0..3) {{
+    if ($attempt) {{ Start-Sleep -Seconds 60 }}
+    & '{3}' serve *> $null
+}}
 exit $LASTEXITCODE
 '@ -f $script:SailfoldOllamaAddress, $models, $KeepAliveSeconds, $program
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+}
+
+function Expand-SailfoldOllamaRuntime {
+    param([string[]]$Archive, [string]$ChecksumFile, [string]$Destination)
+
+    $next = "Download the standalone archives and sha256sum.txt from the same Ollama release, then run Install with -Archive and -ChecksumFile."
+    if (-not $Archive -or -not $ChecksumFile) { throw "Ollama is not yet extracted in '$Destination'. $next" }
+    if (Test-Path -LiteralPath $Destination) {
+        throw "'$Destination' exists but holds no ollama.exe. Remove that folder and run Install again."
+    }
+    if (-not (Test-Path -LiteralPath $ChecksumFile -PathType Leaf)) { throw "The checksum file '$ChecksumFile' does not exist. $next" }
+    $expected = @{}
+    foreach ($line in Get-Content -LiteralPath $ChecksumFile) {
+        if ($line -match '^([0-9a-fA-F]{64})\s+\*?(?:\./)?(.+?)\s*$') { $expected[$Matches[2]] = $Matches[1] }
+    }
+    $streams = @()
+    $partial = "$Destination.partial"
+    try {
+        $verified = foreach ($file in $Archive) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "The archive '$file' does not exist. $next" }
+            $name = Split-Path -Leaf $file
+            if (-not $expected[$name]) { throw "'$ChecksumFile' has no SHA256 entry for '$name'. $next" }
+            # Held open without write or delete sharing, so the file cannot change between the check and the extraction.
+            $stream = [IO.File]::Open((Convert-Path -LiteralPath $file), 'Open', 'Read', 'Read')
+            $streams += $stream
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $actual = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') } finally { $sha.Dispose() }
+            if ($actual -ine $expected[$name]) {
+                throw "'$name' does not match its SHA256 in '$ChecksumFile', so nothing was extracted. Delete the download, fetch both files again from the official release and retry."
+            }
+            "$($actual.ToLowerInvariant())  $name"
+        }
+        if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+        foreach ($file in $Archive) { Expand-Archive -LiteralPath $file -DestinationPath $partial -Force }
+        if (-not (Test-Path -LiteralPath (Join-Path $partial 'ollama.exe') -PathType Leaf)) {
+            throw "The verified archives contain no ollama.exe. Include the standalone ollama-windows-amd64.zip in -Archive and run Install again."
+        }
+        Set-Content -LiteralPath (Join-Path $partial 'sailfold-verified.sha256') -Value $verified
+        Move-Item -LiteralPath $partial -Destination $Destination
+    } finally {
+        foreach ($stream in $streams) { $stream.Dispose() }
+        if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+    }
+}
+
+function Stop-SailfoldOllamaProcess {
+    param([Parameter(Mandatory)][string]$RuntimeRoot)
+
+    # Ending the task's launcher can leave ollama.exe and its model runners alive, so end those under our own folder.
+    $prefix = $RuntimeRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $owned = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+    foreach ($process in $owned) {
+        try { Stop-Process -Id $process.Id -Force -ErrorAction Stop }
+        catch {
+            if (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) {
+                throw "Could not stop Sailfold Ollama process $($process.Id): $($_.Exception.Message) End it in Task Manager from an elevated session, then retry."
+            }
+        }
+    }
 }
 
 function Assert-SailfoldOllamaLoopback {
@@ -65,6 +128,8 @@ function Invoke-SailfoldOllamaRequest {
         [hashtable]$Body,
         [int]$TimeoutSeconds = 10,
         [switch]$NoContent,
+        # Only for requests that carry no household text, such as Pull.
+        [switch]$ReportError,
         [string]$NextStep = 'Check the Sailfold local inference task in Task Scheduler, then run Check again.'
     )
 
@@ -92,7 +157,16 @@ function Invoke-SailfoldOllamaRequest {
         }
         try {
             if (-not $response.IsSuccessStatusCode) {
-                throw "Ollama at $script:SailfoldOllamaAddress returned HTTP $([int]$response.StatusCode) for $Path. $NextStep"
+                $detail = ''
+                if ($ReportError) {
+                    try {
+                        $reason = [string]($response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json -ErrorAction Stop).error
+                        $reason = ($reason -replace '[\x00-\x1f]+', ' ').Trim()
+                        if ($reason.Length -gt 300) { $reason = $reason.Substring(0, 300) }
+                        if ($reason) { $detail = " Ollama reported: $reason." }
+                    } catch { $detail = ' Ollama gave no readable reason.' }
+                }
+                throw "Ollama at $script:SailfoldOllamaAddress returned HTTP $([int]$response.StatusCode) for $Path.$detail $NextStep"
             }
             if ($NoContent) { return }
             try {
@@ -135,10 +209,12 @@ function Get-SailfoldOllamaModelState {
         throw "Model '$Model' does not advertise tool calling. Use an evaluated local model with tool support before enabling chat."
     }
     $running = Invoke-SailfoldOllamaRequest -Path 'api/ps'
-    $loaded = $running.models | Where-Object name -CEQ $Model | Select-Object -First 1
-    if ($loaded -and ($loaded.digest -replace '^sha256:', '') -ine $digest) {
+    $named = $running.models | Where-Object name -CEQ $Model | Select-Object -First 1
+    if ($named -and ($named.digest -replace '^sha256:', '') -ine $digest) {
         throw "The loaded copy of '$Model' has a different digest from the installed tag. Run Unload or Restart before using it."
     }
+    # /api/ps keeps the tag that first loaded a model, so a copied tag is recognized by its digest.
+    $loaded = $running.models | Where-Object { ($_.digest -replace '^sha256:', '') -ieq $digest } | Select-Object -First 1
     [pscustomobject]@{
         State = $(if ($loaded) { 'Loaded' } else { 'Installed' })
         RuntimeVersion = $RuntimeVersion

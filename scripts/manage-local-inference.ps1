@@ -15,6 +15,8 @@ param(
     [string]$Model,
     [string]$DestinationModel,
     [string]$ExpectedDigest,
+    [string[]]$Archive,
+    [string]$ChecksumFile,
     [ValidateRange(10, 600)][int]$KeepAliveSeconds = 300,
     [ValidateRange(12288, 262144)][int]$ContextLength = 16384,
     [ValidateRange(5, 600)][int]$TimeoutSeconds = 120,
@@ -49,6 +51,12 @@ function Wait-OllamaStopped {
     throw 'Port 11434 is still in use. Close the Ollama tray app or stop the other server listening on that port, then retry.'
 }
 
+function Stop-OllamaTask {
+    $current = Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($current.State -eq 'Running') { Stop-ScheduledTask -TaskPath '\' -TaskName $taskName }
+    Stop-SailfoldOllamaProcess -RuntimeRoot $runtimeRoot
+}
+
 function Get-OllamaRuntime {
     $listeners = @(Get-OllamaListener)
     Assert-SailfoldOllamaLoopback -ListenAddresses $listeners.LocalAddress
@@ -76,7 +84,7 @@ function Start-OllamaTask {
         Start-Sleep -Milliseconds 750
     } while ($startup.Elapsed.TotalSeconds -lt 30)
     $result = (Get-ScheduledTaskInfo -TaskPath '\' -TaskName $taskName).LastTaskResult
-    Stop-ScheduledTask -TaskPath '\' -TaskName $taskName
+    Stop-OllamaTask
     throw "The Sailfold Ollama task did not pass startup checks in 30 seconds (last task result $result). $problem"
 }
 
@@ -85,7 +93,13 @@ if ($Action -eq 'Install') {
     $bin = Join-Path $runtimeRoot $version
     $program = Join-Path $bin 'ollama.exe'
     if (-not (Test-Path -LiteralPath $program -PathType Leaf)) {
-        throw "Ollama $version was not found in '$bin'. Extract the complete standalone archive there and run Install again."
+        $null = New-Item -Path $runtimeRoot -ItemType Directory -Force
+        if ((Get-Item -LiteralPath $runtimeRoot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "'$runtimeRoot' is a link. Use the documented local folder for Sailfold Ollama and run Install again."
+        }
+        Expand-SailfoldOllamaRuntime -Archive $Archive -ChecksumFile $ChecksumFile -Destination $bin
+    } elseif (-not (Test-Path -LiteralPath (Join-Path $bin 'sailfold-verified.sha256') -PathType Leaf)) {
+        throw "'$bin' was not extracted by Install, so its download was never verified. Remove that folder and run Install with -Archive and -ChecksumFile."
     }
     $owner = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $localService = ([Security.Principal.SecurityIdentifier]'S-1-5-19').Translate([Security.Principal.NTAccount]).Value
@@ -104,7 +118,7 @@ if ($Action -eq 'Install') {
     Assert-SailfoldTrustedOwner -Path $dataRoot -InteractiveAccount $owner
     Set-SailfoldPrivateFolderAcl -Path $dataRoot -InteractiveAccount $owner -ServiceAccount $localService -ServiceAccess M
 
-    if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }
+    Stop-OllamaTask
     Wait-OllamaStopped
     $encoded = New-SailfoldOllamaCommand -Executable $program -ModelDirectory $modelDirectory -KeepAliveSeconds $KeepAliveSeconds
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -112,11 +126,11 @@ if ($Action -eq 'Install') {
     $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
-        -ExecutionTimeLimit ([timespan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+        -ExecutionTimeLimit ([timespan]::Zero)
     $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $taskAction -Principal $principal -Trigger $trigger -Settings $settings -Force
     $reported = Start-OllamaTask
     if ($reported -ne $version) {
-        Stop-ScheduledTask -TaskPath '\' -TaskName $taskName
+        Stop-OllamaTask
         throw "The standalone directory is named '$version', but Ollama reported '$reported'. Install the matching release archive before starting the task."
     }
     [pscustomobject]@{ State = 'Started'; RuntimeVersion = $reported; Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true; KeepAliveSeconds = $KeepAliveSeconds }
@@ -127,7 +141,7 @@ if (-not $task) {
     throw 'The Sailfold local inference task is missing. Follow docs/local-inference-windows.md and run Install first.'
 }
 if ($Action -in 'Stop', 'Restart') {
-    if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }
+    Stop-OllamaTask
     Wait-OllamaStopped
     if ($Action -eq 'Stop') { return [pscustomobject]@{ State = 'Stopped' } }
 }
@@ -142,7 +156,7 @@ if ($ExpectedDigest -and $ExpectedDigest -notmatch '^[a-f0-9]{64}$') {
 }
 $version = Get-OllamaRuntime
 if ($Action -eq 'Pull') {
-    $result = Invoke-SailfoldOllamaRequest -Path 'api/pull' -TimeoutSeconds 7200 -Body @{ model = $Model; stream = $false } `
+    $result = Invoke-SailfoldOllamaRequest -Path 'api/pull' -TimeoutSeconds 7200 -ReportError -Body @{ model = $Model; stream = $false } `
         -NextStep "Check free disk space and access to the Ollama model registry, then retry Pull -Model '$Model'."
     if ($result.status -ne 'success') {
         throw "Ollama did not confirm the download of '$Model'. Check disk space and access to the model registry, then retry Pull."
