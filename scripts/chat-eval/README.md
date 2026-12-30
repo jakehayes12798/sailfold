@@ -52,10 +52,13 @@ Needs only the .NET SDK and Python; no model is involved:
 python scripts\chat-eval\selection.py
 ```
 
-It prints the share of the questions in [heldout.json](heldout.json) whose needed tools were all offered, and each miss.
-`--limit` tries another number of tools and `--questions` another set. Each question has `needed`, a list of groups of
-interchangeable tools; one tool of every group must be offered. All names and values are made up.
+The report shows which [synthetic questions](heldout.json) passed by category and names each missing or forbidden
+offer. Each question's `needed` groups contain interchangeable tools, so each group needs at least one offer.
+Optional `forbidden` lists tools that must never be offered in that case. Optional `profile` selects the synthetic
+member's access level, app session and Lens permissions. The default profile is an adult read member in the web app.
+Use `--limit` to try another tool limit or `--questions` for another file.
 
-The held-out set was written by a separate AI agent that had the tool descriptions but not the selector, and the selector
-was committed before the set was first run. To keep the figure meaningful, do not add words to the selector to catch a
-missed question. Write a new set instead. The same set is checked in CI by `ChatToolSelectorTests`.
+CI checks at least 95% of positive cases, at least one successful explicit case for every eligible read and zero
+forbidden offers. See the [MCP inventory](../../docs/mcp-tools.md#guardianai-chat-eligibility) for chat eligibility
+and provider effects. Preserve the held-out set when making general selector improvements, then use a fresh
+independent set to validate the improvement.
