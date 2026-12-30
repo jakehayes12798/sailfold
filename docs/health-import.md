@@ -17,11 +17,12 @@ A portal download or a records request to the provider works everywhere and need
 A share leaves out sensitive records unless it says otherwise ([ADR-0006](adr/0006-access-is-per-person.md)). A record is classed sensitive when any of these apply; [the rules](../Sailfold.Lens.Health/Services/SensitivityRules.cs) hold the exact codes and words.
 
 - Its provider is marked `sensitive`, or it was imported or entered as sensitive.
-- Any coding in it, in any position and including contained resources, is on the ICD-10, SNOMED CT or LOINC lists for mental health, substance use, reproductive health, HIV and sexually transmitted infections, or genetics, or is on the ICD-9-CM diagnosis list for the same categories. A `urn:oid:` system name is read the same as its URL.
+- Any coding in it, in any position and including contained resources, is on the ICD-10, SNOMED CT or LOINC lists for mental health, substance use, reproductive health, HIV and sexually transmitted infections, or genetics, on the ICD-9-CM diagnosis list for the same categories, in the CPT ranges for psychiatry, molecular pathology, maternity care, contraception, sterilisation, fertility, pregnancy testing, obstetric ultrasound or tests for HIV and sexually transmitted infections, or is an RxNorm code for a listed substance use treatment medicine. A condition's evidence is read too. A `urn:oid:` system name is read the same as its URL.
 - Its name, category, note type or list entry uses wording for one of those, or it names a listed psychiatric, ADHD, sleep, addiction, HIV or contraceptive medicine.
+- It is a medication record that gives a medicine only as a code, with no name.
 - It carries a restricted FHIR `meta.security` or `securityLabel` code.
 
-A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT codes match only as listed, vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
+A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT and LOINC codes match only as listed, vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
 
 Importing a file as sensitive, or a C-CDA document that is restricted or has a sensitive type or title, covers every entry read from it, including entries already stored. Marking or correcting a record also raises its earlier versions.
 
