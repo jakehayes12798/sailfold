@@ -13,7 +13,10 @@ function Get-SailfoldTreeItem { param($Path) }
 function Assert-SailfoldTrustedTreeOwner { param($Path, $InteractiveAccount) }
 function Assert-SailfoldTrustedOwner { param($Path, $InteractiveAccount) }
 function Protect-SailfoldFolderPath { param($Path, $InteractiveAccount) }
-function Set-SailfoldPrivateFolderAcl { param($Path, $InteractiveAccount, $ServiceAccount, $ServiceAccess) }
+function Set-SailfoldPrivateFolderAcl {
+    param($Path, $InteractiveAccount, $InteractiveAccess = 'M', $ServiceAccount, $ServiceAccess = 'R')
+    $stub.acl += @{ Leaf = Split-Path -Leaf $Path; Owner = $InteractiveAccess; Service = $ServiceAccess }
+}
 '@
 $real = (Resolve-Path (Join-Path $source 'local-inference.ps1')).Path.Replace("'", "''")
 Set-Content "$scripts/local-inference.ps1" @"
@@ -28,7 +31,7 @@ $runtimeRoot = Join-Path "$work/files" 'SailfoldOllama'
 $stub = @{}
 function Reset-Stub {
     $stub.task = $null; $stub.orphan = $false; $stub.foreign = $false; $stub.stubborn = $false
-    $stub.stopped = @(); $stub.tags = @('synthetic/model:8b'); $stub.resident = $false; $stub.unloads = $true
+    $stub.stopped = @(); $stub.tags = @('synthetic/model:8b'); $stub.resident = $false; $stub.unloads = $true; $stub.acl = @()
 }
 function Invoke-StubOllama($Path, $Body) {
     switch ($Path) {
@@ -54,6 +57,7 @@ function New-ScheduledTaskSettingsSet {
     'settings'
 }
 function Register-ScheduledTask { param($TaskPath, $TaskName, $Action, $Principal, $Trigger, $Settings, [switch]$Force) $stub.task = 'Ready' }
+function Unregister-ScheduledTask { [CmdletBinding(SupportsShouldProcess)] param($TaskPath, $TaskName) $stub.task = $null }
 function Get-Process {
     param($Id, $ErrorAction)
     if ($stub.orphan) { [pscustomobject]@{ Id = 4242; Path = (Join-Path $runtimeRoot '0.17.0\ollama.exe') } }
@@ -92,6 +96,11 @@ try {
     Set-Content "$work/sha256sum.txt" "$((Get-FileHash -LiteralPath $zip).Hash)  ./ollama-windows-amd64.zip"
     $install = @{ Action = 'Install'; RuntimeVersion = '0.17.0'; Archive = $zip; ChecksumFile = "$work/sha256sum.txt" }
     Assert-That ((Invoke-Manage $install).State -eq 'Started') 'A verified archive is installed and started.'
+    $programs = $stub.acl | Where-Object { $_.Leaf -eq '0.17.0' }
+    Assert-That ($programs.Owner -eq 'RX' -and $programs.Service -eq 'RX') 'Neither the owner nor Local Service can change the runtime binaries.'
+    $data = $stub.acl | Where-Object { $_.Leaf -eq 'SailfoldOllama' }
+    Assert-That ($data.Owner -eq 'M' -and $data.Service -eq 'M') 'The owner and Local Service can write the model folder.'
+    Assert-ManageFailure $install 'would be ignored' 'remove the folder'
 
     Assert-That ((Invoke-Manage @{ Action = 'Stop' }).State -eq 'Stopped') 'Stop succeeds.'
     Assert-That ($stub.stopped -contains 4242 -and -not $stub.orphan) 'Stop ends an ollama.exe left behind by the launcher.'
@@ -102,6 +111,11 @@ try {
     Assert-ManageFailure @{ Action = 'Stop' } 'Synthetic access denial' 'Task Manager'
     Reset-Stub; $stub.task = 'Running'; $stub.foreign = $true
     Assert-ManageFailure @{ Action = 'Stop' } 'still in use' 'tray app'
+
+    Reset-Stub
+    $mislabeled = @{ Action = 'Install'; RuntimeVersion = '0.18.0'; Archive = $zip; ChecksumFile = "$work/sha256sum.txt" }
+    Assert-ManageFailure $mislabeled "reported '0.17.0'" 'previous version'
+    Assert-That ($null -eq $stub.task) 'A mislabeled release leaves no boot task behind.'
 
     Remove-Item (Join-Path $runtimeRoot '0.17.0/sailfold-verified.sha256')
     Reset-Stub

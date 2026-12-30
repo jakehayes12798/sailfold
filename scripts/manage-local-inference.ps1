@@ -100,6 +100,8 @@ if ($Action -eq 'Install') {
         Expand-SailfoldOllamaRuntime -Archive $Archive -ChecksumFile $ChecksumFile -Destination $bin
     } elseif (-not (Test-Path -LiteralPath (Join-Path $bin 'sailfold-verified.sha256') -PathType Leaf)) {
         throw "'$bin' was not extracted by Install, so its download was never verified. Remove that folder and run Install with -Archive and -ChecksumFile."
+    } elseif ($Archive -or $ChecksumFile) {
+        throw "'$bin' already holds an extracted runtime, so -Archive and -ChecksumFile would be ignored. Leave both out to reinstall the task from that copy, or run Stop if the task exists, remove the folder and run Install again with every archive."
     }
     $owner = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $localService = ([Security.Principal.SecurityIdentifier]'S-1-5-19').Translate([Security.Principal.NTAccount]).Value
@@ -114,7 +116,7 @@ if ($Action -eq 'Install') {
     }
     Assert-SailfoldTrustedTreeOwner -Path $bin -InteractiveAccount $owner
     Protect-SailfoldFolderPath -Path $bin -InteractiveAccount $owner
-    Set-SailfoldPrivateFolderAcl -Path $bin -InteractiveAccount $owner -ServiceAccount $localService -ServiceAccess RX
+    Set-SailfoldPrivateFolderAcl -Path $bin -InteractiveAccount $owner -InteractiveAccess RX -ServiceAccount $localService -ServiceAccess RX
     Assert-SailfoldTrustedOwner -Path $dataRoot -InteractiveAccount $owner
     Set-SailfoldPrivateFolderAcl -Path $dataRoot -InteractiveAccount $owner -ServiceAccount $localService -ServiceAccess M
 
@@ -131,7 +133,8 @@ if ($Action -eq 'Install') {
     $reported = Start-OllamaTask
     if ($reported -ne $version) {
         Stop-OllamaTask
-        throw "The standalone directory is named '$version', but Ollama reported '$reported'. Install the matching release archive before starting the task."
+        Unregister-ScheduledTask -TaskPath '\' -TaskName $taskName -Confirm:$false
+        throw "The standalone directory is named '$version', but Ollama reported '$reported', so the boot task was removed. Remove '$bin' and run Install with the archive for release $version, or run Install for the previous version to restore it."
     }
     [pscustomobject]@{ State = 'Started'; RuntimeVersion = $reported; Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true; KeepAliveSeconds = $KeepAliveSeconds }
     return

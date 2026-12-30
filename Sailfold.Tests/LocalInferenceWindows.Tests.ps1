@@ -37,7 +37,19 @@ Assert-True ($command.Contains('$env:OLLAMA_NO_CLOUD = ''1''')) 'The task launch
 Assert-True ($command.Contains('$env:OLLAMA_DEBUG = ''false''')) 'The task launch disables debug output.'
 Assert-True ($command.Contains('$env:OLLAMA_KEEP_ALIVE = ''120s''')) 'The boot task uses the requested keep-alive.'
 Assert-True ($command.Contains("Synthetic App''s")) 'The launcher quotes the executable path safely.'
-Assert-True ($command.Contains('foreach ($attempt in 0..3)')) 'The launcher itself retries an exited runtime.'
+
+# Runs the launcher loop with a stand-in clock and runtime, so each run lasts the listed number of minutes.
+function Get-LauncherRunCount([int[]]$Minutes) {
+    $clock = @{ now = [datetime]'2026-01-01'; runs = 0 }
+    function Get-Date { $clock.now }
+    function Start-Sleep { param($Seconds) }
+    function synthetic-runtime { $clock.now = $clock.now.AddMinutes($Minutes[$clock.runs]); $clock.runs++ }
+    $loop = $command.Substring($command.IndexOf('$retries = 0')) -replace "& '.*' serve \*> \`$null", 'synthetic-runtime' -replace 'exit \$LASTEXITCODE', ''
+    & ([Management.Automation.ScriptBlock]::Create($loop))
+    return $clock.runs
+}
+Assert-True ((Get-LauncherRunCount @(0, 0, 0, 0)) -eq 4) 'A runtime that keeps exiting is started once and retried three times.'
+Assert-True ((Get-LauncherRunCount @(0, 0, 0, 15, 0, 0, 0)) -eq 7) 'A healthy run restores the retry budget.'
 
 $work = Join-Path ([IO.Path]::GetTempPath()) "sailfold-inference-$([guid]::NewGuid().ToString('N'))"
 $null = New-Item -ItemType Directory -Path "$work/content"

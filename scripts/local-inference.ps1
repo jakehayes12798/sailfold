@@ -41,9 +41,14 @@ $env:OLLAMA_KEEP_ALIVE = '{2}s'
 $env:OLLAMA_NUM_PARALLEL = '1'
 $env:OLLAMA_MAX_LOADED_MODELS = '1'
 # Retry here: Task Scheduler's restart setting is not relied on to notice a nonzero exit code.
-foreach ($attempt in 0..3) {{
-    if ($attempt) {{ Start-Sleep -Seconds 60 }}
+# Three retries in a row. A run of ten minutes or more counts as healthy and restores all three.
+$retries = 0
+while ($true) {{
+    $started = Get-Date
     & '{3}' serve *> $null
+    if (((Get-Date) - $started).TotalMinutes -ge 10) {{ $retries = 0 }}
+    if (++$retries -gt 3) {{ break }}
+    Start-Sleep -Seconds 60
 }}
 exit $LASTEXITCODE
 '@ -f $script:SailfoldOllamaAddress, $models, $KeepAliveSeconds, $program
