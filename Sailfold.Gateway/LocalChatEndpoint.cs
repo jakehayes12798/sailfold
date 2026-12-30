@@ -28,7 +28,7 @@ internal static class LocalChatEndpoint
     /// <summary>Reads the settings and registers the model client when they are usable. Chat stays off otherwise.</summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The Gateway configuration.</param>
-    internal static void AddLocalChat(this IServiceCollection services, IConfiguration configuration)
+    internal static State AddLocalChat(this IServiceCollection services, IConfiguration configuration)
     {
         State state;
         try
@@ -42,7 +42,7 @@ internal static class LocalChatEndpoint
         }
         services.AddSingleton(state);
         if (state.Options is not { } options)
-            return;
+            return state;
         services
             .AddHttpClient(LocalChatModel.HttpClientName, client =>
             {
@@ -55,15 +55,18 @@ internal static class LocalChatEndpoint
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false }
             )
             .RemoveAllLoggers();
-        services.AddTransient(sp => new LocalChat(
-            new LocalChatModel(
+        services.AddTransient(sp => new LocalChatModel(
                 sp.GetRequiredService<IHttpClientFactory>().CreateClient(LocalChatModel.HttpClientName),
                 options
-            ),
+        ));
+        services.AddTransient(sp => new LocalChat(
+            sp.GetRequiredService<LocalChatModel>(),
             options,
             sp.GetRequiredService<GatewayOptions>(),
             sp.GetRequiredService<TimeProvider>()
         ));
+        services.AddSingleton(options);
+        return state;
     }
 
     /// <summary>Maps the two routes. A request must come from a signed-in browser.</summary>
