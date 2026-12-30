@@ -456,6 +456,10 @@ jobs:
         shell: powershell
         run: ./Sailfold.Tests/GatewayInstallWindows.Tests.ps1
 
+      - name: Test the gateway token scripts, including the installer dry run
+        shell: pwsh
+        run: ./scripts/test-gateway-bws-token.ps1
+
       - name: Test private folder permissions (PowerShell 7)
         shell: pwsh
         run: ./scripts/test-private-folder-acl.ps1

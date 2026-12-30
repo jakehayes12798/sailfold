@@ -8,18 +8,11 @@ namespace Sailfold.Tests;
 /// <summary>Goals against a real database: privacy, sharing, guardians, time zones, duplicates, corrections and state.</summary>
 public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private sealed class Clock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     // 02:00 UTC on 10 March is still 9 March in New York.
     private static readonly DateTimeOffset Start = new(2026, 3, 10, 2, 0, 0, TimeSpan.Zero);
 
-    private GoalService Service(Clock? clock = null) =>
-        new(fx.Get<IDbContextFactory<CoreDbContext>>(), clock ?? new Clock(Start));
+    private GoalService Service(TestClock? clock = null) =>
+        new(fx.Get<IDbContextFactory<CoreDbContext>>(), clock ?? new TestClock(Start));
 
     private static NewGoal Request(string? title = null, string zone = "America/New_York") =>
         new(
@@ -215,18 +208,7 @@ public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         var parent = fx.NewPerson("Goal");
         var child = fx.NewPerson("Goal");
         var other = fx.NewPerson("Goal");
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = new DateOnly(2020, 1, 1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, new DateOnly(2020, 1, 1));
         var goals = Service();
 
         using (DbFixture.As(other.Login))
@@ -270,7 +252,7 @@ public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson("Goal");
         using var _ = DbFixture.As(owner.Login);
-        var clock = new Clock(Start);
+        var clock = new TestClock(Start);
         var goals = Service(clock);
         var (goal, _) = await goals.CreateAsync(Request(zone: "Etc/UTC"));
         await goals.SetStateAsync(goal.Id, "pause", "2026-03-10", "2026-03-15");
@@ -297,7 +279,7 @@ public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson("Goal");
         using var _ = DbFixture.As(owner.Login);
-        var clock = new Clock(Start);
+        var clock = new TestClock(Start);
         var goals = Service(clock);
         var (goal, _) = await goals.CreateAsync(Request(zone: "Etc/UTC"));
 

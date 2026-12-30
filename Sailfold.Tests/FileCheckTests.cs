@@ -15,21 +15,11 @@ namespace Sailfold.Tests;
 /// <summary>The stored-file check: what it reports, that it changes nothing and who may read it. Synthetic files, no database.</summary>
 public sealed class FileCheckTests : IDisposable
 {
-    private const string Admin = "https://test.example/|admin";
-    private const string Member = "https://test.example/|member";
+    private const string Admin = HostCallers.Admin;
+    private const string Member = HostCallers.Member;
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private readonly string root = Path.Combine(Path.GetTempPath(), $"sf-file-check-{Guid.NewGuid():N}");
     private readonly DocumentFiles files = new(RandomNumberGenerator.GetBytes(32));
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private sealed class Accessor(HttpContext context) : IHttpContextAccessor
-    {
-        public HttpContext? HttpContext { get; set; } = context;
-    }
 
     private string Documents => Path.Combine(root, "documents");
     private string Attachments => Path.Combine(root, "attachments");
@@ -63,7 +53,7 @@ public sealed class FileCheckTests : IDisposable
     }
 
     private Task<FileCheckReport> Run(params StoredFile[] listed) =>
-        Check.RunAsync(_ => Task.FromResult(listed.ToList()), new FixedClock(), default);
+        Check.RunAsync(_ => Task.FromResult(listed.ToList()), new TestClock(Now), default);
 
     private Dictionary<string, (long Length, string Hash)> Contents() =>
         Directory
@@ -145,7 +135,7 @@ public sealed class FileCheckTests : IDisposable
 
         var report = await Check.RunAsync(
             _ => Task.FromResult<List<StoredFile>>(passes++ == 0 ? [removed] : []),
-            new FixedClock(),
+            new TestClock(Now),
             default
         );
 
@@ -165,8 +155,8 @@ public sealed class FileCheckTests : IDisposable
         Assert.False(reply.GetProperty("outOfDate").GetBoolean());
         Assert.Equal(1, reply.GetProperty("problemCount").GetInt32());
         Assert.Contains("Restore", reply.GetProperty("problems")[0].GetProperty("nextStep").GetString());
-        Assert.False(GatewayPolicy.MayCall(Options(), Caller(Member), HostStatusTools.FileCheckToolName));
-        Assert.True(GatewayPolicy.MayCall(Options(), Caller(Admin), HostStatusTools.FileCheckToolName));
+        Assert.False(GatewayPolicy.MayCall(HostCallers.Options(), HostCallers.Caller(Member), HostStatusTools.FileCheckToolName));
+        Assert.True(GatewayPolicy.MayCall(HostCallers.Options(), HostCallers.Caller(Admin), HostStatusTools.FileCheckToolName));
         var refusal = await Assert.ThrowsAsync<McpException>(() => Tools(Member).GetFileCheck());
         Assert.Contains("administrators", refusal.Message);
         Assert.DoesNotContain("missing.pdf", refusal.Message);
@@ -232,31 +222,14 @@ public sealed class FileCheckTests : IDisposable
         File.WriteAllBytes(path, bytes);
     }
 
-    private static GatewayOptions Options() =>
-        new() { HostWatch = new() { Administrators = [Admin] } };
-
-    private static HttpContext Caller(string login)
-    {
-        var parts = login.Split('|', 2);
-        return new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(
-                new ClaimsIdentity(
-                    [new("iss", parts[0]), new("sub", parts[1]), new(GatewayPolicy.AccessClaim, "write")],
-                    "test"
-                )
-            ),
-        };
-    }
-
     private HostStatusTools Tools(string login) =>
         new(
-            Options(),
+            HostCallers.Options(),
             new ConfigurationBuilder()
                 .AddInMemoryCollection([new("Gateway:FileCheck:ReportPath", ReportFile)])
                 .Build(),
-            new Accessor(Caller(login)),
-            new FixedClock()
+            new HostCallers.Accessor(HostCallers.Caller(login)),
+            new TestClock(Now)
         );
 }
 

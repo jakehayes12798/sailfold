@@ -83,13 +83,16 @@ $secondPurpose = ($labelRequirements | Where-Object Key -eq 'Sailfold:HealthSyst
 Assert-True ($firstPurpose -eq 'Health portal client secret for First Synthetic Health (fhir.first.synthetic.example)') 'a named Epic system is identified by name and FHIR host in its prompt'
 Assert-True ($secondPurpose -eq 'Health portal client secret for Second Synthetic Health (fhir.second.synthetic.example)') 'a second system gets its own name and FHIR host in the prompt'
 
-# The release entry point must gather IDs before the password prompt, service stop and migration.
-$releaseScript = Get-Content (Join-Path $PSScriptRoot 'republish-all.ps1') -Raw
-$promptPosition = $releaseScript.IndexOf('Set-GatewayBwsIdentifiers', [StringComparison]::Ordinal)
-$passwordPosition = $releaseScript.IndexOf('Password for the Postgres superuser', [StringComparison]::Ordinal)
-$stopPosition = $releaseScript.IndexOf("Write-Step 'Stopping running Lens processes'", [StringComparison]::Ordinal)
-$migrationPosition = $releaseScript.IndexOf("Write-Step 'Applying core, pets, health, finance, bills, smart home, vehicles and wellness migrations'", [StringComparison]::Ordinal)
-Assert-True ($promptPosition -ge 0 -and $passwordPosition -gt $promptPosition -and $stopPosition -gt $passwordPosition -and $migrationPosition -gt $stopPosition) 'all prompts happen before password entry, service stops and migrations'
+# The release entry point must gather IDs before the password prompt, service stop and migration. republish-all.ps1 runs
+# here with each step stood in for, and the steps are compared in the order they happened.
+. (Join-Path $PSScriptRoot 'stubbed-release.ps1')
+$release = (Invoke-StubbedRelease).Events
+$order = 'prompt for identifiers', 'ask for password', 'check gateway prerequisites', 'dotnet build', 'stop lens', 'stop gateway', 'migrate', 'install gateway'
+$positions = @($order | ForEach-Object { [array]::IndexOf($release, $_) })
+for ($i = 0; $i -lt $order.Count; $i++) {
+    Assert-True ($positions[$i] -ge 0) "the release runs the step '$($order[$i])': $($release -join ' > ')"
+    if ($i -gt 0) { Assert-True ($positions[$i] -gt $positions[$i - 1]) "'$($order[$i])' happens after '$($order[$i - 1])': $($release -join ' > ')" }
+}
 
 $nothingInBitwarden = { @() }
 $prompted.Clear(); $saved.Clear()

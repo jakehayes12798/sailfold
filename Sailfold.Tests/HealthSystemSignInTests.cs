@@ -17,13 +17,6 @@ namespace Sailfold.Tests;
 /// <summary>Connecting an Epic record from chat: the pending sign-in store, who may start one, and finishing it from the callback. Epic and Secrets Manager are stubbed; fixtures are synthetic.</summary>
 public class HealthSignInStoreTests
 {
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     private static PendingHealthSignIn Add(
         HealthSignInStore s,
         Guid? subject = null,
@@ -84,7 +77,7 @@ public class HealthSignInStoreTests
     [Fact]
     public void A_state_expires_after_ten_minutes()
     {
-        var clock = new Clock();
+        var clock = new TestClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var store = new HealthSignInStore(clock);
         var p = Add(store);
 
@@ -126,7 +119,7 @@ public class HealthSignInStoreTests
     [Fact]
     public void Too_many_waiting_sign_ins_are_refused_until_some_expire()
     {
-        var clock = new Clock();
+        var clock = new TestClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var store = new HealthSignInStore(clock, capacity: 2);
         Add(store);
         Add(store);
@@ -334,20 +327,8 @@ public partial class HealthSystemSignInTests(DbFixture fx) : IClassFixture<DbFix
             .Select(p => p.Split('=', 2))
             .ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1]));
 
-    private async Task Guardian(Guid parent, Guid child, DateOnly? endsOn = null)
-    {
-        await using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = parent,
-                ChildId = child,
-                StartsOn = TimeProvider.System.Today().AddDays(-1),
-                EndsOn = endsOn,
-            }
-        );
-        await core.SaveChangesAsync();
-    }
+    private Task Guardian(Guid parent, Guid child, DateOnly? endsOn = null) =>
+        Task.FromResult(fx.AddGuardianship(parent, child, TimeProvider.System.Today().AddDays(-1), endsOn));
 
     /// <summary>The connect page gives the portal address only to the requester's own session, sent by this site's page.</summary>
     [DbFact]
