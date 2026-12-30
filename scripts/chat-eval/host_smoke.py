@@ -1,68 +1,52 @@
 """Measure a synthetic model load alongside Sailfold and Jellyfin on the Windows host."""
 
 import argparse
-import csv
 import datetime
-import ipaddress
 import json
 import math
 from pathlib import Path
 import subprocess
 import threading
 import time
-import urllib.request
-from urllib.parse import urlsplit
+
+from runtime import LocalService, Ollama, local_endpoint, nvidia_smi
 
 
 def loopback(value):
-    url = urlsplit(value)
+    """Check a loopback origin while the arguments are parsed."""
     try:
-        valid = ipaddress.ip_address(url.hostname or "").is_loopback
-        port = url.port
-    except ValueError:
-        valid = False
-    if (not valid or url.scheme != "http" or not port or url.username is not None
-            or url.path not in ("", "/") or url.query or url.fragment):
-        raise argparse.ArgumentTypeError("Use a loopback HTTP origin with an explicit port, such as http://127.0.0.1:11434.")
-    return value.rstrip("/")
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def request(origin, path, timeout, body=None):
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    data = json.dumps(body).encode() if body is not None else None
-    query = urllib.request.Request(origin + path, data, {"Content-Type": "application/json"})
-    with opener.open(query, timeout=timeout) as response:
-        return json.loads(response.read(1024 * 1024))
+        return local_endpoint(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
 
 
 def load_model(args):
-    description = request(args.ollama, "/api/show", args.timeout, {"model": args.model})
-    if description.get("remote_host") or description.get("remote_model"):
-        raise ValueError("Ollama reports a hosted model. Pull a local model and rerun.")
-    catalog = request(args.ollama, "/api/tags", args.timeout)["models"]
-    entry = next((model for model in catalog if model["name"] == args.model), None)
-    if entry is None or entry.get("digest") != args.digest:
+    """Ask the approved local model one synthetic question and record its allocation."""
+    server = Ollama(args.ollama)
+    model = server.model_info(args.model)
+    if model["digest"] != args.digest:
         raise ValueError("The installed tag does not match the approved digest. Check /api/tags and restore the approved model.")
     started = time.monotonic()
-    reply = request(args.ollama, "/api/chat", args.timeout, {
-        "model": args.model, "stream": False, "think": args.think,
+    reply = server.request("/api/chat", {
+        "model": model["tag"], "stream": False, "think": args.think,
         "messages": [{"role": "user", "content": "Reply with the word ready."}],
-        "options": {"num_ctx": args.context, "num_predict": 64},
-    })
+        "options": {"num_ctx": args.context, "num_predict": args.num_predict},
+    }, args.timeout)
     if not reply.get("done") or not reply.get("message", {}).get("content", "").strip():
-        raise ValueError("Ollama did not finish the synthetic question with an answer. Check the model and runtime.")
+        raise ValueError(
+            f"Ollama did not finish the synthetic question with an answer (done_reason {reply.get('done_reason')!r}, "
+            f"num_predict {args.num_predict}). Raise --num-predict if the reply ran out of tokens, else check the model."
+        )
     seconds = round(time.monotonic() - started, 3)
-    loaded = request(args.ollama, "/api/ps", args.timeout)["models"]
-    model = next((item for item in loaded if item.get("digest") == args.digest), None)
-    if model is None or model.get("context_length") != args.context:
-        raise ValueError("The approved digest and requested context are not loaded. Check the runtime context and memory.")
+    placement = server.running(model)
+    if placement is None or placement["context"] != args.context:
+        found = "no loaded model" if placement is None else f"context {placement['context']}"
+        raise ValueError(
+            f"Expected the approved model at context {args.context}, but Ollama reports {found}. "
+            "Check the runtime context and memory."
+        )
     return {"seconds": seconds, "load_seconds": reply.get("load_duration", 0) / 1e9,
-            "allocated_bytes": model["size"], "vram_bytes": model["size_vram"]}
+            "allocated_bytes": placement["model_bytes"], "vram_bytes": placement["gpu_bytes"]}
 
 
 def command(*args):
@@ -81,19 +65,26 @@ def metrics():
     host = json.loads(command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", counters))
     if any(value is None for value in host.values()):
         raise ValueError("Windows performance counters are missing. Check CIM access before running this smoke test.")
-    fields = ("index", "memory.used", "memory.total", "temperature.gpu", "power.draw", "utilization.gpu")
-    rows = command("nvidia-smi", "--query-gpu=" + ",".join(fields), "--format=csv,noheader,nounits")
-    host["gpus"] = [dict(zip(fields, (value.strip() for value in row), strict=True))
-                    for row in csv.reader(rows.splitlines()) if row]
+    host["gpus"] = nvidia_smi(("index", "memory.used", "memory.total", "temperature.gpu", "power.draw", "utilization.gpu"))
     if not host["gpus"]:
         raise ValueError("nvidia-smi did not report a GPU. Check the driver before recording hardware evidence.")
     return host
 
 
+def cause(error):
+    """Describe a failure for the local report, including what a failed command wrote to stderr."""
+    detail = f"{type(error).__name__}: {error}"
+    stderr = getattr(error, "stderr", None)
+    if isinstance(stderr, str) and stderr.strip():
+        detail += f" stderr: {stderr.strip()[-500:]}"
+    return detail
+
+
 def sample(args, phase):
     start = time.monotonic()
-    if request(args.gateway, "/healthz", args.gateway_limit) != {"status": "ok"}:
-        raise ValueError("Sailfold /healthz did not report OK. Check the Gateway before continuing.")
+    health = LocalService(args.gateway, "Sailfold Gateway").request("/healthz", timeout=args.gateway_limit)
+    if health != {"status": "ok"}:
+        raise ValueError(f"Sailfold /healthz reported {health} instead of OK. Check the Gateway before continuing.")
     delay = time.monotonic() - start
     host = metrics()
     failures = []
@@ -123,8 +114,9 @@ def run(args):
             result = sample(args, phase)
             report["samples"].append(result)
             report["failures"].extend(result["failures"])
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            report["failures"].append(f"{phase} telemetry failed ({type(error).__name__}). Check Gateway, CIM and nvidia-smi.")
+        # Anything escaping here would end the monitor thread silently and let the run pass.
+        except Exception as error:
+            report["failures"].append(f"{phase} telemetry failed ({cause(error)}). Check Gateway, CIM and nvidia-smi.")
 
     def during_load():
         while not stop.is_set():
@@ -144,14 +136,13 @@ def run(args):
     monitor = threading.Thread(target=during_load)
     monitor.start()
     try:
-        report["runtime"] = request(args.ollama, "/api/version", args.timeout)["version"]
+        report["runtime"] = Ollama(args.ollama).request("/api/version", timeout=args.timeout)["version"]
         for _ in range(args.replies):
             if report["failures"]:
                 break
             report["inference"].append(load_model(args))
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        detail = str(error) if type(error) is ValueError else type(error).__name__
-        report["failures"].append(f"Model readiness or load failed ({detail}). Check local Ollama, context and GPU memory.")
+    except Exception as error:
+        report["failures"].append(f"Model readiness or load failed ({cause(error)}). Check local Ollama, context and GPU memory.")
     finally:
         stop.set()
         monitor.join()
@@ -174,17 +165,23 @@ def main():
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--interval", type=float, default=2)
     parser.add_argument("--replies", type=int, default=5)
+    parser.add_argument("--num-predict", type=int, default=2048, help="cap on tokens per reply, thinking included")
     parser.add_argument("--baseline-only", type=int, metavar="SECONDS", help="collect idle samples without starting inference")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     if args.baseline_only is None and not all((args.model, args.digest, args.context)):
         parser.error("Set --model, --digest and --context for an inference run.")
-    numeric = (args.context, args.baseline_only, args.timeout, args.interval, args.replies, args.ram_floor,
+    numeric = (args.context, args.baseline_only, args.timeout, args.interval, args.replies, args.num_predict,
+               args.ram_floor,
                args.vram_floor, args.gpu_temp_limit, args.gateway_limit)
     if any(not math.isfinite(value) or value <= 0 for value in numeric if value is not None):
         parser.error("Requested counts, timeouts and resource limits must be finite and positive.")
     if args.out.exists():
         parser.error("The output file already exists. Choose a fresh path to retain the earlier evidence.")
+    try:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        parser.error(f"Cannot create the folder for --out ({error}). Choose a writable path.")
     report = run(args)
     with args.out.open("x", encoding="utf-8") as output:
         json.dump(report, output, indent=2)

@@ -19,7 +19,7 @@ Agree the minimum free RAM and GPU memory, maximum temperatures and acceptable r
 ## Run the measurements
 
 1. Record Sailfold build, Windows and GPU driver versions, VirtualBox version and VM limits. Record the Ollama version and exact approved model tag and digest, context length and thinking setting. Use the production keep-alive. Probe Sailfold locally at `/healthz` and do one signed-in synthetic lookup. Confirm that Ollama is reachable only through loopback.
-2. Capture an idle interval with no playback and the model unloaded. Stop active inference first, then use `ollama stop <model-tag>`. Use the smoke command below with `--baseline-only <seconds>` in place of `--model`, `--digest`, `--context` and `--replies`. Sample for at least the same interval used for the concurrent comparison. Record CPU temperatures and throttling from the host's hardware monitor alongside the captured metrics.
+2. Capture an idle interval with no playback and the model unloaded. Stop active inference first, then unload the model with the command under [Recover and sign off](#recover-and-sign-off). Use the smoke command below with `--baseline-only <seconds>` in place of `--model`, `--digest`, `--context` and `--replies`. Sample for at least the same interval used for the concurrent comparison. Record CPU temperatures and throttling from the host's hardware monitor alongside the captured metrics.
 3. With the primary GPU exposed to Ollama, run the [synthetic model evaluation](../scripts/chat-eval/README.md) at the production context. Check memory, cold load time and warm p95 against the approved limits. Run the smoke command below for an additional host report. A short model run may yield few samples. Increase the number of replies and run the full evaluation for sustained load.
 4. Repeat the smoke check with the representative Jellyfin stream playing from the Ubuntu VM. Use the same client, source clip and playback settings in the baseline and concurrent runs. Check the Jellyfin dashboard for Direct Play. Record startup time, stalls, dropped frames and an example seek. Exercise an authenticated Sailfold synthetic lookup before, during and after the run, and record its elapsed time and outcome. `/healthz` measures the Gateway process, while the lookup also exercises authorization and data access.
 5. If evaluating a second GPU, repeat the same matrix with the supported device assignment for that runtime. Identify the actual devices and allocations using the model placement reported by Ollama and the per-card NVIDIA samples. Record the throughput or coexistence improvement and any regressions. VRAM is per card. Any split of model layers across cards is a runtime placement decision.
@@ -34,10 +34,17 @@ python scripts/chat-eval/host_smoke.py --gateway $gatewayLoopbackOrigin `
   --replies 20 --out $newReportPath
 ```
 
-The smoke reports synthetic inference latency and Ollama allocation, alongside Windows counters and per-card measurements. Inspect the number and timing of samples in each phase. A failed exit preserves the evidence collected so far. Record playback, signed-in lookup, CPU thermals and compatibility observations alongside the report.
+The smoke reports synthetic inference latency and Ollama allocation, alongside Windows counters and per-card measurements. Inspect the number and timing of samples in each phase. A failed exit preserves the evidence collected so far. `--num-predict` (default 2048) caps each reply, thinking included. Record playback, signed-in lookup, CPU thermals and compatibility observations alongside the report.
 
 ## Recover and sign off
 
-If an approved limit is exceeded or a service fails, stop the synthetic load. Let active requests finish or cancel them, then unload the tested model with `ollama stop <model-tag>`. Verify the released allocation with `ollama ps` and `nvidia-smi`. Confirm Sailfold and Jellyfin recover using the same synthetic lookup and test clip. If restarting Ollama is necessary, use the host's runtime service control and verify loopback binding before retesting. Restore the last approved model configuration to roll back. Rerun the same test after any adjustment.
+If an approved limit is exceeded or a service fails, stop the synthetic load. Let active requests finish or cancel them, then unload the tested model. These commands call the loopback API, so they work when `ollama` is not on PATH:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:11434/api/generate -Method Post -ContentType application/json -Body (@{ model = $approvedTag; keep_alive = 0 } | ConvertTo-Json)
+Invoke-RestMethod http://127.0.0.1:11434/api/ps
+```
+
+Verify that the model is no longer listed and that `nvidia-smi` shows the memory released. Confirm Sailfold and Jellyfin recover using the same synthetic lookup and test clip. If restarting Ollama is necessary, use the host's runtime service control and verify loopback binding before retesting. Restore the last approved model configuration to roll back. Rerun the same test after any adjustment.
 
 The final report records the compatible components, tested allocation and settings, idle and concurrent results against limits, any justified second-GPU role, the recovery result and remaining constraints. The owner signs off on the hardware compatibility and concurrent run before the configuration is treated as supported.
