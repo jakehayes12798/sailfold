@@ -197,7 +197,7 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
     {
         var owner = fx.NewPerson();
         var session = new MobileSession(Guid.NewGuid(), owner.Id, Guid.NewGuid());
-        var clock = new Clock();
+        var clock = new TestClock(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         using var drafts = new MobileRecordingDrafts(clock);
         var service = Service();
         var audio = SyntheticAudio.Wav(139);
@@ -440,12 +440,5 @@ public sealed class MobileRecordingEndpointTests(DbFixture fx) : IClassFixture<D
             Assert.IsAssignableFrom<IValueHttpResult>(result).Value,
             new JsonSerializerOptions(JsonSerializerDefaults.Web)
         );
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

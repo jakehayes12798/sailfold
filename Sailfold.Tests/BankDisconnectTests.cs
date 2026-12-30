@@ -505,18 +505,7 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var (child, item, _) = await Linked();
         var guardian = fx.NewPerson("Guardian");
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = child.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(guardian.Id, child.Id, TimeProvider.System.Today().AddDays(-1));
         var actions = ActionsFor(await SessionFor(guardian.Login));
         using var scope = DbFixture.As(guardian.Login);
 
@@ -634,14 +623,7 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
         var stranger = fx.NewPerson("Stranger");
         await using (var core = fx.Core())
         {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = child.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
+            fx.AddGuardianship(guardian.Id, child.Id, TimeProvider.System.Today().AddDays(-1));
             core.AccessGrants.Add(
                 new AccessGrant
                 {

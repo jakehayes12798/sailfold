@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,31 +16,102 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
+private const val COLLECTOR_VERSION = "mobile-usage-1"
+
+private const val USAGE_QUEUE_STORE = "sailfold_usage_upload_queue"
+
+/** The preference files that only a sync writes. */
+internal val syncStores: List<String>
+  get() = HealthKind.entries.flatMap { listOf(it.checkpointStore, it.queueStore) } + USAGE_QUEUE_STORE
+
+/**
+ * The member keys of every checkpoint and upload queue saved on this phone.
+ *
+ * @param open opens the preference file of the given name.
+ */
+internal fun savedAccounts(open: (name: String) -> SharedPreferences): Set<String> =
+  syncStores.flatMapTo(HashSet()) { open(it).all.keys }
+
+/** Where to start reading events: back past the first day, so a day is reported only when earlier events are held. */
+internal fun usageEventsFrom(zone: ZoneId, now: Instant): Instant =
+  now.atZone(zone).toLocalDate().minusDays(usageDays + 3L).atStartOfDay(zone).toInstant()
+
+/** An app name without control characters, at most 100 characters and never ending in half a surrogate pair. */
+internal fun usageLabel(name: String): String =
+  name.filterNot { it.isISOControl() }.trim().take(100).dropLastWhile { it.isHighSurrogate() }
+
+/** The gateway's name for an Android app category, or null when the category is unknown. */
+internal fun usageCategory(category: Int): String? = when (category) {
+  ApplicationInfo.CATEGORY_GAME -> "game"
+  ApplicationInfo.CATEGORY_AUDIO -> "audio"
+  ApplicationInfo.CATEGORY_VIDEO -> "video"
+  ApplicationInfo.CATEGORY_IMAGE -> "image"
+  ApplicationInfo.CATEGORY_SOCIAL -> "social"
+  ApplicationInfo.CATEGORY_NEWS -> "news"
+  ApplicationInfo.CATEGORY_MAPS -> "maps"
+  ApplicationInfo.CATEGORY_PRODUCTIVITY -> "productivity"
+  ApplicationInfo.CATEGORY_ACCESSIBILITY -> "accessibility"
+  else -> null
+}
+
+/** The label and category fields of one app, leaving out whichever is unknown. */
+internal fun describedApp(name: String, category: Int): Map<String, Any> = buildMap {
+  val label = usageLabel(name)
+  if (label.isNotEmpty()) put("label", label)
+  usageCategory(category)?.let { put("category", it) }
+}
+
+/**
+ * The report the gateway receives.
+ *
+ * @param allowed whether Usage Access is on. When it is off the report says so.
+ * @param days the days to report, which are empty without access.
+ * @param describe returns an app's label and category fields. It is asked once for each package.
+ */
+internal fun usageReport(
+  deviceId: String,
+  zone: ZoneId,
+  now: Instant,
+  allowed: Boolean,
+  days: List<UsageDayTotal>,
+  describe: (packageName: String) -> Map<String, Any>,
+): Map<String, Any> {
+  val described = HashMap<String, Map<String, Any>>()
+  return mapOf(
+    "sourceSystem" to "android_usage_stats",
+    "collectorVersion" to COLLECTOR_VERSION,
+    "deviceId" to deviceId,
+    "usageAccess" to if (allowed) "granted" else "revoked",
+    "collectedAt" to now.atZone(zone).format(timestamp),
+    "timeZone" to zone.id,
+    "days" to days.map { day ->
+      mapOf(
+        "date" to day.start.toLocalDate().toString(),
+        "start" to day.start.format(timestamp),
+        "end" to day.end.format(timestamp),
+        "complete" to day.complete,
+        "totalSeconds" to day.totalSeconds,
+        "apps" to day.apps.map { app ->
+          mapOf("package" to app.packageName, "seconds" to app.seconds) +
+            described.getOrPut(app.packageName) { describe(app.packageName) }
+        },
+      )
+    },
+  )
+}
+
 /** Reads Android's usage events behind the Usage Access permission and keeps the upload queue. */
 internal object AppUsage {
-  private const val VERSION = "mobile-usage-1"
-
   /** The phone's owner claim, shared by app usage and Health Connect. */
   internal fun device(context: Context) =
     UsageDevice(
       HealthConnect.preferences(context, "sailfold_usage_device"),
-      { savedAccounts(context) },
+      { savedAccounts { context.getSharedPreferences(it, Context.MODE_PRIVATE) } },
       { hasSavedPreferences(File(context.applicationInfo.dataDir, "shared_prefs"), syncStores) },
     )
 
-  private const val QUEUE_STORE = "sailfold_usage_upload_queue"
-
-  /** The preference files that only a sync writes. */
-  private val syncStores: List<String>
-    get() = HealthKind.entries.flatMap { listOf(it.checkpointStore, it.queueStore) } + QUEUE_STORE
-
-  /** The member keys of every checkpoint and upload queue saved on this phone. */
-  private fun savedAccounts(context: Context): Set<String> =
-    syncStores
-      .flatMapTo(HashSet()) { context.getSharedPreferences(it, Context.MODE_PRIVATE).all.keys }
-
   private fun queue(context: Context) =
-    SummaryUploadQueue(HealthConnect.preferences(context, QUEUE_STORE))
+    SummaryUploadQueue(HealthConnect.preferences(context, USAGE_QUEUE_STORE))
 
   private fun granted(context: Context): Boolean {
     val operations = context.getSystemService(AppOpsManager::class.java)
@@ -69,28 +141,7 @@ internal object AppUsage {
     val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
     val allowed = granted(context)
     val days = if (allowed) usageByDay(events(context, zone, now), zone, now) else emptyList()
-    val described = HashMap<String, Map<String, Any>>()
-    return mapOf(
-      "sourceSystem" to "android_usage_stats",
-      "collectorVersion" to VERSION,
-      "deviceId" to id,
-      "usageAccess" to if (allowed) "granted" else "revoked",
-      "collectedAt" to now.atZone(zone).format(timestamp),
-      "timeZone" to zone.id,
-      "days" to days.map { day ->
-        mapOf(
-          "date" to day.start.toLocalDate().toString(),
-          "start" to day.start.format(timestamp),
-          "end" to day.end.format(timestamp),
-          "complete" to day.complete,
-          "totalSeconds" to day.totalSeconds,
-          "apps" to day.apps.map { app ->
-            mapOf("package" to app.packageName, "seconds" to app.seconds) +
-              described.getOrPut(app.packageName) { describe(context, app.packageName) }
-          },
-        )
-      },
-    )
+    return usageReport(id, zone, now, allowed, days) { describe(context, it) }
   }
 
   fun loadQueue(context: Context, member: String): String? = queue(context).load(member)
@@ -100,8 +151,7 @@ internal object AppUsage {
   fun reset(context: Context, member: String) = device(context).reset(member)
 
   private fun events(context: Context, zone: ZoneId, now: Instant): List<UsageEvent> {
-    // Reach back past the first day so that a day is reported only when events before it are still held.
-    val from = now.atZone(zone).toLocalDate().minusDays(usageDays + 3L).atStartOfDay(zone).toInstant()
+    val from = usageEventsFrom(zone, now)
     val source = context.getSystemService(UsageStatsManager::class.java)
       .queryEvents(from.toEpochMilli(), now.toEpochMilli())
     val events = mutableListOf<UsageEvent>()
@@ -122,23 +172,6 @@ internal object AppUsage {
     } catch (_: PackageManager.NameNotFoundException) {
       return emptyMap()
     }
-    val label = manager.getApplicationLabel(info).toString()
-      .filterNot { it.isISOControl() }.trim().take(100).dropLastWhile { it.isHighSurrogate() }
-    val category = when (info.category) {
-      ApplicationInfo.CATEGORY_GAME -> "game"
-      ApplicationInfo.CATEGORY_AUDIO -> "audio"
-      ApplicationInfo.CATEGORY_VIDEO -> "video"
-      ApplicationInfo.CATEGORY_IMAGE -> "image"
-      ApplicationInfo.CATEGORY_SOCIAL -> "social"
-      ApplicationInfo.CATEGORY_NEWS -> "news"
-      ApplicationInfo.CATEGORY_MAPS -> "maps"
-      ApplicationInfo.CATEGORY_PRODUCTIVITY -> "productivity"
-      ApplicationInfo.CATEGORY_ACCESSIBILITY -> "accessibility"
-      else -> null
-    }
-    return buildMap {
-      if (label.isNotEmpty()) put("label", label)
-      if (category != null) put("category", category)
-    }
+    return describedApp(manager.getApplicationLabel(info).toString(), info.category)
   }
 }

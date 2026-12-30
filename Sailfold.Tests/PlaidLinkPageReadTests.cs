@@ -5,22 +5,15 @@ namespace Sailfold.Tests;
 /// <summary>The hosted Plaid page may read a pending link a limited number of times, so a guessed or leaked state cannot be used to pull its link token repeatedly.</summary>
 public class PlaidLinkPageReadTests
 {
-    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
+    private static (PlaidLinkStore Store, TestClock Clock) NewStore()
     {
-        public DateTimeOffset Now { get; set; } = start;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private static (PlaidLinkStore Store, ManualClock Clock) NewStore()
-    {
-        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         return (new PlaidLinkStore(clock), clock);
     }
 
     private static PendingPlaidLink Add(
         PlaidLinkStore store,
-        ManualClock clock,
+        TestClock clock,
         Guid? subject = null
     ) =>
         store.Add(
