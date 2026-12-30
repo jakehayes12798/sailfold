@@ -260,6 +260,7 @@ internal static partial class ChatToolSelector
         && (member.IsSmartHomeOwner || tool.Name != "list_home_assistant_entities")
         // Sends the question to a hosted model, which a local chat must not do.
         && tool.Name != HostedPetAskTools.ToolName
+        && tool.Name != LocalPetAskTools.ToolName
         && GatewayPolicy.MayCall(config, http, tool.Name);
 
     private static List<string> Words(string text) =>

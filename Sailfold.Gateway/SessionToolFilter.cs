@@ -12,6 +12,7 @@ internal static class SessionToolFilter
         PushTools.RegisterTool,
         PushTools.StatusTool,
         HostedPetAskTools.ToolName,
+        LocalPetAskTools.ToolName,
     };
 
     /// <summary>Tools that need a member's own app or browser session.</summary>

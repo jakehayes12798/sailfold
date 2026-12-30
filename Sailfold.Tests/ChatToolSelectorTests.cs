@@ -33,7 +33,8 @@ public class ChatToolSelectorTests
     private static IReadOnlyList<Tool> Register()
     {
         var services = new ServiceCollection();
-        services.AddMcpServer().WithGatewayTools(smartHomeEnabled: true).WithTools<HostedPetAskTools>();
+        services.AddMcpServer().WithGatewayTools(smartHomeEnabled: true)
+            .WithTools<HostedPetAskTools>().WithTools<LocalPetAskTools>();
         using var provider = services.BuildServiceProvider();
         return provider.GetServices<McpServerTool>().Select(tool => tool.ProtocolTool).ToList();
     }
