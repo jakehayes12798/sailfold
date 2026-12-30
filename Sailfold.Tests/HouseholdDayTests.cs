@@ -193,15 +193,7 @@ public sealed class HouseholdDayTests(DbFixture fx) : IClassFixture<DbFixture>
         var child = fx.NewPerson("Child");
         var ward = fx.NewPerson("Kid");
         await using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = guardian.Id,
-                ChildId = child.Id,
-                StartsOn = new DateOnly(2030, 3, 1),
-                EndsOn = new DateOnly(2030, 3, 1),
-            }
-        );
+        fx.AddGuardianship(guardian.Id, child.Id, new DateOnly(2030, 3, 1), new DateOnly(2030, 3, 1));
         await core.SaveChangesAsync();
         await new HouseholdPeople(core, Evening).AddGuardianAsync(guardian.Name, ward.Name);
 

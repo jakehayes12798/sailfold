@@ -169,6 +169,9 @@ public sealed class AttachmentStore(
     /// <summary>The attachment domain of health records, the same as the Health Lens access domain.</summary>
     public const string HealthDomain = "health";
 
+    /// <summary>The domain of pet records: their documents, facts, reminders and attachments.</summary>
+    public const string PetsDomain = "pets";
+
     /// <summary>
     /// Attaches a photo to a record. Attaching the same photo to the same record again adds nothing. On a record that holds one
     /// photo, such as a profile, a different photo replaces the old one only once the new one has been stored.

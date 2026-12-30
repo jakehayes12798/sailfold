@@ -453,7 +453,7 @@ public static class PetPortalImporter
         try
         {
             var sources = await core
-                .FactClaims.Where(c => c.SubjectId == petId && c.Lens == "pets")
+                .FactClaims.Where(c => c.SubjectId == petId && c.Lens == PetAttachmentTargets.Domain)
                 .Select(c => c.Source)
                 .ToListAsync();
             var claimed = sources

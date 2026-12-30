@@ -242,18 +242,12 @@ public sealed class CreditReportPdfParserTests
 
 public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private sealed class ImportClock : TimeProvider
-    {
-        internal DateTimeOffset Now { get; set; } = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     /// <summary>Upload links and review drafts expire at the instant reported by the injected clock.</summary>
     [DbFact]
     public async Task Upload_and_review_expire_on_the_injected_clock()
     {
         var person = fx.NewPerson();
-        var clock = new ImportClock();
+        var clock = new TestClock(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
         using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(
             new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()
         );

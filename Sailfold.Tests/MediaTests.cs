@@ -10,29 +10,13 @@ namespace Sailfold.Tests;
 /// <summary>The household watch list against a real database with synthetic people and titles.</summary>
 public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private MediaService NewService(Clock? clock = null) =>
-        new(fx.Get<IDbContextFactory<CoreDbContext>>(), clock ?? new Clock());
+    private MediaService NewService(TestClock? clock = null) =>
+        new(fx.Get<IDbContextFactory<CoreDbContext>>(), clock ?? new TestClock(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero)));
 
     private (Guid Id, string Login, string Name) NewChild(Guid parent)
     {
         var child = fx.NewPerson("C");
-        using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = parent,
-                ChildId = child.Id,
-                StartsOn = new DateOnly(2020, 1, 1),
-            }
-        );
-        core.SaveChanges();
+        fx.AddGuardianship(parent, child.Id, new DateOnly(2020, 1, 1));
         return child;
     }
 
@@ -81,7 +65,7 @@ public class MediaServiceTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task Members_share_one_list_oldest_first_and_it_names_who_added_each()
     {
         await EmptyWatchListAsync();
-        var clock = new Clock();
+        var clock = new TestClock(new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var service = NewService(clock);
         var first = fx.NewPerson();
         var second = fx.NewPerson();

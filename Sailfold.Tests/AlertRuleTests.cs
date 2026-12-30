@@ -15,11 +15,6 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
 {
     private static readonly DateTimeOffset Noon = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private sealed class Clock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     private sealed class FakeProvider : IPushProvider
     {
         public List<PushMessage> Sent { get; } = [];
@@ -84,7 +79,7 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
             Factory,
             fx.Get<IDbContextFactory<HealthDbContext>>(),
             fx.Get<CareReminderService>(),
-            new Clock(now)
+            new TestClock(now)
         );
 
     private async Task<CareReminder> HealthEvent(Guid personId) =>
@@ -317,7 +312,7 @@ public sealed class AlertRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         var worker = new PushDispatchWorker(
             Factory,
             new PushDispatcher(Factory, provider),
-            new Clock(DateTimeOffset.UtcNow.AddHours(101)),
+            new TestClock(DateTimeOffset.UtcNow.AddHours(101)),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<PushDispatchWorker>.Instance
         );
 

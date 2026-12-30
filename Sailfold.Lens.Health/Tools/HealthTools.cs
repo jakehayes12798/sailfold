@@ -1927,7 +1927,7 @@ public partial class HealthTools(
             // Importing is writing: the caller must be the person or their active guardian.
             if (!await AccessService.CanManageAsync(core, me, subject.Id))
                 throw new UnauthorizedAccessException(
-                    "Only a person, or their guardian, can import their records."
+                    $"Only a person, or their guardian, can import their records, and this login is neither for '{person}'. Ask that person or their guardian to run import_health_file, or omit person to import your own."
                 );
             var result = await importer.ImportAsync(
                 subject.Id,

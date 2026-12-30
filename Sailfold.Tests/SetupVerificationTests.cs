@@ -48,15 +48,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
                 }
             )
             .Build();
-        var services = new ServiceCollection();
-        services.AddPetsLens(invalid, Path.GetTempPath());
-        services.AddHealthLens(invalid, Path.GetTempPath());
-        services.AddFinanceLens(invalid, configuration);
-        services.AddSmartHomeLens(invalid, configuration);
-        services.AddVehiclesLens(invalid);
-        services.AddWellnessLens(invalid);
-        services.AddRemoteBillHistory(invalid);
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = BuildVerifyServices(invalid, configuration);
         var verification = new SetupVerification(
             configuration,
             new GatewayOptions(),
@@ -74,6 +66,42 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
         });
         Assert.DoesNotContain("synthetic-sensitive-value", SetupVerification.FormatReport(checks));
     }
+
+    [DbFact]
+    public async Task VerifyHostServicesReadEverySchema()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    [DatabaseConnection.ConnectionStringKey] = fixture.ConnectionString,
+                    ["Sailfold:Documents:Root"] = fixture.DocumentRoot,
+                }
+            )
+            .Build();
+        await using var provider = BuildVerifyServices(fixture.ConnectionString, configuration);
+        var checks = await new SetupVerification(
+            configuration,
+            new GatewayOptions(),
+            [],
+            provider
+        ).CheckAsync();
+        var migrations = checks.Where(c => c.Check.EndsWith("migrations")).ToArray();
+        Assert.Equal(8, migrations.Length);
+        Assert.All(migrations, c => Assert.True(c.Passed, c.Check + ": " + c.Message));
+    }
+
+    // The registration Program.cs gives --verify-setup, validated as a Development host would validate it.
+    private static ServiceProvider BuildVerifyServices(
+        string connectionString,
+        IConfiguration configuration
+    ) =>
+        new ServiceCollection()
+            .AddLogging()
+            .AddSetupVerificationData(connectionString, configuration)
+            .BuildServiceProvider(
+                new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
+            );
 
     [DbFact]
     public async Task UnlinkedGatewayLoginIsReportedWithoutReturningIdentity()
