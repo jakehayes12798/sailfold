@@ -1,6 +1,6 @@
 # GuardianAI confirmed actions
 
-**Status** Proposed. [#142](https://github.com/jakehayes12798/sailfold/issues/142) tracks the first application-held chat proposal. [#324](https://github.com/jakehayes12798/sailfold/issues/324) extends that path after the first action is approved and verified.
+**Status:** Proposed. [#142](https://github.com/jakehayes12798/sailfold/issues/142) tracks the first application-held chat proposal. [#324](https://github.com/jakehayes12798/sailfold/issues/324) extends that path after the first action is approved and verified.
 
 ## Eligible action candidates
 
@@ -11,15 +11,26 @@ The chat allow-list for proposals is separate from the confirmation service's ex
 | Candidate | Exact effect shown before approval | Rule at confirmation |
 | --- | --- | --- |
 | Pause my personal reminder monitor | The signed-in account and change from active to paused. Existing preferences and history stay saved. | Require the same account and the reviewed active monitor version. Reuse the existing pause action. |
-| Change the state of my own goal | Goal name, current state and requested state. | Require ownership, a permitted transition and the reviewed version. |
-| Update my own commitment's status | Commitment name and the reviewed status transition. | Require permission to change that exact commitment and a matching version. |
-| Add a title to the household's watch list | Exact title, and that the list is shared so the household sees it. | Require an eligible title and permission to write to the shared list. An existing item yields one saved outcome. |
+| Change the state of my own goal | Goal name, current state and requested state (pause with its dates, resume, archive or restore). | Require ownership, a permitted transition and an unchanged goal state since review. |
+| Update my own commitment's status | Commitment name and the reviewed status transition. | Require permission to change that exact commitment and the reviewed row version. |
+| Add a title to the household's watch list | Exact title, whether it is a movie or show, the release year or that none is given, and that the list is shared so the household sees it. When a listed entry has no year and one is supplied, show that the entry's year will be filled in. | Require an eligible title, kind and year and permission to write to the shared list. An existing item yields one saved outcome; if what the confirmation would change differs from what was reviewed, apply nothing. |
 
 Deletion, access and sharing changes, provider connections or credentials, money movement, external messages, physical device control and privileged maintenance stay in their dedicated workflows. Actions with an external side effect or a target that cannot be verified against the member's authority require a separate design decision.
 
 ## Proposal and app approval
 
 Reuse the Gateway's [confirmed action service](../Sailfold.Gateway/ConfirmedActionTools.cs) and the signed [member session](../Sailfold.Gateway/MemberSession.cs). Keep one proposal store and one transactional receipt path.
+
+### Changes the proposal store needs first
+
+The [stored proposal](../Sailfold.Data/ConfirmedActionProposal.cs) holds only an action name, one `Guid` resource version and a content hash. It has nowhere to keep typed arguments such as a requested goal state, a commitment status or a watch list title, kind and year. Extending it is a schema change, made in the same store rather than in a second one, with the generated schema documents updated.
+
+Each candidate also needs a way to record and recheck the reviewed version of its target:
+
+- The reminder monitor already has a `Guid` version that the service compares.
+- A commitment's version is PostgreSQL's row version (`uint`), which the `Guid` field does not hold.
+- A goal has no version. Its state comes from its archive day and pause rows, so it needs either a new version column or a fingerprint of that state.
+- A new watch list title has no record yet. Confirmation has to check the list again for the same title, kind and year.
 
 1. A model may suggest an allow-listed action and its typed arguments. The Gateway checks the action, validates the arguments, and resolves the resource using the signed-in member. Unknown names, unsupported actions and fields outside the typed contract produce no proposal.
 2. The Gateway holds the canonical operation, target and reviewed version. It returns the server-built effect and expiry to the app separately from model text. The model cannot call the proposal approval tools, and its text cannot serve as an approval.
