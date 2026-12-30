@@ -233,9 +233,11 @@ public class MemberIsolationTests(DbFixture fx) : IClassFixture<DbFixture>
 
         using (DbFixture.As(stranger.Login))
         {
-            await Assert.ThrowsAsync<McpException>(() =>
-                Tools.ImportHealthFile(file, provider.Name, owner.Name)
-            );
+            var refusal = (
+                await Assert.ThrowsAsync<McpException>(() => Tools.ImportHealthFile(file, provider.Name, owner.Name))
+            ).Message;
+            Assert.Contains($"neither for '{owner.Name}'", refusal);
+            Assert.Contains("omit person to import your own", refusal);
             // Sharing someone else's records with a third person is refused, and no grant is created.
             await RefusedAsync(
                 "Only a person, or their guardian, can share",

@@ -26,9 +26,13 @@ function Invoke-SailfoldVaultRead([string]$SecretId) {
     # Windows PowerShell turns redirected native stderr into terminating errors under 'Stop', which would lose the cause.
     $ErrorActionPreference = 'Continue'
     $output = & bws secret get $SecretId 2>&1
+    $exitCode = $LASTEXITCODE
+    $errors = (@($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) | ForEach-Object { "$_" }) -join ' '
+    # Callers put this text in their failure messages, so the access token must not come with it.
+    if ($env:BWS_ACCESS_TOKEN) { $errors = $errors.Replace($env:BWS_ACCESS_TOKEN, '[redacted]') }
     [pscustomobject]@{
-        ExitCode = $LASTEXITCODE
-        Errors   = (@($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) | ForEach-Object { "$_" }) -join ' '
+        ExitCode = $exitCode
+        Errors   = $errors
         Response = (@($output | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] }) | ForEach-Object { "$_" }) -join "`n"
     }
 }

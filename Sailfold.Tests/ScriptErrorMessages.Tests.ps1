@@ -22,7 +22,7 @@ try {
     # --== Stand-ins. Each reads a global switch that says whether it fails. ==-- #
     $global:msg = @{}
     function global:Get-Command { param($Name, $ErrorAction) if ($global:msg.missing -notcontains $Name) { [pscustomobject]@{ Source = "stub-$Name" } } }
-    function global:bws { $global:LASTEXITCODE = [int]$global:msg.bwsExit; $global:msg.bwsOutput }
+    function global:bws { if ($global:msg.bwsError) { Write-Error $global:msg.bwsError }; $global:LASTEXITCODE = [int]$global:msg.bwsExit; $global:msg.bwsOutput }
     function global:Read-Host { param($Prompt, [switch]$AsSecureString) if ($AsSecureString) { ConvertTo-SecureString 'synthetic' -AsPlainText -Force } else { 'synthetic' } }
 
     # --== Bitwarden reads ==-- #
@@ -52,8 +52,13 @@ try {
 
     $env:BWS_ACCESS_TOKEN = 'synthetic-token'
     $global:msg.bwsExit = 7
+    $global:msg.bwsError = 'synthetic bws cause for synthetic-token'
+    $cause = 'synthetic bws cause for [redacted]'
+    Assert-Says (Get-Failure { Get-VaultValue 'synthetic-id' }) $cause
+    Assert-Says (Get-Failure $admin) $cause
     Assert-Says (Get-Failure { Get-VaultValue 'synthetic-id' }) "Could not read Bitwarden secret 'synthetic-id' (bws exit 7)", 'Check that BWS_ACCESS_TOKEN is current'
     Assert-Says (Get-Failure $admin) "Could not retrieve database secret '00000000-0000-0000-0000-000000000001'", '(bws exit 7)', 'then run the installer again'
+    $global:msg.bwsError = $null
     $global:msg.bwsExit = 0
     $global:msg.bwsOutput = '{"value":""}'
     Assert-Says (Get-Failure { Get-VaultValue 'synthetic-id' }) "Bitwarden secret 'synthetic-id' has no value", 'Set its value in Secrets Manager'

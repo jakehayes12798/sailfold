@@ -59,13 +59,18 @@ Assert-Throws { Assert-NoHostTokenInSettings -Settings $leaky -HostToken $hostTo
 Assert-NoHostTokenInSettings -Settings $leaky -HostToken $hostToken -AllowHostToken
 Assert-NoHostTokenInSettings -Settings $leaky -HostToken ''
 
-# --== The installer uses the shared settings builder, which uses the resolver and no longer copies the host token ==-- #
-$installer = Get-Content -Raw (Join-Path $PSScriptRoot 'install-gateway-service.ps1')
-$tokens = $null; $errors = $null
-[void][Management.Automation.Language.Parser]::ParseInput($installer, [ref]$tokens, [ref]$errors)
-Assert-True ($errors.Count -eq 0) "install-gateway-service.ps1 parses ($($errors | ForEach-Object Message))"
-Assert-True ($installer -match 'New-GatewayServiceSettings[\s\S]*-GatewayBwsAccessToken \$GatewayBwsAccessToken') 'the installer builds its settings with the shared builder'
-Assert-True ($installer -match '\[securestring\]\$GatewayBwsAccessToken' -and $installer -match '\[switch\]\$UseHostBwsToken') 'the installer takes -GatewayBwsAccessToken and -UseHostBwsToken'
+# --== The installer passes the token choice to the shared settings builder, which uses the resolver ==-- #
+. (Join-Path $PSScriptRoot 'stubbed-release.ps1')
+# The installer reads the Windows identity, so this part runs only on Windows (the windows-scripts CI job).
+if ((Get-Variable -Name IsWindows -ValueOnly -ErrorAction SilentlyContinue) -or $PSVersionTable.PSVersion.Major -lt 6) {
+    $passed = Invoke-StubbedInstallerDryRun -Arguments @{ GatewayBwsAccessToken = (ConvertTo-Secure $gatewayToken) }
+    Assert-True ($null -ne $passed -and $passed.ContainsKey('GatewayBwsAccessToken')) 'the installer builds its settings with the shared builder'
+    Assert-True ([Net.NetworkCredential]::new('', $passed.GatewayBwsAccessToken).Password -ceq $gatewayToken -and -not $passed.UseHostBwsToken) 'the installer passes -GatewayBwsAccessToken to the builder'
+    $passed = Invoke-StubbedInstallerDryRun -Arguments @{ UseHostBwsToken = $true }
+    Assert-True ([bool]$passed.UseHostBwsToken) 'the installer passes -UseHostBwsToken to the builder'
+} else {
+    Write-SailfoldHost 'Skipped the installer dry run: it needs Windows.'
+}
 
 # --== The shared settings builder, run on synthetic settings, writes the gateway's own token and never the host's ==-- #
 . (Join-Path $PSScriptRoot 'gateway-settings.ps1')
@@ -98,8 +103,14 @@ try {
     $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN = $savedTokens
 }
 
-$republish = Get-Content -Raw (Join-Path $PSScriptRoot 'republish-all.ps1')
-Assert-True ($republish -match 'GatewayBwsAccessToken' -and $republish -match 'UseHostBwsToken') 'republish-all.ps1 forwards the gateway token choice to the installer'
+# --== republish-all.ps1 forwards the gateway token choice to the installer, both for its check and for the install ==-- #
+foreach ($choice in @{ GatewayBwsAccessToken = (ConvertTo-Secure $gatewayToken) }, @{ UseHostBwsToken = $true }) {
+    $name = @($choice.Keys)[0]
+    $calls = (Invoke-StubbedRelease -Arguments $choice).InstallerArguments
+    Assert-True ($calls.Count -eq 2 -and @($calls | Where-Object { $_.ContainsKey($name) }).Count -eq 2) "republish-all.ps1 forwards -$name to the installer"
+}
+$calls = (Invoke-StubbedRelease).InstallerArguments
+Assert-True (@($calls | Where-Object { $_.ContainsKey('GatewayBwsAccessToken') -or $_.ContainsKey('UseHostBwsToken') }).Count -eq 0) 'republish-all.ps1 forwards no token choice that the caller did not make'
 
 # --== host-bws-token.ps1 (Windows DPAPI) ==-- #
 $onWindows = (Get-Variable -Name IsWindows -ValueOnly -ErrorAction SilentlyContinue) -or $PSVersionTable.PSVersion.Major -lt 6

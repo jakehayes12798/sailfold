@@ -27,9 +27,9 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
     [Fact]
     public void Photo_types_are_recognized_from_their_content()
     {
-        Assert.Equal("image/jpeg", AttachmentStore.Detect(Jpeg(2, 2))!.Value.ContentType);
-        Assert.Equal("image/png", AttachmentStore.Detect(Encode(2, 2, SKEncodedImageFormat.Png))!.Value.ContentType);
-        Assert.Equal("image/webp", AttachmentStore.Detect(Encode(2, 2, SKEncodedImageFormat.Webp))!.Value.ContentType);
+        Assert.Equal("image/jpeg", AttachmentStore.Detect(TestImages.Jpeg(2, 2))!.Value.ContentType);
+        Assert.Equal("image/png", AttachmentStore.Detect(TestImages.Encode(2, 2, SKEncodedImageFormat.Png))!.Value.ContentType);
+        Assert.Equal("image/webp", AttachmentStore.Detect(TestImages.Encode(2, 2, SKEncodedImageFormat.Webp))!.Value.ContentType);
         Assert.Equal("image/heic", AttachmentStore.Detect("\0\0\0\u0018ftypheic\0\0\0\0"u8)!.Value.ContentType);
         Assert.Null(AttachmentStore.Detect("\0\0\0\u0018ftypisom\0\0\0\0"u8));
         Assert.Null(AttachmentStore.Detect("%PDF-1.7 synthetic"u8));
@@ -40,14 +40,14 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
     [Fact]
     public void An_assistant_gets_a_bounded_copy()
     {
-        var small = WithExif(Jpeg(20, 10), orientation: 6);
+        var small = WithExif(TestImages.Jpeg(20, 10), orientation: 6);
         var copy = AttachmentPreview.For(small, "image/jpeg");
         Assert.DoesNotContain("SyntheticPlace", Encoding.ASCII.GetString(copy.Bytes!));
         using (var upright = SKBitmap.Decode(copy.Bytes))
             Assert.Equal((10, 20), (upright.Width, upright.Height));
 
         // Orientation 6 means the phone was held upright while the pixels were stored sideways.
-        var large = WithExif(Encode(2400, 1200, SKEncodedImageFormat.Jpeg, noise: true), orientation: 6);
+        var large = WithExif(TestImages.Encode(2400, 1200, SKEncodedImageFormat.Jpeg, noise: true), orientation: 6);
         var preview = AttachmentPreview.For(large, "image/jpeg");
         using var decoded = SKBitmap.Decode(preview.Bytes);
         Assert.Equal((784, 1568), (decoded.Width, decoded.Height));
@@ -64,7 +64,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var (store, root) = NewStore();
         var (petId, _) = await NewPet();
-        var photo = WithExif(Jpeg(16, 16), orientation: 1);
+        var photo = WithExif(TestImages.Jpeg(16, 16), orientation: 1);
         using var caller = DbFixture.As(fx.NewPerson().Login);
 
         var first = await store.AddAsync("pet", petId, "synthetic.jpg", photo, "  At the window  ");
@@ -107,7 +107,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         var (store, root) = NewStore();
         var (first, _) = await NewPet();
         var (second, _) = await NewPet();
-        var photo = Jpeg(12, 12);
+        var photo = TestImages.Jpeg(12, 12);
         var one = await store.AddAsync("pet", first, "synthetic.jpg", photo, null);
         var two = await store.AddAsync("pet", second, "synthetic.jpg", photo, null);
 
@@ -123,7 +123,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var (store, root) = NewStore();
         var (petId, _) = await NewPet();
-        var photo = Jpeg(8, 8);
+        var photo = TestImages.Jpeg(8, 8);
         var tooLarge = new byte[AttachmentStore.MaxBytes + 1];
         photo.CopyTo(tooLarge, 0);
 
@@ -164,7 +164,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         var tools = fx.Get<PetsTools>();
         var visit = JsonDocument.Parse(await tools.RecordVisit(name, "2026-01-02")).RootElement;
         var visitId = visit.EnumerateObject().First().Value.GetGuid();
-        var added = await store.AddAsync("visit", visitId, "synthetic.jpg", Jpeg(9, 9), null);
+        var added = await store.AddAsync("visit", visitId, "synthetic.jpg", TestImages.Jpeg(9, 9), null);
         Assert.Equal(visitId, Assert.Single(await store.ListAsync(null, visitId)).RecordId);
 
         await tools.DeleteRecord("visit", visitId.ToString());
@@ -180,7 +180,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         var (store, _) = NewStore();
         var (petId, _) = await NewPet();
         var tools = new AttachmentTools(store, new GatewayOptions { PublicUrl = "https://gateway.test.example/" });
-        var photo = Jpeg(10, 10);
+        var photo = TestImages.Jpeg(10, 10);
         var id = (await store.AddAsync("pet", petId, "synthetic.jpg", photo, null)).Attachment.Id;
 
         var list = await tools.ListAsync(petId);
@@ -212,7 +212,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var (store, _) = NewStore();
         var (petId, _) = await NewPet();
-        var photo = WithExif(Jpeg(14, 14), orientation: 1);
+        var photo = WithExif(TestImages.Jpeg(14, 14), orientation: 1);
         await using var host = await WebAppTests.Host.StartAsync(
             configure: o => o.Users =
             [
@@ -274,7 +274,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         var (store, root) = NewStore();
         var (petId, _) = await NewPet();
         using var caller = DbFixture.As(fx.NewPerson().Login);
-        var added = await store.AddAsync("pet", petId, "synthetic.jpg", Jpeg(18, 18), null);
+        var added = await store.AddAsync("pet", petId, "synthetic.jpg", TestImages.Jpeg(18, 18), null);
         var file = Assert.Single(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
         // A folder where the file was cannot be deleted as a file.
         File.Delete(file);
@@ -300,7 +300,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Null(AttachmentStore.DetectVideo(matroska));
         Assert.Null(AttachmentStore.DetectVideo("\0\0\0\u0018ftypheic\0\0\0\0"u8));
         Assert.Null(AttachmentStore.DetectVideo("\0\0\0\u0018ftypM4A \0\0\0\0"u8));
-        Assert.Null(AttachmentStore.DetectVideo(Jpeg(4, 4)));
+        Assert.Null(AttachmentStore.DetectVideo(TestImages.Jpeg(4, 4)));
         Assert.Null(AttachmentStore.DetectVideo([]));
     }
 
@@ -319,7 +319,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
 
         var written = await codec.WriteSegmentedAsync(head, new MemoryStream(content[head.Length..]), path, size);
 
-        Assert.Equal((Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant(), (long)size), (written!.Sha256, written.Length));
+        Assert.Equal((Convert.ToHexStringLower(SHA256.HashData(content)), (long)size), (written!.Sha256, written.Length));
         await codec.VerifySegmentedAsync(path, written.Sha256, size);
         await using var read = codec.OpenSegmented(path, written.Sha256, size);
         foreach (var (from, count) in new[] { (0, size), (size / 2, 100), (size - 1, 10), (64 * 1024 - 3, 8), (size, 5) })
@@ -426,7 +426,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         }
         await Refused("500 MB", "upload it again", "big.mp4", Video(100_001));
         await Refused("is empty", "retry", "empty.mp4", []);
-        await Refused("not a video", "upload it again", "photo.mp4", Jpeg(4, 4));
+        await Refused("not a video", "upload it again", "photo.mp4", TestImages.Jpeg(4, 4));
         await Refused("file name", "upload it again", "..\\escape.mp4", Video(64));
         using (var staged = await store.StageVideoAsync("exact.mp4", new MemoryStream(Video(100_000))))
             Assert.Contains(
@@ -494,7 +494,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
             .RootElement.GetProperty("attachment").GetProperty("id").GetGuid();
         Assert.Contains("\"alreadyAttached\":true", await (await host.Post("/attachments/videos", Form(), csrf)).Content.ReadAsStringAsync());
         Assert.Single(await store.ListAsync(petId, null));
-        var notVideo = await host.Post("/attachments/videos", Upload(Jpeg(4, 4), metadata, "synthetic.mp4", "video/mp4"), csrf);
+        var notVideo = await host.Post("/attachments/videos", Upload(TestImages.Jpeg(4, 4), metadata, "synthetic.mp4", "video/mp4"), csrf);
         Assert.Contains("not a video", await notVideo.Content.ReadAsStringAsync());
 
         var path = $"/attachments/{id}/content";
@@ -587,26 +587,6 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         await using var db = fx.Pets();
         return ((await PetLookup.MatchPetsAsync(db, name)).Single().SubjectId, name);
     }
-
-    private static byte[] Jpeg(int width, int height) => Encode(width, height, SKEncodedImageFormat.Jpeg);
-
-    private static byte[] Encode(int width, int height, SKEncodedImageFormat format, bool noise = false)
-    {
-        using var bitmap = new SKBitmap(width, height);
-        bitmap.Erase(SKColors.CornflowerBlue);
-        if (noise)
-        {
-            // Noise does not compress, so the file is as large as a real photo.
-            var random = new Random(1);
-            var pixels = new SKColor[width * height];
-            for (var i = 0; i < pixels.Length; i++)
-                pixels[i] = new SKColor((uint)random.Next() | 0xFF000000);
-            bitmap.Pixels = pixels;
-        }
-        using var data = bitmap.Encode(format, 90);
-        return data.ToArray();
-    }
-
     // An EXIF block after the JPEG start marker: an orientation and a made-up description standing in for a location.
     private static byte[] WithExif(byte[] jpeg, ushort orientation)
     {

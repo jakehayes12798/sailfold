@@ -38,7 +38,7 @@ public partial class McpToolDocumentTests
                 )
             )
             .ToHashSet(StringComparer.Ordinal);
-        var rows = ToolRow().Matches(File.ReadAllText(DocumentPath())).Select(match => match.Groups[1].Value).ToList();
+        var rows = ChatEligibility().Keys;
 
         var missing = declared.Except(rows).Order(StringComparer.Ordinal).ToList();
         var unknown = rows.Except(declared).Order(StringComparer.Ordinal).ToList();
@@ -51,22 +51,29 @@ public partial class McpToolDocumentTests
             unknown.Count == 0,
             "docs/mcp-tools.md lists tools that no code declares: " + string.Join(", ", unknown) + ". Remove or rename those rows."
         );
-        Assert.Equal(rows.Count, rows.Distinct(StringComparer.Ordinal).Count());
     }
 
-    private static string DocumentPath()
+    /// <summary>Reads the chat classification in each entry of the MCP tool inventory.</summary>
+    internal static IReadOnlyDictionary<string, string> ChatEligibility()
     {
-        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        var path = Path.Combine(TestRepository.Root(), "docs", "mcp-tools.md");
+        var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match match in ToolRow().Matches(File.ReadAllText(path)))
         {
-            var path = Path.Combine(folder.FullName, "docs", "mcp-tools.md");
-            if (File.Exists(path))
-                return path;
+            var name = match.Groups[1].Value;
+            var classification = match.Groups[2].Value;
+            Assert.False(
+                string.IsNullOrEmpty(classification),
+                $"Tool '{name}' is missing its chat eligibility classification. Add it to the last column of docs/mcp-tools.md."
+            );
+            Assert.True(rows.TryAdd(name, classification), $"Tool '{name}' has multiple inventory rows. Keep one in docs/mcp-tools.md.");
         }
-        throw new FileNotFoundException(
-            $"docs/mcp-tools.md was not found above {AppContext.BaseDirectory}. Run the tests from a repository checkout."
-        );
+        return rows;
     }
 
-    [GeneratedRegex(@"^\| `([a-z0-9_]+)` \|", RegexOptions.Multiline)]
+    [GeneratedRegex(
+        @"^\| `([a-z0-9_]+)` \| .*?(?: \| (Member-safe read|Side-effecting read|Proposed write|Privileged/operator-only|Unsupported)(?:\. [^\r\n]*)? \|)?[\r]?$",
+        RegexOptions.Multiline
+    )]
     private static partial Regex ToolRow();
 }

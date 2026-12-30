@@ -64,40 +64,21 @@ internal static class PetQuestion
         CancellationToken ct
     )
     {
-            if (petId == Guid.Empty)
-                throw new ToolException(
-                    "No pet was selected. Open a pet from the Pets Lens to ask about it."
-                );
-            if (
-                question is null
-                || question.Trim().Length == 0
-                || question.Length > HostedPetAskTools.MaxQuestionChars
-            )
-                throw new ToolException(
-                    $"Enter a question about the selected pet using 1 to {HostedPetAskTools.MaxQuestionChars} characters."
-                );
-
-            var thread = HostedPetThread.Validate(history);
-
-            ct.ThrowIfCancellationRequested();
-            // Keep the same household-scoped Pets Lens lookup and database role as existing reads.
-            var record = await pets.GetPetRecord(petId: petId, full: true);
-            ct.ThrowIfCancellationRequested();
-            var answer = await ask(
-                question.Trim(),
-                thread,
-                HostedPetFacts.Project(petId, record),
-                ct
+        if (petId == Guid.Empty)
+            throw new ToolException("No pet was selected. Open a pet from the Pets Lens to ask about it.");
+        if (string.IsNullOrWhiteSpace(question) || question.Length > HostedPetAskTools.MaxQuestionChars)
+            throw new ToolException(
+                $"Enter a question about the selected pet using 1 to {HostedPetAskTools.MaxQuestionChars} characters."
             );
-            return JsonSerializer.Serialize(
-                new
-                {
-                    petId,
-                    answer,
-                    source = "Selected pet record",
-                },
-                ToolJson.Options
-            );
+
+        var thread = HostedPetThread.Validate(history);
+
+        ct.ThrowIfCancellationRequested();
+        // Keep the same household-scoped Pets Lens lookup and database role as existing reads.
+        var record = await pets.GetPetRecord(petId: petId, full: true);
+        ct.ThrowIfCancellationRequested();
+        var answer = await ask(question.Trim(), thread, HostedPetFacts.Project(petId, record), ct);
+        return JsonSerializer.Serialize(new { petId, answer, source = "Selected pet record" }, ToolJson.Options);
     }
 }
 

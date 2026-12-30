@@ -79,14 +79,7 @@ public sealed class CallRecordingTests(DbFixture fx) : IClassFixture<DbFixture>
     private void MakeGuardian(Guid guardian, Guid child)
     {
         using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = guardian,
-                ChildId = child,
-                StartsOn = Today.AddDays(-1),
-            }
-        );
+        fx.AddGuardianship(guardian, child, Today.AddDays(-1));
         core.SaveChanges();
     }
 
