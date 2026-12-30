@@ -1,3 +1,5 @@
+using Sailfold.Data;
+using Sailfold.Lens.Pets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Sailfold.Core.Tools;
@@ -286,6 +288,39 @@ public class PetPdfExtractionTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     // --== CORRECTION ==-- //
+
+    /// <summary>A runtime failure while recording an approved candidate's claim is named by a log reference, with one next step.</summary>
+    [DbFact]
+    public async Task A_runtime_claim_failure_on_approval_is_reported_without_its_message()
+    {
+        var (pet, _, scope) = await NewPet();
+        using var __ = scope;
+        var result = await Extract(pet, SyntheticPetPdf.ClearRecord(pet));
+        var extraction = new PetDocumentExtraction(
+            fx.Get<IDbContextFactory<PetsDbContext>>(),
+            new RuntimeFailingCoreFactory(),
+            fx.Get<DocumentStore>()
+        );
+
+        var message = await FailureOf(() =>
+            extraction.ApproveAsync(Candidate(result, "vaccination", "Rabies").Id.ToString(), null, false)
+        );
+
+        Assert.Contains("under reference", message);
+        Assert.Contains("Approve the same candidate again", message);
+        Assert.DoesNotContain("try again", message);
+        Assert.DoesNotContain(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), message);
+    }
+
+    private sealed class RuntimeFailingCoreFactory : IDbContextFactory<CoreDbContext>
+    {
+        // The runtime throws this, so its message is not one written for a caller.
+        public CoreDbContext CreateDbContext()
+        {
+            _ = File.ReadAllBytes(Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
+            throw new InvalidOperationException("The read of a folder was expected to fail.");
+        }
+    }
 
     [DbFact]
     public async Task An_ambiguous_date_cannot_be_approved_until_the_user_corrects_it()

@@ -206,7 +206,7 @@ public sealed class SmartHomeConnections(
                 "Home Assistant is connected. Nothing is read yet: ask your assistant to list the entities and choose which to share."
             );
         }
-        catch (Exception ex) when (ex is ToolException or UnauthorizedAccessException)
+        catch (Exception ex) when (ToolErrors.IsCallerFacing(ex))
         {
             return new(false, ex.Message);
         }

@@ -210,7 +210,7 @@ public sealed class SmartHomeControl(
         }
         catch (Exception ex) when (ex is ArgumentException or ToolException)
         {
-            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ex.Message);
+            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ToolErrors.CallerText("Requesting a smart home change", ex));
             throw;
         }
         return await AddPendingAsync(
@@ -354,7 +354,7 @@ public sealed class SmartHomeControl(
                 ? await ApplyEnableAsync(db, viewer, pending, connection, entity)
                 : await ApplySwitchAsync(viewer, pending, connection, entity);
         }
-        catch (Exception ex) when (ex is ToolException or ICallerFacingException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception ex) when (ToolErrors.IsCallerFacing(ex))
         {
             var message = ex.Message + " Nothing was changed.";
             if (entity is not null)
@@ -365,10 +365,11 @@ public sealed class SmartHomeControl(
         {
             var reference = Guid.NewGuid().ToString("N")[..8];
             Log.Error(ex, "Smart home confirmation failed (reference {Reference})", reference);
-            return new(
-                false,
-                $"The request failed ({ex.GetType().Name}). The detail is in the gateway log under reference {reference}. Check the device itself before asking again."
-            );
+            var failed = $"The request failed ({ex.GetType().Name}). The detail is in the gateway log under reference {reference}. Check the device itself before asking again.";
+            // The same types that are refusals when Sailfold throws them still leave a history entry.
+            if (entity is not null && ex is ArgumentException or UnauthorizedAccessException)
+                await RecordAsync(pending.RequestId, pending.PersonId, entity, pending.Action, "refused", failed);
+            return new(false, failed);
         }
     }
 

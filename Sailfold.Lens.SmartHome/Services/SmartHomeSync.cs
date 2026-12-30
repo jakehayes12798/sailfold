@@ -105,16 +105,7 @@ public sealed class SmartHomeSync(
                 connection.Status = SmartHomeConnection.NeedsReconnect;
                 gate.NotifyChanged();
             }
-            if (ex is ToolException or ArgumentException or ICallerFacingException)
-                errors.Add(ex.Message);
-            else
-            {
-                var reference = Guid.NewGuid().ToString("N")[..8];
-                Log.Error(ex, "Smart home sync failed (reference {Reference})", reference);
-                errors.Add(
-                    $"The sync failed ({ex.GetType().Name}); see the gateway log under reference {reference}."
-                );
-            }
+            errors.Add(ToolErrors.CallerText("The smart home sync", ex));
         }
 
         run.FinishedAt = Now();

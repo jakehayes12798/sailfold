@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Sailfold.Data;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
@@ -816,5 +817,111 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
 
         Assert.Single(results, r => r.Succeeded);
         AssertNoSecretsDetail(Assert.Single(results, r => !r.Succeeded).Message);
+    }
+
+    // Never thrown by test code, so it reads as the runtime's own failure.
+    private sealed class Unreachable(Exception failure) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromException<HttpResponseMessage>(failure);
+    }
+
+    /// <summary>An unreachable or silent health system is reported as such, not as a server fault.</summary>
+    /// <param name="timesOut">Whether the request times out instead of failing to connect.</param>
+    /// <param name="expected">What the caller is told.</param>
+    [DbTheory]
+    [InlineData(false, "could not be reached (ConnectionError)")]
+    [InlineData(true, "did not answer in time")]
+    public async Task An_unreachable_health_system_is_named_as_the_cause(bool timesOut, string expected)
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "keep");
+        var server = new Unreachable(timesOut
+            ? new TaskCanceledException("synthetic-runtime-text")
+            : new HttpRequestException(HttpRequestError.ConnectionError, "synthetic-runtime-text"));
+
+        var result = Assert.Single(
+            await Connector(store).SyncAllAsync(new HttpClient(server), "c", null, default)
+        );
+
+        var row = await Reload(conn.Id);
+        foreach (var text in new[] { result.Message, row.LastError! })
+        {
+            Assert.Contains(expected, text);
+            Assert.Contains("under reference", text);
+            Assert.DoesNotContain("unexpected server error", text);
+            Assert.DoesNotContain("synthetic-runtime-text", text);
+        }
+    }
+
+    /// <summary>A reply that is not JSON is reported as the health system's, not as a server fault or a network one.</summary>
+    [DbFact]
+    public async Task An_unreadable_reply_is_named_as_the_cause()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "keep");
+
+        var result = Assert.Single(
+            await Connector(store).SyncAllAsync(new HttpClient(new MaintenancePage()), "c", null, default)
+        );
+
+        var row = await Reload(conn.Id);
+        foreach (var text in new[] { result.Message, row.LastError! })
+        {
+            Assert.Contains("sent a reply that could not be read", text);
+            Assert.Contains("under reference", text);
+            Assert.DoesNotContain("unexpected server error", text);
+            Assert.DoesNotContain("internet connection", text);
+            Assert.DoesNotContain("synthetic-page-text", text);
+        }
+    }
+
+    private sealed class MaintenancePage : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>synthetic-page-text</html>") });
+    }
+
+    /// <summary>The result and the saved status describe a runtime file error the same caller-facing way tools do.</summary>
+    [DbFact]
+    public async Task A_file_error_during_a_sync_is_reported_by_type_and_reference()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "keep");
+        var root = Directory.CreateTempSubdirectory("synthetic-sync-root-");
+        try
+        {
+            // A file where the staging folder belongs makes the runtime throw an IOException.
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "Pending"), "");
+            var connector = new HealthSystemConnector(
+                fx.Get<IDbContextFactory<HealthDbContext>>(),
+                new HealthImporter(
+                    fx.Get<IDbContextFactory<HealthDbContext>>(),
+                    fx.Get<IDbContextFactory<CoreDbContext>>(),
+                    root.FullName
+                ),
+                store
+            );
+
+            var result = Assert.Single(
+                await connector.SyncAllAsync(new HttpClient(new Epic(_ => Granted("x", "keep"))), "c", null, default)
+            );
+
+            Assert.False(result.Succeeded);
+            var row = await Reload(conn.Id);
+            foreach (var text in new[] { result.Message, row.LastError! })
+            {
+                Assert.DoesNotContain(root.Name, text);
+                Assert.Contains("IOException", text);
+                Assert.Contains("under reference", text);
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 }
