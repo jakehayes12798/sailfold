@@ -41,7 +41,16 @@ export const bankPrepareHint =
 export const bankConfirmHint =
   "Send the approval again. If it keeps failing, ask your home server operator to check the Gateway log.";
 
-/** What a disconnection's outcome means. */
+const nextSteps: Record<string, string> = {
+  "disconnect-pending": "Syncing is paused. Choose Disconnect again to finish.",
+  "cleanup-pending":
+    "Access is revoked, but the saved credential is not deleted yet. Choose Disconnect again to finish.",
+  "provider-failed": "Refresh the list, then choose Disconnect again. If it keeps failing, ask your home server operator to check the Gateway log.",
+  "resource-changed": "Check the list, then choose Disconnect again if the bank is still connected.",
+  expired: "Choose Disconnect and review it again.",
+};
+
+/** What a disconnection's outcome means, with the next step when it did not finish. */
 export function bankDisconnectText(outcome: string): string {
-  return `Last approval: ${approvalStatus(outcome)[1]}.`;
+  return [`Last approval: ${approvalStatus(outcome)[1]}.`, nextSteps[outcome]].filter(Boolean).join(" ");
 }

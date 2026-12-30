@@ -7,8 +7,10 @@ export function connections(
   canReconnectBank = false,
 ) {
   return rows(object(data).connections).map((row) => {
+    // The bank list keeps disconnected banks. Its server clears the error once nothing is left to clean up.
+    const removed = bank && row.status === "disconnected";
     const needsAuth =
-      row.status === "needs-reconnect" || row.needsSignIn === true;
+      !removed && (row.status === "needs-reconnect" || row.needsSignIn === true);
     const partial =
       !bank &&
       (row.partialSync === true ||
@@ -21,7 +23,7 @@ export function connections(
     // A bank row is only ever read for the signed-in person. For Health, only the server knows who may disconnect:
     // the person or their active guardian, never someone with a share.
     const disconnect = bank
-      ? field(row.itemId)
+      ? removed && !row.lastError ? "" : field(row.itemId)
       : row.canDisconnect === true
         ? field(row.connectionId)
         : "";
@@ -33,7 +35,11 @@ export function connections(
         ? field(row.institution, "Bank")
         : parts(row.person, row.provider),
       value: parts(
-        row.status === "disconnecting"
+        removed
+          ? row.lastError
+            ? "Disconnected, but the saved bank credential is not cleaned up yet. Choose Disconnect to finish."
+            : "Disconnected. Saved accounts stay as history."
+          : row.status === "disconnecting" || row.status === "disconnect-pending"
           ? "Disconnecting did not finish, so this connection no longer syncs. " +
               (disconnect ? "Choose Disconnect to finish." : "Ask the person or their guardian to disconnect it again.")
           : needsAuth

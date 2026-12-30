@@ -1,6 +1,7 @@
 // Disconnecting a bank on the phone, through the real Connections screen and a synthetic Gateway.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { bankDisconnectText } from "../../packages/shared/src/bankConnections.ts";
 import { connections } from "../../packages/shared/src/handoffs.ts";
 import { GatewayError } from "../../mobile/src/gateway.ts";
 import { act, mobileModule, mount, screen } from "./screen.mjs";
@@ -54,8 +55,29 @@ test("a bank offers Disconnect only to an account that can approve", async () =>
 });
 
 test("an unfinished disconnection says to choose Disconnect again", () => {
-  const [stuck] = connections({ connections: [{ itemId: item, status: "disconnecting" }] }, true);
+  const [stuck] = connections({ connections: [{ itemId: item, status: "disconnect-pending" }] }, true);
   assert.match(stuck.value, /Choose Disconnect to finish/);
+  assert.equal(stuck.disconnect, item);
+});
+
+test("a disconnected bank offers Disconnect only while its credential still needs cleaning up", () => {
+  const rows = connections(
+    {
+      connections: [
+        { itemId: item, status: "disconnected", lastError: null },
+        { itemId: item, status: "disconnected", lastError: "Synthetic cleanup failure." },
+      ],
+    },
+    true,
+  );
+  assert.deepEqual(rows.map((row) => row.disconnect), ["", item]);
+  assert.match(rows[0].value, /^Disconnected\. Saved accounts stay as history\./);
+  assert.match(rows[1].value, /Choose Disconnect to finish/);
+});
+
+test("an outcome that did not finish says what to do next", () => {
+  for (const outcome of ["disconnect-pending", "cleanup-pending", "provider-failed", "resource-changed", "expired"])
+    assert.match(bankDisconnectText(outcome), /Disconnect/);
 });
 
 test("the effect is shown before anything is approved, and Cancel changes nothing", async () => {
