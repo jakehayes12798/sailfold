@@ -103,7 +103,7 @@ export function HostedPetAsk({
         value={question}
       />
       {local ? (
-        <Action title="Ask local model" primary disabled={busy || !question.trim()} onPress={send} />
+        <Action title="Ask local model" primary disabled={busy || !question.trim()} busy={busy && "Asking…"} onPress={send} />
       ) : review ? (
         <DecisionModal title="Send to the hosted AI provider?" busy={busy} dismiss={() => setReview(false)}>
           <Label>Send the question and selected pet facts to the hosted AI provider?</Label>

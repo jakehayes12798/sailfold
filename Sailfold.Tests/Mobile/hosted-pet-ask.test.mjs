@@ -27,6 +27,27 @@ test("selected pet Ask prefers the local model without hosted permission or fall
   }
 });
 
+test("the local model button shows that it is working until the answer arrives", async () => {
+  const HostedPetAsk = screen("HostedPetAsk");
+  const reply = Promise.withResolvers();
+  const gateway = { has: (name) => name === "ask_local_about_pet", call: () => reply.promise };
+  const view = await mount(HostedPetAsk, { gateway, petId, openRecord() {} });
+  const button = () => view.find("Action").find((action) => action.title === "Ask local model");
+  try {
+    await act(() => view.find("Field")[0].onChangeText("Synthetic question"));
+    assert.equal(button().busy, false);
+    // view.press would wait for the answer, so the press is started and left running.
+    await act(() => {
+      void button().onPress();
+    });
+    assert.equal(button().busy, "Asking…");
+    await act(async () => reply.reject(new Error("Synthetic local outage.")));
+    assert.equal(button().busy, false);
+  } finally {
+    await view.close();
+  }
+});
+
 test("selected pet Ask needs explicit hosted sharing and identifies the source separately", async () => {
   const HostedPetAsk = screen("HostedPetAsk");
   const calls = [];

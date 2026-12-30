@@ -4,6 +4,8 @@ import {
   inspectCapabilities,
   describe,
 } from "../../mobile/src/deviceStatus.ts";
+import { act, mount, screen } from "./screen.mjs";
+
 test("permission changes reflect OS state without implying collection or push registration", () => {
   const [available, allowed, push] = describe({
     health: "available",
@@ -40,4 +42,39 @@ test("a missing adapter and a failed inspection have distinct privacy-safe recov
   assert.match(failure[0], /ERR_CONTEXT_LOST.*device log/);
   assert.deepEqual(logs, [["capability-inspection", "ERR_CONTEXT_LOST"]]);
   assert.doesNotMatch(JSON.stringify(failure), /private/);
+});
+
+test("the permission button shows that it is working only for a check the member asked for", async () => {
+  const checks = [];
+  const Capabilities = screen(
+    "Capabilities.android",
+    {
+      expo: {
+        requireOptionalNativeModule: () => ({
+          inspect: () => {
+            const check = Promise.withResolvers();
+            checks.push(check);
+            return check.promise;
+          },
+        }),
+      },
+      "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 1 }) },
+    },
+    "Capabilities",
+  );
+  const view = await mount(Capabilities, {});
+  const button = () => view.find("Action")[0];
+  const answer = () =>
+    act(async () => checks.at(-1).resolve({ health: "available", notifications: true }));
+  try {
+    assert.equal(button().disabled, true);
+    assert.equal(button().busy, false);
+    await answer();
+    await view.press("Check phone permissions again");
+    assert.equal(button().busy, "Checking…");
+    await answer();
+    assert.equal(button().busy, false);
+  } finally {
+    await view.close();
+  }
 });

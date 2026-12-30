@@ -301,6 +301,42 @@ test("refresh retains the card and filter until a denied read withdraws the reco
   }
 });
 
+test("Refresh shows that it is working only for a load the member asked for", async () => {
+  const replies = [];
+  const Results = screen("Results", { "react-native": { View: "View" }, "./ui": ui });
+  const props = {
+    gateway: {
+      has: () => true,
+      call: () => {
+        const reply = Promise.withResolvers();
+        replies.push(reply);
+        return reply.promise;
+      },
+    },
+    tool: "list_example",
+    title: "Example balances",
+    project: (data) => data,
+    refreshToken: 0,
+  };
+  const view = await mount(Results, props);
+  const button = () => view.find("Action").find((action) => action.title === "Refresh");
+  const answer = () => act(async () => replies.at(-1).resolve([]));
+  try {
+    assert.equal(button().disabled, true);
+    assert.equal(button().busy, false);
+    await answer();
+    await view.press("Refresh");
+    assert.equal(button().busy, "Refreshing…");
+    await answer();
+    assert.equal(button().busy, false);
+    await view.update({ ...props, refreshToken: 1 });
+    assert.equal(button().disabled, true);
+    assert.equal(button().busy, false);
+  } finally {
+    await view.close();
+  }
+});
+
 test("Activity denial toggle changes a loaded view without refreshing the query", async () => {
   const Activity = screen("Activity", {
     "react-native": { View: "View" },
