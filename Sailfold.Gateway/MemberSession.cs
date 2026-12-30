@@ -40,7 +40,7 @@ public sealed record BrowserSession(Guid AccountId, Guid PersonId, Guid Id)
     : MemberSession(AccountId, PersonId, Id)
 {
     /// <summary>The claim holding a web session's <see cref="MemberSession.Id">Id</see>.</summary>
-    internal const string IdClaim = "ge:sid";
+    internal const string IdClaim = "sf:sid";
 
     /// <summary>Links a cookie-authenticated request to the member's account, checked again on every request.</summary>
     /// <param name="db">The core database.</param>

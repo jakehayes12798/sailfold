@@ -530,7 +530,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.DoesNotContain("synthetic.mp4", await page.Content.ReadAsStringAsync());
     }
 
-    private static string TempFile() => Path.Combine(Path.GetTempPath(), "ge-segmented-" + Guid.NewGuid().ToString("N"));
+    private static string TempFile() => Path.Combine(Path.GetTempPath(), "sf-segmented-" + Guid.NewGuid().ToString("N"));
 
     // An MP4 file-type box followed by random bytes: enough to be stored and streamed, not to be played.
     private static byte[] Video(int size)

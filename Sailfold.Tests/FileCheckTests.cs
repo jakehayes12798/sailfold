@@ -18,7 +18,7 @@ public sealed class FileCheckTests : IDisposable
     private const string Admin = "https://test.example/|admin";
     private const string Member = "https://test.example/|member";
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
-    private readonly string root = Path.Combine(Path.GetTempPath(), $"ge-file-check-{Guid.NewGuid():N}");
+    private readonly string root = Path.Combine(Path.GetTempPath(), $"sf-file-check-{Guid.NewGuid():N}");
     private readonly DocumentFiles files = new(RandomNumberGenerator.GetBytes(32));
 
     private sealed class FixedClock : TimeProvider

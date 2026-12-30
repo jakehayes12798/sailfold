@@ -15,7 +15,7 @@ function Invoke-SailfoldIcacls {
     $removals[(Split-Path -Leaf $Path)] = $Arguments -join ' '
 }
 
-$root = Join-Path ([IO.Path]::GetTempPath()) ('ge-acl-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('sf-acl-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $root | Out-Null
 try {
     # A host with no health portal configured.
