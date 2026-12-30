@@ -24,6 +24,7 @@ Assert-Failure { Get-SailfoldOllamaModel 'example' } 'malformed' 'explicit tag'
 Assert-Failure { Get-SailfoldOllamaModel 'example:4b-cloud' } 'cloud models' 'local tag'
 Assert-Failure { Get-SailfoldOllamaModel 'https://example.invalid/model:tag' } 'malformed' 'explicit tag'
 Assert-True ((Get-SailfoldOllamaModel 'synthetic/model:8b') -ceq 'synthetic/model:8b') 'A namespaced model with an explicit tag is accepted.'
+Assert-SailfoldOllamaLoopback $null
 Assert-SailfoldOllamaLoopback @('127.0.0.1', '::1')
 Assert-Failure { Assert-SailfoldOllamaLoopback @('127.0.0.1', '0.0.0.0') } 'non-loopback' 'Stop'
 Assert-Failure { Assert-SailfoldOllamaLoopback @('::') } 'non-loopback' 'Stop'

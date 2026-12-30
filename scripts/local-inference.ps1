@@ -49,6 +49,7 @@ exit $LASTEXITCODE
 function Assert-SailfoldOllamaLoopback {
     param([string[]]$ListenAddresses)
 
+    if (-not $ListenAddresses) { return }
     $outside = @($ListenAddresses | Where-Object {
         $ip = [ipaddress]::None
         -not [ipaddress]::TryParse($_, [ref]$ip) -or -not [ipaddress]::IsLoopback($ip)
