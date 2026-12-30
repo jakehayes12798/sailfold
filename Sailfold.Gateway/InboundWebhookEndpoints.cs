@@ -128,7 +128,7 @@ internal static class InboundWebhookEndpoints
     private static IResult Answer(int status, string cause) => Results.Json(new { error = cause }, statusCode: status);
 
     // The session features are set by the Gateway's session checks for this route's rate limit name.
-    private static async Task<IResult> SignedInAsync(HttpContext context, bool write, Func<Task<IResult>> handle)
+    internal static async Task<IResult> SignedInAsync(HttpContext context, bool write, Func<Task<IResult>> handle)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (MemberSession.From(context) is null)

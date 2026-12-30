@@ -89,13 +89,19 @@ public static class ToolErrors
     /// </summary>
     /// <param name="operation">What was being done, used in the text and the log; it must hold no secret, path or personal data.</param>
     /// <param name="ex">The failure.</param>
+    /// <param name="nextStep">
+    /// A complete sentence naming the step that finishes this operation, so the text gives one next step rather than a general
+    /// "try again" followed by a second one. Omit it to advise trying again.
+    /// </param>
     /// <returns>The caller's text.</returns>
-    public static string CallerText(string operation, Exception ex)
+    public static string CallerText(string operation, Exception ex, string? nextStep = null)
     {
         if (IsCallerFacing(ex))
-            return ex.Message;
-        return LoggedText($"{operation} failed because of an unexpected server error ({ex.GetType().Name}).", operation, ex)
-            + " Next step: try again; if it keeps failing, give the household administrator this reference and the time of the call.";
+            return nextStep is null ? ex.Message : $"{ex.Message} {nextStep}";
+        var text = LoggedText($"{operation} failed because of an unexpected server error ({ex.GetType().Name}).", operation, ex);
+        return nextStep is null
+            ? text + " Next step: try again; if it keeps failing, give the household administrator this reference and the time of the call."
+            : $"{text} Next step: {nextStep} If it keeps failing, give the household administrator this reference and the time of the call.";
     }
 
     /// <summary>

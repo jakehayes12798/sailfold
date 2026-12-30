@@ -86,6 +86,32 @@ public class CallerFailureTextTests
         Assert.Matches(@"^The PDF reader could not read 'synthetic\.pdf' \([^:]+\)\. Open it", error.Message);
     }
 
+    /// <summary>A next step given by the caller replaces the general one, so the text never gives two.</summary>
+    [Fact]
+    public void A_given_next_step_is_the_only_one()
+    {
+        var text = ToolErrors.CallerText("Recording", new InvalidOperationException("synthetic-runtime-text"), "Approve it again.");
+
+        Assert.Contains("Next step: Approve it again.", text);
+        Assert.DoesNotContain("try again", text);
+        Assert.DoesNotContain("synthetic-runtime-text", text);
+        Assert.Equal("Refused. Approve it again.", ToolErrors.CallerText("Recording", new ToolException("Refused."), "Approve it again."));
+    }
+
+    /// <summary>A webhook setup call lets an access error the runtime threw through as a server fault, not a 403 quoting it.</summary>
+    [Fact]
+    public async Task Webhook_setup_does_not_return_a_runtime_access_message()
+    {
+        var http = new DefaultHttpContext();
+        http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(GatewayPolicy.AccessClaim, "write")], "test"));
+        http.Features.Set(new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            InboundWebhookEndpoints.SignedInAsync(http, true, () =>
+                Task.FromResult<IResult>(Results.Ok(File.ReadAllBytes(Path.TrimEndingDirectorySeparator(Path.GetTempPath())))))
+        );
+    }
+
     /// <summary>An upload refusal written by the runtime is a server fault, not a 403 carrying its message.</summary>
     [Fact]
     public async Task An_upload_does_not_return_a_runtime_access_message()
