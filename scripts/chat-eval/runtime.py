@@ -1,6 +1,7 @@
 """Loopback-only Ollama requests and measurement metadata for the chat evaluator."""
 
 import csv
+import http.client
 import ipaddress
 import json
 import os
@@ -62,7 +63,7 @@ class Ollama:
             if isinstance(error.reason, TimeoutError):
                 raise TimeoutError(f"Ollama {path} exceeded its request time budget.") from error
             raise EvaluationError(f"Ollama {path} is unavailable ({error.reason}). Start the local runtime and retry.") from error
-        except (ValueError, UnicodeError, OSError) as error:
+        except (ValueError, OSError, http.client.HTTPException) as error:
             if isinstance(error, TimeoutError):
                 raise
             raise EvaluationError(f"Ollama {path} did not return a readable JSON response. Check the runtime and retry.") from error

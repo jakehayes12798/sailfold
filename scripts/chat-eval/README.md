@@ -1,7 +1,10 @@
 # GuardianAI model evaluation
 
 Use this harness to compare local model candidates against Sailfold's exported tool schemas.
-The evaluator sends synthetic questions and canned tool results to a loopback Ollama server. [Synthetic scenarios](scenarios.py).
+The evaluator sends synthetic questions and canned tool results to a loopback Ollama server.
+The questions and tool results are the [synthetic scenarios](scenarios.py). The system prompt and six-turn limit match
+`LocalChat.cs`. The evaluator does not reproduce its block on sending record words to another service, or its
+shortening of long tool results.
 Keep Ollama in local-only mode with `OLLAMA_NO_CLOUD=1`. Start an isolated runtime for comparisons so other chat requests
 cannot warm, unload or replace a candidate while it is measured.
 
@@ -56,8 +59,8 @@ python scripts/chat-eval/evaluate.py --tools "$env:SAILFOLD_EXPORT_TOOLS" --mode
 - `full` and `small` preserve the historical broad and reduced tool-set experiments. `full` includes host-only
   tools and may require a larger context. The evaluator records simulated write attempts as failures in both modes.
   Results from these sets and from filtered or short runs are exploratory.
-- Use `--warm` to leave an already running model loaded during a concurrent workload measurement. Measure cold-start
-  separately on an isolated runtime. The evaluator unloads a previously loaded candidate before measuring the cold
+- Use `--warm` to leave an already running model loaded during a concurrent workload measurement. A `--warm` run can
+  at best report "meets warm model gates"; measure cold-start in a run without it on an isolated runtime. The evaluator unloads a previously loaded candidate before measuring the cold
   first reply and asks Ollama to keep it resident for ten minutes between subsequent requests.
 
 ## Read the evidence and record the decision

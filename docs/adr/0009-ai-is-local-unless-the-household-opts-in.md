@@ -19,9 +19,3 @@ A question and the records used to answer it are private. A hosted model receive
 - Some questions still reach outside services that hold the data, such as mail search or weather.
 - Local answers can be wrong; the app shows the lookups behind them, and guided questions work without a model.
 - Disconnect a hosted assistant to stop it receiving records.
-
-## Model acceptance
-
-Use the [GuardianAI evaluation procedure](../../scripts/chat-eval/README.md) to measure a downloaded Ollama
-model with synthetic records. It records the approved gates, repeatable candidate matrix and decision evidence.
-The production model selection also requires the target host's concurrent-workload verification.
