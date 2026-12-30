@@ -102,6 +102,32 @@ function Assert-SailfoldScratchDatabaseName {
     }
 }
 
+function Invoke-SailfoldTestSql {
+    <#
+    .SYNOPSIS
+      Runs one SQL statement as the superuser and returns an object with ExitCode and Output.
+    .DESCRIPTION
+      SQL goes through stdin so a password never appears on a command line. PGPASSWORD must already be set.
+    .PARAMETER PsqlPath
+      The psql program.
+    .PARAMETER Username
+      The PostgreSQL superuser.
+    .PARAMETER Sql
+      The statement, without a closing semicolon.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$PsqlPath,
+        [Parameter(Mandatory)][string]$Username,
+        [Parameter(Mandatory)][string]$Sql
+    )
+    # Windows PowerShell turns psql's error output into a terminating error under 'Stop'; keep it as text for the message.
+    $ErrorActionPreference = 'Continue'
+    # -q leaves out the command tags, so Output holds rows and errors only.
+    $output = ($Sql | & $PsqlPath -h localhost -U $Username -d postgres -v ON_ERROR_STOP=1 -q -tA -f - 2>&1 | ForEach-Object { "$_" }) -join ' '
+    [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output.Trim() }
+}
+
 function Initialize-SailfoldTestDatabase {
     <#
     .SYNOPSIS

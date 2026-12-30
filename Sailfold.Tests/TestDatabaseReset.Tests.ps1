@@ -81,6 +81,19 @@ Assert-That ($script -match [regex]::Escape('-Recreate:($Run -and -not $Reuse)')
 $check = $script.IndexOf('Assert-SailfoldScratchDatabaseName')
 Assert-That ($check -ge 0 -and $check -lt $script.IndexOf('Read-Host')) 'create-test-database.ps1 does not check the database name before asking for the password.'
 
+# SQL reaches psql on stdin, so a password in it never appears on a command line.
+$folder = Join-Path ([IO.Path]::GetTempPath()) "sailfold-psql-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory $folder | Out-Null
+try {
+    $fake = Join-Path $folder 'fake-psql.ps1'
+    Set-Content -LiteralPath $fake -Value '"$args" | Set-Content "$PSScriptRoot/args.txt"; @($input) | Set-Content "$PSScriptRoot/stdin.txt"; ''synthetic row''; exit 0'
+    $result = Invoke-SailfoldTestSql -PsqlPath $fake -Username 'postgres' -Sql "alter role synthetic_test_runner password 'syntheticpassword1'"
+    Assert-That ($result.ExitCode -eq 0 -and $result.Output -ceq 'synthetic row') 'The result of psql was not returned.'
+    Assert-That ((Get-Content -Raw (Join-Path $folder 'args.txt')) -notmatch 'syntheticpassword1|alter role') 'The SQL was passed on the command line.'
+    Assert-That ((Get-Content -Raw (Join-Path $folder 'stdin.txt')) -match 'syntheticpassword1') 'The SQL did not reach psql on stdin.'
+} finally { Remove-Item -LiteralPath $folder -Recurse -Force }
+Assert-That ($script -match 'Invoke-SailfoldTestSql' -and $script -notmatch '-tAc') 'create-test-database.ps1 does not send its SQL through Invoke-SailfoldTestSql.'
+
 # The test role: named after the scratch database, created once, never a superuser, and its password set and cleared.
 $role = Get-SailfoldTestRoleName 'synthetic_test'
 Assert-That ($role -ceq 'synthetic_test_runner') 'The test role is not named after the scratch database.'
