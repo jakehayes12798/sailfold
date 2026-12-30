@@ -456,12 +456,8 @@ public sealed partial class WeatherService(
 
     private static async Task<(Guid Me, HouseholdCaller Caller)> CallerAsync(CoreDbContext core)
     {
-        var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        return caller.PersonId is { } me
-            ? (me, caller)
-            : throw new UnauthorizedAccessException(
-                "This login is not linked to a person, so it has no locations. Next step: the household administrator must link this login to a person."
-            );
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "locations");
+        return (caller.PersonId!.Value, caller);
     }
 
     private static LocationSummary Summary(NamedLocation l, Guid me) =>

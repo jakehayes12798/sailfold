@@ -1,7 +1,7 @@
 # Checks the monthly database copy with a real rclone against a local folder, and failures with a stand-in. No remote is used.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../scripts/sailfold-backup-monthly.ps1')
-$work = Join-Path ([IO.Path]::GetTempPath()) ('ge-monthly-' + [guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('sf-monthly-' + [guid]::NewGuid().ToString('N'))
 $target = Join-Path $work 'db-monthly'
 $stub = Join-Path $work 'rclone-stub.ps1'
 $calls = Join-Path $work 'calls.txt'

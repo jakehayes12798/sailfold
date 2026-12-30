@@ -39,7 +39,7 @@ function Get-UntaggedMessage([string]$Path) {
 $untagged = @(Get-ChildItem $scripts -Recurse -Filter *.ps1 | Where-Object Name -ne 'sailfold-console.ps1' | ForEach-Object { Get-UntaggedMessage $_.FullName })
 Assert-True (-not $untagged.Count) ("these messages have no source tag. Use the functions in scripts/sailfold-console.ps1:`n" + ($untagged -join "`n"))
 
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('ge-tags-' + [guid]::NewGuid().ToString('N'))
+$temp = Join-Path ([IO.Path]::GetTempPath()) ('sf-tags-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $temp | Out-Null
 $savedPassword = $env:PGPASSWORD
 $savedNoColor = $env:NO_COLOR

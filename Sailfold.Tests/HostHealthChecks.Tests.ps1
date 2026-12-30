@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $monitor = Join-Path $PSScriptRoot '../scripts/check-host-health.ps1'
-$dir = Join-Path ([IO.Path]::GetTempPath()) ('ge-monitor-' + [guid]::NewGuid().ToString('N'))
+$dir = Join-Path ([IO.Path]::GetTempPath()) ('sf-monitor-' + [guid]::NewGuid().ToString('N'))
 $probe = Join-Path $dir 'pg-isready.ps1'
 $diagnosticLog = Join-Path $dir 'logs/health.log'
 $monitorTestEvents = [Collections.Generic.List[object]]::new()

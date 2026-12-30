@@ -354,18 +354,7 @@ public sealed class VehicleTests(DbFixture fx) : IClassFixture<DbFixture>
         var parent = fx.NewPerson("Par");
         var child = fx.NewPerson("Kid");
         var other = fx.NewPerson("Oth");
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = new DateOnly(2000, 1, 1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, new DateOnly(2000, 1, 1));
         using (DbFixture.As(other.Login))
             await Assert.ThrowsAsync<McpException>(() => Write().AddAsync("Scooter", child.Name));
         using (DbFixture.As(parent.Login))

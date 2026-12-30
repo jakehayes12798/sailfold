@@ -257,7 +257,7 @@ public sealed class PetDocumentExtraction(
         {
             var (document, _) = await documents.ImportAsync(
                 pet.SubjectId,
-                "pets",
+                PetAttachmentTargets.Domain,
                 fileName,
                 notes
             );
@@ -280,7 +280,7 @@ public sealed class PetDocumentExtraction(
     {
         var id = ParseId(documentId, "documentId");
         var document = await db.SourceDocuments.FirstOrDefaultAsync(d =>
-            d.Id == id && d.Domain == "pets"
+            d.Id == id && d.Domain == PetAttachmentTargets.Domain
         )
             ?? throw new ToolException(
                 $"No pet document with id {id}. Use list_documents to find the id, or pass fileName to import a new PDF."

@@ -25,7 +25,7 @@ public static class CareReminderVisibility
                             reminder.Domain == "health"
                             && subject.Kind == DataSubjectKind.Person
                             && subject.Id == account.PersonId
-                        ) || (reminder.Domain == "pets" && subject.Kind == DataSubjectKind.Pet)
+                        ) || (reminder.Domain == AttachmentStore.PetsDomain && subject.Kind == DataSubjectKind.Pet)
                     )
                 )
             );

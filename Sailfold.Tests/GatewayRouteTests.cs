@@ -100,7 +100,7 @@ public sealed partial class GatewayRouteTests
     [Fact]
     public async Task With_the_app_served_every_mapped_route_keeps_its_own_answer()
     {
-        var folder = Directory.CreateTempSubdirectory("ge-gateway-").FullName;
+        var folder = Directory.CreateTempSubdirectory("sf-gateway-").FullName;
         try
         {
             using var gateway = Start(folder, out var client, out var log);

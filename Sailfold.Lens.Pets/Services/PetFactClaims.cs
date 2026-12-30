@@ -23,7 +23,7 @@ internal static class PetFactClaims
         await FactClaims.AssertAsync(
             core,
             petId,
-            "pets",
+            PetAttachmentTargets.Domain,
             factKey,
             JsonSerializer.Serialize(value),
             claimSourceKind,
@@ -53,7 +53,7 @@ internal static class PetFactClaims
     {
         var suffix = $":{recordId:N}";
         var current = await core.FactClaims.FirstOrDefaultAsync(c =>
-            c.SubjectId == petId && c.Lens == "pets" && c.IsEffective && c.Source.EndsWith(suffix)
+            c.SubjectId == petId && c.Lens == PetAttachmentTargets.Domain && c.IsEffective && c.Source.EndsWith(suffix)
         );
         var factKey = current is not null
             ? current.FactKey
@@ -65,7 +65,7 @@ internal static class PetFactClaims
         await FactClaims.AssertAsync(
             core,
             petId,
-            "pets",
+            PetAttachmentTargets.Domain,
             factKey,
             JsonSerializer.Serialize(value),
             "user",
@@ -79,7 +79,7 @@ internal static class PetFactClaims
     {
         var current = await core.FactClaims.FirstOrDefaultAsync(c =>
             c.SubjectId == petId
-            && c.Lens == "pets"
+            && c.Lens == PetAttachmentTargets.Domain
             && c.IsEffective
             && c.Source.EndsWith($":{recordId:N}")
         );

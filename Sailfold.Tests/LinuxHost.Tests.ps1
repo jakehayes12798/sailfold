@@ -49,7 +49,7 @@ $saved = $env:BWS_ACCESS_TOKEN, $env:SAILFOLD_GATEWAY_BWS_ACCESS_TOKEN, $env:PGP
 $savedRuntime = $env:XDG_RUNTIME_DIR
 $savedSecretId = $env:Sailfold__Database__ConnectionStringSecretId
 $savedPath = $env:PATH
-$temp = [IO.Directory]::CreateTempSubdirectory('ge-linux-test-').FullName
+$temp = [IO.Directory]::CreateTempSubdirectory('sf-linux-test-').FullName
 try {
     $global:SailfoldLinuxTestHost = $true
     $expected = @(Get-SailfoldExpectedMigration -RepoRoot (Join-Path $scripts '..'))

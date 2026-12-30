@@ -24,7 +24,7 @@ Assert-True ((ConvertTo-SailfoldPlainText $secure) -ceq 'synthetic-value') 'a se
 # --== Finding psql ==-- #
 $exeSuffix = if (Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue) { '' } else { '.exe' }
 $finder = Join-Path $scripts 'postgres-bin.ps1'
-$root = Join-Path ([IO.Path]::GetTempPath()) ('ge-psql-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('sf-psql-' + [guid]::NewGuid().ToString('N'))
 $savedPath = $env:PATH
 try {
     $env:PATH = $root
@@ -67,7 +67,7 @@ function global:bws {
 function global:Read-Host { New-Object Security.SecureString }
 
 $savedEnv = $env:BWS_ACCESS_TOKEN, $env:Sailfold__Database__ConnectionStringSecretId, $env:PATH
-$stubs = Join-Path ([IO.Path]::GetTempPath()) ('ge-stubs-' + [guid]::NewGuid().ToString('N'))
+$stubs = Join-Path ([IO.Path]::GetTempPath()) ('sf-stubs-' + [guid]::NewGuid().ToString('N'))
 try {
     $env:BWS_ACCESS_TOKEN = 'synthetic-token'
     $env:Sailfold__Database__ConnectionStringSecretId = $null

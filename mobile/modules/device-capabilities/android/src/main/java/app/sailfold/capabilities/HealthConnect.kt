@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -49,6 +50,44 @@ class HealthConnectPrivacyActivity : Activity() {
   }
 }
 
+/** Durable [TextStore] over one preference file. A write returns only after it is committed. */
+internal fun textStore(preferences: SharedPreferences): TextStore = object : TextStore {
+  override fun read(key: String): String? = preferences.getString(key, null)
+
+  override fun write(key: String, value: String?): Boolean {
+    val editor = preferences.edit()
+    if (value == null) editor.remove(key) else editor.putString(key, value)
+    return editor.commit()
+  }
+}
+
+/**
+ * The permissions a sync of [kind] needs: the kind's own, and the optional one behind each of the
+ * [details] about to be sent. A detail the kind does not have adds nothing.
+ */
+internal fun neededPermissions(kind: HealthKind, details: List<String>): Set<String> =
+  setOf(HealthConnect.permission(kind)) + HealthConnect.optionalPermissions(kind).filterKeys { it in details }.values
+
+/** The optional details of [kind] that the [granted] permissions allow. */
+internal fun grantedDetails(kind: HealthKind, granted: Set<String>): Set<String> =
+  HealthConnect.optionalPermissions(kind).filterValues { it in granted }.keys
+
+/**
+ * Follows page tokens until Health Connect reports no more, and returns every record in order.
+ *
+ * @param read returns one page's records and the next page's token, which is null or empty on the last page.
+ */
+internal inline fun <T> readPages(read: (token: String?) -> Pair<List<T>, String?>): List<T> {
+  val records = mutableListOf<T>()
+  var page: String? = null
+  do {
+    val (found, next) = read(page)
+    records += found
+    page = next
+  } while (!page.isNullOrEmpty())
+  return records
+}
+
 /** Reads health summaries from Health Connect and keeps their checkpoints and upload queues. */
 internal object HealthConnect {
   private class MissingHealthPermission :
@@ -73,18 +112,8 @@ internal object HealthConnect {
     else -> emptyMap()
   }
 
-  internal fun preferences(context: Context, name: String): TextStore {
-    val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-    return object : TextStore {
-      override fun read(key: String): String? = preferences.getString(key, null)
-
-      override fun write(key: String, value: String?): Boolean {
-        val editor = preferences.edit()
-        if (value == null) editor.remove(key) else editor.putString(key, value)
-        return editor.commit()
-      }
-    }
-  }
+  internal fun preferences(context: Context, name: String): TextStore =
+    textStore(context.getSharedPreferences(name, Context.MODE_PRIVATE))
 
   private fun checkpoints(context: Context, kind: HealthKind) =
     SummaryCheckpoints(preferences(context, kind.checkpointStore))
@@ -165,14 +194,13 @@ internal object HealthConnect {
 
   /** Reads the window's exercise sessions, adding the totals the member also allows. Routes are not read. */
   private suspend fun workouts(client: HealthConnectClient, window: SummaryWindow): List<WorkoutRecord> {
-    val granted = client.permissionController.getGrantedPermissions()
-    val optional = optionalPermissions(HealthKind.WORKOUT).filterValues { it in granted }.keys
+    val optional = grantedDetails(HealthKind.WORKOUT, client.permissionController.getGrantedPermissions())
     val metrics = listOfNotNull(
       DistanceRecord.DISTANCE_TOTAL.takeIf { "distance" in optional },
       ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL.takeIf { "energy" in optional },
     ).toSet()
     return readAll<ExerciseSessionRecord>(client, window)
-      .filter { !it.endTime.isBefore(window.from) && it.endTime.isBefore(window.through) }
+      .filter { window.holds(it.endTime) }
       .map {
         // Only the app that recorded the session supplies its totals.
         val totals = if (metrics.isEmpty()) null else client.aggregate(
@@ -199,10 +227,8 @@ internal object HealthConnect {
   private suspend inline fun <reified T : Record> readAll(
     client: HealthConnectClient,
     window: SummaryWindow,
-  ): List<T> {
-    val records = mutableListOf<T>()
-    var page: String? = null
-    do {
+  ): List<T> =
+    readPages { page ->
       val response = client.readRecords(
         ReadRecordsRequest(
           recordType = T::class,
@@ -210,19 +236,15 @@ internal object HealthConnect {
           pageToken = page,
         )
       )
-      records += response.records
-      page = response.pageToken
-    } while (!page.isNullOrEmpty())
-    return records
-  }
+      response.records to response.pageToken
+    }
 
   private suspend fun requireAccess(
     client: HealthConnectClient,
     kind: HealthKind,
     details: List<String> = emptyList(),
   ) {
-    val needed = setOf(permission(kind)) + optionalPermissions(kind).filterKeys { it in details }.values
-    if (!client.permissionController.getGrantedPermissions().containsAll(needed))
+    if (!client.permissionController.getGrantedPermissions().containsAll(neededPermissions(kind, details)))
       throw MissingHealthPermission()
   }
 }

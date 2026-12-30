@@ -105,9 +105,36 @@ public static partial class SensitivityRules
         // Syphilis, chlamydia, gonorrhoea and tests for several organisms at once.
         (86592, 86593), (86631, 86632), (86780, 86780), (87110, 87110), (87164, 87166), (87270, 87270), (87285, 87285),
         (87320, 87320), (87490, 87492), (87494, 87494), (87590, 87592), (87800, 87801), (87810, 87810), (87850, 87850),
+        // Mental and behavioural health screening, testing and care; substance use screening and drug testing; genetic
+        // counselling.
+        (96040, 96041), (96105, 96146), (96156, 96171), (99408, 99409), (99484, 99484), (99492, 99494), (80305, 80377),
         // Herpes simplex, human papillomavirus, trichomonas and Mycoplasma genitalium.
         (86694, 86696), (87273, 87274), (87528, 87530), (87563, 87563), (87623, 87626), (87660, 87661), (87808, 87808),
     ];
+
+    // HCPCS Level II ranges, by letter and number: behavioural health and substance use services and medicines,
+    // contraception, fertility and abortion, genetic counselling, and tests for HIV, HPV and drugs.
+    private static readonly (char Letter, int First, int Last)[] HcpcsRanges =
+    [
+        ('H', 1, 2041), ('T', 1006, 1012), ('G', 2067, 2088), ('G', 396, 397),
+        ('J', 571, 575), ('J', 1230, 1230), ('J', 2315, 2315), ('Q', 9991, 9992),
+        ('J', 1050, 1050), ('J', 7294, 7307), ('S', 190, 191), ('S', 199, 199), ('S', 4981, 4981), ('S', 4989, 4989),
+        ('S', 4993, 4993), ('S', 4011, 4042), ('S', 265, 265),
+        ('G', 432, 435), ('G', 442, 445), ('G', 475, 476), ('G', 480, 483), ('G', 659, 659),
+    ];
+
+    private const string HcpcsOid = "2.16.840.1.113883.6.285";
+
+    // A CPT code is five digits, or four digits and U for a proprietary laboratory analysis, most of them genetic.
+    private static bool IsSensitiveCpt(string code) =>
+        code.Length == 5 && code[4] is 'U' or 'u' && code[..4].All(char.IsAsciiDigit)
+        || int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            && CptRanges.Any(r => number >= r.First && number <= r.Last);
+
+    private static bool IsSensitiveHcpcs(string code) =>
+        code.Length == 5
+        && int.TryParse(code.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+        && HcpcsRanges.Any(r => r.Letter == char.ToUpperInvariant(code[0]) && number >= r.First && number <= r.Last);
 
     // RxNorm concepts for medicines that treat substance use disorders, so an order that carries only the code is
     // recognised. Listed from NLM RxNav; concepts added or retired since are not here.
@@ -196,6 +223,8 @@ public static partial class SensitivityRules
         if (system.StartsWith(OidPrefix, StringComparison.OrdinalIgnoreCase))
         {
             var oid = system[OidPrefix.Length..];
+            if (oid == HcpcsOid)
+                return IsSensitiveHcpcs(code);
             if (oid == Icd9ProcedureOid)
                 return Icd9Sterilisation().IsMatch(code);
             if (CcdaConverter.Systems.TryGetValue(oid, out var named))
@@ -221,9 +250,11 @@ public static partial class SensitivityRules
             return SnomedCodes.Contains(code);
         if (system.Contains("rxnorm", StringComparison.OrdinalIgnoreCase))
             return RxNormCodes.Contains(code);
+        if (system.Contains("hcpcs", StringComparison.OrdinalIgnoreCase))
+            return IsSensitiveHcpcs(code);
+        // Some sources send HCPCS Level II codes under the CPT system.
         if (system.Contains("cpt", StringComparison.OrdinalIgnoreCase))
-            return int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-                && CptRanges.Any(r => number >= r.First && number <= r.Last);
+            return IsSensitiveCpt(code) || IsSensitiveHcpcs(code);
         return system.Contains("loinc", StringComparison.OrdinalIgnoreCase) && LoincCodes.Contains(code);
     }
 

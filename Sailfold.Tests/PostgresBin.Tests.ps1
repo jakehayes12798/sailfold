@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot '../scripts/postgres-bin.ps1'
 $exeSuffix = if (Get-Variable -Name IsLinux -ValueOnly -ErrorAction SilentlyContinue) { '' } else { '.exe' }
-$root = Join-Path ([IO.Path]::GetTempPath()) ('ge-pgbin-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('sf-pgbin-' + [guid]::NewGuid().ToString('N'))
 
 function Assert-Bin([string]$Version, [string]$Case) {
     $expected = Join-Path (Join-Path $root $Version) 'bin'

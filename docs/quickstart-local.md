@@ -27,7 +27,7 @@ The build should end with `0 Error(s)`.
 `createdb` is in PostgreSQL's `bin` folder. It asks for the password you chose when you installed PostgreSQL.
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\18\bin\createdb.exe' -h 127.0.0.1 -U postgres sailfold_local
+& 'C:\Program Files\PostgreSQL\18\bin\createdb.exe' -h 127.0.0.1 -U postgres --template=template0 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8 sailfold_local
 ```
 
 ## 3. Configure

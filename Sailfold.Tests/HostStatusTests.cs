@@ -12,48 +12,21 @@ namespace Sailfold.Tests;
 /// <summary>Home server status: who may ask, and which conditions a status file raises. Synthetic drives and services, no database.</summary>
 public sealed class HostStatusTests : IDisposable
 {
-    private const string Admin = "https://test.example/|admin";
-    private const string Member = "https://test.example/|member";
+    private const string Admin = HostCallers.Admin;
+    private const string Member = HostCallers.Member;
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
-    private readonly string path = Path.Combine(Path.GetTempPath(), $"ge-host-status-{Guid.NewGuid():N}.json");
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private sealed class Accessor(HttpContext context) : IHttpContextAccessor
-    {
-        public HttpContext? HttpContext { get; set; } = context;
-    }
+    private readonly string path = Path.Combine(Path.GetTempPath(), $"sf-host-status-{Guid.NewGuid():N}.json");
 
     public void Dispose() => File.Delete(path);
 
-    private static GatewayOptions Options() =>
-        new() { HostWatch = new() { Administrators = [Admin] } };
-
-    private static HttpContext Caller(string login)
-    {
-        var parts = login.Split('|', 2);
-        return new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(
-                new ClaimsIdentity(
-                    [new("iss", parts[0]), new("sub", parts[1]), new(GatewayPolicy.AccessClaim, "write")],
-                    "test"
-                )
-            ),
-        };
-    }
-
     private HostStatusTools Tools(string login) =>
         new(
-            Options(),
+            HostCallers.Options(),
             new ConfigurationBuilder()
                 .AddInMemoryCollection([new("Gateway:HostWatch:StatusPath", path)])
                 .Build(),
-            new Accessor(Caller(login)),
-            new FixedClock()
+            new HostCallers.Accessor(HostCallers.Caller(login)),
+            new TestClock(Now)
         );
 
     private static HostSnapshot Snapshot(
@@ -97,8 +70,8 @@ public sealed class HostStatusTests : IDisposable
     {
         Write(Snapshot());
 
-        Assert.False(GatewayPolicy.MayCall(Options(), Caller(Member), HostStatusTools.ToolName));
-        Assert.True(GatewayPolicy.MayCall(Options(), Caller(Admin), HostStatusTools.ToolName));
+        Assert.False(GatewayPolicy.MayCall(HostCallers.Options(), HostCallers.Caller(Member), HostStatusTools.ToolName));
+        Assert.True(GatewayPolicy.MayCall(HostCallers.Options(), HostCallers.Caller(Admin), HostStatusTools.ToolName));
         var refusal = await Assert.ThrowsAsync<McpException>(() => Tools(Member).GetStorageStatus());
         Assert.Contains("administrators", refusal.Message);
         Assert.DoesNotContain("SyntheticFolder", refusal.Message);

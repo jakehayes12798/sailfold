@@ -27,7 +27,7 @@ function Invoke-Reset([hashtable]$Options) {
 # A default run drops the existing database and creates it again.
 $result = Invoke-Reset @{ Exists = $true; Recreate = $true }
 Assert-That (-not $result.Message) "Recreating failed: $($result.Message)"
-Assert-That ($result.Statements.Count -eq 3 -and $result.Statements[1] -eq 'drop database synthetic_test' -and $result.Statements[2] -eq 'create database synthetic_test owner synthetic_app') 'An existing database was not dropped and then recreated.'
+Assert-That ($result.Statements.Count -eq 3 -and $result.Statements[1] -eq 'drop database synthetic_test' -and $result.Statements[2] -eq "create database synthetic_test owner synthetic_app $SailfoldDatabaseLocale") 'An existing database was not dropped and then recreated.'
 
 # Reuse keeps it: nothing is dropped or created.
 $result = Invoke-Reset @{ Exists = $true; Recreate = $false }

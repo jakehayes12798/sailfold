@@ -25,7 +25,7 @@ if (-not $IsLinux) {
     exit 0
 }
 
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('ge-backup-' + [guid]::NewGuid().ToString('N'))
+$temp = Join-Path ([IO.Path]::GetTempPath()) ('sf-backup-' + [guid]::NewGuid().ToString('N'))
 $savedPassword = $env:PGPASSWORD
 $savedPath = $env:PATH
 $savedMonthlyExit = $env:STUB_MONTHLY_EXIT
