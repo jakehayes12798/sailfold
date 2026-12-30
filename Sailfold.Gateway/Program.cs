@@ -301,13 +301,7 @@ if (args.Contains("--verify-setup"))
         return;
     }
 
-    var verifyRoot = DocumentFiles.RootFrom(builder.Configuration);
-    builder.Services.AddPetsLens(verifyConnection, verifyRoot);
-    builder.Services.AddHealthLens(verifyConnection, verifyRoot);
-    builder.Services.AddFinanceLens(verifyConnection, builder.Configuration);
-    builder.Services.AddSmartHomeLens(verifyConnection, builder.Configuration);
-    builder.Services.AddVehiclesLens(verifyConnection);
-    builder.Services.AddWellnessLens(verifyConnection);
+    builder.Services.AddSetupVerificationData(verifyConnection, builder.Configuration);
     await using var verificationHost = builder.Build();
     var report = new SetupVerification(
         builder.Configuration,
