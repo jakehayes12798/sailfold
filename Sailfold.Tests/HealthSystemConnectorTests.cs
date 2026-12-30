@@ -819,6 +819,42 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         AssertNoSecretsDetail(Assert.Single(results, r => !r.Succeeded).Message);
     }
 
+    // Never thrown by test code, so it reads as the runtime's own failure.
+    private sealed class Unreachable(Exception failure) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromException<HttpResponseMessage>(failure);
+    }
+
+    /// <summary>An unreachable or silent health system is reported as such, not as a server fault.</summary>
+    /// <param name="timesOut">Whether the request times out instead of failing to connect.</param>
+    /// <param name="expected">What the caller is told.</param>
+    [DbTheory]
+    [InlineData(false, "could not be reached (ConnectionError)")]
+    [InlineData(true, "did not answer in time")]
+    public async Task An_unreachable_health_system_is_named_as_the_cause(bool timesOut, string expected)
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "keep");
+        var server = new Unreachable(timesOut
+            ? new TaskCanceledException("synthetic-runtime-text")
+            : new HttpRequestException(HttpRequestError.ConnectionError, "synthetic-runtime-text"));
+
+        var result = Assert.Single(
+            await Connector(store).SyncAllAsync(new HttpClient(server), "c", null, default)
+        );
+
+        var row = await Reload(conn.Id);
+        foreach (var text in new[] { result.Message, row.LastError! })
+        {
+            Assert.Contains(expected, text);
+            Assert.Contains("under reference", text);
+            Assert.DoesNotContain("unexpected server error", text);
+            Assert.DoesNotContain("synthetic-runtime-text", text);
+        }
+    }
+
     /// <summary>The result and the saved status describe a runtime file error the same caller-facing way tools do.</summary>
     [DbFact]
     public async Task A_file_error_during_a_sync_is_reported_by_type_and_reference()

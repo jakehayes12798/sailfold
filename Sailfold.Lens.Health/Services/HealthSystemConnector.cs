@@ -480,14 +480,28 @@ public sealed class HealthSystemConnector(
         } // a timeout is an ordinary failure of this connection
         catch (Exception ex)
         {
-            // Sailfold also words its portal refusals and HTTP failures with these two types.
-            var why =
-                ex is InvalidOperationException or HttpRequestException
-                && ToolErrors.IsThrownBySailfold(ex)
-                    ? ex.Message
-                    : ToolErrors.CallerText($"Syncing {providerName}", ex);
+            var why = SyncFailure(providerName, ex);
             await Record(HealthConnection.Active, why, synced: false);
             return new SmartFhirSyncResult(id, person, providerName, false, why);
         }
+    }
+
+    // The log operation names no provider, which could say something about a person's care.
+    private static string SyncFailure(string providerName, Exception ex)
+    {
+        const string Operation = "Syncing a health system";
+        // Sailfold also words its portal refusals and HTTP failures with these two types.
+        if (ex is InvalidOperationException or HttpRequestException && ToolErrors.IsThrownBySailfold(ex))
+            return ex.Message;
+        var problem = ex switch
+        {
+            HttpRequestException http => $"{providerName} could not be reached ({http.HttpRequestError}).",
+            OperationCanceledException => $"{providerName} did not answer in time.",
+            _ => null,
+        };
+        return problem is null
+            ? ToolErrors.CallerText(Operation, ex)
+            : ToolErrors.LoggedText(problem, Operation, ex)
+                + " Next step: check the home server's internet connection and sync again later.";
     }
 }

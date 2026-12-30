@@ -210,7 +210,9 @@ public sealed class SmartHomeControl(
         }
         catch (Exception ex) when (ex is ArgumentException or ToolException)
         {
-            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ToolErrors.CallerText("Checking the device", ex));
+            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ToolErrors.IsCallerFacing(ex)
+                ? ex.Message
+                : $"An unexpected server error ({ex.GetType().Name}) stopped the request before anything was sent.");
             throw;
         }
         return await AddPendingAsync(
@@ -365,10 +367,11 @@ public sealed class SmartHomeControl(
         {
             var reference = Guid.NewGuid().ToString("N")[..8];
             Log.Error(ex, "Smart home confirmation failed (reference {Reference})", reference);
-            return new(
-                false,
-                $"The request failed ({ex.GetType().Name}). The detail is in the gateway log under reference {reference}. Check the device itself before asking again."
-            );
+            var failed = $"The request failed ({ex.GetType().Name}). The detail is in the gateway log under reference {reference}. Check the device itself before asking again.";
+            // The same types that are refusals when Sailfold throws them still leave a history entry.
+            if (entity is not null && ex is ArgumentException or UnauthorizedAccessException)
+                await RecordAsync(pending.RequestId, pending.PersonId, entity, pending.Action, "refused", failed);
+            return new(false, failed);
         }
     }
 

@@ -94,13 +94,21 @@ public static class ToolErrors
     {
         if (IsCallerFacing(ex))
             return ex.Message;
+        return LoggedText($"{operation} failed because of an unexpected server error ({ex.GetType().Name}).", operation, ex)
+            + " Next step: try again; if it keeps failing, give the household administrator this reference and the time of the call.";
+    }
+
+    /// <summary>
+    /// Logs a failure in full under a new reference and returns a caller-safe description that names that reference.
+    /// </summary>
+    /// <param name="problem">What the caller is told; a complete sentence holding nothing from the exception's message.</param>
+    /// <param name="operation">What was being done, used in the log; it must hold no secret, path or personal data.</param>
+    /// <param name="ex">The failure.</param>
+    /// <returns>The problem followed by where to find the detail.</returns>
+    public static string LoggedText(string problem, string operation, Exception ex)
+    {
         var reference = Guid.NewGuid().ToString("N")[..8];
-        Log.Error(
-            ex,
-            "{Operation} failed unexpectedly (reference {Reference})",
-            operation,
-            reference
-        );
-        return $"{operation} failed because of an unexpected server error ({ex.GetType().Name}). The full detail is in the server log under reference {reference}. Next step: try again; if it keeps failing, give the household administrator this reference and the time of the call.";
+        Log.Error(ex, "{Operation} failed (reference {Reference})", operation, reference);
+        return $"{problem} The full detail is in the server log under reference {reference}.";
     }
 }

@@ -77,6 +77,29 @@ public sealed partial class SmartHomeTests
         Assert.Contains("not turned on for you", tool.Message);
     }
 
+    /// <summary>An access error the runtime throws is neither shown to the caller nor left out of the history.</summary>
+    [DbFact]
+    public async Task A_runtime_access_error_is_logged_not_quoted_by_control_and_sync()
+    {
+        var light = await SharedLightAsync();
+        await EnableAsync(light, "me");
+        var link = await RequestAsync(_owner.Login, light);
+        var failure = Record.Exception(() => File.ReadAllBytes(Path.TrimEndingDirectorySeparator(Path.GetTempPath())));
+        Assert.IsType<UnauthorizedAccessException>(failure);
+        _secrets.FailRead = failure;
+
+        var confirmed = await Control.ConfirmAsync(StateOf(link), true);
+        var synced = await SyncAsync();
+
+        Assert.False(confirmed.Done);
+        foreach (var text in new[] { confirmed.Message, synced.Message })
+        {
+            Assert.Contains("reference", text);
+            Assert.DoesNotContain(failure.Message, text);
+        }
+        Assert.Contains(await EventsAsync(light), e => e.Outcome == "refused");
+    }
+
     [DbFact]
     public async Task Nothing_changes_until_a_person_confirms_and_each_link_works_once()
     {

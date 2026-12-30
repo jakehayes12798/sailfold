@@ -210,6 +210,48 @@ public class PetPortalImportTests(DbFixture fx) : IClassFixture<DbFixture>
         );
     }
 
+    /// <summary>A runtime failure while recording claims is named by a log reference, not its own message.</summary>
+    [DbFact]
+    public async Task A_runtime_claim_failure_is_reported_without_its_message()
+    {
+        var (_, name, scope) = await NewPet();
+        using var __ = scope;
+        await using var db = fx.Pets();
+        Pet pet;
+        await using (var core = fx.Core())
+        {
+            var id = (await core.DataSubjects.SingleAsync(s => s.DisplayName == name)).Id;
+            pet = await db.Pets.SingleAsync(p => p.SubjectId == id);
+        }
+        var failing = new DbContextOptionsBuilder<CoreDbContext>(fx.Get<DbContextOptions<CoreDbContext>>())
+            .AddInterceptors(new FailClaimsFromRuntime())
+            .Options;
+        await using var broken = new CoreDbContext(failing);
+
+        var error = await Assert.ThrowsAsync<ToolException>(() =>
+            PetPortalImporter.ImportAsync(db, broken, fx.Get<DocumentStore>(), pet, Snapshot(Tag()))
+        );
+
+        Assert.Contains("under reference", error.Message);
+        Assert.Contains("Import the same records again", error.Message);
+        Assert.DoesNotContain(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), error.Message);
+    }
+
+    private sealed class FailClaimsFromRuntime : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            // The runtime throws this, so its message is not one written for a caller.
+            if (eventData.Context!.ChangeTracker.Entries<FactClaim>().Any())
+                _ = File.ReadAllBytes(Path.GetTempPath());
+            return ValueTask.FromResult(result);
+        }
+    }
+
     private sealed class FailClaims : SaveChangesInterceptor
     {
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
