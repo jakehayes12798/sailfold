@@ -124,7 +124,7 @@ export function Integrations({
         refreshToken={checked}
         emptyMessage="No banks are connected for this account."
         project={(data) =>
-          connections(data, true, canStartBank).map((row) => ({
+          connections(data, true, canStartBank, canApprove(gateway)).map((row) => ({
             ...row,
             action: (
               <>
@@ -153,7 +153,7 @@ export function Integrations({
         refreshToken={checked}
         emptyMessage="No Health connections are visible with your current access."
         project={(data) =>
-          connections(data, false).map((row) => ({
+          connections(data, false, false, canApprove(gateway)).map((row) => ({
             ...row,
             action: disconnectAction(healthDisconnection, row),
           }))

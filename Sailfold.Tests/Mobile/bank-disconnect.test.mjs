@@ -128,3 +128,19 @@ test("an unanswered approval can be sent again with the same proof", async () =>
   assert.match(labels(), /Last approval: Completed\./);
   await view.close();
 });
+
+test("a sign-in that cannot approve is not told to choose a button it does not have", () => {
+  const data = {
+    connections: [
+      { itemId: item, status: "disconnect-pending" },
+      { itemId: item, status: "disconnected", lastError: "cleanup pending" },
+    ],
+  };
+  for (const row of connections(data, true, false, false))
+    assert.match(row.value, /sign in with an account that can approve changes/);
+  const [health] = connections(
+    { connections: [{ connectionId: "1", status: "disconnecting", canDisconnect: true }] },
+    false, false, false,
+  );
+  assert.match(health.value, /sign in with an account that can approve changes/);
+});

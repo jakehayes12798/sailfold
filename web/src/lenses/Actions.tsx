@@ -187,7 +187,7 @@ function BankConnections({ gateway }: { gateway: GatewayClient }) {
           empty="No banks are connected for your account."
           refresh={refresh}
           project={(data) =>
-            connections(data, true, canStart).map((row) => ({
+            connections(data, true, canStart, canApprove(gateway)).map((row) => ({
               id: row.disconnect || undefined,
               title: row.title,
               value: row.value,
@@ -262,7 +262,7 @@ function PortalConnections({ gateway }: { gateway: GatewayClient }) {
         empty="No Health connections are visible with your current access."
         refresh={refresh}
         project={(data) =>
-          connections(data, false).map(({ title, value, detail, disconnect }) => ({
+          connections(data, false, false, canApprove(gateway)).map(({ title, value, detail, disconnect }) => ({
             id: disconnect || undefined,
             title,
             value,

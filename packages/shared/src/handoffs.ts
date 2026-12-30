@@ -5,6 +5,8 @@ export function connections(
   data: unknown,
   bank: boolean,
   canReconnectBank = false,
+  // Whether this sign-in can approve changes. Without it the apps show no Disconnect button to name.
+  approves = true,
 ) {
   return rows(object(data).connections).map((row) => {
     // The bank list keeps disconnected banks. Its server clears the error once nothing is left to clean up.
@@ -27,6 +29,9 @@ export function connections(
       : row.canDisconnect === true
         ? field(row.connectionId)
         : "";
+    const finish = approves
+      ? "Choose Disconnect to finish."
+      : "To finish, sign in with an account that can approve changes, then choose Disconnect.";
     const lastSync = timestamp(row.lastSyncedAt);
     const lastAttempt = timestamp(row.lastAttemptedAt);
     const syncAge = Date.now() - Date.parse(field(row.lastSyncedAt));
@@ -37,11 +42,11 @@ export function connections(
       value: parts(
         removed
           ? row.lastError
-            ? "Disconnected, but the saved bank credential is not cleaned up yet. Choose Disconnect to finish."
+            ? "Disconnected, but the saved bank credential is not cleaned up yet. " + finish
             : "Disconnected. Saved accounts stay as history."
           : row.status === "disconnecting" || row.status === "disconnect-pending"
           ? "Disconnecting did not finish, so this connection no longer syncs. " +
-              (disconnect ? "Choose Disconnect to finish." : "Ask the person or their guardian to disconnect it again.")
+              (disconnect ? finish : "Ask the person or their guardian to disconnect it again.")
           : needsAuth
           ? reconnect
             ? "Sign-in needed. Use Reconnect to sign in again."
