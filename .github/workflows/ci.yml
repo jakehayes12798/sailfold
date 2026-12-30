@@ -45,9 +45,9 @@ jobs:
             python3 .github/scripts/changed_areas.py --all | tee -a "$GITHUB_OUTPUT"
           fi
 
-      - name: Install the YAML and checklist parsers
+      - name: Install the YAML, checklist and JSON Schema validators
         run: |
-          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-ci.txt -r .github/scripts/requirements-staged-testing.txt
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-ci.txt -r .github/scripts/requirements-staged-testing.txt -r .github/scripts/requirements-jsonschema.txt
 
       - name: Test the CI helper scripts
         run: python3 -m unittest discover -s .github/scripts
@@ -55,7 +55,7 @@ jobs:
       - name: Check discussion and issue form templates
         run: python3 .github/scripts/check_github_forms.py
 
-      - name: Test staged testing transitions, repository settings and release decisions
+      - name: Test staged testing, repository settings, releases and offline chat evaluation
         run: python3 -m unittest discover -s Sailfold.Tests -p "test_*.py"
 
   mobile:
@@ -183,7 +183,7 @@ jobs:
 
       - name: Validate the document against OpenAPI 3.1
         run: |
-          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-openapi.txt
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-openapi.txt -r .github/scripts/requirements-jsonschema.txt
           python3 -m openapi_spec_validator artifacts/openapi/openapi.json
 
       - name: Require documentation on every operation
