@@ -210,7 +210,7 @@ public sealed class SmartHomeControl(
         }
         catch (Exception ex) when (ex is ArgumentException or ToolException)
         {
-            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ex.Message);
+            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ToolErrors.CallerText("Checking the device", ex));
             throw;
         }
         return await AddPendingAsync(
@@ -354,7 +354,7 @@ public sealed class SmartHomeControl(
                 ? await ApplyEnableAsync(db, viewer, pending, connection, entity)
                 : await ApplySwitchAsync(viewer, pending, connection, entity);
         }
-        catch (Exception ex) when (ex is ToolException or ICallerFacingException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception ex) when (ToolErrors.IsCallerFacing(ex))
         {
             var message = ex.Message + " Nothing was changed.";
             if (entity is not null)

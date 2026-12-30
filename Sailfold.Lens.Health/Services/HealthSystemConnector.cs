@@ -1,4 +1,5 @@
 using System.Text;
+using Sailfold.Core.Tools;
 using Sailfold.Lens.Health.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -479,8 +480,14 @@ public sealed class HealthSystemConnector(
         } // a timeout is an ordinary failure of this connection
         catch (Exception ex)
         {
-            await Record(HealthConnection.Active, ex.Message, synced: false);
-            return new SmartFhirSyncResult(id, person, providerName, false, ex.Message);
+            // Sailfold also words its portal refusals and HTTP failures with these two types.
+            var why =
+                ex is InvalidOperationException or HttpRequestException
+                && ToolErrors.IsThrownBySailfold(ex)
+                    ? ex.Message
+                    : ToolErrors.CallerText($"Syncing {providerName}", ex);
+            await Record(HealthConnection.Active, why, synced: false);
+            return new SmartFhirSyncResult(id, person, providerName, false, why);
         }
     }
 }

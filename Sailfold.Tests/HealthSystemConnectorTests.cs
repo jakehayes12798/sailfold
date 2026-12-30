@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Sailfold.Data;
 using Sailfold.Lens.Health;
 using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
@@ -816,5 +817,46 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
 
         Assert.Single(results, r => r.Succeeded);
         AssertNoSecretsDetail(Assert.Single(results, r => !r.Succeeded).Message);
+    }
+
+    /// <summary>The result and the saved status describe a runtime file error the same caller-facing way tools do.</summary>
+    [DbFact]
+    public async Task A_file_error_during_a_sync_is_reported_by_type_and_reference()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "keep");
+        var root = Directory.CreateTempSubdirectory("synthetic-sync-root-");
+        try
+        {
+            // A file where the staging folder belongs makes the runtime throw an IOException.
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "Pending"), "");
+            var connector = new HealthSystemConnector(
+                fx.Get<IDbContextFactory<HealthDbContext>>(),
+                new HealthImporter(
+                    fx.Get<IDbContextFactory<HealthDbContext>>(),
+                    fx.Get<IDbContextFactory<CoreDbContext>>(),
+                    root.FullName
+                ),
+                store
+            );
+
+            var result = Assert.Single(
+                await connector.SyncAllAsync(new HttpClient(new Epic(_ => Granted("x", "keep"))), "c", null, default)
+            );
+
+            Assert.False(result.Succeeded);
+            var row = await Reload(conn.Id);
+            foreach (var text in new[] { result.Message, row.LastError! })
+            {
+                Assert.DoesNotContain(root.Name, text);
+                Assert.Contains("IOException", text);
+                Assert.Contains("under reference", text);
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 }

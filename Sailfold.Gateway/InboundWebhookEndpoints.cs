@@ -140,7 +140,7 @@ internal static class InboundWebhookEndpoints
         {
             return await handle();
         }
-        catch (UnauthorizedAccessException ex)
+        catch (UnauthorizedAccessException ex) when (ToolErrors.IsCallerFacing(ex))
         {
             return ApiProblem.Result(403, ex.Message);
         }

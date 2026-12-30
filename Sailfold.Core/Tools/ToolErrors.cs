@@ -50,10 +50,7 @@ public static class ToolErrors
         {
             throw;
         }
-        catch (Exception ex)
-            when (ex is ToolException or ICallerFacingException
-                || ex is ArgumentException or UnauthorizedAccessException && ThrownBySailfold(ex)
-            )
+        catch (Exception ex) when (IsCallerFacing(ex))
         {
             throw new McpException(ex.Message, ex);
         }
@@ -63,21 +60,47 @@ public static class ToolErrors
         }
         catch (Exception ex)
         {
-            var reference = Guid.NewGuid().ToString("N")[..8];
-            Log.Error(
-                ex,
-                "Tool {Tool} failed unexpectedly (reference {Reference})",
-                tool,
-                reference
-            );
-            throw new McpException(
-                $"{tool} failed because of an unexpected server error ({ex.GetType().Name}). The full detail is in the server log under reference {reference}. Next step: try again; if it keeps failing, give the household administrator this reference and the time of the call.",
-                ex
-            );
+            throw new McpException(CallerText(tool, ex), ex);
         }
     }
 
-    // The method that threw says who wrote the message.
-    private static bool ThrownBySailfold(Exception ex) =>
+    /// <summary>
+    /// Whether an exception's message was written for the caller, so it may be returned or saved where a caller reads it.
+    /// </summary>
+    /// <param name="ex">The failure.</param>
+    /// <returns>
+    /// True for a <see cref="ToolException">ToolException</see> or <see cref="ICallerFacingException">ICallerFacingException</see>,
+    /// and for an <see cref="ArgumentException">ArgumentException</see> or <see cref="UnauthorizedAccessException">UnauthorizedAccessException</see>
+    /// that Sailfold code threw.
+    /// </returns>
+    public static bool IsCallerFacing(Exception ex) =>
+        ex is ToolException or ICallerFacingException
+        || ex is ArgumentException or UnauthorizedAccessException && IsThrownBySailfold(ex);
+
+    /// <summary>Whether Sailfold code threw the exception, rather than the .NET runtime or a library.</summary>
+    /// <param name="ex">The failure.</param>
+    /// <returns>True when the throwing method is in a Sailfold assembly.</returns>
+    public static bool IsThrownBySailfold(Exception ex) =>
         ex.TargetSite?.Module.Assembly.GetName().Name?.StartsWith("Sailfold.", StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// The text of a failure that may be returned to a caller or saved where one reads it. A message written for the caller is kept;
+    /// any other failure is logged in full and described by its type and a log reference.
+    /// </summary>
+    /// <param name="operation">What was being done, used in the text and the log; it must hold no secret, path or personal data.</param>
+    /// <param name="ex">The failure.</param>
+    /// <returns>The caller's text.</returns>
+    public static string CallerText(string operation, Exception ex)
+    {
+        if (IsCallerFacing(ex))
+            return ex.Message;
+        var reference = Guid.NewGuid().ToString("N")[..8];
+        Log.Error(
+            ex,
+            "{Operation} failed unexpectedly (reference {Reference})",
+            operation,
+            reference
+        );
+        return $"{operation} failed because of an unexpected server error ({ex.GetType().Name}). The full detail is in the server log under reference {reference}. Next step: try again; if it keeps failing, give the household administrator this reference and the time of the call.";
+    }
 }

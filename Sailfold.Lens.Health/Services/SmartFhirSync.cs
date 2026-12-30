@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Sailfold.Core.Tools;
 
 namespace Sailfold.Lens.Health.Services;
 
@@ -599,7 +600,7 @@ public static class SmartFhirSync
                 catch (HttpRequestException ex)
                 {
                     notes.Add(
-                        $"{search.Replace("patient={p}&", "").Replace("?patient={p}", "")}: {ex.Message}"
+                        $"{search.Replace("patient={p}&", "").Replace("?patient={p}", "")}: {HttpCause(ex)}"
                     );
                     failedSearches++;
                     break;
@@ -1139,7 +1140,7 @@ public static class SmartFhirSync
             }
             catch (HttpRequestException ex)
             {
-                notes.Add("Document " + target.AbsolutePath + ": " + ex.Message);
+                notes.Add("Document " + target.AbsolutePath + ": " + HttpCause(ex));
             }
             catch (IOException ex)
             {
@@ -1147,7 +1148,7 @@ public static class SmartFhirSync
                     "Document "
                         + target.AbsolutePath
                         + ": connection failed while reading ("
-                        + ex.Message
+                        + ex.GetType().Name
                         + "), skipped."
                 );
             }
@@ -1193,6 +1194,10 @@ public static class SmartFhirSync
         }
         return ms.ToArray();
     }
+
+    // Notes are saved and shown to callers, so a network failure the runtime worded is reduced to its kind.
+    private static string HttpCause(HttpRequestException ex) =>
+        ToolErrors.IsThrownBySailfold(ex) ? ex.Message : ex.HttpRequestError.ToString();
 
     private static async Task<string> GetStringAsync(
         HttpClient http,
