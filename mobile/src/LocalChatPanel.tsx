@@ -138,7 +138,7 @@ function ChatDecision({ gateway, proposal }: { gateway: Gateway; proposal: Revie
       const outcome = choice === "approve"
         ? await confirmAction(gateway, proposal.action, proposal, "The home server returned an invalid approval receipt. Retry this decision or check Authority.")
         : await denyAction(gateway, proposal, proposal.action);
-      if (outcome === undefined)
+      if (typeof outcome !== "string")
         throw new Error("The home server did not return a decision. Retry this decision or check Authority.");
       if (inFlight.current === request && !gateway.closed) setDecision({ step: "done", outcome });
     } catch (cause) {
