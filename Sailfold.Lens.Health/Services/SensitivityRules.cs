@@ -71,6 +71,7 @@ public static partial class SensitivityRules
         "2377", "270", "2710", "2711", "2727", "2770", "2775", "282", "2860", "2861", "3334", "334", "335",
         "3590", "3591", "7595", "7596", "75981", "75982", "75983",
         "2862", "2863", "2864", "28981", // other clotting disorders
+        "3592", "330", "2712", "27785", "27786", // myotonic, childhood cerebral, fructose, fatty acid and peroxisomal
         "2734", "2751", "2771", "2774", // alpha-1 antitrypsin, copper, porphyrin and bilirubin metabolism
         "75312", "75313", "75314", "7564", "75651", "75683", // polycystic kidney, bone and connective tissue
         // Broader than the ICD-10 codes, because ICD-9 does not separate the inherited forms: all pure
