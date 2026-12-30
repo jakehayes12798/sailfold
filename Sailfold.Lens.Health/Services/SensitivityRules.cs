@@ -39,6 +39,11 @@ public static partial class SensitivityRules
         "T40", "T436", // narcotics, hallucinogens and stimulants: poisoning, adverse effect and underdosing
         "P043", "P044", "P961", // newborn affected by maternal alcohol or drug use
         "Z640", "Z641", "Z875", // unwanted pregnancy, multiparity and history of pregnancy complications
+        // Inherited conditions, whose diagnosis is itself genetic information.
+        "G10", "G11", "G12", "G710", // ataxias, atrophies and dystrophies
+        "D56", "D57", "D66", "D67", // blood disorders
+        "E70", "E71", "E72", "E74", "E75", "E76", "E84", // metabolism and cystic fibrosis
+        "Q85", "Q874", // phakomatoses and Marfan syndrome
     ];
 
     // ICD-9-CM diagnosis prefixes, compared without the dot.
@@ -59,6 +64,9 @@ public static partial class SensitivityRules
         "3575", "4255", "5353", "5710", "5711", "5712", "5713", "9800", // alcohol-caused conditions and poisoning
         "9650", "9696", "9697", // narcotic, hallucinogen and stimulant poisoning
         "76071", "76072", "76073", "76075", "7795", // newborn affected by maternal alcohol or drug use
+        // Inherited conditions, as in the ICD-10 list.
+        "2377", "270", "2710", "2711", "2727", "2770", "2775", "2824", "2826", "2860", "2861", "3334", "334", "335",
+        "3590", "3591", "7595", "7596", "75981", "75982", "75983",
     ];
 
     // FHIR names ICD-9-CM diagnoses and procedures with one system; the OID table has only the diagnosis OID.
@@ -73,6 +81,16 @@ public static partial class SensitivityRules
         "77386006", "72892002", "17369002", "8619003",
         "86406008", "15628003", "76272004", "105629000",
         "231504006", "5602001", "66214007",
+        // Substance use, by substance.
+        "85005007", "31956009", "21647008", "84758004", "70340006", "37344009", "78267003", "89765005", "56294008",
+        "26416006", "228366006", "37331004", "38247002", "1383008", "7071007", "15167005", "74851005", "39951001",
+        "64386003", "5002000", "58727001", "34938008",
+        // Mental health.
+        "36923009", "66344007", "17226007", "20010003", "35919005",
+        // Inherited conditions.
+        "41040004", "58756001", "190905008", "417357006", "127040003", "76670001", "73297009", "38804009",
+        "405769009", "22053006", "613003", "387732009", "28293008", "90935002", "19346006", "40108008", "65959000",
+        "5262007", "77956009", "7573000",
     ];
 
     // LOINC: pregnancy (hCG), HIV, chlamydia, gonorrhoea, syphilis screening, depression or anxiety scores, genetic
@@ -84,6 +102,7 @@ public static partial class SensitivityRules
         "43304-5", "43305-2", "20507-0",
         "44249-1", "44261-6", "55757-9", "69737-5", "70274-6",
         "81247-9", "21636-6", "3397-7", "5221-7",
+        "21654-9", "21658-0", "21667-1", "21695-2", "55233-1", "51969-4",
     ];
 
     // CPT ranges, by number only (the descriptions are licensed): psychiatry, molecular pathology and genomic
@@ -180,7 +199,7 @@ public static partial class SensitivityRules
     private static readonly string[] LabTypes = ["Observation", "DiagnosticReport", "ServiceRequest"];
 
     [GeneratedRegex(
-        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom)",
+        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom|trisomy|down(?:'s)? syndrome|huntington(?:'s)? (?:disease|chorea)|cystic fibrosis|sickle[- ]cell|klinefelter|turner(?:'s)? syndrome|fragile[- ]x|muscular dystrophy|ha?emophilia|thalass|hereditary|gene mutation)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex SensitiveWording();
