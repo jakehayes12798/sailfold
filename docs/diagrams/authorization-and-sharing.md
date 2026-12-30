@@ -1,7 +1,7 @@
 # Data ownership and sharing
 
 - **Status:** Implemented
-- **Purpose / scope:** who may read records, including how GuardianAI filters member read tools before applying sharing rules. [Household Lenses](../adr/0021-household-lenses.md) describes vehicles, app usage and other areas. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
+- **Purpose / scope:** record access, GuardianAI read tool selection and the first chat approval, pausing the signed-in member's reminder monitor. [Household Lenses](../adr/0021-household-lenses.md) describes vehicles, app usage and other areas. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
 - **Source of truth:** [per-person access](../adr/0006-access-is-per-person.md), [health disconnection](../../Sailfold.Lens.Health/Services/HealthConnectionDisconnectService.cs), [shared rules](../../Sailfold.Data/HouseholdAccess.cs), [Health](../../Sailfold.Lens.Health/Services/AccessService.cs), [Finance](../../Sailfold.Lens.Finance/Services/AccessService.cs), [call recordings](../../Sailfold.Data/CallRecordingService.cs), [commitments](../../Sailfold.Lens.Coordination/CommitmentService.cs), [mailboxes](../../Sailfold.Lens.Mail/MailboxService.cs), [smart home reads](../../Sailfold.Lens.SmartHome/Services/SmartHomeQueries.cs), [pet care links](../../Sailfold.Gateway/PetCareShareEndpoint.cs), [admin explorer](../web-app.md), [chat selector](../../Sailfold.Gateway/ChatToolSelector.cs), [chat runner](../../Sailfold.Gateway/LocalChat.cs)
 
 ```mermaid
@@ -14,7 +14,7 @@ flowchart TD
 
   Tools --> Link["Person linked to the account"]
   Tools --> Select["GuardianAI selects eligible reads using the question, session and Lens restrictions"]
-  Select --> Model["Local model receives the offered read schemas"]
+  Select --> Model["Local model receives read schemas and an eligible pause suggestion schema"]
   Model -->|Requests an offered read| Call["Gateway invokes the tool as the member"]
   Call --> Link
   Call --> Pets
@@ -62,4 +62,25 @@ flowchart TD
 
 Being on the member list decides which tools an account may call. It does not change who owns a record or who may see it, and living in the same household grants no access to another person's health or finance records. The subject or their guardian creates a grant, and only they can disconnect a health system connection: a share never allows it. Refusals and reads of another person's records are written to the access log.
 
-Chat excludes host and operator tools and writes. A selected read can still require a per-record permission or make a provider request as documented in the [tool inventory](../mcp-tools.md#guardianai-chat-eligibility).
+Chat excludes host and operator tools and direct writes. A selected read can still require a per-record permission or make a provider request as documented in the [tool inventory](../mcp-tools.md#guardianai-chat-eligibility).
+
+The [chat runner](../../Sailfold.Gateway/LocalChat.cs) can ask the [existing confirmation service](../../Sailfold.Gateway/ConfirmedActionTools.cs) to hold a reminder pause for a write-enabled app session. The review and decision use that session.
+
+```mermaid
+sequenceDiagram
+  actor Member
+  participant App
+  participant GW as Gateway
+  participant Model as Local model
+  participant Actions as Confirmation service
+  Member->>App: Ask to pause personal reminders
+  App->>GW: Send question as signed-in member
+  GW->>Model: Offer pause suggestion to eligible member
+  Model-->>GW: Suggest pause
+  GW->>Actions: Prepare own-account pause
+  Actions-->>App: Exact effect and pending proposal via Gateway
+  App-->>Member: Show effect and approval buttons
+  Member->>App: Approve or decline
+  App->>Actions: Submit decision under current session via Gateway
+  Actions-->>App: Recorded outcome
+```

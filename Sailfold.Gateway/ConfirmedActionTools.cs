@@ -41,7 +41,7 @@ public sealed class ConfirmedActionTools(
     internal const string HistoryTool = "list_sailfold_action_history";
     private const int MaxPending = 3;
     private const int HistoryLimit = 20;
-    private const string Pause = "pause_personal_reminder_monitor";
+    internal const string Pause = "pause_personal_reminder_monitor";
 
     /// <summary>The action name that disconnects a bank connection through prepare and confirm.</summary>
     internal const string DisconnectBankAction = "disconnect_bank_connection";

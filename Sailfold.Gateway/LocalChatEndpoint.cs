@@ -90,7 +90,7 @@ internal static class LocalChatEndpoint
                 "askChat",
                 "Chat",
                 "Ask the local model a question",
-                "Answers one question from the member's records with read-only lookups. No conversation is kept, so asking again is safe.",
+                "Answers one question from the member's records. A request to pause reminders may return a short-lived proposal for the member to review. No conversation is saved.",
                 new(ApiAuth.Web, [400, 409, 502, 503], typeof(ChatQuestion))
             );
     }
