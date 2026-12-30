@@ -338,6 +338,14 @@ public class SensitivityRulesTests
     [InlineData("Condition", """{"code":{"text":"Synthetic entry"},"evidence":[{"code":[{"coding":[{"system":"http://snomed.info/sct","code":"38341003"},{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"F32.9"}]}]}]}""", true)]
     [InlineData("Condition", """{"code":{"text":"Synthetic entry"},"evidence":[{"detail":[{"display":"HIV antibody"}]}]}""", true)]
     [InlineData("Condition", """{"code":{"text":"Synthetic entry"},"evidence":[{"code":[{"coding":[{"system":"http://hl7.org/fhir/sid/icd-10-cm","code":"I10"}]}]}]}""", false)]
+    [InlineData("MedicationRequest", """{"medicationCodeableConcept":{"coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046"}]}}""", true)]
+    [InlineData("MedicationStatement", """{"medicationCodeableConcept":{"coding":[{"system":"http://hl7.org/fhir/sid/ndc","code":"00000-0000-00"}]}}""", true)]
+    [InlineData("Medication", """{"code":{"coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046"}]}}""", true)]
+    [InlineData("MedicationRequest", """{"medicationReference":{"reference":"#m"},"contained":[{"resourceType":"Medication","id":"m","code":{"coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046"}]}}]}""", true)]
+    [InlineData("MedicationRequest", """{"contained":[{"resourceType":"Medication","ingredient":[{"itemCodeableConcept":{"coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046"}]}}]}]}""", true)]
+    [InlineData("MedicationRequest", """{"medicationCodeableConcept":{"coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046","display":"lisinopril"}]}}""", false)]
+    [InlineData("MedicationRequest", """{"medicationCodeableConcept":{"text":"lisinopril","coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046"}]}}""", false)]
+    [InlineData("MedicationRequest", """{"medicationReference":{"display":"lisinopril"},"contained":[{"resourceType":"Medication","code":{"coding":[{"system":"http://www.nlm.nih.gov/research/umls/rxnorm","code":"29046"}]}}]}""", false)]
     public void Resources_are_classified(string type, string json, bool expected) =>
         Assert.Equal(expected, Sensitive(type, json));
 

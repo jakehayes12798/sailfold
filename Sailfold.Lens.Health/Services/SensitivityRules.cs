@@ -276,11 +276,30 @@ public static partial class SensitivityRules
         if (type == "List" && ListsSensitiveEntry(resource))
             return true;
 
+        if (type.StartsWith("Medication", StringComparison.Ordinal) && HasUnnamedMedicine(resource))
+            return true;
+
         return values.Any(v =>
             IsSensitiveCoding(v.System, v.Code, v.Display)
             || FhirFields.LooksSensitiveMedication(type, v.Display)
             || LabTypes.Contains(type) && v.Display is { } d && DrugTestWording().IsMatch(d)
         );
+    }
+
+    // A medicine given only as a code, such as an RxNorm number, could be any medicine, so it counts as sensitive.
+    private static bool HasUnnamedMedicine(JsonElement resource)
+    {
+        if (Items(resource, "medicationReference").Any(r => !string.IsNullOrWhiteSpace(Text(r, "display"))))
+            return false;
+        var parts = Items(resource, "contained").Prepend(resource).ToList();
+        return parts
+            .SelectMany(p => Items(p, "medicationCodeableConcept").Concat(Items(p, "code")))
+            .Concat(parts.SelectMany(p => Items(p, "ingredient")).SelectMany(i => Items(i, "itemCodeableConcept")))
+            .Any(concept =>
+                string.IsNullOrWhiteSpace(Text(concept, "text"))
+                && Items(concept, "coding").Any(c => Text(c, "code") is not null)
+                && Items(concept, "coding").All(c => string.IsNullOrWhiteSpace(Text(c, "display")))
+            );
     }
 
     // A list names its entries only by their display text. Medicine names count except on allergies, as on the records
