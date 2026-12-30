@@ -338,6 +338,27 @@ describe('the web app in a real browser', { skip: !browserPath && 'no Edge or Ch
     await page.until(`document.activeElement.id === 'main'`, 'focus to follow Back to the page');
   });
 
+  test('a page opened from the menu by keyboard stays at its top while its content arrives', async () => {
+    const problems: string[] = [];
+    try {
+      for (const [width, height, path] of [[1440, 900, '/dashboard/activity'], [320, 568, '/dashboard/household']] as const) {
+        reset();
+        await page.size(width, height);
+        await page.media('light');
+        await show(screens[0]);
+        await page.evaluate(`scrollTo(0, 0); document.querySelector('nav[aria-label="Main"] a[href="${path}"]').focus()`);
+        await page.press('Enter');
+        await page.until(`location.pathname === '${path}' && !document.querySelector('[aria-busy="true"]')`, `${path} to load`);
+        await page.evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`);
+        const scrolled = await page.evaluate<number>('scrollY');
+        if (scrolled) problems.push(`${path} at ${width}px scrolled down ${scrolled}px`);
+      }
+    } finally {
+      reset();
+    }
+    assert.deepEqual(problems, []);
+  });
+
   const focus = (selector: string) => page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
   const focused = (selector: string) => page.evaluate<boolean>(`document.activeElement === document.querySelector(${JSON.stringify(selector)})`);
   const focusButton = (name: string) =>

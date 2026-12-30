@@ -20,7 +20,9 @@ export function useFocusKeptClear() {
     const moved = new ResizeObserver(() => {
       const node = document.activeElement;
       // The page's own scroll padding keeps the scrolled-to control above the menu.
-      if (clear && node?.matches(':focus-visible') && !isClear(node)) node.scrollIntoView({ block: 'nearest' });
+      // Regions focused by the app itself (the page after navigating, a review) are not controls: scrolling to one that has
+      // grown would move the page away from its top.
+      if (clear && node?.matches(':focus-visible:not([tabindex="-1"])') && !isClear(node)) node.scrollIntoView({ block: 'nearest' });
       note();
     });
     document.addEventListener('focusin', note);
