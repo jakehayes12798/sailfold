@@ -1439,8 +1439,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 Encoding.UTF8.GetBytes("{\"alg\":\"ES256\",\"kid\":\"key-1\",\"typ\":\"JWT\"}")
             );
             var hash = Convert
-                .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payloadBody)))
-                .ToLowerInvariant();
+                .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payloadBody)));
             var claims = B64(
                 Encoding.UTF8.GetBytes(
                     $"{{\"iat\":{issued.ToUnixTimeSeconds()},\"request_body_sha256\":\"{hash}\"}}"

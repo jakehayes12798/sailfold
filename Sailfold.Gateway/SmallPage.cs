@@ -11,13 +11,20 @@ internal static class SmallPage
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
     }
 
+    /// <summary>The start of a plain page: doctype, character set, phone-width viewport and title.</summary>
+    /// <param name="title">The title. The caller encodes any value in it.</param>
+    /// <param name="root">An opening <c>html</c> tag to put after the doctype, when the page needs one.</param>
+    /// <returns>The markup that comes before the body.</returns>
+    internal static string Head(string title = "Sailfold", string root = "") =>
+        $"<!doctype html>{root}<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title>";
+
     /// <summary>Wraps an HTML fragment in the page shell.</summary>
     /// <param name="body">The fragment. The caller encodes any value in it.</param>
     /// <param name="status">The HTTP status.</param>
     /// <returns>The page.</returns>
     internal static IResult Html(string body, int status) =>
         Results.Content(
-            $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><body style=\"font-family:sans-serif;margin:2rem;max-width:36rem\">{body}",
+            $"{Head()}<body style=\"font-family:sans-serif;margin:2rem;max-width:36rem\">{body}",
             "text/html; charset=utf-8",
             statusCode: status
         );

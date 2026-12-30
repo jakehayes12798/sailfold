@@ -854,8 +854,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var id = Guid.NewGuid();
         var hash = Convert
-            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.ToString())))
-            .ToLowerInvariant();
+            .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id.ToString())));
         await using var db = fx.Health();
         var healthResource = new HealthResource
         {

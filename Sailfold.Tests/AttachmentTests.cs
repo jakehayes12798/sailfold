@@ -319,7 +319,7 @@ public sealed class AttachmentTests(DbFixture fx) : IClassFixture<DbFixture>
 
         var written = await codec.WriteSegmentedAsync(head, new MemoryStream(content[head.Length..]), path, size);
 
-        Assert.Equal((Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant(), (long)size), (written!.Sha256, written.Length));
+        Assert.Equal((Convert.ToHexStringLower(SHA256.HashData(content)), (long)size), (written!.Sha256, written.Length));
         await codec.VerifySegmentedAsync(path, written.Sha256, size);
         await using var read = codec.OpenSegmented(path, written.Sha256, size);
         foreach (var (from, count) in new[] { (0, size), (size / 2, 100), (size - 1, 10), (64 * 1024 - 3, 8), (size, 5) })

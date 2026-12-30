@@ -50,6 +50,22 @@ public sealed class GoalServiceTests(DbFixture fx) : IClassFixture<DbFixture>
         Assert.Contains("outside this goal", future.Message);
     }
 
+    /// <summary>A login linked to no person is refused the way every feature refuses it.</summary>
+    [DbFact]
+    public async Task Unlinked_login_is_refused_with_the_shared_message()
+    {
+        using var _ = DbFixture.As("synthetic-unlinked-" + Guid.NewGuid().ToString("N"));
+
+        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            Service().ListAsync(false)
+        );
+
+        Assert.Equal(
+            "This login is not linked to a person in the household, so it has no goals. Ask the household administrator to link it.",
+            refused.Message
+        );
+    }
+
     /// <summary>Each invalid value is refused with its cause.</summary>
     [DbFact]
     public async Task Invalid_values_name_the_cause()

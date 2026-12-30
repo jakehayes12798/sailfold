@@ -114,7 +114,7 @@ public class PetPdfExtractionTests(DbFixture fx) : IClassFixture<DbFixture>
         var document = await db.SourceDocuments.SingleAsync(d => d.Id == result.DocumentId);
         Assert.Equal("application/pdf", document.ContentType);
         Assert.Equal(petId, document.SubjectId);
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(pdf)).ToLowerInvariant(), document.Sha256);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(pdf)), document.Sha256);
         Assert.Equal(
             pdf,
             await File.ReadAllBytesAsync(Path.Combine(fx.DocumentRoot, document.StoragePath))

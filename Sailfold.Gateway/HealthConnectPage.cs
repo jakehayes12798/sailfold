@@ -68,10 +68,9 @@ internal static class HealthConnectPage
                 );
                 if (result.Kind == HealthCallbackKind.NotOurs)
                     return Results.Redirect("http://localhost:8765/callback" + c.Request.QueryString.Value);
-                c.Response.Headers.CacheControl = "no-store";
-                c.Response.Headers["Referrer-Policy"] = "no-referrer";
+                SmallPage.NoStore(c);
                 return Results.Content(
-                    $"<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">{WebUtility.HtmlEncode(result.Message)}</p>",
+                    $"{SmallPage.Head()}<p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">{WebUtility.HtmlEncode(result.Message)}</p>",
                     "text/html; charset=utf-8",
                     statusCode: result.Kind == HealthCallbackKind.Connected ? 200 : 400
                 );
