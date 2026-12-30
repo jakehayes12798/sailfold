@@ -41,10 +41,12 @@ public static partial class SensitivityRules
         "Z640", "Z641", "Z875", // unwanted pregnancy, multiparity and history of pregnancy complications
         // Inherited conditions, whose diagnosis is itself genetic information.
         "G10", "G11", "G12", "G710", "G711", // ataxias, atrophies, dystrophies and myotonic disorders
-        "D56", "D57", "D66", "D67", "D680", "D681", "D682", "D685", // blood and clotting disorders
+        "D55", "D56", "D57", "D58", "D66", "D67", "D680", "D681", "D682", "D685", // blood and clotting disorders
         "E70", "E71", "E72", "E74", "E75", "E76", "E84", // metabolism and cystic fibrosis
-        "E7801", "E8311", "E850", "E851", "E852", // familial cholesterol, haemochromatosis and amyloidosis
+        "E7801", "E80", "E8301", "E8311", "E850", "E851", "E852", "E8801", // cholesterol, porphyrin, metal, protein
         "Q85", "Q8711", "Q874", // phakomatoses, Prader-Willi and Marfan syndrome
+        "Q611", "Q612", "Q613", // polycystic kidney disease
+        "Q774", "Q780", "Q796", // achondroplasia, osteogenesis imperfecta and Ehlers-Danlos syndrome
     ];
 
     // ICD-9-CM diagnosis prefixes, compared without the dot.
@@ -66,9 +68,11 @@ public static partial class SensitivityRules
         "9650", "9696", "9697", // narcotic, hallucinogen and stimulant poisoning
         "76071", "76072", "76073", "76075", "7795", // newborn affected by maternal alcohol or drug use
         // Inherited conditions, as in the ICD-10 list.
-        "2377", "270", "2710", "2711", "2727", "2770", "2775", "2824", "2826", "2860", "2861", "3334", "334", "335",
+        "2377", "270", "2710", "2711", "2727", "2770", "2775", "282", "2860", "2861", "3334", "334", "335",
         "3590", "3591", "7595", "7596", "75981", "75982", "75983",
         "2862", "2863", "2864", "28981", // other clotting disorders
+        "2734", "2751", "2771", "2774", // alpha-1 antitrypsin, copper, porphyrin and bilirubin metabolism
+        "75312", "75313", "75314", "7564", "75651", "75683", // polycystic kidney, bone and connective tissue
         // Broader than the ICD-10 codes, because ICD-9 does not separate the inherited forms: all pure
         // hypercholesterolemia, iron metabolism and amyloidosis records.
         "2720", "2750", "2773",
@@ -204,7 +208,7 @@ public static partial class SensitivityRules
     private static readonly string[] LabTypes = ["Observation", "DiagnosticReport", "ServiceRequest"];
 
     [GeneratedRegex(
-        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom|trisomy|down(?:'s)? syndrome|huntington(?:'s)? (?:disease|chorea)|cystic fibrosis|sickle[- ]cell|klinefelter|turner(?:'s)? syndrome|fragile[- ]x|muscular dystrophy|ha?emophilia|thalass|hereditary|gene mutation|myotonic dystrophy|spinal muscular atrophy|marfan|phenylketonuria|neurofibromatosis|prader[- ]willi|tay[- ]sachs|von willebrand|factor (?:v|5) leiden|ha?emochromatosis|familial hypercholesterol)",
+        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom|trisomy|down(?:['\u2019]s)? syndrome|huntington(?:['\u2019]s)? (?:disease|chorea)|cystic fibrosis|sickle[- ]cell|klinefelter|turner(?:['\u2019]s)? syndrome|fragile[- ]x|muscular dystrophy|ha?emophilia|thalass|hereditary|gene mutation|myotonic dystrophy|spinal muscular atrophy|marfan|phenylketonuria|neurofibromatosis|prader[- ]willi|tay[- ]sachs|von willebrand|factor (?:v|5) leiden|ha?emochromatosis|familial hypercholesterol|porphyria|wilson(?:['\u2019]s)? disease|alpha[- ]?1[- ]antitrypsin|polycystic kidney|osteogenesis imperfecta|achondroplasia|ehlers[- ]danlos|spherocytosis|g6pd)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex SensitiveWording();
