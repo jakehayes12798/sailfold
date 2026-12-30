@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../scripts/cleanup-test-data-gates.ps1')
 
-$root = Join-Path ([IO.Path]::GetTempPath()) ('ge-cleanup-test-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('sf-cleanup-test-' + [guid]::NewGuid().ToString('N'))
 $failures = [System.Collections.Generic.List[string]]::new()
 function Assert-That([bool]$Condition, [string]$Message) { if (-not $Condition) { $failures.Add($Message) } }
 function New-Dump([string]$Name, [string]$Content, [int]$AgeHours) {

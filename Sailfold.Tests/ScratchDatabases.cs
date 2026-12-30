@@ -43,6 +43,9 @@ internal static partial class ScratchDatabases
             : null;
     }
 
+    /// <summary>The locale of scripts/database-locale.ps1, so tests sort and compare as a host does.</summary>
+    private const string Locale = "TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8'";
+
     private static string Stem(string scratch) => scratch.Length > 40 ? scratch[..40] : scratch;
 
     /// <summary>Creates a migrated, empty database for one test class.</summary>
@@ -63,7 +66,7 @@ internal static partial class ScratchDatabases
                 if (_template is null)
                 {
                     var template = Name(scratch, RunId, "t");
-                    Execute($"CREATE DATABASE {Quote(template)}");
+                    Execute($"CREATE DATABASE {Quote(template)} {Locale}");
                     var templateConnectionString = For(scratchConnectionString, template);
                     migrate(templateConnectionString);
                     ClearPool(templateConnectionString);
@@ -95,7 +98,7 @@ internal static partial class ScratchDatabases
                 if (_runLock is null)
                     TakeRunLock(scratchConnectionString, scratch);
                 var name = Name(scratch, RunId, (++_clones).ToString());
-                Execute($"CREATE DATABASE {Quote(name)}");
+                Execute($"CREATE DATABASE {Quote(name)} {Locale}");
                 return For(scratchConnectionString, name);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InsufficientPrivilege)

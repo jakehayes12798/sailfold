@@ -103,7 +103,7 @@ try
 
         await using (var core = await coreFactory.CreateDbContextAsync())
         {
-            await core.Database.MigrateAsync();
+            await core.Database.MigrateSailfoldAsync();
             if (!await core.Households.AnyAsync())
             {
                 var name = builder.Configuration[HouseholdNameKey] ?? "Household";
@@ -113,7 +113,7 @@ try
             }
         }
         await using (var pets = await petsFactory.CreateDbContextAsync())
-            await pets.Database.MigrateAsync();
+            await pets.Database.MigrateSailfoldAsync();
 
         Directory.CreateDirectory(documentRoot);
         Directory.CreateDirectory(Path.Combine(documentRoot, "Pending"));

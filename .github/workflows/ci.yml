@@ -262,6 +262,8 @@ jobs:
           POSTGRES_USER: sailfold_admin
           POSTGRES_PASSWORD: sailfold
           POSTGRES_DB: sailfold_test
+          # The locale a host's database is created with (scripts/database-locale.ps1).
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
         ports:
           - 5432:5432
         options: >-
@@ -453,6 +455,10 @@ jobs:
       - name: Test the Windows gateway installer (Windows PowerShell)
         shell: powershell
         run: ./Sailfold.Tests/GatewayInstallWindows.Tests.ps1
+
+      - name: Test the gateway token scripts, including the installer dry run
+        shell: pwsh
+        run: ./scripts/test-gateway-bws-token.ps1
 
       - name: Test private folder permissions (PowerShell 7)
         shell: pwsh

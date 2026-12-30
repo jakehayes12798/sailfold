@@ -58,8 +58,7 @@ internal static class PetCareShareEndpoint
 
     private static void SetPrivacyHeaders(HttpContext http)
     {
-        http.Response.Headers.CacheControl = "no-store";
-        http.Response.Headers["Referrer-Policy"] = "no-referrer";
+        SmallPage.NoStore(http);
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
     }
 

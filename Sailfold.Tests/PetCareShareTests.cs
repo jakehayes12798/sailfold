@@ -18,13 +18,6 @@ namespace Sailfold.Tests;
 /// <summary>Verifies owner controls and the anonymous pet care disclosure boundary.</summary>
 public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Current = DateTimeOffset.UtcNow;
-
-        public override DateTimeOffset GetUtcNow() => Current;
-    }
-
     private PetCareShares Service(TimeProvider clock) =>
         new(
             fx.Get<IDbContextFactory<PetsDbContext>>(),
@@ -73,7 +66,7 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task Recipient_access_is_scoped_time_limited_and_credential_free_in_audit()
     {
         var owner = fx.NewPerson();
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var shares = Service(clock);
         var allowedName = "Included-" + Guid.NewGuid().ToString("N");
         var omittedName = "Excluded-" + Guid.NewGuid().ToString("N");
@@ -158,7 +151,7 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         )
             Assert.DoesNotContain(excluded, body);
 
-        clock.Current = live.ExpiresAt;
+        clock.Now = live.ExpiresAt;
         foreach (
             var ended in new[]
             {
@@ -235,7 +228,7 @@ public sealed class PetCareShareTests(DbFixture fx) : IClassFixture<DbFixture>
         var owner = fx.NewPerson();
         var member = fx.NewPerson();
         using var _ = DbFixture.As(owner.Login);
-        var shares = Service(new Clock());
+        var shares = Service(new TestClock(DateTimeOffset.UtcNow));
         var options = new GatewayOptions
         {
             PetCareShareOwner = owner.Login,

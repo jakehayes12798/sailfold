@@ -278,18 +278,7 @@ public class MailboxAccessTests(DbFixture fx) : IClassFixture<DbFixture>
         var h = NewHarness();
         var parent = fx.NewPerson();
         var child = fx.NewPerson("C");
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = parent.Id,
-                    ChildId = child.Id,
-                    StartsOn = new DateOnly(2020, 1, 1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(parent.Id, child.Id, new DateOnly(2020, 1, 1));
         var family = Alias();
         await ConnectAsync(h, parent.Login, family, shared: true);
 

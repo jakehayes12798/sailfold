@@ -124,13 +124,13 @@ try
         if (migrate)
         {
             await using (var core = await coreFactory.CreateDbContextAsync())
-                await core.Database.MigrateAsync();
+                await core.Database.MigrateSailfoldAsync();
             await using (
                 var health = await host
                     .Services.GetRequiredService<IDbContextFactory<HealthDbContext>>()
                     .CreateDbContextAsync()
             )
-                await health.Database.MigrateAsync();
+                await health.Database.MigrateSailfoldAsync();
             Directory.CreateDirectory(Path.Combine(documentRoot, "Pending"));
             Directory.CreateDirectory(Path.Combine(documentRoot, "Processed"));
             Console.WriteLine("Database is up to date.");

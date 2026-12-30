@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../scripts/publish-lens.ps1')
 
-$root = Join-Path ([IO.Path]::GetTempPath()) ('ge-publish-test-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('sf-publish-test-' + [guid]::NewGuid().ToString('N'))
 $live = Join-Path $root 'lens'
 $entry = 'Synthetic.Lens.dll'
 $publishScenario = 'success'
@@ -81,5 +81,5 @@ try {
     Write-Output 'Lens publish preservation and rollback checks passed.'
 } finally {
     if ((Split-Path -Parent ([IO.Path]::GetFullPath($root))) -eq [IO.Path]::GetTempPath().TrimEnd('\', '/') -and
-        (Split-Path -Leaf $root) -like 'ge-publish-test-*') { [IO.Directory]::Delete($root, $true) }
+        (Split-Path -Leaf $root) -like 'sf-publish-test-*') { [IO.Directory]::Delete($root, $true) }
 }

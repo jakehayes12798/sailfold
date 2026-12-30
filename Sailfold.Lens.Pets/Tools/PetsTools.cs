@@ -763,7 +763,7 @@ public partial class PetsTools(
 
     // --== HELPERS ==-- //
 
-    private const string Domain = "pets";
+    private const string Domain = PetAttachmentTargets.Domain;
 
     private static void Audit(
         PetsDbContext db,

@@ -60,16 +60,6 @@ Lens publishing swaps a fresh build into place. If Windows blocks the swap, clos
 - Version: ask `get_sailfold_version` or read the `Sailfold starting:` log line. `vYYYY.MM.DD-3-g<sha>` means three changes after that release; `-dirty` means uncommitted changes.
 - Delete a person's health data: `delete_health_data` shows counts first and needs confirmation; only the person or their active guardian can do it. Database backups rotate out (by default 14 local copies and 30 days off-site), but one off-site dump per month is kept for 12 months, so deleted data can remain in backups for 12 months. Document files already copied off-site are not pruned at all, so remove them by hand. After restoring an older backup, delete again.
 
-### Upgrading past the household key removal
-
-One release removes the household key and row-level security ([ADR-0025](adr/0025-one-database-needs-no-household-key.md)). It drops columns, so it cannot be undone in place.
-
-1. Run the backup and `.\scripts\restore-test.ps1`, and keep that dump.
-2. Run `.\scripts\republish-all.ps1`. It migrates every schema with the services stopped (on Linux, stop the gateway, then run `./scripts/linux/setup-database.ps1` and reinstall it). The migration stops without changing that schema if `core.household` has more than one row.
-3. Then run `.\scripts\setup-backup-role.ps1`, which takes `BYPASSRLS` away from the backup role (Linux: `./scripts/linux/setup-database.ps1 -Backup`). Running it before step 2 makes the backup fail until the migration has run.
-
-Do not run the gateway or a Lens from before the release against the migrated database. To go back, restore the dump from step 1 and run the previous release.
-
 ## Change the gateway's address
 
 Use this after renaming the machine or the tailnet. Rename it in Tailscale first. Then, on the host, as the user who set up the gateway (on Windows in an elevated PowerShell):

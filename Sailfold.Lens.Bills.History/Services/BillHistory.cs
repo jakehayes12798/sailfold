@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Sailfold.Data;
 using Sailfold.Lens.Bills.Models;
 using Npgsql;
 using NpgsqlTypes;
@@ -16,7 +17,7 @@ public sealed class BillHistory(NpgsqlDataSource database)
         var options = new DbContextOptionsBuilder<BillsDbContext>();
         BillsDbContext.Configure(options, database);
         await using var context = new BillsDbContext(options.Options);
-        await context.Database.MigrateAsync(cancellationToken);
+        await context.Database.MigrateSailfoldAsync(cancellationToken);
         await RemoveExampleBillsAsync(cancellationToken);
     }
 

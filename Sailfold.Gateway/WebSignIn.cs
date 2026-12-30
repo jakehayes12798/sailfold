@@ -32,7 +32,7 @@ internal static class WebSignIn
 
     internal const string CookieName = "__Host-sailfold-session";
     internal const string CsrfHeader = "Sailfold-CSRF";
-    private const string CsrfClaim = "ge:csrf";
+    private const string CsrfClaim = "sf:csrf";
 
     internal const string CallbackPath = "/web/signin-callback";
 

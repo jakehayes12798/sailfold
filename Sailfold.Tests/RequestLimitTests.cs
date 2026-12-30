@@ -128,7 +128,7 @@ public sealed class RequestLimitTests
         {
             KeyFailure = new FinanceSourceException("INVALID_FIELD", "no such key"),
         };
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UnixEpoch.AddDays(20_000));
         var verifier = new PlaidWebhookVerifier(source, clock);
 
         Assert.False(await verifier.VerifyAsync(Jwt("unknown"), "{}", default));
@@ -148,7 +148,7 @@ public sealed class RequestLimitTests
         {
             KeyFailure = new FinanceSourceException("INVALID_FIELD", "no such key"),
         };
-        var verifier = new PlaidWebhookVerifier(source, new Clock());
+        var verifier = new PlaidWebhookVerifier(source, new TestClock(DateTimeOffset.UnixEpoch.AddDays(20_000)));
 
         for (var i = 0; i < 50; i++)
             await verifier.VerifyAsync(Jwt($"unknown-{i}"), "{}", default);
@@ -167,7 +167,7 @@ public sealed class RequestLimitTests
         {
             Key = new WebhookKey(B64(point.X!), B64(point.Y!)),
         };
-        var verifier = new PlaidWebhookVerifier(source, new Clock());
+        var verifier = new PlaidWebhookVerifier(source, new TestClock(DateTimeOffset.UnixEpoch.AddDays(20_000)));
 
         for (var i = 0; i < 20; i++)
             await verifier.VerifyAsync(Jwt("known"), "{}", default);
@@ -185,7 +185,7 @@ public sealed class RequestLimitTests
         {
             Key = new WebhookKey(B64(point.X!), B64(point.Y!)),
         };
-        var clock = new Clock();
+        var clock = new TestClock(DateTimeOffset.UnixEpoch.AddDays(20_000));
         var verifier = new PlaidWebhookVerifier(source, clock);
         await verifier.VerifyAsync(Jwt("known"), "{}", default);
 
@@ -209,11 +209,4 @@ public sealed class RequestLimitTests
 
     private static string B64(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch.AddDays(20_000);
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
 }

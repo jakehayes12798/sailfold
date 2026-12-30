@@ -281,7 +281,7 @@ public static class GatewayPolicy
     /// <summary>The authorization policy for a signed-in user on the allow-list.</summary>
     public const string KnownUser = "known-user";
     /// <summary>The claim that carries the caller's access level.</summary>
-    public const string AccessClaim = "ge:access";
+    public const string AccessClaim = "sf:access";
     // Compatibility: the scopes are permissions of the identity provider's API, granted to apps and connectors, so they keep the old name.
     /// <summary>The token scope that allows reading.</summary>
     public const string ReadScope = "guardianeye:read";
@@ -289,7 +289,7 @@ public static class GatewayPolicy
     public const string WriteScope = "guardianeye:write";
 
     /// <summary>Claim added when a write-level member's token lacks <see cref="WriteScope">guardianeye:write</see>, so a denial can say why.</summary>
-    public const string MissingScopeClaim = "ge:missing-scope";
+    public const string MissingScopeClaim = "sf:missing-scope";
 
     // Anything not listed here is denied.
     private static readonly HashSet<string> ReadTools =

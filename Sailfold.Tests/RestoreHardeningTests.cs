@@ -99,5 +99,5 @@ public sealed class RestoreHardeningTests(DbFixture fx) : IClassFixture<DbFixtur
     }
 
     private static string Read(params string[] path) =>
-        File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "..", "..", "..", "..", .. path]));
+        File.ReadAllText(Path.Combine([TestRepository.Root(), .. path]));
 }

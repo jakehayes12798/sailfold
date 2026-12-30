@@ -22,6 +22,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo "Sailfold.Lens.Pets"
 . "$PSScriptRoot\sailfold-secret-helpers.ps1"
 . "$PSScriptRoot\user-secrets.ps1"
+. "$PSScriptRoot\database-locale.ps1"
 
 # Find psql
 $psql = & (Join-Path $PSScriptRoot 'postgres-bin.ps1') -Psql
@@ -68,7 +69,7 @@ if ($env:Sailfold__Database__ConnectionStringSecretId) {
 Invoke-Psql "postgres" "ALTER ROLE sailfold NOSUPERUSER NOBYPASSRLS" | Out-Null
 
 $dbExists = Invoke-Psql "postgres" "SELECT 1 FROM pg_database WHERE datname='sailfold'"
-if (-not $dbExists) { Invoke-Psql "postgres" "CREATE DATABASE sailfold OWNER sailfold" | Out-Null }
+if (-not $dbExists) { Invoke-Psql "postgres" "CREATE DATABASE sailfold OWNER sailfold $SailfoldDatabaseLocale" | Out-Null }
 
 dotnet user-secrets set "Sailfold:HouseholdName" $HouseholdName --project $project | Out-Null
 
