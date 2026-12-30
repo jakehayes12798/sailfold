@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -61,7 +62,7 @@ public sealed class VehicleTests(DbFixture fx) : IClassFixture<DbFixture>
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
 
     private static string Day(int offset) =>
-        DateOnly.FromDateTime(DateTime.UtcNow).AddDays(offset).ToString("yyyy-MM-dd");
+        TimeProvider.System.Today().AddDays(offset).ToString("yyyy-MM-dd");
 
     private async Task<string> NewVehicle(string name = "Synthetic wagon") =>
         Parse(await Write().AddAsync(name)).GetProperty("vehicleId").GetString()!;

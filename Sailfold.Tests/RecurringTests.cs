@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Text.Json;
 using Sailfold.Data;
 using Sailfold.Gateway;
@@ -146,7 +147,7 @@ public class RecurringDetectorTests
 /// <summary>Recurring-charge tools: decisions, access rules and freshness. Fixtures are synthetic.</summary>
 public class RecurringToolsTests(DbFixture fx) : IClassFixture<DbFixture>
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = TimeProvider.System.Today();
 
     private RecurringTools Tools => fx.Get<RecurringTools>();
 

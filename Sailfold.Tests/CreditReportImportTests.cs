@@ -304,7 +304,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
     {
         var person = fx.NewPerson();
         var flow = fx.Get<CreditReportImportFlow>();
-        var reportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
+        var reportDate = TimeProvider.System.Today().AddDays(-3);
         var pdf = CreditReportPdfParserTests.SyntheticPdf(
             "Experian Credit Report",
             $"Report Date: {reportDate:MM/dd/yyyy}",
@@ -378,7 +378,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         );
         Assert.All(malformed, value => Assert.Equal(0, value));
 
-        var reportDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-7);
+        var reportDate = TimeProvider.System.Today().AddDays(-7);
         var pdf = CreditReportPdfParserTests.SyntheticPdf(
             "Experian Credit Report",
             $"Report Date: {reportDate:MM/dd/yyyy}",
@@ -400,7 +400,7 @@ public sealed class CreditReportImportFlowTests(DbFixture fx) : IClassFixture<Db
         {
             Assert.Throws<CreditReportImportException>(() => flow.RequireActiveReviewDraft(preview.DraftToken, browser));
             await Assert.ThrowsAsync<CreditReportImportException>(() =>
-                flow.ConfirmAsync(preview.DraftToken, "Experian", DateOnly.FromDateTime(DateTime.UtcNow), preview.Pages, browser)
+                flow.ConfirmAsync(preview.DraftToken, "Experian", TimeProvider.System.Today(), preview.Pages, browser)
             );
         }
         Assert.All(pdf, value => Assert.Equal(0, value));

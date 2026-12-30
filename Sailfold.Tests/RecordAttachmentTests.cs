@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using Sailfold.Core.Import;
 using Sailfold.Core.Tools;
@@ -90,7 +91,7 @@ public sealed class RecordAttachmentTests(DbFixture fx) : IClassFixture<DbFixtur
                 {
                     GuardianId = parent.Id,
                     ChildId = child.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             await core.SaveChangesAsync();

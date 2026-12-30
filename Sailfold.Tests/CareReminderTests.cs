@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sailfold.Lens.Pets;
 using Sailfold.Lens.Health;
@@ -220,7 +221,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
         );
         var tools = fx.Get<Sailfold.Lens.Health.Tools.HealthTools>();
         var due = DateOnly.FromDateTime(DateTime.Today.AddDays(5));
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.Today();
 
         using (DbFixture.As(owner.Login))
         {
@@ -327,7 +328,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson("ReminderOwner");
         var viewer = fx.NewPerson("ReminderViewer");
-        var sourceDueOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        var sourceDueOn = TimeProvider.System.Today().AddDays(30);
         var resourceId = await AddHealthResource(
             owner.Id,
             "MedicationRequest",
@@ -382,7 +383,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             "Synthetic unscheduled vaccine",
             "{\"resourceType\":\"Immunization\",\"id\":\"unscheduled-vaccine\"}"
         );
-        var scheduledDueOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        var scheduledDueOn = TimeProvider.System.Today().AddDays(30);
         await AddHealthResource(
             owner.Id,
             "MedicationRequest",
@@ -577,7 +578,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = guardian.Id,
                     ChildId = owner.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                    StartsOn = TimeProvider.System.Today(),
                 }
             );
             await core.SaveChangesAsync();
@@ -586,13 +587,13 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
             owner.Id,
             "MedicationRequest",
             "Synthetic guardian medication",
-            $$"""{"resourceType":"MedicationRequest","id":"guardian-medication","nextDueOn":"{{DateOnly.FromDateTime(DateTime.UtcNow.AddDays(20)):yyyy-MM-dd}}"}"""
+            $$"""{"resourceType":"MedicationRequest","id":"guardian-medication","nextDueOn":"{{TimeProvider.System.Today().AddDays(20):yyyy-MM-dd}}"}"""
         );
         await AddHealthResource(
             owner.Id,
             "Immunization",
             "Synthetic guardian vaccination",
-            $$"""{"resourceType":"Immunization","id":"guardian-vaccine","dueDate":"{{DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)):yyyy-MM-dd}}"}"""
+            $$"""{"resourceType":"Immunization","id":"guardian-vaccine","dueDate":"{{TimeProvider.System.Today().AddDays(30):yyyy-MM-dd}}"}"""
         );
         var tools = fx.Get<Sailfold.Lens.Health.Tools.HealthTools>();
         using (DbFixture.As(guardian.Login))

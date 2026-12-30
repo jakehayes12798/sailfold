@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Claims;
 using System.Text.Json;
 using Sailfold.Data;
@@ -562,7 +563,7 @@ public sealed class MobileDeviceTests(DbFixture fx) : IClassFixture<DbFixture>
         {
             GuardianId = owner.Id,
             ChildId = child.Id,
-            StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+            StartsOn = TimeProvider.System.Today().AddDays(-1),
         };
         await using (var core = await factory.CreateDbContextAsync())
         {

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -419,7 +420,7 @@ public sealed class HealthDataDeletionTests(DbFixture fx) : IClassFixture<DbFixt
         var former = fx.NewPerson("Former");
         var stranger = fx.NewPerson("Stranger");
         var reader = fx.NewPerson("Reader");
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.Today();
         await using (var core = fx.Core())
         {
             core.Guardianships.Add(

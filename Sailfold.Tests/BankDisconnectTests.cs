@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Claims;
 using System.Text.Json;
 using Sailfold.Core.Tools;
@@ -511,7 +512,7 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             await core.SaveChangesAsync();
@@ -638,7 +639,7 @@ public sealed class BankDisconnectTests(DbFixture fx) : IClassFixture<DbFixture>
                 {
                     GuardianId = guardian.Id,
                     ChildId = child.Id,
-                    StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                    StartsOn = TimeProvider.System.Today().AddDays(-1),
                 }
             );
             core.AccessGrants.Add(

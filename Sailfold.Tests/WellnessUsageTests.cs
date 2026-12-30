@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -58,7 +59,7 @@ public sealed class WellnessUsageTests(DbFixture fx) : IClassFixture<DbFixture>
             {
                 GuardianId = guardian.Id,
                 ChildId = child,
-                StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                StartsOn = TimeProvider.System.Today().AddDays(-1),
             }
         );
         core.SaveChanges();

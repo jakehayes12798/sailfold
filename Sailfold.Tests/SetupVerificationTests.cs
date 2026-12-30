@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Lens.Bills;
 using Sailfold.Core.Configuration;
 using Sailfold.Gateway;
@@ -120,7 +121,7 @@ public class SetupVerificationTests(DbFixture fixture) : IClassFixture<DbFixture
                     {
                         GuardianId = guardian.Id,
                         ChildId = child.Id,
-                        StartsOn = DateOnly.FromDateTime(DateTime.UtcNow),
+                        StartsOn = TimeProvider.System.Today(),
                     }
                 );
             await db.SaveChangesAsync();

@@ -1,3 +1,4 @@
+using Sailfold.Core;
 using Sailfold.Data;
 using Sailfold.Lens.Health.Tools;
 
@@ -13,7 +14,7 @@ public sealed class MobileHouseholdTests(DbFixture fx) : IClassFixture<DbFixture
         var guardian = fx.NewPerson();
 
         var tools = fx.Get<HealthTools>();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.Today();
         foreach (var offset in new[] { -1, 0, 1 })
         {
             var child = fx.NewPerson();
