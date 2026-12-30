@@ -53,16 +53,7 @@ public sealed class WellnessUsageTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var guardian = fx.NewPerson("UsageGuardian");
         login = guardian.Login;
-        using var core = fx.Core();
-        core.Guardianships.Add(
-            new Guardianship
-            {
-                GuardianId = guardian.Id,
-                ChildId = child,
-                StartsOn = TimeProvider.System.Today().AddDays(-1),
-            }
-        );
-        core.SaveChanges();
+        fx.AddGuardianship(guardian.Id, child, TimeProvider.System.Today().AddDays(-1));
         return guardian.Id;
     }
 

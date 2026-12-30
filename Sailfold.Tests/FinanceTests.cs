@@ -803,7 +803,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         var (person, item, acc) = await LinkedPerson();
         var source = fx.Get<FakeFinanceSource>();
         source.Reset(Account(acc));
-        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var retry = new PlaidSyncRetryService(
             fx.Get<PlaidWebLink>(),
             fx.Get<IDbContextFactory<FinanceDbContext>>(),
@@ -1146,14 +1146,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                     CreatedBy = owner.Id,
                 }
             );
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = owner.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
+            fx.AddGuardianship(guardian.Id, owner.Id, TimeProvider.System.Today().AddDays(-1));
             await core.SaveChangesAsync();
         }
 
@@ -1228,14 +1221,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                     CreatedBy = target.Id,
                 }
             );
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = target.Id,
-                    StartsOn = TimeProvider.System.Today().AddDays(-1),
-                }
-            );
+            fx.AddGuardianship(guardian.Id, target.Id, TimeProvider.System.Today().AddDays(-1));
             await core.SaveChangesAsync();
         }
 
@@ -1396,7 +1382,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
     [Fact]
     public void A_link_state_is_good_for_one_use_and_expires()
     {
-        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var store = new PlaidLinkStore(clock);
         var subject = Guid.NewGuid();
         var pending = store.Add(
@@ -1428,7 +1414,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var p = ecdsa.ExportParameters(false);
         var source = new FakeFinanceSource { Key = new WebhookKey(B64(p.Q.X!), B64(p.Q.Y!)) };
-        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         var verifier = new PlaidWebhookVerifier(source, clock);
         const string body =
             "{\"webhook_type\":\"TRANSACTIONS\",\"webhook_code\":\"SYNC_UPDATES_AVAILABLE\",\"item_id\":\"x\"}";
@@ -1439,8 +1425,7 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
                 Encoding.UTF8.GetBytes("{\"alg\":\"ES256\",\"kid\":\"key-1\",\"typ\":\"JWT\"}")
             );
             var hash = Convert
-                .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payloadBody)))
-                .ToLowerInvariant();
+                .ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payloadBody)));
             var claims = B64(
                 Encoding.UTF8.GetBytes(
                     $"{{\"iat\":{issued.ToUnixTimeSeconds()},\"request_body_sha256\":\"{hash}\"}}"
@@ -1479,13 +1464,6 @@ public class FinanceTests(DbFixture fx) : IClassFixture<DbFixture>
 
     private static string B64(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = start;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
 }
 
 /// <summary>Checks Finance Lens selection of Plaid's production and sandbox API environments.</summary>

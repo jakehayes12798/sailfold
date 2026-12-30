@@ -375,15 +375,6 @@ public sealed class WebAppTests
             ],
         };
 
-    internal sealed class Clock : TimeProvider
-    {
-        private TimeSpan offset;
-
-        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + offset;
-
-        public void Advance(TimeSpan by) => offset += by;
-    }
-
     /// <summary>A token endpoint that checks the client secret and PKCE verifier like the real one.</summary>
     internal sealed class FakeProvider : HttpMessageHandler
     {
@@ -431,7 +422,7 @@ public sealed class WebAppTests
 
         public readonly Dictionary<string, string> Cookies = [];
         public readonly FakeProvider Provider = new();
-        public readonly Clock Clock = new();
+        public readonly OffsetClock Clock = new();
 
         /// <summary>Every endpoint the test host maps, so a test can cover endpoints added later.</summary>
         public IEnumerable<RouteEndpoint> Endpoints =>

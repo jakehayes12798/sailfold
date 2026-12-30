@@ -11,14 +11,7 @@ public sealed class SharedMemberTests
 {
     private sealed record Link(string Owner, DateTimeOffset ExpiresAt);
 
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private readonly Clock _clock = new();
+    private readonly TestClock _clock = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
     private PendingLinks<Link> Store() => new(_clock, l => l.ExpiresAt);
 

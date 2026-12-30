@@ -30,7 +30,8 @@ internal static class MailboxPages
     /// <param name="body">HTML in which any outside text is already encoded.</param>
     /// <returns>The page.</returns>
     internal static string Page(string body) =>
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sailfold</title><body style=\"font-family:sans-serif;line-height:1.6;max-width:40rem;margin:2rem auto;padding:0 1rem\">"
+        SmallPage.Head(root: "<html lang=\"en\">")
+        + "<body style=\"font-family:sans-serif;line-height:1.6;max-width:40rem;margin:2rem auto;padding:0 1rem\">"
         + body;
 
     private const string Gone =

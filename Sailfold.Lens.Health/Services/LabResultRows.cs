@@ -142,8 +142,7 @@ public static class LabResultRows
     {
         var key = string.Join('\n', Fold(row.Test), row.CollectedOn, Fold(row.SourceRecordId));
         return "lab-"
-            + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32]
-                .ToLowerInvariant();
+            + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32];
     }
 
     /// <summary>Lower-cases text and collapses its whitespace, for comparing names and units.</summary>

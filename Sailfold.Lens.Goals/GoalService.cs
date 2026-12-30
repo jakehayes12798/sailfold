@@ -679,12 +679,8 @@ public sealed class GoalService(
 
     private static async Task<Linked> CallerAsync(CoreDbContext core)
     {
-        var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        return caller.PersonId is { } me
-            ? new Linked(caller.Login, me, caller.Name!)
-            : throw new ToolException(
-                "This login is not linked to a household person, so it has no goals. Ask the administrator to link it."
-            );
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "goals");
+        return new Linked(caller.Login, caller.PersonId!.Value, caller.Name!);
     }
 
     private static Task<bool> CanEditAsync(CoreDbContext core, Guid caller, Goal goal) =>
