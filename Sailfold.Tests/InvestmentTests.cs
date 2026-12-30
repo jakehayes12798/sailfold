@@ -439,6 +439,25 @@ public sealed class InvestmentTests(DbFixture fx) : IClassFixture<DbFixture>, ID
         Assert.Null(snapshot.Holdings[1].Name);
     }
 
+    [Fact]
+    public async Task A_new_transactions_link_asks_for_730_days_and_an_update_link_does_not()
+    {
+        var plaid = new ScriptedPlaid();
+        var source = new PlaidFinanceSource(
+            new Lazy<PlaidClient>(() =>
+                new PlaidClient(Going.Plaid.Environment.Sandbox, secret: "synthetic", clientId: "synthetic", httpClientFactory: plaid)
+            )
+        );
+
+        await source.CreateLinkTokenAsync("person", "https://x.test/hook", null, false, default);
+        await source.CreateLinkTokenAsync("person", "https://x.test/hook", "access-sandbox-synthetic", false, default);
+
+        var added = JsonDocument.Parse(plaid.Bodies[0]).RootElement;
+        Assert.Equal(730, added.GetProperty("transactions").GetProperty("days_requested").GetInt32());
+        var update = JsonDocument.Parse(plaid.Bodies[1]).RootElement;
+        Assert.False(update.TryGetProperty("transactions", out var sent) && sent.ValueKind != JsonValueKind.Null);
+    }
+
     /// <summary>Answers Plaid requests with synthetic Sandbox-shaped JSON; nothing leaves the process.</summary>
     private sealed class ScriptedPlaid : HttpMessageHandler, IHttpClientFactory
     {
