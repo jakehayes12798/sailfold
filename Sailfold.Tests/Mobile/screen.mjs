@@ -49,7 +49,7 @@ export function mobileModule(file, dependencies = {}) {
     "./pushState": { disablePush: async () => {}, retryWithdrawal: async () => {} },
     "./AppEvents": { AppEvents: "AppEvents" },
     "./AppEventSetup": { AppEventSetup: "AppEventSetup" },
-    "./HealthDisconnect": { HealthDisconnect: "HealthDisconnect" },
+    "./Disconnect": { Disconnect: "Disconnect" },
     "./icons": Object.fromEntries(
       ["Activity", "Calendar", "CircleAlert", "CircleCheck", "Clock", "Heart", "House", "LayoutGrid", "MessageCircle", "PawPrint", "Users", "Wallet"]
         .map((name) => [name, name]),

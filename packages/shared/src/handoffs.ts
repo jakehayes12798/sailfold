@@ -18,9 +18,13 @@ export function connections(
           )));
     const reconnect =
       bank && needsAuth && canReconnectBank ? field(row.itemId) : "";
-    // Only the server knows who may disconnect: the person or their active guardian, never someone with a share.
-    const disconnect =
-      !bank && row.canDisconnect === true ? field(row.connectionId) : "";
+    // A bank row is only ever read for the signed-in person. For Health, only the server knows who may disconnect:
+    // the person or their active guardian, never someone with a share.
+    const disconnect = bank
+      ? field(row.itemId)
+      : row.canDisconnect === true
+        ? field(row.connectionId)
+        : "";
     const lastSync = timestamp(row.lastSyncedAt);
     const lastAttempt = timestamp(row.lastAttemptedAt);
     const syncAge = Date.now() - Date.parse(field(row.lastSyncedAt));

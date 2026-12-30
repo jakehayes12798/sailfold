@@ -1,12 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import { denyAction, type Proposal } from "@sailfold/shared/actions";
-import {
-  confirmHealthDisconnect,
-  healthConfirmHint,
-  healthDisconnectText,
-  healthPrepareHint,
-  prepareHealthDisconnect,
-} from "@sailfold/shared/healthConnections";
 import { type Gateway, message } from "./gateway";
 import { Action, DecisionModal, Label } from "./ui";
 
@@ -18,18 +11,31 @@ type Step =
   /** The approval was sent but no answer came back. */
   | { at: "unknown"; proposal: Proposal; busy?: boolean; problem: string };
 
+/** What differs between the connections that can be disconnected. The rules come from packages/shared. */
+export type Disconnection = {
+  prepare: (gateway: Pick<Gateway, "call">, id: string) => Promise<Proposal>;
+  /** Approves the proposal and returns its outcome. */
+  confirm: (gateway: Pick<Gateway, "call">, proposal: Proposal) => Promise<string>;
+  /** What an outcome means, or "denied". */
+  text: (outcome: string) => string;
+  prepareHint: string;
+  confirmHint: string;
+};
+
 /**
- * One health system disconnection: the Gateway's exact effect, then the member's approval or refusal.
+ * One bank or health system disconnection: the Gateway's exact effect, then the member's approval or refusal.
  * `finish` runs once, with what happened when something was decided, so the screen can read the list again.
  */
-export function HealthDisconnect({
+export function Disconnect({
   gateway,
-  connectionId,
+  kind,
+  target,
   name,
   finish,
 }: {
   gateway: Gateway;
-  connectionId: string;
+  kind: Disconnection;
+  target: string;
   name: string;
   finish: (result?: string) => void;
 }) {
@@ -43,10 +49,10 @@ export function HealthDisconnect({
 
   useEffect(() => {
     alive.current = true;
-    prepareHealthDisconnect(gateway, connectionId).then(
+    kind.prepare(gateway, target).then(
       (proposal) => show({ at: "review", proposal }),
       (cause) =>
-        show({ at: "stopped", problem: "Nothing was changed. " + message(cause) + " " + healthPrepareHint }),
+        show({ at: "stopped", problem: "Nothing was changed. " + message(cause) + " " + kind.prepareHint }),
     );
     return () => {
       alive.current = false;
@@ -70,10 +76,10 @@ export function HealthDisconnect({
         before.at === "unknown" ? { ...before, busy: true } : { at: "review", proposal, busy: true },
       );
       try {
-        const outcome = await confirmHealthDisconnect(gateway, proposal);
-        if (alive.current) finish(healthDisconnectText(outcome));
+        const outcome = await kind.confirm(gateway, proposal);
+        if (alive.current) finish(kind.text(outcome));
       } catch (cause) {
-        show({ at: "unknown", proposal, problem: message(cause) + " " + healthConfirmHint });
+        show({ at: "unknown", proposal, problem: message(cause) + " " + kind.confirmHint });
       }
     });
 
@@ -82,7 +88,7 @@ export function HealthDisconnect({
       setStep({ at: "review", proposal, busy: true });
       try {
         await denyAction(gateway, proposal);
-        if (alive.current) finish(healthDisconnectText("denied"));
+        if (alive.current) finish(kind.text("denied"));
       } catch (cause) {
         show({
           at: "stopped",
