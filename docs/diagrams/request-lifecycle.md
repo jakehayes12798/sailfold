@@ -1,7 +1,7 @@
 # Authenticated request lifecycle
 
 - **Status:** Implemented
-- **Purpose / scope:** the phone's app usage upload and the phone's local chat request. Browser sessions use cookies with a CSRF check.
+- **Purpose / scope:** the phone's app usage upload, local chat requests and decisions on chat proposals. Browser sessions use cookies with a CSRF check.
 - **Source of truth:** [pipeline order](../../Sailfold.Gateway/WebHosting.cs), [endpoint mapping](../../Sailfold.Gateway/Program.cs), [versioned routes](../../Sailfold.Gateway/ApiRoutes.cs), [access claim](../../Sailfold.Gateway/GatewayOptions.cs), [session check](../../Sailfold.Gateway/MemberSession.cs), [upload checks](../../Sailfold.Gateway/PhoneUpload.cs), [importer](../../Sailfold.Lens.Wellness/Services/UsageImporter.cs), [HTTP API decision](../adr/0008-versioned-http-api.md)
 
 ```mermaid
@@ -61,7 +61,7 @@ The person comes from the signed-in session, never from the request body. The un
 
 ## Phone chat
 
-Phone chat uses the same phone-session verification and accepts read and write accounts. [The chat endpoint](../../Sailfold.Gateway/LocalChatEndpoint.cs) answers under the verified member's authority, using [the local model and read-tool dispatcher](../../Sailfold.Gateway/LocalChat.cs). A write-enabled phone can review and decide a proposed pause for its own reminder monitor through [the confirmation service](../../Sailfold.Gateway/ConfirmedActionTools.cs). Both status and answers use `Cache-Control: no-store`.
+Phone chat uses the same phone-session verification and accepts read and write accounts. [The chat endpoint](../../Sailfold.Gateway/LocalChatEndpoint.cs) answers under the verified member's authority, using [the local model and tool dispatcher](../../Sailfold.Gateway/LocalChat.cs). A write-enabled phone can decide an eligible reminder pause, owned goal or commitment change, or household watch list addition through [the confirmation service](../../Sailfold.Gateway/ConfirmedActionTools.cs). Both status and answers use `Cache-Control: no-store`.
 
 ```mermaid
 sequenceDiagram
@@ -81,10 +81,10 @@ sequenceDiagram
       GW->>Model: Supply bounded lookup results
       Model-->>GW: Answer
     end
-    alt Model suggests an eligible reminder pause
-      GW->>Actions: Prepare a pending pause for this phone session
+    alt Model suggests an eligible change
+      GW->>Actions: Verify and prepare a pending change for this phone session
       GW-->>Phone: Exact effect and proposal fields
-      Phone->>Actions: Send the member's explicit decision via Gateway
+      Phone->>Actions: Send explicit approval or decline via Gateway
       Actions-->>Phone: Recorded outcome
     else Question was read only
       GW-->>Phone: Answer and sources

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { canApprove, confirmAction, denyAction, type ReviewedAction } from "@sailfold/shared/actions";
-import { approvalStatus } from "@sailfold/shared/activity";
+import { approvalName, approvalStatus } from "@sailfold/shared/activity";
 import { chatQuestionLimit, message, type Gateway } from "./gateway";
 import { Action, Card, Field, Label } from "./ui";
 import { useScreenSession } from "./workspaceState";
@@ -158,7 +158,7 @@ function ChatDecision({ gateway, proposal }: { gateway: Gateway; proposal: Revie
 
   return (
     <Card>
-      <Label kind="heading">Review pending change</Label>
+      <Label kind="heading">{approvalName(proposal.action)}</Label>
       <Label>{proposal.effect}</Label>
       {decision.step === "sending" && <Label kind="status">Sending decision…</Label>}
       {decision.step === "retry" && (
