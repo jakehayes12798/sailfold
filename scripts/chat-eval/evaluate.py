@@ -510,7 +510,7 @@ def evaluate(args):
     runtime = Ollama(args.ollama)
     provenance = {
         "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "ollama_version": runtime.request("/api/version")["version"], "endpoint": runtime.base,
+        "ollama_version": runtime.version(), "endpoint": runtime.base,
         "tools_sha256": hashlib.sha256(raw_export).hexdigest(),
         "scenarios_sha256": hashlib.sha256(pathlib.Path(__file__).with_name("scenarios.py").read_bytes()).hexdigest(),
         "evaluator_sha256": hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest(),

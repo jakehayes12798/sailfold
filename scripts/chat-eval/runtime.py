@@ -90,6 +90,13 @@ class Ollama(LocalService):
             raise EvaluationError(f"Ollama {path} reply has no \"models\" list. Check the Ollama version and retry.")
         return entries
 
+    def version(self):
+        """Return the runtime's version, naming the reply that lacks it."""
+        version = self.request("/api/version").get("version")
+        if not isinstance(version, str):
+            raise EvaluationError("Ollama /api/version reply has no \"version\" text. Check the Ollama version and retry.")
+        return version
+
     def model_info(self, model):
         """Identify a downloaded candidate by installed tag and full digest before sending any chat."""
         tag = model.rsplit("/", 1)[-1]
