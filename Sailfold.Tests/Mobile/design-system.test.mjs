@@ -73,3 +73,16 @@ test("Settings has a sail header, and only the choice being saved shows as worki
     await view.close();
   }
 });
+
+test("a working button keeps the row it names in its accessibility label", async () => {
+  const Action = mobileModule("ui.tsx", {
+    "react-native": { Pressable: "Pressable", Text: "Text", ActivityIndicator: "ActivityIndicator", useColorScheme: () => "light" },
+    "./workspaceState": { useScreenSession: () => ({}) },
+  }).Action;
+  const view = await mount(Action, { title: "Mark read", accessibilityLabel: "Mark Synthetic as read", busy: "Marking as read…", onPress() {} });
+  try {
+    assert.equal(view.find("Pressable")[0].accessibilityLabel, "Mark Synthetic as read, Marking as read…");
+  } finally {
+    await view.close();
+  }
+});

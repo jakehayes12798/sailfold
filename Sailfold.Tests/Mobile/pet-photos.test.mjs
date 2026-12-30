@@ -288,3 +288,19 @@ test("each upload limit is named, and an unreported size is left to the server",
   assert.match(tooLarge(photo("video/mp4", maxVideoBytes + 1)), /500 MB/);
   assert.equal(tooLarge(photo("video/mp4", null)), undefined);
 });
+
+test("after a failed upload, later actions do not show the upload still working", async () => {
+  const world = server({ failures: ["Synthetic upload failure."] });
+  let release;
+  let picks = 0;
+  const view = await open(world, () => (picks++ ? new Promise((resolve) => (release = resolve)) : Promise.resolve([picked("a.jpg")])));
+  try {
+    await view.press("Choose photos or videos");
+    await view.press("Attach 1 photo");
+    await act(async () => void view.find("Action").find((a) => a.title === "Choose photos or videos").onPress());
+    assert.deepEqual(view.find("Action").filter((a) => a.busy), []);
+    await act(async () => release([]));
+  } finally {
+    await view.close();
+  }
+});

@@ -110,7 +110,10 @@ export function RecordPhotos({
       if (alive.current) setError(cause(reason));
     } finally {
       busy.current = false;
-      if (alive.current) setWorking(false);
+      if (alive.current) {
+        setWorking(false);
+        setDoing("");
+      }
     }
   }
 

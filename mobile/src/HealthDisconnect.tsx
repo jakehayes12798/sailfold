@@ -14,9 +14,9 @@ type Step =
   | { at: "preparing" }
   /** Nothing was approved, so there is only the reason to read. */
   | { at: "stopped"; problem: string }
-  | { at: "review"; proposal: Proposal; busy?: boolean }
+  | { at: "review"; proposal: Proposal; busy?: "approve" | "cancel" }
   /** The approval was sent but no answer came back. */
-  | { at: "unknown"; proposal: Proposal; busy?: boolean; problem: string };
+  | { at: "unknown"; proposal: Proposal; busy?: "approve"; problem: string };
 
 /**
  * One health system disconnection: the Gateway's exact effect, then the member's approval or refusal.
@@ -67,7 +67,7 @@ export function HealthDisconnect({
   const confirm = (proposal: Proposal) =>
     once(async () => {
       setStep((before) =>
-        before.at === "unknown" ? { ...before, busy: true } : { at: "review", proposal, busy: true },
+        before.at === "unknown" ? { ...before, busy: "approve" } : { at: "review", proposal, busy: "approve" },
       );
       try {
         const outcome = await confirmHealthDisconnect(gateway, proposal);
@@ -79,7 +79,7 @@ export function HealthDisconnect({
 
   const cancel = (proposal: Proposal) =>
     once(async () => {
-      setStep({ at: "review", proposal, busy: true });
+      setStep({ at: "review", proposal, busy: "cancel" });
       try {
         await denyAction(gateway, proposal);
         if (alive.current) finish(healthDisconnectText("denied"));
@@ -112,7 +112,7 @@ export function HealthDisconnect({
         </Label>
       )}
       {step.at === "review" && (
-        <Action title="Disconnect" primary disabled={busy} busy={busy && "Disconnecting…"} onPress={() => void confirm(step.proposal)} />
+        <Action title="Disconnect" primary disabled={busy} busy={step.busy === "approve" && "Disconnecting…"} onPress={() => void confirm(step.proposal)} />
       )}
       {step.at === "unknown" && (
         <Action title="Send the approval again" primary disabled={busy} busy={busy && "Sending…"} onPress={() => void confirm(step.proposal)} />
@@ -120,6 +120,7 @@ export function HealthDisconnect({
       <Action
         title={step.at === "review" || step.at === "preparing" ? "Cancel" : "Close"}
         disabled={busy}
+        busy={step.at === "review" && step.busy === "cancel" && "Cancelling…"}
         onPress={dismiss}
       />
     </DecisionModal>

@@ -17,7 +17,7 @@ const data = {
   ],
 };
 
-async function open({ outcome = "applied", has = () => true, fail = {} } = {}) {
+async function open({ outcome = "applied", has = () => true, fail = {}, denied = {} } = {}) {
   const calls = [];
   const replies = {
     prepare_sailfold_action: {
@@ -25,7 +25,7 @@ async function open({ outcome = "applied", has = () => true, fail = {} } = {}) {
       expiresAt: "2099-01-01T00:00:00Z",
     },
     confirm_sailfold_action: { action, id: proposalId, receiptId: proposalId, outcome },
-    deny_sailfold_action: {},
+    deny_sailfold_action: denied,
   };
   const gateway = {
     has,
@@ -120,5 +120,16 @@ test("an unanswered approval can be sent again with the same proof", async () =>
   await view.press("Send the approval again");
   assert.deepEqual(calls[2], calls[1]);
   assert.match(labels(), /Imported records are kept/);
+  await view.close();
+});
+
+test("Cancel says it is cancelling, never that it is disconnecting", async () => {
+  let answer;
+  const { view, choose } = await open({ denied: new Promise((resolve) => (answer = resolve)) });
+  await choose();
+  const working = () => view.find("Action").filter((a) => a.busy).map((a) => a.busy);
+  await act(async () => void view.find("Action").find((a) => a.title === "Cancel").onPress());
+  assert.deepEqual(working(), ["Cancelling…"]);
+  await act(async () => answer({}));
   await view.close();
 });
