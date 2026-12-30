@@ -162,12 +162,6 @@ internal static partial class ChatToolSelector
             [],
             ["list_webhook_events", "get_webhook_setup"]
         ),
-        // The home server
-        new(
-            ["storage", "disk", "drive space", "free space", "server", "backup", "drive health", "damaged file", "missing file", "file check"],
-            ["get_storage_status", "get_file_check"],
-            []
-        ),
         // About Sailfold and the person asking
         new(
             ["sailfold", "version", "build", "update", "my name", "who am i", "signed in", "logged in"],
@@ -249,8 +243,7 @@ internal static partial class ChatToolSelector
     }
 
     /// <summary>
-    /// Whether chat may offer a tool: it must be on the gateway's read list, be marked read-only, not be a cataloged change,
-    /// not send the question to a hosted model and be callable by this member.
+    /// Whether chat may offer a member read tool under the chat eligibility and direct-call policies.
     /// </summary>
     /// <param name="tool">The registered tool.</param>
     /// <param name="config">Gateway settings.</param>
@@ -261,11 +254,13 @@ internal static partial class ChatToolSelector
         GatewayPolicy.IsReadTool(tool.Name)
         && tool.Annotations?.ReadOnlyHint == true
         && GatewayMutationPolicy.Classify(tool.Name) is null
+        && !HostStatusTools.IsOperatorTool(tool.Name)
         // The Lenses refuse these whole tools to other members.
         && (member.IsAdult || tool.Name != "list_bill_history")
         && (member.IsSmartHomeOwner || tool.Name != "list_home_assistant_entities")
         // Sends the question to a hosted model, which a local chat must not do.
         && tool.Name != HostedPetAskTools.ToolName
+        && tool.Name != LocalPetAskTools.ToolName
         && GatewayPolicy.MayCall(config, http, tool.Name);
 
     private static List<string> Words(string text) =>
@@ -280,8 +275,9 @@ internal static partial class ChatToolSelector
             normalized,
             normalized + "s",
             normalized + "es",
-            normalized + "ed",
+            normalized.EndsWith('e') ? normalized + "d" : normalized + "ed",
             normalized + "ing",
+            normalized.EndsWith('e') ? normalized[..^1] + "ing" : normalized,
             normalized.EndsWith('y') ? normalized[..^1] + "ies" : normalized,
         ];
         return forms.Any(form => text.Contains(" " + form + " ", StringComparison.Ordinal));

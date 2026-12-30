@@ -237,7 +237,7 @@ Only loopback endpoints are accepted and hosted models are refused. Optional: `C
 
 ## Hosted questions about a pet
 
-Off unless configured. It sends a selected pet's question and a limited projection of its care facts to a Chat Completions compatible provider. Check the provider's data terms, then set `Sailfold:HostedPetAsk:Endpoint` (HTTPS, ending `/chat/completions`), `Model` and `ApiKeySecretId`, and test with a synthetic pet. The member reviews each disclosure in the mobile app before sending.
+The phone's selected-pet questions use the configured local chat model. If local chat is off, the operator can explicitly opt into a hosted provider by setting `Sailfold:HostedPetAsk:Enabled` to `true`, then setting `Endpoint` (HTTPS, ending `/chat/completions`), `Model` and `ApiKeySecretId` after reviewing the provider's terms. Existing provider settings alone leave hosted Ask off. Each member reviews the disclosure before sending. See [AI consumers and outbound data](ai-consumers.md).
 
 ## Pet care share
 

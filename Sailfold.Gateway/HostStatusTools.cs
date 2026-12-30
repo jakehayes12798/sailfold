@@ -24,8 +24,11 @@ public sealed class HostStatusTools(
     private const int ListedProblems = 100;
     private static readonly JsonSerializerOptions Json = ToolJson.Options;
 
+    /// <summary>Whether the tool reports administrator-only host diagnostics.</summary>
+    internal static bool IsOperatorTool(string tool) => tool is ToolName or FileCheckToolName;
+
     internal static bool Available(GatewayOptions config, ClaimsPrincipal? user, string tool) =>
-        tool is not (ToolName or FileCheckToolName)
+        !IsOperatorTool(tool)
         || user?.Identity?.IsAuthenticated == true
             && GatewayPolicy.AccessOf(user) is not null
             && config.IsHostAdministrator($"{user.FindFirstValue("iss")}|{user.FindFirstValue("sub")}");
