@@ -571,18 +571,7 @@ public sealed class CareReminderTests(DbFixture fx) : IClassFixture<DbFixture>
     {
         var owner = fx.NewPerson("ReminderAuditOwner");
         var guardian = fx.NewPerson("ReminderAuditGuardian");
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = owner.Id,
-                    StartsOn = TimeProvider.System.Today(),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(guardian.Id, owner.Id, TimeProvider.System.Today());
         await AddHealthResource(
             owner.Id,
             "MedicationRequest",

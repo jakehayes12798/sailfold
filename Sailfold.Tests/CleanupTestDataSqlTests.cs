@@ -317,18 +317,7 @@ public sealed class CleanupTestDataSqlTests(DbFixture fx) : IClassFixture<DbFixt
                 $"""INSERT INTO pets.pet (subject_id, species, birth_date_approximate, status) VALUES ({child.Id}, 'cat', false, 'Active')"""
             );
         }
-        await using (var core = fx.Core())
-        {
-            core.Guardianships.Add(
-                new Guardianship
-                {
-                    GuardianId = guardian.Id,
-                    ChildId = child.Id,
-                    StartsOn = new DateOnly(2020, 1, 1),
-                }
-            );
-            await core.SaveChangesAsync();
-        }
+        fx.AddGuardianship(guardian.Id, child.Id, new DateOnly(2020, 1, 1));
 
         await using var connection = new NpgsqlConnection(fx.ConnectionString);
         await using var transaction = await BeginScoped(connection);
