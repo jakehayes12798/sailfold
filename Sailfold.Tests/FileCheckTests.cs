@@ -40,7 +40,7 @@ public sealed class FileCheckTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, recursive: true);
 
-    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     private async Task<StoredFile> Document(string name, string kind = "document")
     {
@@ -275,7 +275,7 @@ public sealed class FileCheckListTests(DbFixture fx) : IClassFixture<DbFixture>
             Domain = "pets",
             FileName = "synthetic.pdf",
             ContentType = "application/pdf",
-            Sha256 = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
+            Sha256 = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
             SizeBytes = 1,
             StoragePath = "pets/synthetic",
         };

@@ -164,12 +164,8 @@ public sealed class MediaService(IDbContextFactory<CoreDbContext> coreFactory, T
 
     private static async Task<(Guid Me, HouseholdCaller Caller)> CallerAsync(CoreDbContext core)
     {
-        var caller = await HouseholdAccess.ResolveCallerAsync(core);
-        return caller.PersonId is { } me
-            ? (me, caller)
-            : throw new UnauthorizedAccessException(
-                "This login is not linked to a person, so it has no watch list. Next step: the household administrator links the login to a person."
-            );
+        var caller = await HouseholdAccess.ResolveMemberAsync(core, "watch list");
+        return (caller.PersonId!.Value, caller);
     }
 
     private static Task LogAsync(CoreDbContext core, HouseholdCaller caller, Guid subject, string tool) =>

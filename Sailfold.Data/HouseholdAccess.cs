@@ -38,22 +38,22 @@ public static class HouseholdAccess
         return new HouseholdCaller(login, account.PersonId, name);
     }
 
-    /// <summary>The signed-in person, for what every member of the household shares.</summary>
+    /// <summary>The signed-in person, or a refusal for a login linked to no one.</summary>
     /// <param name="core">The core database context.</param>
-    /// <param name="shared">What the caller asked for, named in the refusal, such as <c>connected services</c>.</param>
+    /// <param name="records">What the caller asked for, named in the refusal, such as <c>connected services</c>.</param>
     /// <param name="ct">A cancellation token.</param>
     /// <returns>The caller.</returns>
     /// <exception cref="UnauthorizedAccessException">The login is not linked to a person.</exception>
     public static async Task<HouseholdCaller> ResolveMemberAsync(
         CoreDbContext core,
-        string shared,
+        string records,
         CancellationToken ct = default
     )
     {
         var caller = await ResolveCallerAsync(core);
         if (caller.PersonId is null)
             throw new UnauthorizedAccessException(
-                $"This login is not linked to a person in the household, so it has no {shared}. Ask the household administrator to link it."
+                $"This login is not linked to a person in the household, so it has no {records}. Ask the household administrator to link it."
             );
         return caller;
     }
