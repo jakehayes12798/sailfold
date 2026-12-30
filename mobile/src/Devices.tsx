@@ -121,6 +121,7 @@ export function Devices({
             primary={selected.rename}
             destructive={!selected.rename}
             disabled={busy || (selected.rename && !label.trim())}
+            busy={busy && (selected.rename ? "Saving…" : "Signing out…")}
             onPress={save}
           />
           <Action

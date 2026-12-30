@@ -44,6 +44,8 @@ export function RecordPhotos({
   // Moves on each session change, so a picture still loading from before it is not shown.
   const session = useRef(0);
   const [working, setWorking] = useState(false);
+  // The write or upload in progress, so only the button that started it shows that it is working.
+  const [doing, setDoing] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [photos, setPhotos] = useState<Photo[]>();
   const [listError, setListError] = useState("");
@@ -140,6 +142,7 @@ export function RecordPhotos({
 
   const attach = () =>
     run(async () => {
+      setDoing("attach");
       let added = 0;
       let existing = 0;
       for (const item of pending) {
@@ -200,6 +203,7 @@ export function RecordPhotos({
   // Reloads after a write even when it failed, because a timed-out write may still have happened.
   const write = (tool: string, args: Record<string, string>) =>
     run(async () => {
+      setDoing(tool + args.attachmentId);
       try {
         await gateway.call(tool, args);
         if (!alive.current) return;
@@ -275,6 +279,7 @@ export function RecordPhotos({
                 <Action
                   title="Save caption"
                   disabled={working}
+                  busy={working && doing === "set_attachment_caption" + photo.id && "Saving caption…"}
                   onPress={() =>
                     write("set_attachment_caption", {
                       attachmentId: photo.id,
@@ -306,6 +311,7 @@ export function RecordPhotos({
                   title="Confirm remove"
                   destructive
                   disabled={working}
+                  busy={working && doing === "remove_attachment" + photo.id && "Removing…"}
                   onPress={() =>
                     write("remove_attachment", { attachmentId: photo.id })
                   }
@@ -370,6 +376,7 @@ export function RecordPhotos({
           }
           primary
           disabled={working || !ready}
+          busy={working && doing === "attach" && "Uploading…"}
           onPress={attach}
         />
       )}

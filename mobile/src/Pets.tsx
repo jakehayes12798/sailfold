@@ -96,7 +96,7 @@ function MarkDone({
           <Label>Mark {what} done? The medical record does not change, and this cannot be undone here.</Label>
           {!!problem && <Label kind="alert">{problem}</Label>}
           <Action title="Cancel" secondary disabled={busy} onPress={() => setAsking(false)} />
-          <Action title={busy ? "Saving…" : "Confirm"} primary disabled={busy} onPress={done} />
+          <Action title="Confirm" busy={busy && "Saving…"} primary disabled={busy} onPress={done} />
         </DecisionModal>
       )}
     </>

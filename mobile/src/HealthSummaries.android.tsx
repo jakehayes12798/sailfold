@@ -77,6 +77,8 @@ function HealthCard({ source, gateway, member }: { source: HealthSource; gateway
   const [status, setStatus] = useState<HealthSyncStatus>();
   const [waiting, setWaiting] = useState(0);
   const [busy, setBusy] = useState(false);
+  // The operation in progress, so only the button that started it shows that it is working.
+  const [doing, setDoing] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -115,6 +117,7 @@ function HealthCard({ source, gateway, member }: { source: HealthSource; gateway
     if (!collector || !ready || working.current) return;
     working.current = true;
     setBusy(true);
+    setDoing(operation);
     setError("");
     setNotice("");
     const current = () => active.current.ready && active.current.revision === revision &&
@@ -151,21 +154,22 @@ function HealthCard({ source, gateway, member }: { source: HealthSource; gateway
       {status?.available && !status.granted && (
         <>
           <Label>{"Access to " + noun + " data is off, so nothing is read or sent. Allow it to sync; if you turned it off, allow it again and then retry."}</Label>
-          <Action title={"Allow " + noun + " access"} disabled={busy} onPress={() => run("grant access")} />
+          <Action title={"Allow " + noun + " access"} disabled={busy} busy={busy && doing === "grant access" && "Waiting for Android…"} onPress={() => run("grant access")} />
         </>
       )}
       {status?.granted && (
         <Action
           title={status.pending ? "Retry " + noun + " sync" : source.syncTitle}
           disabled={busy}
+          busy={busy && doing === "sync" && "Syncing…"}
           onPress={() => run("sync")}
         />
       )}
       {waiting > 0 && (
-        <Action title="Send saved uploads" disabled={busy} onPress={() => run("send saved uploads")} />
+        <Action title="Send saved uploads" disabled={busy} busy={busy && doing === "send saved uploads" && "Sending…"} onPress={() => run("send saved uploads")} />
       )}
       {(status?.pending || waiting > 0) && (
-        <Action title="Discard pending sync" disabled={busy} onPress={() => run("discard the pending sync")} />
+        <Action title="Discard pending sync" disabled={busy} busy={busy && doing === "discard the pending sync" && "Discarding…"} onPress={() => run("discard the pending sync")} />
       )}
       {waiting > 0 && <Label kind="status">{waiting} saved {noun} upload{waiting === 1 ? "" : "s"} waiting for the home server.</Label>}
       {busy && <Label kind="status">{"Checking " + noun + " sync…"}</Label>}

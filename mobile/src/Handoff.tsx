@@ -231,6 +231,7 @@ export function Handoff({
           title="Continue in browser"
           primary
           disabled={busy}
+          busy={busy && "Preparing link…"}
           onPress={launch}
         />
       )}
@@ -239,6 +240,7 @@ export function Handoff({
           title="Check connection status"
           primary
           disabled={busy}
+          busy={busy && "Checking…"}
           onPress={check}
         />
       )}

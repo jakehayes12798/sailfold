@@ -67,6 +67,7 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
           title="Turn on notifications"
           primary
           disabled={busy}
+          busy={busy && "Turning on…"}
           onPress={() => sync(true)}
         />
       )}
@@ -85,6 +86,7 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
         <Action
           title="Retry notification setup"
           disabled={busy}
+          busy={busy && "Retrying…"}
           onPress={() => setRetry(retry + 1)}
         />
       )}

@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -84,6 +85,7 @@ export function Action({
   secondary = false,
   destructive = false,
   disabled = false,
+  busy = false,
   selected,
   expanded,
   accessibilityLabel,
@@ -95,18 +97,31 @@ export function Action({
   secondary?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  /** Words saying what this button is doing, such as "Saving…". While set it shows a spinner and takes no press. */
+  busy?: string | false;
   selected?: boolean;
   expanded?: boolean;
   accessibilityLabel?: string;
 }) {
   const c = usePalette();
   const filled = primary && !destructive;
+  // A working button keeps its own look; the dashed, sunk look is for one that is unavailable.
+  const unavailable = disabled && !busy;
+  const ink = unavailable
+    ? c.muted
+    : filled
+      ? c.onAccent
+      : destructive
+        ? c.danger
+        : secondary && !selected
+          ? c.ink
+          : c.accent;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected, expanded }}
-      disabled={disabled}
+      accessibilityLabel={busy || accessibilityLabel}
+      accessibilityState={{ disabled: disabled || !!busy, busy: !!busy, selected, expanded }}
+      disabled={disabled || !!busy}
       onPress={onPress}
       style={({ pressed }) => ({
         alignSelf: "flex-start",
@@ -116,12 +131,15 @@ export function Action({
         paddingHorizontal: filled || secondary || destructive || selected ? 18 : 12,
         paddingVertical: 8,
         justifyContent: "center",
+        alignItems: "center",
+        flexDirection: "row",
+        gap: 8,
         borderRadius: 999,
-        borderWidth: disabled || destructive || selected || (secondary && !filled) ? 1 : 0,
+        borderWidth: unavailable || destructive || selected || (secondary && !filled) ? 1 : 0,
         // Disabled is a sunk fill and a dashed edge, not only a fainter button.
-        borderStyle: disabled ? "dashed" : "solid",
-        borderColor: disabled ? c.control : destructive ? c.danger : selected ? c.accent : c.control,
-        backgroundColor: disabled
+        borderStyle: unavailable ? "dashed" : "solid",
+        borderColor: unavailable ? c.control : destructive ? c.danger : selected ? c.accent : c.control,
+        backgroundColor: unavailable
           ? c.sunk
           : filled
           ? c.accent
@@ -137,25 +155,8 @@ export function Action({
         opacity: filled && pressed ? 0.8 : 1,
       })}
     >
-      <Text
-        style={[
-          type.body,
-          {
-            fontWeight: "600",
-            color: disabled
-              ? c.muted
-              : filled
-              ? c.onAccent
-              : destructive
-                ? c.danger
-                : secondary && !selected
-                  ? c.ink
-                  : c.accent,
-          },
-        ]}
-      >
-        {title}
-      </Text>
+      {!!busy && <ActivityIndicator size="small" color={ink} />}
+      <Text style={[type.body, { fontWeight: "600", color: ink, flexShrink: 1 }]}>{busy || title}</Text>
     </Pressable>
   );
 }

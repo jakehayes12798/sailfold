@@ -23,6 +23,8 @@ export function AppUsage({ gateway, member }: { gateway: Gateway; member: string
   const [waiting, setWaiting] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  // The operation in progress, so only the button that started it shows that it is working.
+  const [doing, setDoing] = useState<Operation>();
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -54,6 +56,7 @@ export function AppUsage({ gateway, member }: { gateway: Gateway; member: string
     if (!native || !ready || working.current) return;
     working.current = true;
     setBusy(true);
+    setDoing(operation);
     setError("");
     setNotice("");
     const current = () => active.current.ready && active.current.revision === revision &&
@@ -91,7 +94,7 @@ export function AppUsage({ gateway, member }: { gateway: Gateway; member: string
       {status && !status.granted && (
         <>
           <Label>Permission required: Usage Access is off for Sailfold, so nothing is collected.</Label>
-          <Action title="Open Usage Access settings" disabled={busy} onPress={() => run("open Usage Access settings")} />
+          <Action title="Open Usage Access settings" disabled={busy} busy={busy && doing === "open Usage Access settings" && "Opening…"} onPress={() => run("open Usage Access settings")} />
           <Action title="Check again" disabled={busy} onPress={() => setRefresh((value) => value + 1)} />
         </>
       )}
@@ -100,17 +103,18 @@ export function AppUsage({ gateway, member }: { gateway: Gateway; member: string
         <Action
           title={status.granted ? "Sync app usage" : "Tell the home server access is off"}
           disabled={busy}
+          busy={busy && doing === "sync app usage" && "Syncing…"}
           onPress={() => run("sync app usage")}
         />
       )}
       {status?.registered && (
-        <Action title="Register as a new phone" disabled={busy} onPress={() => run("register this phone again")} />
+        <Action title="Register as a new phone" disabled={busy} busy={busy && doing === "register this phone again" && "Registering…"} onPress={() => run("register this phone again")} />
       )}
       {waiting > 0 && (
         <>
           <Label kind="status">{waiting} saved app usage upload{waiting === 1 ? "" : "s"} waiting for the home server.</Label>
-          <Action title="Send saved uploads" disabled={busy} onPress={() => run("send saved uploads")} />
-          <Action title="Discard saved uploads" disabled={busy} onPress={() => run("discard the saved uploads")} />
+          <Action title="Send saved uploads" disabled={busy} busy={busy && doing === "send saved uploads" && "Sending…"} onPress={() => run("send saved uploads")} />
+          <Action title="Discard saved uploads" disabled={busy} busy={busy && doing === "discard the saved uploads" && "Discarding…"} onPress={() => run("discard the saved uploads")} />
         </>
       )}
       {busy && <Label kind="status">Working on app usage…</Label>}

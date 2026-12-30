@@ -258,6 +258,7 @@ function Query({
             (error ? " again" : "")
           }
           disabled={!!loading}
+          busy={!!loading && (items ? "Refreshing…" : "Loading…")}
           onPress={() => setRefresh((value) => value + 1)}
         />
       </Card>

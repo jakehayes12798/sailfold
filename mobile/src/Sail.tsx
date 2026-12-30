@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { careWords } from "@sailfold/shared/petCare";
 import { dayName } from "@sailfold/shared/attention";
+import { Calendar, CircleAlert, Clock } from "./icons";
 import { type } from "./type";
 import { usePalette } from "./ui";
 
@@ -14,6 +15,34 @@ export type Need = {
   daysOverdue: number;
   action?: React.ReactNode;
 };
+
+/** How soon an item is due: a toned chip with an icon and words, as the web app's rows have. */
+function DueChip({ need }: { need: Need }) {
+  const c = usePalette();
+  const ahead = need.daysOverdue < 0;
+  const Icon = ahead ? Calendar : need.daysOverdue ? CircleAlert : Clock;
+  const color = ahead ? c.muted : c.attention;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        alignSelf: "flex-start",
+        maxWidth: "100%",
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 2,
+        borderRadius: 999,
+        backgroundColor: ahead ? c.sunk : c.attentionSoft,
+      }}
+    >
+      <Icon size={16} strokeWidth={1.7} color={color} />
+      <Text style={[type.small, { fontWeight: "600", color, flexShrink: 1 }]}>
+        {careWords(-need.daysOverdue, dayName(need.dueOn))}
+      </Text>
+    </View>
+  );
+}
 
 /**
  * The header of a screen: a sail holding whose page this is, its title, and what needs the member. Items due are
@@ -50,10 +79,14 @@ export function Sail({
         )}
         {needs.map((need) => (
           <View key={need.key} style={{ borderTopWidth: 1, borderColor: c.onFeatureMuted, paddingTop: 8, gap: 4 }}>
+            <DueChip need={need} />
             <Text style={[type.item, { color: c.onFeature }]}>{need.item}</Text>
-            <Text style={[type.small, { color: c.onFeatureMuted }]}>
-              {[careWords(-need.daysOverdue, dayName(need.dueOn)), need.who].filter(Boolean).join(" · ")}
-            </Text>
+            {/* The chip says how late; this line adds whose it is and, once due, the date. */}
+            {!!(need.who || need.daysOverdue >= 0) && (
+              <Text style={[type.small, { color: c.onFeatureMuted }]}>
+                {[need.who, need.daysOverdue < 0 ? "" : "due " + dayName(need.dueOn)].filter(Boolean).join(" · ")}
+              </Text>
+            )}
             {need.action}
           </View>
         ))}

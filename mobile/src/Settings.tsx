@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { privacyNotice } from "@sailfold/shared/privacy";
 import { ScrollView } from "react-native";
 import { Action, Card, Label } from "./ui";
+import { Sail } from "./Sail";
 import { appearances, type Appearance } from "./appearance";
 
 export type SettingsProps = {
@@ -33,8 +34,11 @@ const titles: Record<Appearance, string> = {
 };
 
 export function Settings({ appearance, busy, error, chooseAppearance, capture, unlock }: SettingsProps) {
+  // Which choice is being saved, so only its button shows that it is working.
+  const [choosing, setChoosing] = useState<Appearance>();
   return (
     <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 730, alignSelf: "center", padding: 16, gap: 14 }}>
+      <Sail title="Settings" context="How Sailfold behaves for you on this phone" />
       <Card>
         <Label kind="heading">Appearance</Label>
         <Label>System follows your device’s appearance setting.</Label>
@@ -44,7 +48,11 @@ export function Settings({ appearance, busy, error, chooseAppearance, capture, u
             title={titles[choice]}
             selected={appearance === choice}
             disabled={busy}
-            onPress={() => chooseAppearance(choice)}
+            busy={busy && choosing === choice && "Saving…"}
+            onPress={() => {
+              setChoosing(choice);
+              return chooseAppearance(choice);
+            }}
           />
         ))}
         {!!error && <Label kind="alert">{error}</Label>}
@@ -60,6 +68,7 @@ export function Settings({ appearance, busy, error, chooseAppearance, capture, u
           <Action
             title={unlock.enabled ? "Require full sign-in" : "Unlock with this phone"}
             disabled={unlock.busy}
+            busy={unlock.busy && "Saving…"}
             onPress={() => unlock.change(!unlock.enabled)}
           />
           {!!unlock.error && <Label kind="alert">{unlock.error}</Label>}
@@ -78,6 +87,7 @@ export function Settings({ appearance, busy, error, chooseAppearance, capture, u
               <Action
                 title={capture.remembered ? "Block screenshots" : "Allow screenshots"}
                 disabled={capture.busy}
+                busy={capture.busy && "Saving…"}
                 onPress={() => capture.change(!capture.remembered)}
               />
               {!!capture.error && <Label kind="alert">{capture.error}</Label>}

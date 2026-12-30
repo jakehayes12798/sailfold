@@ -50,6 +50,8 @@ export function ProfilePhoto({
   const alive = useRef(true);
   const busy = useRef(false);
   const [working, setWorking] = useState(false);
+  // Which button started the work, so only it shows that it is working.
+  const [doing, setDoing] = useState<"pick" | "save" | "remove">();
   const [refresh, setRefresh] = useState(0);
   const [photo, setPhoto] = useState<{ id: string; uri: string }>();
   const [status, setStatus] = useState("Loading photo…");
@@ -116,6 +118,7 @@ export function ProfilePhoto({
 
   const pick = () =>
     run(async () => {
+      setDoing("pick");
       const picked = await photoPicker!.pick(true);
       if (!alive.current || !picked.length) return;
       if (picked.length > 1)
@@ -128,6 +131,7 @@ export function ProfilePhoto({
   const save = () =>
     run(async () => {
       if (!chosen) return;
+      setDoing("save");
       const refusal = tooLarge(chosen);
       if (refusal) throw new Error(refusal);
       const bytes = await photoPicker!.read(chosen.uri);
@@ -141,6 +145,7 @@ export function ProfilePhoto({
 
   const remove = () =>
     run(async () => {
+      setDoing("remove");
       await gateway.call("remove_attachment", { attachmentId: photo!.id });
       if (alive.current) setRemoving(false);
     });
@@ -185,6 +190,7 @@ export function ProfilePhoto({
             title="Save profile photo"
             primary
             disabled={working || !ready}
+            busy={working && doing === "save" && "Saving photo…"}
             onPress={save}
           />
           <Action
@@ -200,6 +206,7 @@ export function ProfilePhoto({
           accessibilityLabel={(photo ? "Replace" : "Set") + " profile photo" + of}
           secondary
           disabled={working}
+          busy={working && doing === "pick" && "Choosing photo…"}
           onPress={pick}
         />
       )}
@@ -221,6 +228,7 @@ export function ProfilePhoto({
             title="Confirm remove"
             destructive
             disabled={working}
+            busy={working && doing === "remove" && "Removing…"}
             onPress={remove}
           />
           <Action

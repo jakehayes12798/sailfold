@@ -114,11 +114,11 @@ export function AppEventSetup({ gateway, canWrite }: { gateway: Gateway; canWrit
           {!canWrite ? (
             <Label>Your account cannot issue the address.</Label>
           ) : !setup.configured ? (
-            <Action title="Issue address and secrets" primary disabled={busy} onPress={() => void issue(false)} />
+            <Action title="Issue address and secrets" primary disabled={busy} busy={busy && "Issuing…"} onPress={() => void issue(false)} />
           ) : confirming ? (
             <>
               <Label kind="warning">Every app using the current values stops working until you give it the new ones.</Label>
-              <Action title="Replace them" destructive disabled={busy} onPress={() => void issue(true)} />
+              <Action title="Replace them" destructive disabled={busy} busy={busy && "Replacing…"} onPress={() => void issue(true)} />
               <Action title="Cancel" onPress={() => setConfirming(false)} />
             </>
           ) : (

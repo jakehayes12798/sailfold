@@ -121,11 +121,13 @@ export function RecordingReview({
         title="Confirm and save recording"
         primary
         disabled={!!operation}
+        busy={operation === "confirm" && "Saving…"}
         onPress={() => run("confirm")}
       />
       <Action
         title="Cancel review"
         disabled={!!operation}
+        busy={operation === "cancel" && "Cancelling…"}
         onPress={() => run("cancel")}
       />
       <Action title="Not now" disabled={!!operation} onPress={dismiss} />
@@ -154,6 +156,7 @@ export function RecordingReview({
       <Action
         title="Review on home server"
         disabled={!!operation}
+        busy={operation === "review" && "Checking…"}
         onPress={() => run("review")}
       />
       <Action

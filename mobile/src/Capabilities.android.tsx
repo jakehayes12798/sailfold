@@ -44,6 +44,7 @@ export function Capabilities() {
       <Action
         title="Check phone permissions again"
         disabled={checking}
+        busy={checking && "Checking…"}
         onPress={() => setRefresh((value) => value + 1)}
       />
     </Card>

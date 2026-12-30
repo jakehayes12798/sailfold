@@ -112,10 +112,10 @@ export function HealthDisconnect({
         </Label>
       )}
       {step.at === "review" && (
-        <Action title="Disconnect" primary disabled={busy} onPress={() => void confirm(step.proposal)} />
+        <Action title="Disconnect" primary disabled={busy} busy={busy && "Disconnecting…"} onPress={() => void confirm(step.proposal)} />
       )}
       {step.at === "unknown" && (
-        <Action title="Send the approval again" primary disabled={busy} onPress={() => void confirm(step.proposal)} />
+        <Action title="Send the approval again" primary disabled={busy} busy={busy && "Sending…"} onPress={() => void confirm(step.proposal)} />
       )}
       <Action
         title={step.at === "review" || step.at === "preparing" ? "Cancel" : "Close"}

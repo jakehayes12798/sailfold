@@ -190,13 +190,8 @@ export function Home({ gateway, member, open }: Screen) {
           />
           {!!member && (cards.length > 1 || first === card.tool) && (
             <Action
-              title={
-                saving
-                  ? "Saving pin…"
-                  : first === card.tool
-                    ? "Unpin this card"
-                    : "Pin to top"
-              }
+              title={first === card.tool ? "Unpin this card" : "Pin to top"}
+              busy={saving && "Saving pin…"}
               accessibilityLabel={
                 (first === card.tool ? "Unpin " : "Pin ") + card.title
               }

@@ -192,6 +192,7 @@ function Sharing({ gateway, open, scrollToTop }: Screen) {
               title="Check whether access was removed"
               primary
               disabled={busy || !gateway.has("list_health_shares")}
+              busy={phase === "checking" && "Checking…"}
               onPress={() => submit(true)}
             />
           ) : (
@@ -201,6 +202,7 @@ function Sharing({ gateway, open, scrollToTop }: Screen) {
               }
               destructive
               disabled={busy || !canRevoke}
+              busy={phase === "revoking" && "Revoking…"}
               onPress={() => submit(false)}
             />
           )}

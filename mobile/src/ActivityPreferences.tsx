@@ -139,6 +139,7 @@ export function ActivityPreferences({ gateway }: { gateway: Gateway }) {
                   title="Save notification preferences"
                   primary
                   disabled={busy}
+                  busy={busy && "Saving preferences…"}
                   onPress={save}
                 />
               )}
