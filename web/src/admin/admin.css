@@ -102,7 +102,7 @@
   padding: 2px 12px 2px 0;
   border-bottom: 1px solid var(--sf-line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
   max-width: 24rem;
   overflow-wrap: anywhere;
 }
