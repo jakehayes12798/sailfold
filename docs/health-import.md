@@ -17,7 +17,7 @@ A portal download or a records request to the provider works everywhere and need
 A share leaves out sensitive records unless it says otherwise ([ADR-0006](adr/0006-access-is-per-person.md)). A record is classed sensitive when any of these apply; [the rules](../Sailfold.Lens.Health/Services/SensitivityRules.cs) hold the exact codes and words.
 
 - Its provider is marked `sensitive`, or it was imported or entered as sensitive.
-- Any coding in it, in any position and including contained resources, is on the ICD-10, SNOMED CT or LOINC lists for mental health, substance use, reproductive health, HIV and sexually transmitted infections, or genetics, on the ICD-9-CM diagnosis list for the same categories, in the CPT ranges for psychiatry, molecular pathology or maternity care, or is an RxNorm code for a listed substance use treatment medicine. A condition's evidence is read too. A `urn:oid:` system name is read the same as its URL.
+- Any coding in it, in any position and including contained resources, is on the ICD-10, SNOMED CT or LOINC lists for mental health, substance use, reproductive health, HIV and sexually transmitted infections, or genetics, on the ICD-9-CM diagnosis list for the same categories, in the CPT ranges for psychiatry, molecular pathology, maternity care, contraception, sterilisation, fertility, pregnancy testing or obstetric ultrasound, or is an RxNorm code for a listed substance use treatment medicine. A condition's evidence is read too. A `urn:oid:` system name is read the same as its URL.
 - Its name, category, note type or list entry uses wording for one of those, or it names a listed psychiatric, ADHD, sleep, addiction, HIV or contraceptive medicine.
 - It carries a restricted FHIR `meta.security` or `securityLabel` code.
 

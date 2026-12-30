@@ -87,8 +87,19 @@ public static partial class SensitivityRules
     ];
 
     // CPT ranges, by number only (the descriptions are licensed): psychiatry, molecular pathology and genomic
-    // sequencing, and maternity care and delivery.
-    private static readonly (int First, int Last)[] CptRanges = [(90785, 90899), (81105, 81479), (59000, 59899)];
+    // sequencing, maternity care and delivery, and contraception, sterilisation, fertility, pregnancy testing and
+    // obstetric ultrasound.
+    private static readonly (int First, int Last)[] CptRanges =
+    [
+        (90785, 90899), (81105, 81479), (59000, 59899),
+        (11976, 11976), (11981, 11983), // implant insertion and removal
+        (55250, 55250), (55400, 55450), // vasectomy, its reversal and ligation
+        (57170, 57170), (58300, 58301), // diaphragm and intrauterine device
+        (58321, 58323), (58970, 58976), (89250, 89398), // insemination, in vitro fertilisation and its laboratory work
+        (58565, 58565), (58600, 58615), (58670, 58671), (58750, 58750), // tubal sterilisation and its reversal
+        (76801, 76828), // obstetric ultrasound and fetal echocardiography
+        (81025, 81025), (84702, 84704), (81507, 81512), // pregnancy tests and prenatal screening
+    ];
 
     // RxNorm concepts for medicines that treat substance use disorders, so an order that carries only the code is
     // recognised. Listed from NLM RxNav; concepts added or retired since are not here.
