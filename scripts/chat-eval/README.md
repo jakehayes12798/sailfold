@@ -59,6 +59,8 @@ member's access level, app session and Lens permissions. The default profile is 
 Use `--limit` to try another tool limit or `--questions` for another file.
 
 CI checks at least 95% of positive cases, at least one successful explicit case for every eligible read and zero
-forbidden offers. See the [MCP inventory](../../docs/mcp-tools.md#guardianai-chat-eligibility) for chat eligibility
+forbidden offers. The current held-out figure was measured on a set that was also used to tune the selector: its misses on the
+expanded set led to the verb-inflection change. Do not read it as an independent result; that needs a fresh set written
+without sight of the selector. See the [MCP inventory](../../docs/mcp-tools.md#guardianai-chat-eligibility) for chat eligibility
 and provider effects. Preserve the held-out set when making general selector improvements, then use a fresh
 independent set to validate the improvement.
