@@ -31,7 +31,7 @@ The document copy is cumulative, so it can hold files the database no longer ref
 2. Restore into an empty database owned by the app role:
 
    ```powershell
-   createdb -h localhost -U postgres -O sailfold sailfold_restore
+   createdb -h localhost -U postgres -O sailfold --template=template0 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8 sailfold_restore
    pg_restore -h localhost -U postgres -d sailfold_restore --role=sailfold --no-owner --no-privileges --single-transaction 'C:\private-staging\sailfold.dump'
    ```
 

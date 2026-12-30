@@ -225,7 +225,7 @@ if (args.Contains("--migrate"))
         await using var db = await migrateHost
             .Services.GetRequiredService<IDbContextFactory<TContext>>()
             .CreateDbContextAsync();
-        await db.Database.MigrateAsync();
+        await db.Database.MigrateSailfoldAsync();
         Console.WriteLine($"  {name}: migrated");
     }
 }
