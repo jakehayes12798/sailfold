@@ -1,10 +1,10 @@
 # GuardianAI confirmed actions
 
-**Status:** Proposed. [#142](https://github.com/jakehayes12798/sailfold/issues/142) tracks the first application-held chat proposal. [#324](https://github.com/jakehayes12798/sailfold/issues/324) extends that path after the first action is approved and verified.
+**Status:** The owner approved the four actions below. [#142](https://github.com/jakehayes12798/sailfold/issues/142) tracks the first action, pausing the personal reminder monitor. It uses the existing proposal store and is ready for deployed verification after the [read-only web chat checks](https://github.com/jakehayes12798/sailfold/issues/141). [#324](https://github.com/jakehayes12798/sailfold/issues/324) tracks the other three actions.
 
 ## Eligible action candidates
 
-Each action needs a typed adapter, server-side eligibility and target checks, an exact preview, and tests covering the operation and its failure paths. Approval applies to an individually named action. The table is the proposed first set for review. The [#323](https://github.com/jakehayes12798/sailfold/issues/323) tool inventory marks a wider pool of tools as proposed writes; none outside this table is part of the first set.
+Each action needs a typed adapter, server-side eligibility and target checks, an exact preview, and tests covering the operation and its failure paths. Approval applies to the four named actions. The [#323](https://github.com/jakehayes12798/sailfold/issues/323) tool inventory tracks a wider pool of proposed writes for separate approval.
 
 The chat allow-list for proposals is separate from the confirmation service's existing action catalog. That catalog also holds destructive actions, such as deleting health data or disconnecting a bank, which a chat proposal must never offer.
 
@@ -21,7 +21,7 @@ Deletion, access and sharing changes, provider connections or credentials, money
 
 Reuse the Gateway's [confirmed action service](../Sailfold.Gateway/ConfirmedActionTools.cs) and the signed [member session](../Sailfold.Gateway/MemberSession.cs). Keep one proposal store and one transactional receipt path.
 
-### Changes the proposal store needs first
+### Proposal store changes for the remaining three actions
 
 The [stored proposal](../Sailfold.Data/ConfirmedActionProposal.cs) holds only an action name, one `Guid` resource version and a content hash. It has nowhere to keep typed arguments such as a requested goal state, a commitment status or a watch list title, kind and year. Extending it is a schema change, made in the same store rather than in a second one, with the generated schema documents updated.
 
