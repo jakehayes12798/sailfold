@@ -12,11 +12,12 @@ using Serilog;
 
 namespace Sailfold.Gateway;
 
-/// <summary>The web app's local chat: <c>GET /web/chat</c> says whether it is on, <c>POST /web/chat</c> answers a question.</summary>
+/// <summary>Local chat status and questions for the web and mobile apps.</summary>
 internal static class LocalChatEndpoint
 {
     /// <summary>The rate limit of both routes.</summary>
     internal const string Limit = "web-chat";
+    private const string MobilePath = "/mobile/chat";
 
     private const int MaxBodyBytes = 16 * 1024;
 
@@ -66,7 +67,7 @@ internal static class LocalChatEndpoint
         ));
     }
 
-    /// <summary>Maps the two routes. A request must come from a signed-in browser.</summary>
+    /// <summary>Maps the chat routes for signed-in browsers and verified phone sessions.</summary>
     /// <param name="app">The route builder.</param>
     internal static void MapLocalChat(this IEndpointRouteBuilder app)
     {
@@ -82,7 +83,7 @@ internal static class LocalChatEndpoint
                 "Says whether questions are answered, and what is wrong with the settings when they were refused.",
                 new(ApiAuth.Web, [])
             );
-        app.MapApi(HttpMethods.Post, "/web/chat", AskAsync)
+        app.MapApi(HttpMethods.Post, "/web/chat", (HttpContext http, State state) => AskAsync(http, state))
             .RequireAuthorization(GatewayPolicy.KnownUser)
             .RequireRateLimiting(Limit)
             .Produces<LocalChatAnswer>()
@@ -93,22 +94,48 @@ internal static class LocalChatEndpoint
                 "Answers one question from the member's records with read-only lookups. No conversation is kept, so asking again is safe.",
                 new(ApiAuth.Web, [400, 409, 502, 503], typeof(ChatQuestion))
             );
+        app.MapApi(HttpMethods.Get, MobilePath, (HttpContext http, State state) =>
+                Refusal(http, mobile: true) ?? Results.Json(new ChatStatus(state.Options is not null, state.Problem)))
+            .RequireAuthorization(GatewayPolicy.KnownUser)
+            .RequireRateLimiting(Limit)
+            .Produces<ChatStatus>()
+            .Documented("getMobileChatStatus", "Chat", "Whether phone chat is on",
+                "Reports whether this Gateway is configured to answer with the local model.", new(ApiAuth.Phone, [400]));
+        app.MapApi(HttpMethods.Post, MobilePath, (HttpContext http, State state) => AskAsync(http, state, mobile: true))
+            .RequireAuthorization(GatewayPolicy.KnownUser)
+            .RequireRateLimiting(Limit)
+            .Produces<LocalChatAnswer>()
+            .Documented("askMobileChat", "Chat", "Ask the local model from the phone",
+                "Answers one question using the signed-in member's read-only lookups. Asking again is safe.",
+                new(ApiAuth.Phone, [400, 409, 502, 503], typeof(ChatQuestion)));
     }
 
-    // A connector's or phone's token never reaches chat: it would skip the checks those sessions get elsewhere.
-    private static IResult? Refusal(HttpContext http)
+    /// <summary>Whether the request is for a phone chat route, including its versioned address.</summary>
+    internal static bool IsMobilePath(HttpContext http) =>
+        ApiRoutes.Unversioned(http.Request.Path).StartsWithSegments(MobilePath);
+
+    /// <summary>Refuses a chat request without the applicable app session or read access.</summary>
+    internal static IResult? Refusal(HttpContext http, bool mobile = false)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (http.User.Identity?.AuthenticationType != WebSignIn.SessionScheme)
+        if (mobile && !http.Request.IsHttps)
+            return ApiProblem.Result(400, "Phone chat requires HTTPS. Check your Gateway address and reconnect.");
+        if (mobile && http.Features.Get<MobileSession>() is null)
+            return MobileSessionRequired();
+        if (!mobile && http.User.Identity?.AuthenticationType != WebSignIn.SessionScheme)
             return ApiProblem.Result(401, "Chat accepts only the web app's sign-in. Sign in on the Sailfold website.");
         return GatewayPolicy.AccessOf(http.User) is "read" or "write"
             ? null
             : ApiProblem.Result(403, "This account cannot use chat. Ask the household administrator to check its access.");
     }
 
-    private static async Task<IResult> AskAsync(HttpContext http, State state)
+    /// <summary>Explains how to renew a missing or revoked mobile session.</summary>
+    internal static IResult MobileSessionRequired() =>
+        ApiProblem.Result(401, "Phone chat requires a current mobile session. Sign in on the phone again and retry.");
+
+    private static async Task<IResult> AskAsync(HttpContext http, State state, bool mobile = false)
     {
-        if (Refusal(http) is { } refused)
+        if (Refusal(http, mobile) is { } refused)
             return refused;
         if (state.Options is null)
             return ApiProblem.Result(

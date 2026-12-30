@@ -21,6 +21,7 @@ internal static class MemberSessionChecks
                 if (
                     GatewayRateLimit.RouteName(http) is var route
                     && (route is GatewayRateLimit.McpLimit or MobileRecordingEndpoint.Limit or AttachmentEndpoint.Limit or InboundWebhookEndpoints.SetupLimit
+                        || route == LocalChatEndpoint.Limit && LocalChatEndpoint.IsMobilePath(http)
                         || PhoneUpload.Noun(route) is not null)
                     && options.IsMobile(http.User)
                     && options.MobileSessionClaim is { Length: > 0 } claim
@@ -67,6 +68,11 @@ internal static class MemberSessionChecks
                                     "Attached photos and videos need a current phone session; this one is missing, revoked or unlinked. Sign in again on the phone and retry."
                                 )
                                 .ExecuteAsync(http);
+                        else if (route == LocalChatEndpoint.Limit)
+                        {
+                            http.Response.Headers.CacheControl = "no-store";
+                            await LocalChatEndpoint.MobileSessionRequired().ExecuteAsync(http);
+                        }
                         else
                             http.Response.StatusCode = StatusCodes.Status401Unauthorized;
                         return;

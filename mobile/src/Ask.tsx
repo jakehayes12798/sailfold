@@ -3,6 +3,7 @@ import { AccessibilityInfo, Keyboard } from "react-native";
 import { Action, Card, Field, Label } from "./ui";
 import { Results } from "./Results";
 import { HostedPetAsk } from "./HostedPetAsk";
+import { LocalChatPanel } from "./LocalChatPanel";
 import { questions } from "@sailfold/shared/questions";
 import { petIdFromRoute } from "./navigation";
 import type { Screen } from "./Workspace";
@@ -45,6 +46,7 @@ export function Ask({ gateway, detail, open, scrollToTop }: Screen) {
 
   return (
     <>
+      {!detail && <LocalChatPanel gateway={gateway} />}
       {recent.map((item) => (
         <Results
           key={item.tool}

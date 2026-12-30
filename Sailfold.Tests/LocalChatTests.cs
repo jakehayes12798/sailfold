@@ -440,6 +440,23 @@ public sealed class LocalChatTests
         }
     }
 
+    /// <summary>Only a verified phone member may use mobile chat, including from the versioned address.</summary>
+    [Fact]
+    public void Mobile_chat_requires_https_and_its_own_current_session()
+    {
+        var http = Member("read");
+        http.Request.Path = "/api/v1/mobile/chat";
+        Assert.True(LocalChatEndpoint.IsMobilePath(http));
+        Assert.Equal(400, Assert.IsAssignableFrom<IStatusCodeHttpResult>(
+            LocalChatEndpoint.Refusal(http, mobile: true)).StatusCode);
+        http.Request.Scheme = "https";
+        Assert.Equal(401, Assert.IsAssignableFrom<IStatusCodeHttpResult>(
+            LocalChatEndpoint.Refusal(http, mobile: true)).StatusCode);
+        http.Features.Set(new MobileSession(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+        Assert.Null(LocalChatEndpoint.Refusal(http, mobile: true));
+        Assert.Equal("no-store", http.Response.Headers.CacheControl.ToString());
+    }
+
     private static StringContent JsonContent(string question) =>
         new(JsonSerializer.Serialize(new { question }), Encoding.UTF8, "application/json");
 }

@@ -82,6 +82,7 @@ const version = "2025-11-25";
 export type RequestOptions = {
   missing?: unknown;
   timeoutMs?: number;
+  signal?: AbortSignal;
   /** Reads a successful response instead of `decode`, for a body that is not text. */
   read?: (response: Awaited<ReturnType<Send>>) => Promise<unknown>;
 };
@@ -159,6 +160,9 @@ export class GatewayClient {
     if (this.closed) throw new SessionError();
     const controller = new AbortController();
     this.pending.add(controller);
+    const cancel = () => controller.abort();
+    options.signal?.addEventListener("abort", cancel);
+    if (options.signal?.aborted) cancel();
     const timeout = setTimeout(
       () => controller.abort(),
       options.timeoutMs ?? 15000,
@@ -242,6 +246,7 @@ export class GatewayClient {
       );
     } finally {
       clearTimeout(timeout);
+      options.signal?.removeEventListener("abort", cancel);
       this.pending.delete(controller);
     }
   }

@@ -1,7 +1,7 @@
 # Authenticated request lifecycle
 
 - **Status:** Implemented
-- **Purpose / scope:** one representative JSON API request, the phone's app usage upload (`POST /api/v1/wellness/usage/import`). Web app sessions use a cookie with CSRF checks, and MCP tool calls add a per-tool access check; neither is drawn.
+- **Purpose / scope:** the phone's app usage upload and the phone's local chat request. Browser sessions use cookies with a CSRF check.
 - **Source of truth:** [pipeline order](../../Sailfold.Gateway/WebHosting.cs), [endpoint mapping](../../Sailfold.Gateway/Program.cs), [versioned routes](../../Sailfold.Gateway/ApiRoutes.cs), [access claim](../../Sailfold.Gateway/GatewayOptions.cs), [session check](../../Sailfold.Gateway/MemberSession.cs), [upload checks](../../Sailfold.Gateway/PhoneUpload.cs), [importer](../../Sailfold.Lens.Wellness/Services/UsageImporter.cs), [HTTP API decision](../adr/0008-versioned-http-api.md)
 
 ```mermaid
@@ -58,3 +58,30 @@ sequenceDiagram
 ```
 
 The person comes from the signed-in session, never from the request body. The unversioned path `/wellness/usage/import` runs the same handler for older app builds. Sending the same batch again adds nothing.
+
+## Phone chat
+
+Phone chat uses the same phone-session verification and accepts read and write accounts. [The chat endpoint](../../Sailfold.Gateway/LocalChatEndpoint.cs) answers under the verified member's authority, using [the local model and read-tool dispatcher](../../Sailfold.Gateway/LocalChat.cs). Both status and answers use `Cache-Control: no-store`.
+
+```mermaid
+sequenceDiagram
+  participant Phone as Mobile app
+  participant GW as Gateway
+  participant Lens as Authorized read tools
+  participant Model as Loopback model server
+  Phone->>GW: POST /api/v1/mobile/chat with bearer token and question
+  GW->>GW: Require HTTPS and verify the current phone session
+  alt Verified member and configured model
+    GW->>Model: Check local model, then ask with permitted tools
+    Model-->>GW: Answer or lookup requests
+    opt Allowed lookups
+      GW->>Lens: Run under the same member's access
+      Lens-->>GW: Authorized records
+      GW->>Model: Supply bounded lookup results
+      Model-->>GW: Answer
+    end
+    GW-->>Phone: Answer and sources
+  else Request refused or model unavailable
+    GW-->>Phone: Status and actionable error
+  end
+```
