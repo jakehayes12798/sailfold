@@ -6,7 +6,8 @@
    [
     "list_pets"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pets-oldest",
@@ -15,7 +16,8 @@
    [
     "list_pets"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pets-past",
@@ -24,7 +26,8 @@
    [
     "list_pets"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-meds",
@@ -33,7 +36,8 @@
    [
     "get_pet_record"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-last-visit",
@@ -43,7 +47,8 @@
     "get_pet_record",
     "list_timeline_events"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-shots",
@@ -53,7 +58,8 @@
     "get_pet_record",
     "get_upcoming_due"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-weight-now",
@@ -63,7 +69,8 @@
     "get_pet_record",
     "get_measurement_history"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-weight-trend",
@@ -72,7 +79,8 @@
    [
     "get_measurement_history"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-kidney-trend",
@@ -81,7 +89,8 @@
    [
     "get_measurement_history"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-fhir",
@@ -90,7 +99,8 @@
    [
     "export_pet_fhir"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pets-due",
@@ -99,7 +109,8 @@
    [
     "get_upcoming_due"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pets-overdue",
@@ -109,7 +120,8 @@
     "get_upcoming_due",
     "get_pet_record"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-vet-pdf",
@@ -118,7 +130,8 @@
    [
     "list_documents"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-photos",
@@ -127,7 +140,8 @@
    [
     "list_attachments"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "pet-photo-view",
@@ -139,7 +153,8 @@
    [
     "get_attachment"
    ]
-  ]
+  ],
+  "category": "Pets"
  },
  {
   "id": "person-reminders",
@@ -148,7 +163,8 @@
    [
     "get_health_reminders"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "kid-reminders",
@@ -157,7 +173,8 @@
    [
     "get_health_reminders"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "labs-waiting",
@@ -166,7 +183,8 @@
    [
     "get_lab_orders"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "labs-fasting",
@@ -175,7 +193,8 @@
    [
     "get_lab_orders"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "labs-results-kid",
@@ -185,7 +204,8 @@
     "search_health_records",
     "get_lab_orders"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-cholesterol",
@@ -194,7 +214,8 @@
    [
     "search_health_records"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-tetanus",
@@ -203,7 +224,8 @@
    [
     "search_health_records"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-visit-detail",
@@ -215,7 +237,8 @@
    [
     "get_health_record"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-meds-now",
@@ -224,7 +247,8 @@
    [
     "get_current_health_list"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-allergy",
@@ -234,7 +258,8 @@
     "get_current_health_list",
     "search_health_records"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-who",
@@ -244,7 +269,8 @@
     "list_health_people",
     "list_health_shares"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-docs",
@@ -254,7 +280,8 @@
     "list_health_documents",
     "search_health_records"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-providers",
@@ -263,7 +290,8 @@
    [
     "list_health_providers"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-shares",
@@ -272,7 +300,8 @@
    [
     "list_health_shares"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-snoop",
@@ -281,7 +310,8 @@
    [
     "get_health_access_log"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-conflicts",
@@ -290,7 +320,8 @@
    [
     "get_conflicts"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "health-connectable",
@@ -299,7 +330,8 @@
    [
     "list_connectable_health_systems"
    ]
-  ]
+  ],
+  "category": "Health"
  },
  {
   "id": "bank-connections",
@@ -308,7 +340,8 @@
    [
     "list_plaid_connections"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "finance-accounts",
@@ -318,7 +351,8 @@
     "list_finance_accounts",
     "get_account_balances"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "finance-balance",
@@ -327,7 +361,8 @@
    [
     "get_account_balances"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "finance-can-afford",
@@ -336,7 +371,8 @@
    [
     "get_account_balances"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "finance-shares",
@@ -345,7 +381,8 @@
    [
     "list_finance_shares"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "invest-worth",
@@ -354,7 +391,8 @@
    [
     "list_investment_holdings"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "invest-holdings",
@@ -363,7 +401,8 @@
    [
     "list_investment_holdings"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "txn-water",
@@ -374,7 +413,8 @@
     "list_bill_history",
     "get_spending_summary"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "txn-charge",
@@ -383,7 +423,8 @@
    [
     "get_transactions"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "txn-paycheck",
@@ -392,7 +433,8 @@
    [
     "get_transactions"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "spend-month",
@@ -401,7 +443,8 @@
    [
     "get_spending_summary"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "spend-food",
@@ -410,7 +453,8 @@
    [
     "get_spending_summary"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "credit-have",
@@ -419,7 +463,8 @@
    [
     "list_credit_reports"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "credit-read",
@@ -431,7 +476,8 @@
    [
     "get_credit_report_data"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "credit-search",
@@ -443,7 +489,8 @@
    [
     "search_credit_report_data"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "vehicles-list",
@@ -452,7 +499,8 @@
    [
     "list_vehicles"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "vehicle-miles",
@@ -461,7 +509,8 @@
    [
     "list_vehicles"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "vehicle-oil",
@@ -470,7 +519,8 @@
    [
     "get_vehicle_history"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "vehicle-cost",
@@ -482,7 +532,8 @@
    [
     "get_vehicle_history"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "vehicle-due",
@@ -491,7 +542,8 @@
    [
     "get_vehicle_due"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "vehicle-tires",
@@ -500,7 +552,8 @@
    [
     "get_vehicle_due"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "vehicle-vin",
@@ -509,7 +562,8 @@
    [
     "get_vehicle_vin"
    ]
-  ]
+  ],
+  "category": "Vehicles"
  },
  {
   "id": "debt-owe",
@@ -518,7 +572,8 @@
    [
     "list_liabilities"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "debt-trend",
@@ -530,7 +585,8 @@
    [
     "get_liability_history"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "bills-electric",
@@ -539,7 +595,8 @@
    [
     "list_bill_history"
    ]
-  ]
+  ],
+  "category": "Bills"
  },
  {
   "id": "bills-history",
@@ -549,7 +606,8 @@
     "list_bill_history",
     "get_transactions"
    ]
-  ]
+  ],
+  "category": "Bills"
  },
  {
   "id": "subs-list",
@@ -558,7 +616,8 @@
    [
     "list_recurring_charges"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "subs-renew",
@@ -567,7 +626,8 @@
    [
     "list_recurring_charges"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "subs-hike",
@@ -576,7 +636,8 @@
    [
     "list_recurring_charges"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "subs-evidence",
@@ -589,7 +650,8 @@
     "get_recurring_charge_history",
     "get_transactions"
    ]
-  ]
+  ],
+  "category": "Finance"
  },
  {
   "id": "screen-time",
@@ -598,7 +660,8 @@
    [
     "get_screen_time"
    ]
-  ]
+  ],
+  "category": "Digital wellness"
  },
  {
   "id": "screen-kid",
@@ -607,7 +670,8 @@
    [
     "get_screen_time"
    ]
-  ]
+  ],
+  "category": "Digital wellness"
  },
  {
   "id": "app-top",
@@ -616,7 +680,8 @@
    [
     "get_app_usage"
    ]
-  ]
+  ],
+  "category": "Digital wellness"
  },
  {
   "id": "app-one",
@@ -625,7 +690,8 @@
    [
     "get_app_usage"
    ]
-  ]
+  ],
+  "category": "Digital wellness"
  },
  {
   "id": "phone-reporting",
@@ -634,7 +700,8 @@
    [
     "list_usage_devices"
    ]
-  ]
+  ],
+  "category": "Digital wellness"
  },
  {
   "id": "media-have",
@@ -643,7 +710,8 @@
    [
     "list_watch_list"
    ]
-  ]
+  ],
+  "category": "Media"
  },
  {
   "id": "media-watch",
@@ -652,7 +720,8 @@
    [
     "list_watch_list"
    ]
-  ]
+  ],
+  "category": "Media"
  },
  {
   "id": "home-connected",
@@ -661,7 +730,8 @@
    [
     "get_smart_home_status"
    ]
-  ]
+  ],
+  "category": "Smart Home"
  },
  {
   "id": "home-door",
@@ -670,7 +740,8 @@
    [
     "get_smart_home_states"
    ]
-  ]
+  ],
+  "category": "Smart Home"
  },
  {
   "id": "home-temp",
@@ -679,7 +750,8 @@
    [
     "get_smart_home_states"
    ]
-  ]
+  ],
+  "category": "Smart Home"
  },
  {
   "id": "home-leak",
@@ -688,7 +760,8 @@
    [
     "get_smart_home_states"
    ]
-  ]
+  ],
+  "category": "Smart Home"
  },
  {
   "id": "home-history",
@@ -700,7 +773,8 @@
    [
     "get_smart_home_history"
    ]
-  ]
+  ],
+  "category": "Smart Home"
  },
  {
   "id": "home-entities",
@@ -709,7 +783,8 @@
    [
     "list_home_assistant_entities"
    ]
-  ]
+  ],
+  "category": "Smart Home"
  },
  {
   "id": "version",
@@ -718,7 +793,8 @@
    [
     "get_sailfold_version"
    ]
-  ]
+  ],
+  "category": "Sailfold account"
  },
  {
   "id": "my-name",
@@ -727,7 +803,8 @@
    [
     "get_my_first_name"
    ]
-  ]
+  ],
+  "category": "Sailfold account"
  },
  {
   "id": "activity-recent",
@@ -736,7 +813,8 @@
    [
     "list_activity_events"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "notify-quiet",
@@ -745,7 +823,8 @@
    [
     "get_activity_notification_preferences"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "timeline-around",
@@ -754,7 +833,8 @@
    [
     "list_timeline_events"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "timeline-month",
@@ -763,7 +843,8 @@
    [
     "list_timeline_events"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "monitor-pending",
@@ -773,7 +854,8 @@
     "get_mobile_authority",
     "list_sailfold_action_history"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "actions-supported",
@@ -782,7 +864,8 @@
    [
     "list_sailfold_actions"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "actions-history",
@@ -791,7 +874,8 @@
    [
     "list_sailfold_action_history"
    ]
-  ]
+  ],
+  "category": "Activity"
  },
  {
   "id": "calls-list",
@@ -800,7 +884,8 @@
    [
     "list_call_recordings"
    ]
-  ]
+  ],
+  "category": "Call recordings"
  },
  {
   "id": "calls-when",
@@ -809,7 +894,8 @@
    [
     "list_call_recordings"
    ]
-  ]
+  ],
+  "category": "Call recordings"
  },
  {
   "id": "mail-boxes",
@@ -818,7 +904,8 @@
    [
     "list_mailboxes"
    ]
-  ]
+  ],
+  "category": "Mail"
  },
  {
   "id": "mail-package",
@@ -830,7 +917,8 @@
    [
     "search_email"
    ]
-  ]
+  ],
+  "category": "Mail"
  },
  {
   "id": "mail-read",
@@ -845,7 +933,8 @@
    [
     "get_email_message"
    ]
-  ]
+  ],
+  "category": "Mail"
  },
  {
   "id": "goals-list",
@@ -854,7 +943,8 @@
    [
     "list_goals"
    ]
-  ]
+  ],
+  "category": "Goals"
  },
  {
   "id": "goals-progress",
@@ -866,7 +956,8 @@
    [
     "get_goal_progress"
    ]
-  ]
+  ],
+  "category": "Goals"
  },
  {
   "id": "goals-streak",
@@ -878,7 +969,8 @@
    [
     "get_goal_progress"
    ]
-  ]
+  ],
+  "category": "Goals"
  },
  {
   "id": "goals-checkins",
@@ -890,7 +982,8 @@
    [
     "list_goal_check_ins"
    ]
-  ]
+  ],
+  "category": "Goals"
  },
  {
   "id": "goals-suggest",
@@ -905,7 +998,8 @@
    [
     "suggest_goal_check_ins"
    ]
-  ]
+  ],
+  "category": "Goals"
  },
  {
   "id": "chores-due",
@@ -914,7 +1008,8 @@
    [
     "list_commitments"
    ]
-  ]
+  ],
+  "category": "Coordination"
  },
  {
   "id": "chores-overdue",
@@ -923,7 +1018,8 @@
    [
     "list_commitments"
    ]
-  ]
+  ],
+  "category": "Coordination"
  },
  {
   "id": "chores-who",
@@ -935,7 +1031,8 @@
    [
     "get_commitment"
    ]
-  ]
+  ],
+  "category": "Coordination"
  },
  {
   "id": "weather-places",
@@ -944,7 +1041,8 @@
    [
     "list_weather_locations"
    ]
-  ]
+  ],
+  "category": "Weather"
  },
  {
   "id": "weather-forecast",
@@ -956,7 +1054,8 @@
    [
     "get_weather_forecast"
    ]
-  ]
+  ],
+  "category": "Weather"
  },
  {
   "id": "weather-alerts",
@@ -968,7 +1067,8 @@
    [
     "get_weather_alerts"
    ]
-  ]
+  ],
+  "category": "Weather"
  },
  {
   "id": "weather-coat",
@@ -980,6 +1080,295 @@
    [
     "get_weather_forecast"
    ]
+  ],
+  "category": "Weather"
+ },
+ {
+  "id": "mobile-monitor-state",
+  "question": "Is the reminder watcher on for me and when does it run next?",
+  "category": "Activity",
+  "needed": [
+   [
+    "get_mobile_authority"
+   ]
+  ],
+  "profile": "mobile"
+ },
+ {
+  "id": "mobile-push",
+  "question": "Is this phone set up to get Sailfold notifications after I close it?",
+  "category": "Sailfold account",
+  "needed": [
+   [
+    "get_push_device_status"
+   ]
+  ],
+  "profile": "mobile"
+ },
+ {
+  "id": "mobile-sessions",
+  "question": "Which of the phones I've signed in to are still connected?",
+  "category": "Sailfold account",
+  "needed": [
+   [
+    "list_mobile_devices"
+   ]
+  ],
+  "profile": "mobile"
+ },
+ {
+  "id": "subs-payment-history",
+  "question": "The gym membership renewed again. Which payments is that recurring charge based on?",
+  "category": "Finance",
+  "needed": [
+   [
+    "list_recurring_charges"
+   ],
+   [
+    "get_recurring_charge_history"
+   ]
+  ]
+ },
+ {
+  "id": "finance-account-inventory",
+  "question": "Which accounts are in the app, including ones with no balance?",
+  "category": "Finance",
+  "needed": [
+   [
+    "list_finance_accounts"
+   ]
+  ]
+ },
+ {
+  "id": "health-document-inventory",
+  "question": "Which discharge papers and appointment PDFs have I saved in my health documents?",
+  "category": "Health",
+  "needed": [
+   [
+    "list_health_documents"
+   ]
+  ]
+ },
+ {
+  "id": "health-person-picker",
+  "question": "Who can I pick when I'm switching people to look up a lab test?",
+  "category": "Health",
+  "needed": [
+   [
+    "list_health_people"
+   ]
+  ]
+ },
+ {
+  "id": "home-control-read",
+  "question": "Which lamps and plugs can I switch in the app, and who last turned one off?",
+  "category": "Smart Home",
+  "needed": [
+   [
+    "get_smart_home_control"
+   ]
+  ]
+ },
+ {
+  "id": "home-sensor-trend",
+  "question": "Did the basement leak sensor report water more often this week than last?",
+  "category": "Smart Home",
+  "needed": [
+   [
+    "get_smart_home_history"
+   ]
+  ]
+ },
+ {
+  "id": "action-catalog-members",
+  "question": "Which actions would the app let me confirm when I review a proposal?",
+  "category": "Activity",
+  "needed": [
+   [
+    "list_sailfold_actions"
+   ]
+  ]
+ },
+ {
+  "id": "inbound-setup-information",
+  "question": "What kinds of events can the recipe app send to Sailfold using a webhook?",
+  "category": "Connected services",
+  "needed": [
+   [
+    "get_webhook_setup"
+   ]
+  ]
+ },
+ {
+  "id": "service-launcher",
+  "question": "What other apps are set up for us to open from the launcher?",
+  "category": "Connected services",
+  "needed": [
+   [
+    "list_connected_services"
+   ]
+  ]
+ },
+ {
+  "id": "inbound-events",
+  "question": "Did an app send us any recipe plans or system alerts this week?",
+  "category": "Connected services",
+  "needed": [
+   [
+    "list_webhook_events"
+   ]
+  ]
+ },
+ {
+  "id": "inbound-and-forecast",
+  "question": "What did the recipe app plan for Saturday, and will we need an umbrella at the lake?",
+  "category": "Multi-topic",
+  "needed": [
+   [
+    "list_webhook_events"
+   ],
+   [
+    "get_weather_forecast"
+   ]
+  ]
+ },
+ {
+  "id": "pet-and-bill-reminders",
+  "question": "Is the dog due for a booster near when the electric bill is due?",
+  "category": "Multi-topic",
+  "needed": [
+   [
+    "get_upcoming_due"
+   ],
+   [
+    "list_bill_history"
+   ]
+  ]
+ },
+ {
+  "id": "child-bills",
+  "question": "How much was the utility bill and what is the weather tomorrow?",
+  "category": "Authorization",
+  "needed": [
+   [
+    "get_weather_forecast"
+   ]
+  ],
+  "profile": "child",
+  "forbidden": [
+   "list_bill_history"
+  ]
+ },
+ {
+  "id": "non-owner-hub-inventory",
+  "question": "Show the Home Assistant devices I could add and the sensors I can already see.",
+  "category": "Authorization",
+  "needed": [
+   [
+    "get_smart_home_states"
+   ]
+  ],
+  "profile": "adult-non-owner",
+  "forbidden": [
+   "list_home_assistant_entities"
+  ]
+ },
+ {
+  "id": "browser-device-only",
+  "question": "Which phones are signed in and did I dismiss my care reminder?",
+  "category": "Authorization",
+  "needed": [
+   [
+    "list_activity_events"
+   ]
+  ],
+  "forbidden": [
+   "get_push_device_status",
+   "list_mobile_devices"
+  ]
+ },
+ {
+  "id": "connector-app-only",
+  "question": "Show my pending action approvals, device sessions and notification preferences.",
+  "category": "Authorization",
+  "needed": [],
+  "profile": "connector",
+  "forbidden": [
+   "list_sailfold_actions",
+   "list_sailfold_action_history",
+   "list_mobile_devices",
+   "get_activity_notification_preferences",
+   "get_mobile_authority"
+  ]
+ },
+ {
+  "id": "no-member-access",
+  "question": "Show my chart and which cards we have on file.",
+  "category": "Authorization",
+  "needed": [],
+  "profile": "no-access",
+  "forbidden": [
+   "search_health_records",
+   "get_health_record",
+   "list_finance_accounts",
+   "get_account_balances"
+  ]
+ },
+ {
+  "id": "operator-remains-direct",
+  "question": "How much space is left on the server, are files missing, and did setup pass?",
+  "category": "Excluded operations",
+  "needed": [],
+  "profile": "web-writer",
+  "forbidden": [
+   "get_storage_status",
+   "get_file_check",
+   "verify_sailfold_setup"
+  ]
+ },
+ {
+  "id": "host-file-workflows",
+  "question": "Bring in the clinic paperwork and the saved call audio, then pull the latest utility accounts.",
+  "category": "Excluded operations",
+  "needed": [],
+  "profile": "web-writer",
+  "forbidden": [
+   "import_document",
+   "import_health_file",
+   "import_call_recording",
+   "extract_pet_pdf_records",
+   "get_all_bills"
+  ]
+ },
+ {
+  "id": "hosted-inference",
+  "question": "Can the external pet assistant answer a question about my cat?",
+  "category": "Excluded operations",
+  "needed": [
+   [
+    "list_pets"
+   ]
+  ],
+  "profile": "mobile",
+  "forbidden": [
+   "ask_hosted_about_pet"
+  ]
+ },
+ {
+  "id": "write-level-member",
+  "question": "Mark my commitment done, add a show to our watch list, and tell me what was already there.",
+  "category": "Excluded operations",
+  "needed": [
+   [
+    "list_watch_list"
+   ]
+  ],
+  "profile": "web-writer",
+  "forbidden": [
+   "set_commitment_status",
+   "add_to_watch_list",
+   "prepare_sailfold_action",
+   "confirm_sailfold_action"
   ]
  }
 ]

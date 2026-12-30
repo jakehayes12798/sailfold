@@ -1,6 +1,7 @@
-"""Measure which tools the gateway's chat tool selection offers (GitHub issue 556).
+"""Measure which tools the gateway's chat tool selection offers.
 
-Runs the real C# selector through `dotnet test`, then checks that every needed tool was offered. No model, gateway or database.
+Runs the real C# selector through `dotnet test`. Reports missing required tools and
+forbidden offers for synthetic member profiles and questions. No model, gateway or database.
 
     python scripts/chat-eval/selection.py
 """
@@ -13,6 +14,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from collections import defaultdict
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -39,24 +41,41 @@ def choose(questions, limit=None):
 
 
 def main():
-    """Print the share of questions whose needed tools were all offered, and each miss."""
+    """Report overall and category results and name the unmet requirements."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--questions", default=str(HERE / "heldout.json"))
     parser.add_argument("--limit", type=int, help="most tools to offer (default: the gateway's own default)")
     args = parser.parse_args()
 
     questions = json.loads(pathlib.Path(args.questions).read_text(encoding="utf-8"))
+    if not questions:
+        parser.error("the question set is empty. Add at least one synthetic question and run again.")
     choices = choose(questions, args.limit)
-    missed = [
-        q for q in questions
-        if not all(set(group) & set(choices[q["id"]]) for group in q["needed"])
-    ]
+    missing_by_id = {}
+    forbidden_by_id = {}
+    categories = defaultdict(list)
+    for question in questions:
+        case_id = question["id"]
+        offered = set(choices[case_id])
+        missing_by_id[case_id] = [group for group in question.get("needed", []) if offered.isdisjoint(group)]
+        forbidden_by_id[case_id] = sorted(offered.intersection(question.get("forbidden", [])))
+        categories[question.get("category", "uncategorized")].append(case_id)
+
+    positive = [question["id"] for question in questions if question.get("needed")]
+    hit = sum(not missing_by_id[case_id] for case_id in positive)
+    if positive:
+        print(f"{hit}/{len(positive)} ({100 * hit / len(positive):.1f}%) positive cases received all required tools.")
     sizes = [len(c) for c in choices.values()]
-    hit = len(questions) - len(missed)
-    print(f"{hit}/{len(questions)} ({100 * hit / len(questions):.1f}%) had every needed tool offered. "
-          f"Tools offered: median {statistics.median(sizes):.0f}, most {max(sizes)}.")
-    for q in missed:
-        print(f"  missed {q['id']}: {q['question']} (needed {q['needed']})")
+    print(f"Tools offered: median {statistics.median(sizes):.0f}, most {max(sizes)}. "
+          f"Cases with forbidden offers: {sum(bool(offers) for offers in forbidden_by_id.values())}.")
+    for category, case_ids in sorted(categories.items()):
+        passed = sum(not (missing_by_id[case_id] or forbidden_by_id[case_id]) for case_id in case_ids)
+        print(f"  {category}: {passed}/{len(case_ids)} ({100 * passed / len(case_ids):.1f}%) passed")
+        for case_id in case_ids:
+            if missing_by_id[case_id]:
+                print(f"    {case_id} missing required tool groups: {missing_by_id[case_id]}")
+            if forbidden_by_id[case_id]:
+                print(f"    {case_id} offered forbidden tools: {forbidden_by_id[case_id]}")
 
 
 if __name__ == "__main__":
