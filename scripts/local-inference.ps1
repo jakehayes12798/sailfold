@@ -9,7 +9,7 @@ function Get-SailfoldOllamaVersion {
     $parsed = [version]'0.0.0'
     if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$' -or
         -not [version]::TryParse($Version, [ref]$parsed) -or $parsed -lt [version]'0.17.0') {
-        throw 'Ollama requires a stable version of 0.17.0 or newer with local-only mode. Download the standalone package for that release and pass -RuntimeVersion as three numbers, for example 0.17.0.'
+        throw "Ollama version '$Version' is not supported. Ollama requires a stable version of 0.17.0 or newer with local-only mode. Download the standalone package for that release and pass -RuntimeVersion as three numbers, for example 0.17.0."
     }
     return $parsed.ToString()
 }
@@ -18,10 +18,10 @@ function Get-SailfoldOllamaModel {
     param([string]$Model)
 
     if ($Model.Length -gt 120 -or $Model -notmatch '^(?:[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$') {
-        throw 'The model name is missing or malformed. Pass -Model with a local Ollama model and an explicit tag, for example qwen3.5:4b.'
+        throw "The model name '$Model' is missing or malformed. Pass -Model with a local Ollama model and an explicit tag, for example qwen3.5:4b."
     }
     if ($Model -match ':(?:.*-)?cloud$') {
-        throw 'Ollama cloud models are disabled for Sailfold. Pass -Model with a downloadable local tag.'
+        throw "Ollama cloud models are disabled for Sailfold, and '$Model' is one. Pass -Model with a downloadable local tag."
     }
     return $Model
 }
@@ -123,7 +123,7 @@ function Assert-SailfoldOllamaLoopback {
         -not [ipaddress]::TryParse($_, [ref]$ip) -or -not [ipaddress]::IsLoopback($ip)
     })
     if ($outside.Count) {
-        throw 'Port 11434 has a listener on a non-loopback interface. Stop that server, remove any proxy or Funnel route for port 11434, and start the Sailfold local inference task.'
+        throw "Port 11434 has a listener on a non-loopback interface ($($outside -join ', ')). Stop that server, remove any proxy or Funnel route for port 11434, and start the Sailfold local inference task."
     }
 }
 
@@ -204,7 +204,8 @@ function Get-SailfoldOllamaModelState {
     }
     $digest = [string]$entry.digest -replace '^sha256:', ''
     if ($digest -notmatch '^[a-f0-9]{64}$' -or ($ExpectedDigest -and $digest -ine $ExpectedDigest)) {
-        throw "Model '$Model' has no usable digest or differs from the expected digest. Compare it to the evaluation record and restore the approved versioned tag before enabling chat."
+        $wanted = if ($ExpectedDigest) { "'$ExpectedDigest'" } else { 'none given' }
+        throw "Model '$Model' has digest '$digest', which is unusable or differs from the expected digest ($wanted). Compare it to the evaluation record and restore the approved versioned tag before enabling chat."
     }
     $details = Invoke-SailfoldOllamaRequest -Path 'api/show' -Body @{ model = $Model }
     if ($entry.remote_host -or $entry.remote_model -or $details.remote_host -or $details.remote_model) {

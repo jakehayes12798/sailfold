@@ -70,7 +70,8 @@ function Get-OllamaRuntime {
     foreach ($listener in $listeners) {
         $program = (Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue).Path
         if ($program -notmatch ('^' + [regex]::Escape($runtimeRoot) + '\\[0-9]+\.[0-9]+\.[0-9]+\\ollama\.exe$')) {
-            throw 'Port 11434 is owned by a process outside the versioned Sailfold Ollama directory. Stop the conflicting server and run Start.'
+            $shown = if ($program) { "'$program'" } else { 'an unreadable path' }
+            throw "Port 11434 is owned by process $($listener.OwningProcess) at $shown, outside the versioned Sailfold Ollama directory '$runtimeRoot'. Stop that server and run Start."
         }
     }
     Get-SailfoldOllamaRuntimeVersion
@@ -130,11 +131,17 @@ if ($Action -eq 'Install') {
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
         -ExecutionTimeLimit ([timespan]::Zero)
     $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $taskAction -Principal $principal -Trigger $trigger -Settings $settings -Force
-    $reported = Start-OllamaTask
-    if ($reported -ne $version) {
-        Stop-OllamaTask
+    # A runtime that failed a startup check must not be left to start unattended at the next boot.
+    try {
+        $reported = Start-OllamaTask
+        if ($reported -ne $version) {
+            throw "The standalone directory is named '$version', but Ollama reported '$reported'. Remove '$bin' and use the archive for release $version."
+        }
+    } catch {
+        $cause = $_.Exception.Message
+        try { Stop-OllamaTask } catch { $cause = "$cause Stopping the runtime also failed: $($_.Exception.Message)" }
         Unregister-ScheduledTask -TaskPath '\' -TaskName $taskName -Confirm:$false
-        throw "The standalone directory is named '$version', but Ollama reported '$reported', so the boot task was removed. Remove '$bin' and run Install with the archive for release $version, or run Install for the previous version to restore it."
+        throw "Install failed, so the boot task was removed. $cause Then run Install again, or run Install for the previous version to restore it."
     }
     [pscustomobject]@{ State = 'Started'; RuntimeVersion = $reported; Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true; KeepAliveSeconds = $KeepAliveSeconds }
     return
@@ -149,13 +156,15 @@ if ($Action -in 'Stop', 'Restart') {
     if ($Action -eq 'Stop') { return [pscustomobject]@{ State = 'Stopped' } }
 }
 if ($Action -in 'Start', 'Restart') {
+    # The launcher waits between retries with the task still Running, and Task Scheduler ignores a second start then.
+    if ($Action -eq 'Start' -and $task.State -eq 'Running' -and -not (Get-OllamaListener)) { Stop-OllamaTask }
     return [pscustomobject]@{ State = 'Started'; RuntimeVersion = (Start-OllamaTask); Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true }
 }
 
 $Model = Get-SailfoldOllamaModel $Model
 $ExpectedDigest = $ExpectedDigest -replace '^sha256:', ''
 if ($ExpectedDigest -and $ExpectedDigest -notmatch '^[a-f0-9]{64}$') {
-    throw 'The expected digest must contain all 64 hexadecimal digits. Copy the digest recorded by Check or in the approved evaluation.'
+    throw "The expected digest '$ExpectedDigest' must contain all 64 hexadecimal digits. Copy the digest recorded by Check or in the approved evaluation."
 }
 $version = Get-OllamaRuntime
 if ($Action -eq 'Pull') {

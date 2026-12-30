@@ -31,12 +31,12 @@ $runtimeRoot = Join-Path "$work/files" 'SailfoldOllama'
 $stub = @{}
 function Reset-Stub {
     $stub.task = $null; $stub.orphan = $false; $stub.foreign = $false; $stub.stubborn = $false
-    $stub.stopped = @(); $stub.tags = @('synthetic/model:8b'); $stub.resident = $false; $stub.unloads = $true; $stub.acl = @()
+    $stub.stopped = @(); $stub.tags = @('synthetic/model:8b'); $stub.resident = $false; $stub.unloads = $true; $stub.acl = @(); $stub.cloudDisabled = $true; $stub.principal = $null
 }
 function Invoke-StubOllama($Path, $Body) {
     switch ($Path) {
         'api/version' { @{ version = '0.17.0' } }
-        'api/status' { @{ cloud = @{ disabled = $true } } }
+        'api/status' { @{ cloud = @{ disabled = $stub.cloudDisabled } } }
         'api/tags' { @{ models = @($stub.tags | ForEach-Object { @{ name = $_; digest = 'a' * 64 } }) } }
         'api/show' { @{ capabilities = @('tools') } }
         'api/ps' { @{ models = @(if ($stub.resident) { @{ name = 'synthetic/model:8b'; digest = 'a' * 64 } }) } }
@@ -47,10 +47,15 @@ function Invoke-StubOllama($Path, $Body) {
 }
 function Get-ScheduledTask { param($TaskPath, $TaskName) if ($stub.task) { [pscustomobject]@{ State = $stub.task } } }
 function Stop-ScheduledTask { param($TaskPath, $TaskName) $stub.task = 'Ready' }
-function Start-ScheduledTask { param($TaskPath, $TaskName) $stub.task = 'Running'; $stub.orphan = $true }
+# Like the real task, which ignores a second start while its launcher is running.
+function Start-ScheduledTask { param($TaskPath, $TaskName) if ($stub.task -ne 'Running') { $stub.task = 'Running'; $stub.orphan = $true } }
 function Get-ScheduledTaskInfo { param($TaskPath, $TaskName) [pscustomobject]@{ LastTaskResult = 1 } }
 function New-ScheduledTaskAction { param($Execute, $Argument, $WorkingDirectory) 'action' }
-function New-ScheduledTaskPrincipal { param($UserId, $LogonType, $RunLevel) 'principal' }
+function New-ScheduledTaskPrincipal {
+    param($UserId, $LogonType, $RunLevel)
+    $stub.principal = @{ UserId = $UserId; LogonType = $LogonType; RunLevel = $RunLevel }
+    'principal'
+}
 function New-ScheduledTaskTrigger { param([switch]$AtStartup) 'trigger' }
 function New-ScheduledTaskSettingsSet {
     param([switch]$StartWhenAvailable, [switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, $MultipleInstances, $ExecutionTimeLimit)
@@ -100,12 +105,15 @@ try {
     Assert-That ($programs.Owner -eq 'RX' -and $programs.Service -eq 'RX') 'Neither the owner nor Local Service can change the runtime binaries.'
     $data = $stub.acl | Where-Object { $_.Leaf -eq 'SailfoldOllama' }
     Assert-That ($data.Owner -eq 'M' -and $data.Service -eq 'M') 'The owner and Local Service can write the model folder.'
+    Assert-That ($stub.principal.UserId -ceq 'S-1-5-19' -and $stub.principal.LogonType -eq 'ServiceAccount' -and $stub.principal.RunLevel -eq 'Limited') 'The boot task runs as Local Service without elevation.'
     Assert-ManageFailure $install 'would be ignored' 'remove the folder'
 
     Assert-That ((Invoke-Manage @{ Action = 'Stop' }).State -eq 'Stopped') 'Stop succeeds.'
     Assert-That ($stub.stopped -contains 4242 -and -not $stub.orphan) 'Stop ends an ollama.exe left behind by the launcher.'
     Assert-That ((Invoke-Manage @{ Action = 'Start' }).State -eq 'Started') 'Start succeeds.'
     Assert-That ((Invoke-Manage @{ Action = 'Restart' }).State -eq 'Started') 'Restart succeeds with a left-behind process.'
+    $stub.task = 'Running'; $stub.orphan = $false
+    Assert-That ((Invoke-Manage @{ Action = 'Start' }).State -eq 'Started') 'Start recovers a launcher that is waiting to retry.'
 
     $stub.stubborn = $true
     Assert-ManageFailure @{ Action = 'Stop' } 'Synthetic access denial' 'Task Manager'
@@ -116,6 +124,13 @@ try {
     $mislabeled = @{ Action = 'Install'; RuntimeVersion = '0.18.0'; Archive = $zip; ChecksumFile = "$work/sha256sum.txt" }
     Assert-ManageFailure $mislabeled "reported '0.17.0'" 'previous version'
     Assert-That ($null -eq $stub.task) 'A mislabeled release leaves no boot task behind.'
+
+    Reset-Stub; $stub.cloudDisabled = $false
+    Assert-ManageFailure @{ Action = 'Install'; RuntimeVersion = '0.17.0' } 'cloud features are disabled' 'boot task was removed'
+    Assert-That ($null -eq $stub.task -and -not $stub.orphan) 'A runtime that fails startup checks is stopped and leaves no boot task.'
+
+    Reset-Stub; $stub.task = 'Running'; $stub.foreign = $true
+    Assert-ManageFailure @{ Action = 'Check'; Model = 'synthetic/model:8b' } 'process 4242' 'run Start'
 
     Remove-Item (Join-Path $runtimeRoot '0.17.0/sailfold-verified.sha256')
     Reset-Stub

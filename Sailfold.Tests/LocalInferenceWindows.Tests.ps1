@@ -19,14 +19,18 @@ $null = [Management.Automation.Language.Parser]::ParseFile($scriptFile, [ref]$to
 Assert-True ($errors.Count -eq 0) "The Windows management command parses. $errors"
 Assert-True ((Get-SailfoldOllamaVersion '0.17.0') -eq '0.17.0') 'A supported stable runtime version is accepted.'
 Assert-Failure { Get-SailfoldOllamaVersion '0.13.0' } 'local-only' 'standalone package'
+Assert-Failure { Get-SailfoldOllamaVersion '0.13.0' } "'0.13.0'" 'standalone package'
 Assert-Failure { Get-SailfoldOllamaVersion '..\outside' } 'stable version' 'standalone package'
 Assert-Failure { Get-SailfoldOllamaModel 'example' } 'malformed' 'explicit tag'
 Assert-Failure { Get-SailfoldOllamaModel 'example:4b-cloud' } 'cloud models' 'local tag'
+Assert-Failure { Get-SailfoldOllamaModel 'example:4b-cloud' } "'example:4b-cloud'" 'local tag'
+Assert-Failure { Get-SailfoldOllamaModel 'example' } "'example'" 'explicit tag'
 Assert-Failure { Get-SailfoldOllamaModel 'https://example.invalid/model:tag' } 'malformed' 'explicit tag'
 Assert-True ((Get-SailfoldOllamaModel 'synthetic/model:8b') -ceq 'synthetic/model:8b') 'A namespaced model with an explicit tag is accepted.'
 Assert-SailfoldOllamaLoopback $null
 Assert-SailfoldOllamaLoopback @('127.0.0.1', '::1')
 Assert-Failure { Assert-SailfoldOllamaLoopback @('127.0.0.1', '0.0.0.0') } 'non-loopback' 'Stop'
+Assert-Failure { Assert-SailfoldOllamaLoopback @('127.0.0.1', '0.0.0.0') } '0.0.0.0' 'Stop'
 Assert-Failure { Assert-SailfoldOllamaLoopback @('::') } 'non-loopback' 'Stop'
 
 $encoded = New-SailfoldOllamaCommand -Executable "C:\Synthetic App's\ollama.exe" -ModelDirectory 'C:\Synthetic Models' -KeepAliveSeconds 120
@@ -156,6 +160,7 @@ $script:loaded = $true
 $state = Get-SailfoldOllamaModelState @verify
 Assert-True ($state.State -eq 'Loaded' -and $state.VramBytes -eq 120 -and $state.LoadedContextLength -eq 16384) 'A resident model reports context size and VRAM.'
 Assert-Failure { Get-SailfoldOllamaModelState -Model $script:modelTag -ExpectedDigest ('b' * 64) } 'differs' 'restore'
+Assert-Failure { Get-SailfoldOllamaModelState -Model $script:modelTag -ExpectedDigest ('b' * 64) } $script:digest ('b' * 64)
 $script:hosted = $true
 Assert-Failure { Get-SailfoldOllamaModelState @verify } 'hosted inference' 'downloaded model'
 $script:hosted = $false
