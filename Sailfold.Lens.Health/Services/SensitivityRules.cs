@@ -40,10 +40,11 @@ public static partial class SensitivityRules
         "P043", "P044", "P961", // newborn affected by maternal alcohol or drug use
         "Z640", "Z641", "Z875", // unwanted pregnancy, multiparity and history of pregnancy complications
         // Inherited conditions, whose diagnosis is itself genetic information.
-        "G10", "G11", "G12", "G710", // ataxias, atrophies and dystrophies
-        "D56", "D57", "D66", "D67", // blood disorders
+        "G10", "G11", "G12", "G710", "G711", // ataxias, atrophies, dystrophies and myotonic disorders
+        "D56", "D57", "D66", "D67", "D680", "D681", "D682", "D685", // blood and clotting disorders
         "E70", "E71", "E72", "E74", "E75", "E76", "E84", // metabolism and cystic fibrosis
-        "Q85", "Q874", // phakomatoses and Marfan syndrome
+        "E7801", "E8311", "E850", "E851", "E852", // familial cholesterol, haemochromatosis and amyloidosis
+        "Q85", "Q8711", "Q874", // phakomatoses, Prader-Willi and Marfan syndrome
     ];
 
     // ICD-9-CM diagnosis prefixes, compared without the dot.
@@ -67,6 +68,10 @@ public static partial class SensitivityRules
         // Inherited conditions, as in the ICD-10 list.
         "2377", "270", "2710", "2711", "2727", "2770", "2775", "2824", "2826", "2860", "2861", "3334", "334", "335",
         "3590", "3591", "7595", "7596", "75981", "75982", "75983",
+        "2862", "2863", "2864", "28981", // other clotting disorders
+        // Broader than the ICD-10 codes, because ICD-9 does not separate the inherited forms: all pure
+        // hypercholesterolemia, iron metabolism and amyloidosis records.
+        "2720", "2750", "2773",
     ];
 
     // FHIR names ICD-9-CM diagnoses and procedures with one system; the OID table has only the diagnosis OID.
@@ -199,7 +204,7 @@ public static partial class SensitivityRules
     private static readonly string[] LabTypes = ["Observation", "DiagnosticReport", "ServiceRequest"];
 
     [GeneratedRegex(
-        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom|trisomy|down(?:'s)? syndrome|huntington(?:'s)? (?:disease|chorea)|cystic fibrosis|sickle[- ]cell|klinefelter|turner(?:'s)? syndrome|fragile[- ]x|muscular dystrophy|ha?emophilia|thalass|hereditary|gene mutation)",
+        @"\b(?:depression|depressive|major depress|anxiety|panic disorder|bipolar|schizo|psychosis|psychotic|psychiatr|psycholog|psychotherapy|post-?traumatic|ptsd|obsessive[- ]compulsive|attention[- ]deficit|adhd|autis|eating disorder|anorexia nervosa|bulimia|suicid|self[- ]?harm|mental health|mental disorder|behaviou?ral health|substance (?:use|abuse|dependence)|alcohol (?:use|abuse|dependence|withdrawal)|alcoholism|(?:opioid|cannabis|cocaine|stimulant|amphetamine|methamphetamine|sedative|hallucinogen|inhalant|alcohol|drug|nicotine|tobacco)[- ](?:use disorder|abuse|dependence)|personality disorder|borderline personality|mood disorder|dysthymi|adjustment disorder|acute stress|gender dysphoria|phq[- ]?[29]\b|gad[- ]?[27]\b|ivf\b|vasectom|tubal ligation|pregnan|abortion|miscarriage|contracept|infertility|fertility|in vitro fertili|obstetric|prenatal|antenatal|postpartum|chorionic gonadotropin|choriogonadotropin|hcg\b|sexually transmitted|hiv(?![a-z])|hpv(?![a-z])|human papilloma|rpr\b|vdrl|human immunodeficiency|chlamydi|gonorr|syphilis|treponema|trichomon|herpes simplex|genital herpes|genetic|genomic|brca|carrier screen|carrier status|karyotype|chromosom|trisomy|down(?:'s)? syndrome|huntington(?:'s)? (?:disease|chorea)|cystic fibrosis|sickle[- ]cell|klinefelter|turner(?:'s)? syndrome|fragile[- ]x|muscular dystrophy|ha?emophilia|thalass|hereditary|gene mutation|myotonic dystrophy|spinal muscular atrophy|marfan|phenylketonuria|neurofibromatosis|prader[- ]willi|tay[- ]sachs|von willebrand|factor (?:v|5) leiden|ha?emochromatosis|familial hypercholesterol)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex SensitiveWording();
