@@ -1,5 +1,4 @@
 using Sailfold.Core.Tools;
-using Serilog;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Core;
@@ -71,9 +70,9 @@ internal static class PetPdfReader
             var cause =
                 ex is PdfDocumentFormatException ? "its structure is damaged" : ex.GetType().Name;
             // The library's own message is not written for a caller, so it goes to the log only.
-            Log.Warning(ex, "The PDF reader could not read a document.");
+            var problem = ToolErrors.LoggedText($"The PDF reader could not read '{fileName}' ({cause}).", "Reading a pet PDF", ex);
             throw new ToolException(
-                $"The PDF reader could not read '{fileName}' ({cause}). Open it in a PDF viewer; if it displays, print it to a new PDF and import that copy, otherwise ask the clinic to send the record again."
+                $"{problem} Open it in a PDF viewer; if it displays, print it to a new PDF and import that copy, otherwise ask the clinic to send the record again."
             );
         }
     }

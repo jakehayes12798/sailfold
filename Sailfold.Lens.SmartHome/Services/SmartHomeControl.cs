@@ -210,9 +210,7 @@ public sealed class SmartHomeControl(
         }
         catch (Exception ex) when (ex is ArgumentException or ToolException)
         {
-            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ToolErrors.IsCallerFacing(ex)
-                ? ex.Message
-                : $"An unexpected server error ({ex.GetType().Name}) stopped the request before anything was sent.");
+            await RecordAsync(Guid.NewGuid(), viewer.Caller.PersonId!.Value, entity, wanted, "refused", ToolErrors.CallerText("Requesting a smart home change", ex));
             throw;
         }
         return await AddPendingAsync(

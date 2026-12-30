@@ -129,6 +129,7 @@ public sealed partial class SmartHomeTests
 
         var refused = Assert.Single(await EventsAsync(light), e => e.Outcome == "refused");
         Assert.Contains("unexpected server error", refused.Detail);
+        Assert.Contains("reference", refused.Detail);
         Assert.DoesNotContain(failure!.Message, refused.Detail);
     }
 

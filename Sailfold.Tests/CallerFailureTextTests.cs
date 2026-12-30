@@ -83,7 +83,7 @@ public class CallerFailureTextTests
             PetPdfReader.Read(Encoding.ASCII.GetBytes("%PDF-1.4\nnot a real document"), "synthetic.pdf")
         );
 
-        Assert.Matches(@"^The PDF reader could not read 'synthetic\.pdf' \([^:]+\)\. Open it", error.Message);
+        Assert.Matches(@"^The PDF reader could not read 'synthetic\.pdf' \([^:]+\)\. The full detail is in the server log under reference [0-9a-f]{8}\. Open it", error.Message);
     }
 
     /// <summary>A next step given by the caller replaces the general one, so the text never gives two.</summary>

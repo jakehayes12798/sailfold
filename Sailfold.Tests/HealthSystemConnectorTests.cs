@@ -855,6 +855,35 @@ public class HealthSystemConnectorTests(DbFixture fx) : IClassFixture<DbFixture>
         }
     }
 
+    /// <summary>A reply that is not JSON is reported as the health system's, not as a server fault or a network one.</summary>
+    [DbFact]
+    public async Task An_unreadable_reply_is_named_as_the_cause()
+    {
+        await Reset();
+        var store = new MemoryStore();
+        var (conn, _) = await Connection(store, "keep");
+
+        var result = Assert.Single(
+            await Connector(store).SyncAllAsync(new HttpClient(new MaintenancePage()), "c", null, default)
+        );
+
+        var row = await Reload(conn.Id);
+        foreach (var text in new[] { result.Message, row.LastError! })
+        {
+            Assert.Contains("sent a reply that could not be read", text);
+            Assert.Contains("under reference", text);
+            Assert.DoesNotContain("unexpected server error", text);
+            Assert.DoesNotContain("internet connection", text);
+            Assert.DoesNotContain("synthetic-page-text", text);
+        }
+    }
+
+    private sealed class MaintenancePage : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>synthetic-page-text</html>") });
+    }
+
     /// <summary>The result and the saved status describe a runtime file error the same caller-facing way tools do.</summary>
     [DbFact]
     public async Task A_file_error_during_a_sync_is_reported_by_type_and_reference()
