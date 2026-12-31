@@ -25,7 +25,7 @@ public static class SmartHomeConnectPage
     {
         app.MapGet(Route, (HttpContext c, SmartHomeConnections connections) =>
             {
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 var state = c.Request.Query["state"].FirstOrDefault();
                 return connections.PendingOrigin(state) is { } origin
                     ? SmallPage.Html(Form(state!, origin), 200)
@@ -38,7 +38,7 @@ public static class SmartHomeConnectPage
             .RequireRateLimiting(Limit);
         app.MapPost(Route, async (HttpContext c, SmartHomeConnections connections) =>
             {
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 if (!c.Request.HasFormContentType)
                     return SmallPage.Html(
                         "<p>Open the link from your assistant and use the form on that page.</p>",
