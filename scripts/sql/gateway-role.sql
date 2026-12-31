@@ -44,6 +44,7 @@ GRANT DELETE ON core.attachment TO __ROLE__;
 GRANT DELETE ON mail.mailbox TO __ROLE__;
 GRANT DELETE ON media.watch_list_entry TO __ROLE__;
 GRANT DELETE ON weather.location TO __ROLE__;
+GRANT DELETE ON core.location_observation TO __ROLE__;
 GRANT DELETE ON notifications.push_registration TO __ROLE__;
 GRANT DELETE ON notifications.push_delivery TO __ROLE__;
 -- Releasing a host alert's claim when the provider could not take it.

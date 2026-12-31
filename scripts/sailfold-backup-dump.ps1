@@ -7,6 +7,21 @@ function Select-SailfoldDump([string[]]$Names) {
         Sort-Object { $_ -replace '^[a-z]+-', '' } -Descending | Select-Object -First 1
 }
 
+# Tables whose rows the backup leaves out: precise observations and active collection consent
+# (docs/household-location.md). The backup excludes them and the restore test expects them empty.
+$SailfoldBackupExcludedData = @('core.location_observation', 'core.location_sharing')
+
+# How a table's restored row count compares with the live one: 'same', 'excluded' (left out of the backup on
+# purpose, so restored empty) or 'differs'.
+function Get-SailfoldRestoreVerdict([string]$Table, [string]$Live, [string]$Restored) {
+    if ($SailfoldBackupExcludedData -contains $Table) {
+        if ($Restored -eq '0') { return 'excluded' }
+        return 'differs'
+    }
+    if ($Restored -eq $Live) { return 'same' }
+    'differs'
+}
+
 function Invoke-SailfoldDump([string]$PgDump, [string[]]$Arguments) {
     # Windows PowerShell turns redirected native stderr into terminating errors under 'Stop', which would lose the exit code.
     $ErrorActionPreference = 'Continue'

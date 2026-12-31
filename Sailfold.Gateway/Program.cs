@@ -527,6 +527,18 @@ app.MapApi(HttpMethods.Post, "/wellness/usage/import", UsageEndpoint.ImportAsync
         "Stores whole days of app usage for the signed-in person, replacing what was stored for those days. Repeating a batch changes nothing.",
         new(ApiAuth.Phone, [400, 413, 415], typeof(UsageBatch))
     );
+app.MapApi(HttpMethods.Post, "/mobile/location", LocationEndpoint.ReportAsync)
+    .RequireAuthorization(GatewayPolicy.KnownUser)
+    .WithMetadata(new RequestSizeLimitAttribute(LocationEndpoint.MaxRequestBytes))
+    .RequireRateLimiting(LocationEndpoint.Limit)
+    .Produces<LocationEndpoint.Receipt>()
+    .Documented(
+        "reportHouseholdLocation",
+        "Phone uploads",
+        "Report the phone's latest Household Location observation or permission state",
+        "A signed Android session identifies the source. The consent revision must still be active. A retry or older report leaves the latest observation unchanged.",
+        new(ApiAuth.Phone, [400, 413, 415], typeof(LocationReport))
+    );
 foreach (var prefix in ApiRoutes.Prefixes)
 {
     var recordingRoutes = app.MapGroup(prefix + "/mobile/recordings")

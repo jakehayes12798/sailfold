@@ -281,6 +281,8 @@ INSERT INTO cleanup_step (record, target, condition) VALUES
     ('activity snoozes', 'notifications.activity_snooze', 'person_id = $1'),
     ('push registrations', 'notifications.push_registration', 'person_id = $1'),
     ('action proposals', 'mobile.confirmed_action_proposal', 'person_id = $1'),
+    ('latest location observations', 'core.location_observation', 'owner_person_id = $1'),
+    ('location sharing consent', 'core.location_sharing', 'owner_person_id = $1'),
     ('mobile sessions', 'mobile.session', 'person_id = $1'),
     ('call transcripts', 'calls.transcript', 'recording_id IN (SELECT id FROM calls.recording WHERE subject_id = $1)'),
     ('call recordings', 'calls.recording', 'subject_id = $1'),
@@ -313,6 +315,7 @@ INSERT INTO cleanup_step (record, target, condition) VALUES
     ('watch list entries', 'media.watch_list_entry', 'added_by_person_id = $1'),
     -- Its history is append-only, so a person whose commitment has history is kept and reported.
     ('commitments', 'commitments.commitment', 'owner_person_id = $1'),
+    ('location grant places', 'core.location_grant_place', 'grant_id IN (SELECT id FROM core.access_grant WHERE subject_id = $1 OR grantee_id = $1) OR place_id IN (SELECT id FROM weather.location WHERE owner_person_id = $1)'),
     ('weather locations', 'weather.location', 'owner_person_id = $1'),
     ('care shares', 'pets.care_share', 'created_by = $1'),
     ('goal shares', 'goals.share', 'grantee_person_id = $1 OR goal_id IN (SELECT id FROM goals.goal WHERE owner_person_id = $1)'),

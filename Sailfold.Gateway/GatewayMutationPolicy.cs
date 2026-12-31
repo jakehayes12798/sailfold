@@ -99,6 +99,9 @@ internal static class GatewayMutationPolicy
             [PetCareShareTools.CreateTool] = GatewayMutationKind.Disclosure,
             [PetCareShareTools.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
             [MobileDevices.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
+            [HouseholdLocationTools.ModeTool] = GatewayMutationKind.VersionedConsent,
+            [HouseholdLocationTools.GrantTool] = GatewayMutationKind.Disclosure,
+            [HouseholdLocationTools.RevokeTool] = GatewayMutationKind.DestructiveOrRevocation,
             ["revoke_health_share"] = GatewayMutationKind.DestructiveOrRevocation,
             [ConfirmedActionTools.DisconnectBankAction] =
                 GatewayMutationKind.DestructiveOrRevocation,

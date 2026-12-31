@@ -221,6 +221,17 @@ erDiagram
     core_household["core.household"] {
         uuid id PK
     }
+    core_location_grant_place["core.location_grant_place"] {
+        uuid grant_id PK, FK
+        uuid place_id FK
+    }
+    core_location_observation["core.location_observation"] {
+        uuid owner_person_id PK, FK
+        uuid session_id FK
+    }
+    core_location_sharing["core.location_sharing"] {
+        uuid owner_person_id PK, FK
+    }
     core_person_account["core.person_account"] {
         uuid id PK
         varchar login UK
@@ -231,6 +242,8 @@ erDiagram
         uuid subject_id FK
         varchar sha256 UK
     }
+    mobile_session["mobile.session"]
+    weather_location["weather.location"]
     core_data_subject ||--o{ core_access_grant : "grantee_id"
     core_data_subject ||--o{ core_access_grant : "subject_id"
     core_data_subject ||--o{ core_attachment : "subject_id"
@@ -250,6 +263,11 @@ erDiagram
     core_fact_claim |o--o{ core_fact_conflict : "resolved_claim_id, subject_id"
     core_data_subject ||--o{ core_guardianship : "child_id"
     core_data_subject ||--o{ core_guardianship : "guardian_id"
+    core_access_grant ||--o| core_location_grant_place : "grant_id"
+    weather_location ||--o{ core_location_grant_place : "place_id"
+    core_location_sharing ||--o| core_location_observation : "owner_person_id"
+    mobile_session ||--o{ core_location_observation : "session_id"
+    core_data_subject ||--o| core_location_sharing : "owner_person_id"
     core_data_subject ||--o{ core_person_account : "person_id"
     core_data_subject |o--o{ core_source_document : "subject_id"
 ```
@@ -466,6 +484,49 @@ Unique: `(id, subject_id)`; `(subject_id, lens, fact_key)` where `is_effective`
 | `updated_at` | timestamptz |  |  |  |
 
 Unique: `((true))`
+
+</details>
+
+<details>
+<summary><code>core.location_grant_place</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `grant_id` | uuid |  | PK, FK | `core.access_grant` |
+| `place_id` | uuid |  | FK | `weather.location` |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>core.location_observation</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `owner_person_id` | uuid |  | PK, FK | `core.location_sharing` |
+| `session_id` | uuid |  | FK | `mobile.session` |
+| `state` | text |  |  |  |
+| `observed_at` | timestamptz |  |  |  |
+| `received_at` | timestamptz |  |  |  |
+| `latitude` | float8 | yes |  |  |
+| `longitude` | float8 | yes |  |  |
+| `accuracy_meters` | float8 | yes |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
+
+</details>
+
+<details>
+<summary><code>core.location_sharing</code></summary>
+
+| Column | Type | Nullable | Key | References |
+|---|---|---|---|---|
+| `owner_person_id` | uuid |  | PK, FK | `core.data_subject` |
+| `mode` | text |  |  |  |
+| `revision` | uuid |  |  |  |
+| `created_at` | timestamptz |  |  |  |
+| `updated_at` | timestamptz |  |  |  |
 
 </details>
 

@@ -32,6 +32,9 @@ internal static class SessionToolFilter
         MonitorTools.InspectTool,
         MonitorTools.ChangeTool,
         MonitorTools.RunTool,
+        HouseholdLocationTools.ModeTool,
+        HouseholdLocationTools.GrantTool,
+        HouseholdLocationTools.RevokeTool,
     };
 
     /// <summary>Whether this request's session is of the kind the tool needs.</summary>

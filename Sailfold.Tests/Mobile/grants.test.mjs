@@ -51,6 +51,7 @@ test("Sharing keeps an uncertain revocation in context and checks server state w
     "./Integrations": { Integrations: "Integrations" },
     "./Services": { Services: "Services" },
     "./SharingOverview": { SharingOverview: "Overview" },
+    "./HouseholdLocation": { HouseholdLocationScreen: "HouseholdLocation" },
   });
   const calls = [];
   let reject;

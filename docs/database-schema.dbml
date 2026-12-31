@@ -272,6 +272,34 @@ Table core.household {
   }
 }
 
+Table core.location_grant_place {
+  "grant_id" "uuid" [pk]
+  "place_id" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table core.location_observation {
+  "owner_person_id" "uuid" [pk]
+  "session_id" "uuid" [not null]
+  "state" "text" [not null]
+  "observed_at" "timestamptz" [not null]
+  "received_at" "timestamptz" [not null]
+  "latitude" "float8"
+  "longitude" "float8"
+  "accuracy_meters" "float8"
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
+Table core.location_sharing {
+  "owner_person_id" "uuid" [pk]
+  "mode" "text" [not null]
+  "revision" "uuid" [not null]
+  "created_at" "timestamptz" [not null]
+  "updated_at" "timestamptz" [not null]
+}
+
 Table core.person_account {
   "id" "uuid" [pk]
   "login" "varchar(400)" [not null, unique]
@@ -1329,6 +1357,11 @@ Ref: core.fact_conflict."resolved_claim_id" > core.fact_claim."id"
 Ref: core.fact_conflict.("resolved_claim_id", "subject_id") > core.fact_claim.("id", "subject_id")
 Ref: core.guardianship."child_id" > core.data_subject."id"
 Ref: core.guardianship."guardian_id" > core.data_subject."id"
+Ref: core.location_grant_place."grant_id" - core.access_grant."id"
+Ref: core.location_grant_place."place_id" > weather.location."id"
+Ref: core.location_observation."owner_person_id" - core.location_sharing."owner_person_id"
+Ref: core.location_observation."session_id" > mobile.session."id"
+Ref: core.location_sharing."owner_person_id" - core.data_subject."id"
 Ref: core.person_account."person_id" > core.data_subject."id"
 Ref: core.source_document."subject_id" > core.data_subject."id"
 Ref: finance.account."subject_id" > core.data_subject."id"
@@ -1454,6 +1487,9 @@ TableGroup core {
   core.grant_event
   core.guardianship
   core.household
+  core.location_grant_place
+  core.location_observation
+  core.location_sharing
   core.person_account
   core.source_document
 }

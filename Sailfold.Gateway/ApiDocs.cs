@@ -61,6 +61,7 @@ internal static class ApiDocs
         [typeof(HealthConnectQuantity)] = ["value", "unit"],
         [typeof(HealthConnectActivity)] = ["system", "code"],
         [typeof(UsageBatch)] = ["sourceSystem", "collectorVersion", "deviceId", "usageAccess", "collectedAt", "timeZone", "days"],
+        [typeof(LocationReport)] = ["revision", "mode", "state", "observedAt"],
         [typeof(UsageDayUpload)] = ["date", "start", "end", "complete", "totalSeconds", "apps"],
         [typeof(AppUsageUpload)] = ["package", "seconds"],
         [typeof(AttachmentEndpoint.AttachmentMetadata)] = ["kind", "recordId"],

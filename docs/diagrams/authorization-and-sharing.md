@@ -1,7 +1,7 @@
 # Data ownership and sharing
 
 - **Status:** Implemented
-- **Purpose / scope:** who may read records, including how GuardianAI filters member read tools before applying sharing rules. [Household Lenses](../adr/0021-household-lenses.md) describes vehicles, app usage and other areas. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
+- **Purpose / scope:** who may read records and location observations, including how GuardianAI filters member read tools before applying sharing rules. [Household Lenses](../adr/0021-household-lenses.md) describes vehicles, app usage and other areas. Smart home control has its own [decision](../adr/0023-smart-home-control-is-opt-in-per-device.md).
 - **Source of truth:** [per-person access](../adr/0006-access-is-per-person.md), [health disconnection](../../Sailfold.Lens.Health/Services/HealthConnectionDisconnectService.cs), [shared rules](../../Sailfold.Data/HouseholdAccess.cs), [Health](../../Sailfold.Lens.Health/Services/AccessService.cs), [Finance](../../Sailfold.Lens.Finance/Services/AccessService.cs), [call recordings](../../Sailfold.Data/CallRecordingService.cs), [commitments](../../Sailfold.Lens.Coordination/CommitmentService.cs), [mailboxes](../../Sailfold.Lens.Mail/MailboxService.cs), [smart home reads](../../Sailfold.Lens.SmartHome/Services/SmartHomeQueries.cs), [pet care links](../../Sailfold.Gateway/PetCareShareEndpoint.cs), [admin explorer](../web-app.md), [chat selector](../../Sailfold.Gateway/ChatToolSelector.cs), [chat runner](../../Sailfold.Gateway/LocalChat.cs)
 
 ```mermaid
@@ -63,3 +63,21 @@ flowchart TD
 Being on the member list decides which tools an account may call. It does not change who owns a record or who may see it, and living in the same household grants no access to another person's health or finance records. The subject or their guardian creates a grant, and only they can disconnect a health system connection: a share never allows it. Refusals and reads of another person's records are written to the access log.
 
 Chat excludes host and operator tools and writes. A selected read can still require a per-record permission or make a provider request as documented in the [tool inventory](../mcp-tools.md#guardianai-chat-eligibility).
+
+## Household Location
+
+The Gateway checks collection consent, map access and the exact purpose of a proximity grant independently. The [location service](../../Sailfold.Gateway/HouseholdLocationService.cs) and [MCP access checks](../../Sailfold.Gateway/HouseholdLocationTools.cs) enforce the [permission matrix](../household-location.md#what-a-grant-permits).
+
+```mermaid
+flowchart LR
+  Owner["Signed-in location owner"] --> Consent["Collection mode and revision"]
+  Owner --> Access["Core access grant"]
+  Phone["Registered Android device"] --> Consent
+  Consent --> Report[("Latest observation")]
+  Access --> Map["Household map grant"]
+  Access --> Feature["Purpose and saved place grant"]
+  Map -->|Recent or stale point if sharing is active| Report
+  Feature -->|Recent proximity result if sharing is active| Report
+  Map --> Audit[("Core access log")]
+  Feature --> Audit
+```
