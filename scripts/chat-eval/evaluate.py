@@ -181,7 +181,8 @@ class Conversation:
                 raise EvaluationError(f"Tool {name} references an unavailable schema. Export a self-contained schema.") from error
             self.schema_errors.extend(errors)
             if errors:
-                result = {"error": "Invalid arguments. Follow the offered tool's argument schema."}
+                details = "; ".join(errors)
+                result = {"error": f"Invalid arguments. {details}. Correct the named fields using the offered tool schema."}
             elif is_write(self.known, name):
                 result = {"error": "Chat does not execute writes. Use the application to review and confirm changes."}
             else:

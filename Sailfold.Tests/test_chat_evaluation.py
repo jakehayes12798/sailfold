@@ -79,6 +79,9 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(3, len(result["schema_problems"]))
         self.assertTrue(any("$.options.vaccines" in error for error in result["schema_problems"]))
         self.assertFalse(result["passed"])
+        tool_reply = next(message["content"] for message in conversation.messages if message["role"] == "tool")
+        self.assertIn("$.options.vaccines", tool_reply)
+        self.assertIn("Correct the named fields", tool_reply)
 
     def test_unavailable_tool_fails_even_when_answer_matches(self):
         conversation = self.conversation([reply(calls=[tool_call()]), reply(calls=[tool_call("unavailable")]), reply("FVRCP")])
