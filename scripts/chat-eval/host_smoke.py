@@ -82,7 +82,10 @@ def cause(error):
 
 
 def sample(args, phase):
-    # The request waits well past the latency limit, so a slow Gateway is recorded with its host readings.
+    # Sample host pressure before the Gateway probe can block on a slow or unavailable process.
+    sampled_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    host = metrics()
+    # Allow a slow Gateway reply to finish so its latency can be measured.
     wait = max(30, args.gateway_limit * 2)
     failures = []
     start = time.monotonic()
@@ -94,7 +97,6 @@ def sample(args, phase):
     except (EvaluationError, OSError) as error:
         failures.append(f"Sailfold /healthz failed ({cause(error)}). Check the Gateway before continuing.")
     delay = time.monotonic() - start
-    host = metrics()
     if delay > args.gateway_limit:
         failures.append("Sailfold /healthz exceeded the approved latency limit.")
     if host["ram_available_mib"] < args.ram_floor:
@@ -105,7 +107,7 @@ def sample(args, phase):
             failures.append(f"GPU {index} exceeded the approved temperature limit.")
         if float(gpu["memory.total"]) - float(gpu["memory.used"]) < args.vram_floor:
             failures.append(f"GPU {index} free VRAM fell below the approved floor.")
-    return {"phase": phase, "utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    return {"phase": phase, "utc": sampled_at,
             "gateway_seconds": round(delay, 3), "host": host, "failures": failures}
 
 

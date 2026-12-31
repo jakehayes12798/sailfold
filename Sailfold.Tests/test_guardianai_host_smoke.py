@@ -121,6 +121,16 @@ class HostSmokeTests(unittest.TestCase):
                 self.assertEqual(readings, result["host"])
                 self.assertIn(expected, result["failures"][0])
 
+    def test_host_counters_are_measured_before_the_gateway_probe(self):
+        with patch.object(host_smoke, "metrics", return_value={"ram_available_mib": 4096, "gpus": []}) as metrics:
+            def timed_out(*args, **kwargs):
+                metrics.assert_called_once()
+                raise TimeoutError("Synthetic timeout.")
+
+            with patch.object(runtime.LocalService, "request", side_effect=timed_out):
+                result = host_smoke.sample(self.args, "load")
+        self.assertIn("Synthetic timeout.", result["failures"][0])
+
     def test_a_counter_error_stops_the_powershell_script(self):
         failed = subprocess.CalledProcessError(1, "powershell.exe", stderr="Synthetic CIM fault")
         with patch.object(host_smoke, "command", side_effect=failed) as command:
