@@ -363,7 +363,7 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task Household_changes_stay_within_the_rules()
     {
-        var guardian = fx.NewPerson("guardian");
+        var guardian = fx.NewPerson();
         var child = fx.NewPerson();
         await using var core = fx.Core();
         var people = new HouseholdPeople(core, TimeProvider.System);
@@ -372,7 +372,7 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         await people.AddGuardianAsync(guardian.Name, child.Name);
 
         Assert.Equal(1, await core.Guardianships.CountAsync(g => g.ChildId == child.Id));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => people.AddPersonAsync(guardian.Name.ToUpperInvariant()));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => people.AddPersonAsync(guardian.Name.ToLowerInvariant()));
         Assert.Contains("different letter case", error.Message);
     }
 
