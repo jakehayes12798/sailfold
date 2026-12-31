@@ -180,6 +180,26 @@ public sealed class BankLinkTransferTests(DbFixture fx) : IClassFixture<DbFixtur
     }
 
     [DbFact]
+    public async Task The_import_command_reads_the_file_and_reports_the_counts()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            // An empty list never reads a secret, so this runs without bws.
+            await File.WriteAllTextAsync(file, "[]");
+
+            var (code, output) = await Run(fx.ConnectionString, BankLinkCommand.ImportVerb, file);
+
+            Assert.Equal(0, code);
+            Assert.Contains("Imported 0", output);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [DbFact]
     public async Task An_item_already_held_by_someone_else_is_refused()
     {
         var owner = fx.NewPerson("Owner");
