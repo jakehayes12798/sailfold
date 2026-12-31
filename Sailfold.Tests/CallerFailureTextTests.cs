@@ -21,6 +21,15 @@ public class CallerFailureTextTests
             Task.FromException<HttpResponseMessage>(failure());
     }
 
+    private sealed class RefusedSearch : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)
+            {
+                Content = new StringContent("""{"issue":[{"diagnostics":"synthetic-upstream-detail"}]}"""),
+            });
+    }
+
     private static List<JsonElement> DocumentReference() =>
         [
             JsonDocument
@@ -50,6 +59,22 @@ public class CallerFailureTextTests
         });
     }
 
+    /// <summary>A search refusal retains its HTTP status and a reference without saving the upstream diagnostic.</summary>
+    [Fact]
+    public async Task A_refused_search_does_not_store_the_upstream_diagnostic()
+    {
+        using var http = new HttpClient(new RefusedSearch());
+        var fetched = await SmartFhirSync.FetchAsync(
+            http, Base, "synthetic-token", "pat1", CancellationToken.None,
+            new HashSet<string> { "patient/Condition.read" }
+        );
+
+        var note = Assert.Single(fetched.Notes);
+        Assert.Contains("HTTP 403", note);
+        Assert.Contains("under reference", note);
+        Assert.DoesNotContain("synthetic-upstream-detail", note);
+    }
+
     /// <summary>A document download that fails while connecting or reading is noted the same way.</summary>
     /// <param name="whileReading">Whether the failure is an <see cref="IOException">IOException</see>.</param>
     [Theory]
@@ -71,6 +96,7 @@ public class CallerFailureTextTests
         );
 
         var note = Assert.Single(notes);
+        Assert.DoesNotContain("Binary/a", note);
         Assert.Contains("under reference", note);
         Assert.DoesNotContain("synthetic-runtime-text", note);
     }
