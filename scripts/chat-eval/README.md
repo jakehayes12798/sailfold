@@ -85,6 +85,12 @@ placement and approved hardware budget, and known limitations in the decision re
 consistency first, then lower latency and memory use for candidates with comparable capabilities. Record the selected
 runtime settings, why the candidate was chosen, and the owner's sign-off after the full hardware run.
 
+## Check the Windows host under load
+
+[host_smoke.py](host_smoke.py) records synthetic inference latency, Windows resource counters and GPU readings while
+Sailfold and Jellyfin run on the same host, and fails against limits you supply. See
+[GuardianAI hardware verification](../../docs/guardianai-hardware-verification.md) for the procedure and options.
+
 ## Measure the tool selection
 
 Needs only the .NET SDK and Python; no model is involved:
