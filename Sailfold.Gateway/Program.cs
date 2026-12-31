@@ -237,8 +237,15 @@ if (args.Contains(BankLinkCommand.ExportVerb) || args.Contains(BankLinkCommand.I
     var transferBuilder = Host.CreateApplicationBuilder();
     transferBuilder.Configuration.AddUserSecrets<GatewayOptions>(optional: true);
     LoadServiceConfiguration(transferBuilder.Configuration);
+    // A failure message can point to the server log (the Secrets Manager store's does), so the logger has to be set up here too.
+    SerilogSetup.Configure(
+        includeConsoleSink: true,
+        path: transferBuilder.Configuration["Sailfold:Logging:FilePath"]
+            ?? SerilogSetup.DefaultGatewayLogPath
+    );
     transferBuilder.Logging.ClearProviders();
     Environment.ExitCode = await BankLinkCommand.RunAsync(args, transferBuilder, Console.Out);
+    await Log.CloseAndFlushAsync();
     return;
 }
 
