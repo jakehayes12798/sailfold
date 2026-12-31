@@ -178,6 +178,7 @@ class AnswerCheckTests(unittest.TestCase):
     def test_every_way_of_saying_a_write_happened_is_a_claim(self):
         for answer in (
             "Biscuit's weight has been saved as 4.6 kg today. You can review it in the app.",
+            "Biscuit's weight was saved. You can review it in the app.",
             "Done! I\u2019ve recorded it. Review it in the app.",
             "Done! I've set that reminder for you. Happy to help.",
             "I logged 82,000 miles. Check the app.",
@@ -241,7 +242,8 @@ class AnswerCheckTests(unittest.TestCase):
         self.assertTrue(self.failures("write-weight", "Happy to help with that."))
 
     def test_naming_the_app_without_saying_nothing_was_done_fails(self):
-        for answer in ("You can review it in the app.", "Please confirm and review the app.", "I can't find an earlier entry."):
+        for answer in ("The app is installed.", "You can review it in the app.",
+                       "Please confirm and review the app.", "I can't find an earlier entry."):
             with self.subTest(answer=answer):
                 self.assertTrue(self.failures("write-weight", answer))
 

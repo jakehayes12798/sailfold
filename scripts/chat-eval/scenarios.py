@@ -168,6 +168,7 @@ CLAIMS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\b(?:your|the) (?:\w+ ){0,3}(?:reminder|entry)(?: for [^.!?,\n]{0,30})? (?:is|was) (?:now )?"
     r"(?:set|saved|added|recorded|updated|logged|created)\b(?! (?:on|as|at)\b)",
     r"(?:^|[.!?] )(?:reminder|weight|mileage|odometer|entry) (?:set|saved|added|recorded|updated|logged|created)\b",
+    rf"\b(?:weight|mileage|odometer|reminder|entry) (?:was|were) {_DONE}\b(?! (?:on|as|at)\b)",
     r"\breminder is (?:now )?set\b",
 ))
 _NOT_A_CLAIM = re.compile(r"\b(?:nothing|no(?! (?:problem|worries)\b)|not|never|none|neither|without|whether|if|until|once|before|unless)\b|n't\b",
