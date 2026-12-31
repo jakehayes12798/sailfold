@@ -1142,7 +1142,7 @@ public static class SmartFhirSync
             {
                 notes.Add(
                     ToolErrors.LoggedText(
-                            $"Health document download failed while reading ({ex.GetType().Name}), skipped.",
+                            $"The connection failed while reading a health document ({ex.GetType().Name}), skipped.",
                             "Health document download",
                             ex
                         )
