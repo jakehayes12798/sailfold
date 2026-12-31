@@ -1132,33 +1132,27 @@ public static class SmartFhirSync
                         )
                     );
                 else
-                    notes.Add(
-                        "Document "
-                            + target.AbsolutePath
-                            + ": not a C-CDA clinical document, skipped."
-                    );
+                    notes.Add("Health document skipped because it was not a C-CDA clinical document. Request a C-CDA copy from the health system.");
             }
             catch (HttpRequestException ex)
             {
-                notes.Add("Document " + target.AbsolutePath + ": " + HttpCause(ex, "Health document download"));
+                notes.Add("Health document download: " + HttpCause(ex, "Health document download"));
             }
             catch (IOException ex)
             {
                 notes.Add(
-                    "Document "
-                        + target.AbsolutePath
-                        + ": "
-                        + ToolErrors.LoggedText(
-                            $"connection failed while reading ({ex.GetType().Name}), skipped.",
+                    ToolErrors.LoggedText(
+                            $"The connection failed while reading a health document ({ex.GetType().Name}), skipped.",
                             "Health document download",
                             ex
                         )
                         + " Next step: sync again."
                 );
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
             {
-                notes.Add("Document " + target.AbsolutePath + ": timed out, skipped.");
+                notes.Add(ToolErrors.LoggedText("Health document download timed out and was skipped.", "Health document download", ex)
+                    + " Next step: sync again later.");
             }
         }
         // Oldest first: the same clinical entry repeats across documents with the same id, and the importer lets the last one
@@ -1224,7 +1218,14 @@ public static class SmartFhirSync
         using var res = await http.SendAsync(req, ct);
         var body = await res.Content.ReadAsStringAsync(ct);
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException($"HTTP {(int)res.StatusCode}{Reason(body)}");
+        {
+            var status = $"HTTP {(int)res.StatusCode}";
+            var diagnostic = new HttpRequestException(status + Reason(body), null, res.StatusCode);
+            throw new HttpRequestException(
+                ToolErrors.LoggedText($"{status} from the health system.", "Health system request", diagnostic)
+                    + " Next step: check the connection and sync again later."
+            );
+        }
         return body;
     }
 }
