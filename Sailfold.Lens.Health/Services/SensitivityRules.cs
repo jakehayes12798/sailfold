@@ -47,6 +47,9 @@ public static partial class SensitivityRules
         "Q85", "Q8711", "Q874", // phakomatoses, Prader-Willi and Marfan syndrome
         "Q611", "Q612", "Q613", // polycystic kidney disease
         "Q774", "Q780", "Q796", // achondroplasia, osteogenesis imperfecta and Ehlers-Danlos syndrome
+        "D610", "D81", "E25", // constitutional aplastic anemia, combined immunodeficiency and adrenogenital disorders
+        "E884", "G60", "H355", "N07", // mitochondrial, neuropathy, retinal dystrophy and kidney disease
+        "A74", // other chlamydial diseases
     ];
 
     // ICD-9-CM diagnosis prefixes, compared without the dot.
@@ -74,6 +77,8 @@ public static partial class SensitivityRules
         "3592", "330", "2712", "27785", "27786", // myotonic, childhood cerebral, fructose, fatty acid and peroxisomal
         "2734", "2751", "2771", "2774", // alpha-1 antitrypsin, copper, porphyrin and bilirubin metabolism
         "75312", "75313", "75314", "7564", "75651", "75683", // polycystic kidney, bone and connective tissue
+        "2552", "2792", "27787", "2840", "356", "3627", // adrenogenital, immune, mitochondrial, anemia, nerve and retina
+        "07988", "07998", // other and unspecified chlamydial infection
         // Broader than the ICD-10 codes, because ICD-9 does not separate the inherited forms: all pure
         // hypercholesterolemia, iron metabolism and amyloidosis records.
         "2720", "2750", "2773",
