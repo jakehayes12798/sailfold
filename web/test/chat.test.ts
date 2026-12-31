@@ -148,6 +148,36 @@ test('a chat proposal shows the exact effect and waits for an explicit decision'
   });
 });
 
+test('a decided proposal stays decided after leaving Ask and coming back', async () => {
+  const proposal = {
+    action: 'pause_personal_reminder_monitor',
+    proposalId: '11111111-1111-4111-8111-111111111111',
+    idempotencyKey: '22222222-2222-4222-8222-222222222222',
+    hash: 'a'.repeat(64),
+    effect: 'Pause the synthetic reminder monitor across this login.',
+    expiresAt: new Date(Date.now() + 300_000).toISOString(),
+  };
+  const fake = gateway({ enabled: true }, () => json({ answer: 'Review the pause.', sources: [], proposal }), true);
+  await open('/dashboard/ask');
+  await ask('Pause my reminders');
+  await click('Approve');
+  await until(() => text().includes('Completed'), 'the receipt');
+
+  const go = (path: string) =>
+    react.act(async () => {
+      window.history.pushState(null, '', path);
+      window.dispatchEvent(new window.PopStateEvent('popstate'));
+    });
+  await go('/dashboard/household');
+  await until(() => !text().includes('Review the pause.'), 'another page');
+  await go('/dashboard/ask');
+  await until(() => text().includes('Review the pause.'), 'the answer again');
+  assert.match(text(), /Completed/);
+  assert.equal(button('Approve'), undefined);
+  assert.equal(button('Deny'), undefined);
+  assert.equal(fake.decisions.length, 1);
+});
+
 for (const [action, heading, effect, outcome, message] of [
   ['set_goal_state', 'Change goal state', 'Pause Synthetic Reading through May 4.',
     'applied', 'Completed'],

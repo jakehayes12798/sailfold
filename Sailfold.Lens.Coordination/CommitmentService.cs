@@ -76,6 +76,8 @@ public sealed class CommitmentService(
     private const int MaxTitle = 200;
     private const string NotFound =
         "No commitment with that id is available to you. Next step: call list_commitments and use an id from it.";
+    private const string OpenTwin =
+        "The same owner already has an open commitment with that title and due date, so nothing was changed. Next step: use that one, or choose a different title or date.";
 
     private sealed record Me(HouseholdCaller Caller, Guid Id, HashSet<Guid> Manages);
 
@@ -353,6 +355,8 @@ public sealed class CommitmentService(
         if (row is null)
             throw new ToolException("No commitment with that id belongs to your account. Open your commitments and select one you own.");
         var action = StatusEvent(row.Status, wanted);
+        if (await ReopenClashesAsync(core, row, wanted, ct))
+            throw new ToolException(OpenTwin);
         var effect = action is null
             ? $"Keep your commitment “{row.Title}” at {wanted}. Its status is already {wanted}."
             : $"Change your commitment “{row.Title}” from {row.Status} to {wanted}.";
@@ -376,7 +380,11 @@ public sealed class CommitmentService(
             item => item.Id == id && item.OwnerPersonId == personId && item.Version == version, ct);
         if (row is null)
             return "resource-changed";
-        if (ApplyStatus(row, WantedStatus(status)) is not { } action)
+        var wanted = WantedStatus(status);
+        // A matching open commitment may have been added since review.
+        if (await ReopenClashesAsync(core, row, wanted, ct))
+            return "resource-changed";
+        if (ApplyStatus(row, wanted) is not { } action)
             return "unchanged";
         Record(core, personId, row, action);
         return "applied";
@@ -459,10 +467,7 @@ public sealed class CommitmentService(
                         }
                 )
             {
-                throw new ToolException(
-                    "The same owner already has an open commitment with that title and due date, so nothing was changed. Next step: use that one, or choose a different title or date.",
-                    ex
-                );
+                throw new ToolException(OpenTwin, ex);
             }
             if (row.OwnerPersonId != me.Id)
                 await LogAsync(core, me, row.OwnerPersonId, tool, "allowed", 1);
@@ -528,6 +533,17 @@ public sealed class CommitmentService(
                     && c.Status == CommitmentStatus.Open,
                 ct
             );
+
+    // Only one open commitment may have an owner, title and due date, so reopening can clash with a newer one.
+    private static async Task<bool> ReopenClashesAsync(
+        CoreDbContext core,
+        Commitment row,
+        string wanted,
+        CancellationToken ct
+    ) =>
+        wanted == CommitmentStatus.Open
+        && row.Status != CommitmentStatus.Open
+        && await OpenDuplicateAsync(core, row.OwnerPersonId, row.TitleKey, row.DueOn, ct) is not null;
 
     private async Task<List<CommitmentView>> ViewsAsync(
         CoreDbContext core,
