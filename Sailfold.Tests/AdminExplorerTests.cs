@@ -239,6 +239,13 @@ public sealed class AdminExplorerGateTests
         Assert.False(AdminColumnPolicy.IsVisible("pets.care_share", "credential_hash"));
         Assert.False(AdminColumnPolicy.IsVisible("pets.care_share", "SomeNewColumn"));
     }
+
+    /// <summary>Pending approval details can contain private goal, commitment or watch list values.</summary>
+    [Fact]
+    public void Pending_action_review_details_are_hidden()
+    {
+        Assert.False(AdminColumnPolicy.Classified["mobile.confirmed_action_proposal.review_payload"]);
+    }
 }
 
 /// <summary>The explorer against a real database, with synthetic records.</summary>
