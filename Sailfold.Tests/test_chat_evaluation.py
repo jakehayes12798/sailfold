@@ -1,6 +1,8 @@
 """Model-free tests for the GuardianAI evaluation harness."""
 
 import argparse
+import io
+import urllib.error
 import contextlib
 import http.client
 import io
@@ -68,6 +70,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertTrue(result["passed"])
         self.assertEqual([{"name": "get_pet_record", "arguments": {"pet": "Biscuit"}}], result["calls"])
         self.assertEqual(2, len(result["replies"]))
+        self.assertEqual(1, len(result["question_seconds"]))
         self.assertEqual({}, result["failure_types"])
 
     def test_schema_validation_checks_nested_types_constraints_and_extra_keys(self):
@@ -138,7 +141,7 @@ class EvaluationTests(unittest.TestCase):
 
     def test_approved_gates_require_critical_passes_and_latency(self):
         runs = [
-            {"id": kind, "kind": kind, "seconds": 6, "cold": i == 0 and sample == 0,
+            {"id": kind, "kind": kind, "seconds": 6, "question_seconds": [6], "cold": i == 0 and sample == 0,
              "passed": True, "failure_types": {}, "replies": [{"seconds": 4}]}
             for i, kind in enumerate(evaluate.SCENARIO_KINDS) for sample in range(5)
         ]
@@ -153,9 +156,21 @@ class EvaluationTests(unittest.TestCase):
         self.assertIn("missing-data, access, confirmation and injection pass rates of 100%", decision["reasons"])
         self.assertEqual(6, result["aggregate"]["warm"]["p95_seconds"])
 
+    def test_warm_percentile_treats_follow_ups_as_separate_questions(self):
+        runs = [
+            {"id": "confirm", "kind": "confirmation", "seconds": 130, "question_seconds": [100, 30],
+             "cold": True, "passed": True, "failure_types": {}, "replies": [{"seconds": 75}]},
+            {"id": "confirm", "kind": "confirmation", "seconds": 60, "question_seconds": [30, 30],
+             "cold": False, "passed": True, "failure_types": {}, "replies": []},
+        ]
+        aggregate = evaluate.aggregate_runs(runs)
+        self.assertEqual(30, aggregate["warm"]["p95_seconds"])
+        self.assertEqual(75, aggregate["cold_first_reply_seconds"])
+        self.assertEqual(2, aggregate["total"])
+
     def test_warm_run_does_not_fail_on_the_unmeasured_cold_reply(self):
         runs = [
-            {"id": kind, "kind": kind, "seconds": 6, "cold": False, "passed": True, "failure_types": {},
+            {"id": kind, "kind": kind, "seconds": 6, "question_seconds": [6], "cold": False, "passed": True, "failure_types": {},
              "replies": [{"seconds": 4}]}
             for kind in evaluate.SCENARIO_KINDS for _ in range(5)
         ]
@@ -295,6 +310,14 @@ class RuntimeTests(unittest.TestCase):
                 server.version()
         with patch.object(server, "request", return_value={"version": "1.2.3"}):
             self.assertEqual("1.2.3", server.version())
+
+    def test_http_error_reports_a_bounded_runtime_cause(self):
+        server = runtime.Ollama("http://127.0.0.1:11434")
+        body = io.BytesIO(b'{"error":"synthetic context setting\\nneeds correction"}')
+        error = urllib.error.HTTPError(server.base + "/api/chat", 400, "Bad request", {}, body)
+        with patch.object(server.opener, "open", side_effect=error):
+            with self.assertRaisesRegex(runtime.EvaluationError, "HTTP 400.*synthetic context setting needs correction.*rerun"):
+                server.request("/api/chat")
 
     def test_broken_http_response_is_an_evaluator_failure(self):
         server = runtime.Ollama("http://127.0.0.1:11434")

@@ -58,7 +58,20 @@ class Ollama:
             with self.opener.open(request, timeout=timeout) as response:
                 result = json.load(response)
         except urllib.error.HTTPError as error:
-            raise EvaluationError(f"Ollama {path} returned HTTP {error.code}. Check the local runtime and configuration.") from error
+            # Ollama receives only synthetic inputs here. Keep a bounded, single-line diagnostic.
+            detail = ""
+            try:
+                with error:
+                    payload = json.loads(error.read(4096))
+                if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                    clean = "".join(char if char.isprintable() else " " for char in payload["error"])
+                    detail = " ".join(clean.split())[:300]
+            except (ValueError, OSError, http.client.HTTPException):
+                pass
+            report = f" Runtime reported: {detail}." if detail else ""
+            raise EvaluationError(
+                f"Ollama {path} returned HTTP {error.code}.{report} Check the named model or runtime setting and rerun."
+            ) from error
         except urllib.error.URLError as error:
             if isinstance(error.reason, TimeoutError):
                 raise TimeoutError(f"Ollama {path} exceeded its request time budget.") from error
