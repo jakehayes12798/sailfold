@@ -691,8 +691,12 @@ public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task A_sensitive_entry_raises_the_file_document_and_reflag_raises_old_rows()
     {
         var owner = fx.NewPerson();
+        var friend = fx.NewPerson();
         var provider = await NewProvider();
-        await Import(owner.Id, provider, Condition("c-1", "Z34.90"));
+        await Import(owner.Id, provider, Condition("c-1", "G12.9"));
+        var access = fx.Get<AccessService>();
+        using (DbFixture.As(owner.Login))
+            await access.CreateGrantAsync(await access.GetCallerAsync(), owner.Id, friend.Id, includeSensitive: false, null, null);
 
         await using (var db = fx.Health())
         {
@@ -707,7 +711,23 @@ public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
             await db.SaveChangesAsync();
         }
 
-        Assert.True(await Importer.ReflagSensitiveAsync() >= 2);
+        var preview = await Importer.ReflagSensitiveAsync(preview: true);
+        Assert.True(preview >= 2);
+        await using (var unchanged = fx.Health())
+        {
+            Assert.All(
+                await unchanged.Resources.Where(r => r.SubjectId == owner.Id && r.ResourceType != "Provenance").ToListAsync(),
+                r => Assert.Equal(Sensitivity.Standard, r.Sensitivity)
+            );
+        }
+        using (DbFixture.As(friend.Login))
+            Assert.Contains(provider.Name, await Tools.SearchHealthRecords(owner.Name, "Condition"));
+
+        Assert.Equal(preview, await Importer.ReflagSensitiveAsync());
+        using (DbFixture.As(friend.Login))
+            Assert.DoesNotContain(provider.Name, await Tools.SearchHealthRecords(owner.Name, "Condition"));
+        using (DbFixture.As(owner.Login))
+            Assert.Contains(provider.Name, await Tools.SearchHealthRecords("me", "Condition"));
 
         await using var check = fx.Health();
         Assert.All(
