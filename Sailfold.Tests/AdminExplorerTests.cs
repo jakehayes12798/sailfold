@@ -127,7 +127,7 @@ public sealed class AdminExplorerGateTests
             .ToList();
         // Exactly four endpoints are exposed, all under the versioned API.
         Assert.Equal(4, endpoints.Count);
-        Assert.All(endpoints, endpoint => Assert.True(endpoint.Path.StartsWith(ApiRoutes.Prefix + "/web/admin", StringComparison.Ordinal)));
+        Assert.All(endpoints, endpoint => Assert.True(endpoint.Item2.StartsWith(ApiRoutes.Prefix + "/web/admin", StringComparison.Ordinal)));
         return endpoints;
     }
 
