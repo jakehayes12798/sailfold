@@ -94,9 +94,12 @@ class HostSmokeTests(unittest.TestCase):
             with patch.object(host_smoke, "metrics", return_value=readings):
                 result = host_smoke.sample(self.args, "load")
         self.assertEqual(len(result["failures"]), 3)
-        self.assertIn("RAM", result["failures"][0])
-        self.assertIn("temperature", result["failures"][1])
-        self.assertIn("VRAM", result["failures"][2])
+        self.assertIn("RAM was 100 MiB, below the 1024 MiB floor", result["failures"][0])
+        self.assertIn("temperature was 90 \N{DEGREE SIGN}C, above the 80 \N{DEGREE SIGN}C limit", result["failures"][1])
+        self.assertIn("free VRAM was 46 MiB, below the 256 MiB floor", result["failures"][2])
+        for failure in result["failures"]:
+            self.assertIn("Stop the synthetic load", failure)
+            self.assertIn("docs/guardianai-hardware-verification.md", failure)
 
     def test_a_slow_gateway_is_a_latency_failure_that_keeps_the_host_readings(self):
         readings = {"ram_available_mib": 4096, "gpus": []}
@@ -106,7 +109,8 @@ class HostSmokeTests(unittest.TestCase):
                     result = host_smoke.sample(self.args, "load")
         self.assertEqual(30, request.call_args.kwargs["timeout"])
         self.assertEqual(readings, result["host"])
-        self.assertIn("latency limit", result["failures"][0])
+        self.assertIn("took 5.000 s and exceeded the approved latency limit of 1 s", result["failures"][0])
+        self.assertIn("Stop the synthetic load", result["failures"][0])
 
     def test_a_failed_gateway_request_or_status_keeps_the_host_readings(self):
         readings = {"ram_available_mib": 4096, "gpus": []}

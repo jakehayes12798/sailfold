@@ -97,16 +97,25 @@ def sample(args, phase):
     except (EvaluationError, OSError) as error:
         failures.append(f"Sailfold /healthz failed ({cause(error)}). Check the Gateway before continuing.")
     delay = time.monotonic() - start
+    recovery = "Stop the synthetic load and follow Recover and sign off in docs/guardianai-hardware-verification.md."
     if delay > args.gateway_limit:
-        failures.append("Sailfold /healthz exceeded the approved latency limit.")
-    if host["ram_available_mib"] < args.ram_floor:
-        failures.append("Available host RAM fell below the approved floor.")
+        failures.append(
+            f"Sailfold /healthz took {delay:.3f} s and exceeded the approved latency limit of "
+            f"{args.gateway_limit:g} s. {recovery}"
+        )
+    available_ram = host["ram_available_mib"]
+    if available_ram < args.ram_floor:
+        failures.append(f"Available host RAM was {available_ram} MiB, below the {args.ram_floor} MiB floor. {recovery}")
     for gpu in host["gpus"]:
         index = gpu["index"]
-        if float(gpu["temperature.gpu"]) > args.gpu_temp_limit:
-            failures.append(f"GPU {index} exceeded the approved temperature limit.")
-        if float(gpu["memory.total"]) - float(gpu["memory.used"]) < args.vram_floor:
-            failures.append(f"GPU {index} free VRAM fell below the approved floor.")
+        temperature = float(gpu["temperature.gpu"])
+        if temperature > args.gpu_temp_limit:
+            failures.append(
+                f"GPU {index} temperature was {temperature:g} °C, above the {args.gpu_temp_limit:g} °C limit. {recovery}"
+            )
+        free_vram = float(gpu["memory.total"]) - float(gpu["memory.used"])
+        if free_vram < args.vram_floor:
+            failures.append(f"GPU {index} free VRAM was {free_vram:g} MiB, below the {args.vram_floor} MiB floor. {recovery}")
     return {"phase": phase, "utc": sampled_at,
             "gateway_seconds": round(delay, 3), "host": host, "failures": failures}
 
