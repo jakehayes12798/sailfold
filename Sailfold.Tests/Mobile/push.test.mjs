@@ -307,3 +307,24 @@ test("the card says it is turning on only after a press, not while it checks on 
     await view.close();
   }
 });
+
+test("the retry button stays and says it is retrying until the new attempt finishes", async () => {
+  let attempt;
+  const PushCard = screen("PushCard", {
+    "./push": { pushDevice: null },
+    "./pushState": { syncPush: () => (attempt = Promise.withResolvers()).promise },
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
+  });
+  const view = await mount(PushCard, { gateway: gateway() });
+  const retry = () => view.find("Action").find((action) => action.title === "Retry notification setup");
+  try {
+    await act(async () => attempt.reject(new Error("synthetic offline")));
+    assert.equal(retry().busy, false);
+    await act(async () => void retry().onPress());
+    assert.equal(retry()?.busy, "Retrying…");
+    await act(async () => attempt.resolve("ask"));
+    assert.equal(retry(), undefined);
+  } finally {
+    await view.close();
+  }
+});

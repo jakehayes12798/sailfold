@@ -54,12 +54,15 @@ test("Sharing keeps an uncertain revocation in context and checks server state w
   });
   const calls = [];
   let reject;
+  let listed;
   const gateway = {
     has: (name) => !name.endsWith("_sailfold_action"),
     call: async (...args) => {
       calls.push(args);
       if (args[0] === "list_health_shares")
-        return { sharedByYouOrYourChildren: [], sharedWithYou: [] };
+        return new Promise((resolve) => {
+          listed = () => resolve({ sharedByYouOrYourChildren: [], sharedWithYou: [] });
+        });
       return new Promise((_, fail) => {
         reject = fail;
       });
@@ -111,7 +114,19 @@ test("Sharing keeps an uncertain revocation in context and checks server state w
         .find("DecisionModal")
         .some((modal) => modal.title === "Revoke Health access?"),
     );
-    await view.press("Check whether access was removed");
+    const check = () =>
+      view.find("Action").find((action) => action.title === "Check whether access was removed");
+    assert.equal(check().busy, false);
+    let checking;
+    await act(async () => {
+      checking = check().onPress();
+    });
+    // The pressed button stays in place and says it is working until the list is read.
+    assert.equal(check()?.busy, "Checking…");
+    await act(async () => {
+      listed();
+      await checking;
+    });
     assert.deepEqual(calls, [
       ["revoke_health_share", { shareId: id }],
       ["list_health_shares"],
