@@ -1,44 +1,17 @@
 // Disconnecting one health system connection, the same way in the web and phone apps.
-import { confirmAction, prepareAction, type Proposal } from "./actions.ts";
-import type { GatewayClient } from "./client.ts";
-import { field } from "./lensViews.ts";
+import { disconnectConfirmHint, disconnection } from "./disconnection.ts";
 
 export const disconnectHealthAction = "disconnect_health_connection";
 
-/** Asks the Gateway what disconnecting this connection would do. Nothing is changed. */
-export function prepareHealthDisconnect(
-  gateway: Pick<GatewayClient, "call">,
-  connectionId: string,
-): Promise<Proposal> {
-  return prepareAction(
-    gateway,
-    { action: disconnectHealthAction, target: connectionId },
-    "Your home server returned an invalid or expired proposal. Try again.",
-  );
-}
-
-/** Approves the reviewed proposal and returns its outcome. Sending it again reads the result and never runs it twice. */
-export async function confirmHealthDisconnect(
-  gateway: Pick<GatewayClient, "call">,
-  proposal: Proposal,
-): Promise<string> {
-  return field(
-    await confirmAction(
-      gateway,
-      disconnectHealthAction,
-      proposal,
-      "Your home server did not return a receipt for this approval. Check the connection list before trying again.",
-    ),
-  );
-}
+export const { prepare: prepareHealthDisconnect, confirm: confirmHealthDisconnect } =
+  disconnection(disconnectHealthAction);
 
 /** Added to a failure to prepare. The apps' error text does not repeat the server's reason, so this names the likely ones. */
 export const healthPrepareHint =
   "The connection may already be gone, or you may no longer be allowed to disconnect it. Refresh the list, then try again.";
 
 /** Added to a failure to confirm, whose cause the apps do not know. A running sync is an outcome of its own. */
-export const healthConfirmHint =
-  "Send the approval again. If it keeps failing, ask your home server operator to check the Gateway log.";
+export const healthConfirmHint = disconnectConfirmHint;
 
 const outcomes: Record<string, string> = {
   applied:

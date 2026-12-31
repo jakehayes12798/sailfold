@@ -177,6 +177,17 @@ export const capabilities: readonly Capability[] = [
     support: both(planned(121, "The web app pins Home cards but has no appearance setting yet.")),
   },
   {
+    id: "data-explorer",
+    title: "Database explorer for named administrators",
+    tools: [],
+    support: {
+      web: yes,
+      android: no("A dense, read-only desktop view, served only from the home server or a tailnet device."),
+      ios: no("A dense, read-only desktop view, served only from the home server or a tailnet device."),
+    },
+    needsReview: true,
+  },
+  {
     id: "device-unlock-restore",
     title: "Restore the session with the device unlock",
     tools: [],

@@ -410,6 +410,124 @@ public class SensitivityRulesTests
     [InlineData(RxNorm, "82819", true)]
     [InlineData(RxNorm, "29046", false)]
     [InlineData("urn:oid:2.16.840.1.113883.6.88", "351267", true)]
+    [InlineData(Snomed, "85005007", true)]
+    [InlineData(Snomed, "31956009", true)]
+    [InlineData(Snomed, "41040004", true)]
+    [InlineData(Snomed, "58756001", true)]
+    [InlineData(Snomed, "21647008", true)]
+    [InlineData(Snomed, "84758004", true)]
+    [InlineData(Snomed, "37344009", true)]
+    [InlineData(Snomed, "78267003", true)]
+    [InlineData(Snomed, "15167005", true)]
+    [InlineData(Snomed, "89765005", true)]
+    [InlineData(Snomed, "26416006", true)]
+    [InlineData(Snomed, "38247002", true)]
+    [InlineData(Snomed, "5002000", true)]
+    [InlineData(Snomed, "58727001", true)]
+    [InlineData(Snomed, "36923009", true)]
+    [InlineData(Snomed, "17226007", true)]
+    [InlineData(Snomed, "35919005", true)]
+    [InlineData(Snomed, "190905008", true)]
+    [InlineData(Snomed, "417357006", true)]
+    [InlineData(Snomed, "76670001", true)]
+    [InlineData(Snomed, "38804009", true)]
+    [InlineData(Snomed, "405769009", true)]
+    [InlineData(Snomed, "613003", true)]
+    [InlineData(Snomed, "28293008", true)]
+    [InlineData(Snomed, "19346006", true)]
+    [InlineData(Snomed, "5262007", true)]
+    [InlineData(Icd, "G10", true)]
+    [InlineData(Icd, "G11.1", true)]
+    [InlineData(Icd, "G12.21", true)]
+    [InlineData(Icd, "G71.01", true)]
+    [InlineData(Icd, "E84.0", true)]
+    [InlineData(Icd, "D56.1", true)]
+    [InlineData(Icd, "D57.00", true)]
+    [InlineData(Icd, "D66", true)]
+    [InlineData(Icd, "D67", true)]
+    [InlineData(Icd, "E70.0", true)]
+    [InlineData(Icd, "E71.0", true)]
+    [InlineData(Icd, "E72.11", true)]
+    [InlineData(Icd, "E74.02", true)]
+    [InlineData(Icd, "E75.02", true)]
+    [InlineData(Icd, "E76.01", true)]
+    [InlineData(Icd, "Q85.01", true)]
+    [InlineData(Icd, "Q87.40", true)]
+    [InlineData(Icd9, "333.4", true)]
+    [InlineData(Icd9, "334.0", true)]
+    [InlineData(Icd9, "335.0", true)]
+    [InlineData(Icd9, "359.1", true)]
+    [InlineData(Icd9, "277.00", true)]
+    [InlineData(Icd9, "282.4", true)]
+    [InlineData(Icd9, "282.60", true)]
+    [InlineData(Icd9, "286.0", true)]
+    [InlineData(Icd9, "286.1", true)]
+    [InlineData(Icd9, "270.1", true)]
+    [InlineData(Icd9, "759.5", true)]
+    [InlineData(Icd9, "759.82", true)]
+    [InlineData(Icd9, "759.83", true)]
+    [InlineData(Icd9, "237.71", true)]
+    [InlineData(Loinc, "21654-9", true)]
+    [InlineData(Loinc, "21658-0", true)]
+    [InlineData(Loinc, "21667-1", true)]
+    [InlineData(Loinc, "21695-2", true)]
+    [InlineData(Loinc, "55233-1", true)]
+    [InlineData(Loinc, "51969-4", true)]
+    [InlineData(Icd, "G43.909", false)]
+    [InlineData(Icd, "E73.9", false)]
+    [InlineData(Icd, "D50.9", false)]
+    [InlineData(Icd9, "359.21", true)]
+    [InlineData(Icd9, "330.1", true)]
+    [InlineData(Icd9, "271.2", true)]
+    [InlineData(Icd9, "277.85", true)]
+    [InlineData(Icd9, "277.86", true)]
+    [InlineData(Icd9, "271.3", false)]
+    [InlineData(Icd9, "346.90", false)]
+    [InlineData(Icd, "G71.11", true)]
+    [InlineData(Icd, "Q87.11", true)]
+    [InlineData(Icd, "D68.00", true)]
+    [InlineData(Icd, "D68.1", true)]
+    [InlineData(Icd, "D68.2", true)]
+    [InlineData(Icd, "D68.51", true)]
+    [InlineData(Icd, "E78.011", true)]
+    [InlineData(Icd, "E83.110", true)]
+    [InlineData(Icd, "E85.1", true)]
+    [InlineData(Icd9, "272.0", true)]
+    [InlineData(Icd9, "275.01", true)]
+    [InlineData(Icd9, "277.39", true)]
+    [InlineData(Icd9, "286.2", true)]
+    [InlineData(Icd9, "286.3", true)]
+    [InlineData(Icd9, "286.4", true)]
+    [InlineData(Icd9, "289.81", true)]
+    [InlineData(Icd, "E78.00", false)]
+    [InlineData(Icd, "D68.4", false)]
+    [InlineData(Icd, "D55.0", true)]
+    [InlineData(Icd, "D58.0", true)]
+    [InlineData(Icd, "E80.20", true)]
+    [InlineData(Icd, "E83.01", true)]
+    [InlineData(Icd, "E88.01", true)]
+    [InlineData(Icd, "Q61.19", true)]
+    [InlineData(Icd, "Q61.2", true)]
+    [InlineData(Icd, "Q61.3", true)]
+    [InlineData(Icd, "Q77.4", true)]
+    [InlineData(Icd, "Q78.0", true)]
+    [InlineData(Icd, "Q79.60", true)]
+    [InlineData(Icd9, "282.0", true)]
+    [InlineData(Icd9, "282.1", true)]
+    [InlineData(Icd9, "282.2", true)]
+    [InlineData(Icd9, "282.3", true)]
+    [InlineData(Icd9, "273.4", true)]
+    [InlineData(Icd9, "275.1", true)]
+    [InlineData(Icd9, "277.1", true)]
+    [InlineData(Icd9, "277.4", true)]
+    [InlineData(Icd9, "753.12", true)]
+    [InlineData(Icd9, "753.13", true)]
+    [InlineData(Icd9, "753.14", true)]
+    [InlineData(Icd9, "756.4", true)]
+    [InlineData(Icd9, "756.51", true)]
+    [InlineData(Icd9, "756.83", true)]
+    [InlineData(Icd, "Q61.00", false)]
+    [InlineData(Icd9, "753.10", false)]
     public void Codes_are_classified(string system, string code, bool expected) =>
         Assert.Equal(
             expected,
@@ -462,6 +580,44 @@ public class SensitivityRulesTests
     /// <summary>Common names for tests, conditions and procedures in the sensitive categories are recognised.</summary>
     /// <param name="text">The name as written on a record.</param>
     [Theory]
+    [InlineData("Trisomy 21")]
+    [InlineData("Down syndrome")]
+    [InlineData("Down's syndrome")]
+    [InlineData("Huntington's chorea")]
+    [InlineData("Huntington disease")]
+    [InlineData("Cystic fibrosis")]
+    [InlineData("Sickle cell trait")]
+    [InlineData("Klinefelter syndrome")]
+    [InlineData("Turner syndrome")]
+    [InlineData("Fragile X syndrome")]
+    [InlineData("Duchenne muscular dystrophy")]
+    [InlineData("Hemophilia A")]
+    [InlineData("Beta thalassemia")]
+    [InlineData("Hereditary ataxia")]
+    [InlineData("CFTR gene mutation analysis")]
+    [InlineData("Myotonic dystrophy")]
+    [InlineData("Spinal muscular atrophy")]
+    [InlineData("Marfan syndrome")]
+    [InlineData("Phenylketonuria")]
+    [InlineData("Neurofibromatosis type 1")]
+    [InlineData("Prader-Willi syndrome")]
+    [InlineData("Tay-Sachs disease")]
+    [InlineData("von Willebrand disease")]
+    [InlineData("Factor V Leiden mutation")]
+    [InlineData("Hemochromatosis")]
+    [InlineData("Familial hypercholesterolemia")]
+    [InlineData("Down’s syndrome")]
+    [InlineData("Huntington’s disease")]
+    [InlineData("Turner’s syndrome")]
+    [InlineData("Acute intermittent porphyria")]
+    [InlineData("Wilson's disease")]
+    [InlineData("Alpha-1 antitrypsin deficiency")]
+    [InlineData("Polycystic kidney disease")]
+    [InlineData("Osteogenesis imperfecta")]
+    [InlineData("Achondroplasia")]
+    [InlineData("Ehlers-Danlos syndrome")]
+    [InlineData("Hereditary spherocytosis")]
+    [InlineData("G6PD deficiency")]
     [InlineData("HIV1 RNA")]
     [InlineData("HIV1/2 Ab")]
     [InlineData("HPV")]
@@ -535,8 +691,12 @@ public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
     public async Task A_sensitive_entry_raises_the_file_document_and_reflag_raises_old_rows()
     {
         var owner = fx.NewPerson();
+        var friend = fx.NewPerson();
         var provider = await NewProvider();
-        await Import(owner.Id, provider, Condition("c-1", "Z34.90"));
+        await Import(owner.Id, provider, Condition("c-1", "G12.9"));
+        var access = fx.Get<AccessService>();
+        using (DbFixture.As(owner.Login))
+            await access.CreateGrantAsync(await access.GetCallerAsync(), owner.Id, friend.Id, includeSensitive: false, null, null);
 
         await using (var db = fx.Health())
         {
@@ -551,7 +711,23 @@ public class SensitivityStorageTests(DbFixture fx) : IClassFixture<DbFixture>
             await db.SaveChangesAsync();
         }
 
-        Assert.True(await Importer.ReflagSensitiveAsync() >= 2);
+        var preview = await Importer.ReflagSensitiveAsync(preview: true);
+        Assert.True(preview >= 2);
+        await using (var unchanged = fx.Health())
+        {
+            Assert.All(
+                await unchanged.Resources.Where(r => r.SubjectId == owner.Id && r.ResourceType != "Provenance").ToListAsync(),
+                r => Assert.Equal(Sensitivity.Standard, r.Sensitivity)
+            );
+        }
+        using (DbFixture.As(friend.Login))
+            Assert.Contains(provider.Name, await Tools.SearchHealthRecords(owner.Name, "Condition"));
+
+        Assert.Equal(preview, await Importer.ReflagSensitiveAsync());
+        using (DbFixture.As(friend.Login))
+            Assert.DoesNotContain(provider.Name, await Tools.SearchHealthRecords(owner.Name, "Condition"));
+        using (DbFixture.As(owner.Login))
+            Assert.Contains(provider.Name, await Tools.SearchHealthRecords("me", "Condition"));
 
         await using var check = fx.Health();
         Assert.All(

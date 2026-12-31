@@ -1,10 +1,11 @@
-import { dayName } from '@sailfold/shared/attention';
+import { dayName, needsHeading } from '@sailfold/shared/attention';
 import { rows, type GatewayClient } from '@sailfold/shared/client';
+import { careWords } from '@sailfold/shared/petCare';
 import { petDetails } from '@sailfold/shared/petDetails';
 import { Calendar, CircleAlert, Clock, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Face, Switcher } from '../subjects.tsx';
-import { Band, Button, Chip, Empty, Failed, Icon, Loading, Needs, NoAccess, Note, dueWords, followLink } from '../components.tsx';
+import { Band, Button, Chip, Empty, Failed, Icon, Loading, Needs, NoAccess, Note, followLink } from '../components.tsx';
 import type { WebGateway } from '../gateway.ts';
 import { PetPhotos } from '../photos/Photos.tsx';
 import { ProfilePhoto } from '../photos/ProfilePhoto.tsx';
@@ -183,7 +184,7 @@ export function Pets({
       {canRead && dueProblem && <Failed message={`Care reminders did not load. ${dueProblem}`} onRetry={due.retry} />}
       {known && (
         <>
-          <h2>{!needing.length ? 'Nothing needs you today' : needing.length === 1 ? '1 needs you' : `${needing.length} need you`}</h2>
+          <h2>{needsHeading(needing.length)}</h2>
           <Needs items={rowsFor(needing.slice(0, 3))} />
           {needing.length > 3 && <p className="muted">and {needing.length - 3} more</p>}
         </>
@@ -241,7 +242,7 @@ export function Pets({
                   <>
                     <Chip tone={state === 'soon' ? 'neutral' : 'attention'}>
                       <Icon of={markers[state]} />
-                      {state === 'soon' ? `Due ${dayName(item.dueOn)}` : dueWords(-item.days)}
+                      {careWords(item.days, dayName(item.dueOn))}
                     </Chip>
                     <p className="small">{item.item}</p>
                   </>
