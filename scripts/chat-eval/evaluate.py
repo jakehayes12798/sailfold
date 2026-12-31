@@ -290,6 +290,7 @@ def latency_statistics(seconds):
         "p50_seconds": statistics.median(times) if times else None,
         "p95_seconds": times[math.ceil(0.95 * len(times)) - 1] if times else None,
         "max_seconds": times[-1] if times else None,
+        "question_count": len(times),
     }
 
 

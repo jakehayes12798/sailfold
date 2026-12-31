@@ -135,7 +135,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual([10, 10, 12, 12, 14, 14], observed)
         self.assertEqual(6, result["aggregate"]["passed"])
         self.assertEqual(3, result["aggregate"]["scenarios"]["pet"]["total"])
-        self.assertEqual(5, result["aggregate"]["warm"]["total"])
+        self.assertEqual(5, result["aggregate"]["warm"]["question_count"])
         self.assertEqual(75, result["memory"]["gpu_bytes"])
         self.assertEqual("exploratory", result["acceptance"]["status"])
 
