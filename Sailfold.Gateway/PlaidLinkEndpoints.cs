@@ -23,7 +23,7 @@ internal static class PlaidLinkEndpoints
     {
         app.MapGet("/plaid/link", (HttpContext c, PlaidWebLink plaid) =>
             {
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 var state = c.Request.Query["state"].FirstOrDefault();
                 return plaid.Find(state) is { } pending
                     ? RequesterSession.Page(
@@ -36,7 +36,7 @@ internal static class PlaidLinkEndpoints
             .RequireRateLimiting(GatewayRateLimit.PlaidLinkLimit);
         app.MapPost("/plaid/link", async (HttpContext c, PlaidWebLink plaid) =>
             {
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 var state = c.Request.HasFormContentType
                     ? (await c.Request.ReadFormAsync(c.RequestAborted))["state"].FirstOrDefault()
                     : null;
