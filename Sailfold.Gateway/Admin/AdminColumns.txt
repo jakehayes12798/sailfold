@@ -14,7 +14,7 @@ calls.transcript recording_id text engine_version model language generated_at cr
 core.care_reminder id subject_id domain event_key item_kind item_display due_on due_date_is_manual opted_in status updated_at created_at
 commitments.commitment id owner_person_id title title_key due_on status visibility shared_with created_at updated_at
 commitments.event id commitment_id actor_person_id action due_on visibility created_at
-mobile.confirmed_action_proposal id account_id person_id session_id action resource_version !hash !idempotency_key created_at expires_at receipt_id completed_at outcome updated_at
+mobile.confirmed_action_proposal id account_id person_id session_id action resource_version !hash !idempotency_key created_at expires_at receipt_id completed_at outcome updated_at !review_payload
 mail.mailbox id owner_person_id alias is_shared !token_secret_id connected_at created_at updated_at
 notifications.host_alert id key active body changed_at raised_at created_at updated_at
 notifications.host_alert_delivery registration_id alert_id revision person_id sent_at created_at updated_at
