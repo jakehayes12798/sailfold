@@ -99,6 +99,14 @@ internal object LocationCollection {
     private val deadline = SystemClock.elapsedRealtime() + leaseMs
     private val expire = Runnable { if (active === this) stop(context) }
     private val retry = Runnable { send() }
+    private val retryProvider = Runnable { registerProvider() }
+    private val providerRecovery = LocationProviderRecovery(
+      reportUnavailable = { submit(report("unavailable")) },
+      scheduleRetry = {
+        main.removeCallbacks(retryProvider)
+        main.postDelayed(retryProvider, retryMs)
+      },
+    )
     private var pending: JSONObject? = null
     private var sending = false
     @Volatile private var stopped = false
@@ -106,6 +114,7 @@ internal object LocationCollection {
 
     private val listener = object : LocationListener {
       override fun onLocationChanged(fix: Location) {
+        if (ended()) return
         if (!hasPermission()) {
           permissionDenied()
         } else if (fix.hasAccuracy() && fix.accuracy > 0 && fix.accuracy <= 100_000) {
@@ -116,7 +125,11 @@ internal object LocationCollection {
           submit(point)
         }
       }
-      override fun onProviderDisabled(provider: String) = submit(report("unavailable"))
+      override fun onProviderDisabled(provider: String) {
+        if (ended()) return
+        manager.removeUpdates(this)
+        providerRecovery.registrationFailed()
+      }
       @Deprecated("Deprecated by Android")
       override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
     }
@@ -126,26 +139,35 @@ internal object LocationCollection {
       context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     fun register() {
+      main.removeCallbacks(expire)
       main.postDelayed(expire, leaseMs)
+      registerProvider()
+    }
+
+    private fun registerProvider() {
+      if (ended()) return
       if (!hasPermission()) {
         permissionDenied()
         return
       }
+      val enabled = manager.getProviders(true)
       val providers = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
       val provider = providers.firstOrNull {
-        it in manager.getProviders(true) && (it != LocationManager.GPS_PROVIDER ||
+        it in enabled && (it != LocationManager.GPS_PROVIDER ||
           context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
       }
       if (provider == null) {
-        submit(report("unavailable"))
+        providerRecovery.registrationFailed()
         return
       }
       try {
         manager.requestLocationUpdates(provider, interval, distance, listener, Looper.getMainLooper())
+        main.removeCallbacks(retryProvider)
+        providerRecovery.registered()
       } catch (_: SecurityException) {
         permissionDenied()
       } catch (_: IllegalArgumentException) {
-        submit(report("unavailable"))
+        providerRecovery.registrationFailed()
       }
     }
 
@@ -154,10 +176,12 @@ internal object LocationCollection {
       pending = null
       main.removeCallbacks(expire)
       main.removeCallbacks(retry)
+      main.removeCallbacks(retryProvider)
       manager.removeUpdates(listener)
     }
 
     private fun permissionDenied() {
+      main.removeCallbacks(retryProvider)
       manager.removeUpdates(listener)
       terminalReport = true
       submit(report("permission-denied"))
@@ -176,7 +200,7 @@ internal object LocationCollection {
     }
 
     private fun send() {
-      if (stopped || sending || SystemClock.elapsedRealtime() >= deadline) return
+      if (ended() || sending) return
       if (!terminalReport && !hasPermission()) {
         permissionDenied()
         return
@@ -221,6 +245,13 @@ internal object LocationCollection {
         }
       }
     }
+
+    private fun ended(): Boolean {
+      if (stopped) return true
+      if (SystemClock.elapsedRealtime() < deadline) return false
+      if (active === this) stop(context)
+      return true
+    }
   }
 }
 
@@ -245,7 +276,7 @@ class LocationSharingService : Service() {
         PendingIntent.FLAG_IMMUTABLE)
       val notification = Notification.Builder(this, channel)
         .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-        .setContentTitle("Household Location is sharing")
+        .setContentTitle("Household Location is on")
         .setContentText("Background updates are best effort.")
         .setOnlyAlertOnce(true)
         .setOngoing(true)
