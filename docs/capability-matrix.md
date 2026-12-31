@@ -31,7 +31,7 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Access history | Yes | Yes | Yes |  |
 | Ask curated questions | Yes | Yes | Yes |  |
 | Ask a hosted model about one pet | No | Yes | Yes | web: The web app does not use this hosted model: its Ask page has the curated questions and, where the household turns it on, chat with its own model. The home server offers the hosted tool to phones only. Needs owner review. |
-| Free-form chat with the household's own model, when turned on | Yes | Planned (#18) | Planned (#18) | android, ios: Mobile chat is left to stage 2 of local chat. Needs owner review. |
+| Free-form chat with the household's own model, when turned on | Yes | Yes | Yes |  Needs owner review. |
 | Care activity feed and notification choices | Yes | Yes | Yes |  |
 | Events from your apps | Yes | Yes | Yes |  |
 | Services launcher | Yes | Yes | Yes |  |

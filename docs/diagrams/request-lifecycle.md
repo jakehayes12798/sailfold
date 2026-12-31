@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Purpose / scope:** the phone's app usage upload, local chat requests and decisions on chat proposals. Browser sessions use cookies with a CSRF check.
-- **Source of truth:** [pipeline order](../../Sailfold.Gateway/WebHosting.cs), [endpoint mapping](../../Sailfold.Gateway/Program.cs), [versioned routes](../../Sailfold.Gateway/ApiRoutes.cs), [access claim](../../Sailfold.Gateway/GatewayOptions.cs), [session check](../../Sailfold.Gateway/MemberSession.cs), [upload checks](../../Sailfold.Gateway/PhoneUpload.cs), [importer](../../Sailfold.Lens.Wellness/Services/UsageImporter.cs), [HTTP API decision](../adr/0008-versioned-http-api.md)
+- **Source of truth:** [pipeline order](../../Sailfold.Gateway/WebHosting.cs), [endpoint mapping](../../Sailfold.Gateway/Program.cs), [versioned routes](../../Sailfold.Gateway/ApiRoutes.cs), [access claim](../../Sailfold.Gateway/GatewayOptions.cs), [session check](../../Sailfold.Gateway/MemberSession.cs), [phone and web session linking](../../Sailfold.Gateway/MemberSessionChecks.cs), [chat routes](../../Sailfold.Gateway/LocalChatEndpoint.cs), [local chat](../../Sailfold.Gateway/LocalChat.cs), [confirmed actions](../../Sailfold.Gateway/ConfirmedActionTools.cs), [upload checks](../../Sailfold.Gateway/PhoneUpload.cs), [importer](../../Sailfold.Lens.Wellness/Services/UsageImporter.cs), [HTTP API decision](../adr/0008-versioned-http-api.md)
 
 ```mermaid
 sequenceDiagram

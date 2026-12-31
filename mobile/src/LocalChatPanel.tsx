@@ -9,8 +9,9 @@ type Answer = Awaited<ReturnType<Gateway["askChat"]>>;
 type Status = Awaited<ReturnType<Gateway["chatStatus"]>>;
 
 export function LocalChatPanel({ gateway }: { gateway: Gateway }) {
-  const { ready, revision } = useScreenSession();
-  return ready ? <ChatPanel key={revision} gateway={gateway} /> : null;
+  // Not tied to `ready`: the hidden page is not displayed, and unmounting would abort the question and lose a proposal.
+  const { revision } = useScreenSession();
+  return <ChatPanel key={revision} gateway={gateway} />;
 }
 
 function ChatPanel({ gateway }: { gateway: Gateway }) {

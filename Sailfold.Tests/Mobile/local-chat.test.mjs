@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, mount, screen } from "./screen.mjs";
+import { Gateway, SessionError } from "../../mobile/src/gateway.ts";
 
 test("phone chat shows source failures and partial records after asking", async () => {
   const LocalChatPanel = screen("LocalChatPanel");
@@ -140,5 +141,113 @@ test("a reply lost after approval leaves only a retry of the same pending reques
     assert.ok(view.find("Label").some((label) => label.children === "Completed"));
   } finally {
     await view.close();
+  }
+});
+
+test("leaving the Ask page keeps the question in flight and the proposal awaiting a decision", async () => {
+  const session = { ready: true, revision: 0 };
+  const LocalChatPanel = screen("LocalChatPanel", { "./workspaceState": { useScreenSession: () => ({ ...session }) } });
+  let complete;
+  let signal;
+  const gateway = {
+    has: () => true,
+    async chatStatus() { return { enabled: true }; },
+    askChat(_question, cancellation) {
+      signal = cancellation;
+      return new Promise((resolve) => { complete = resolve; });
+    },
+  };
+  const view = await mount(LocalChatPanel, { gateway });
+  try {
+    await act(() => view.find("Field")[0].onChangeText("Pause my reminders"));
+    const send = view.find("Action").find((action) => action.title === "Ask");
+    await act(() => { void send.onPress(); });
+    session.ready = false;
+    await view.update({ gateway });
+    assert.equal(signal.aborted, false);
+    await act(() => complete({ answer: "Review the pause.", sources: [], proposal }));
+    session.ready = true;
+    await view.update({ gateway });
+    assert.ok(view.find("Label").some((label) => label.children === proposal.effect));
+    assert.ok(view.find("Action").some((action) => action.title === "Approve change"));
+    session.revision = 1;
+    await view.update({ gateway });
+    assert.ok(view.find("Label").every((label) => label.children !== proposal.effect));
+  } finally {
+    await view.close();
+  }
+});
+
+/** A real phone gateway whose home server is the given reply, recording what it was sent and why the session ended. */
+function phone(reply) {
+  const calls = [];
+  const ended = [];
+  const gateway = new Gateway("https://gateway.example.test", async () => "synthetic", async (url, options) => {
+    calls.push([options.method, url, options.body]);
+    return reply(options);
+  }, (reason) => ended.push(reason));
+  return { gateway, calls, ended };
+}
+const live = () => new AbortController().signal;
+const problem = (status, detail) =>
+  new Response(JSON.stringify({ detail }), { status, headers: { "content-type": "application/problem+json" } });
+const chatUrl = "https://gateway.example.test/api/v1/mobile/chat";
+
+test("the phone reads chat status and answers from the mobile chat route", async () => {
+  const status = phone(() => Response.json({ enabled: true, problem: null }));
+  assert.deepEqual(await status.gateway.chatStatus(live()), { enabled: true, problem: undefined });
+  const source = { tool: "list_pets", records: "Synthetic records.", arguments: "{}", truncated: false, failed: false };
+  const asked = phone(() => Response.json({ answer: "Synthetic answer.", sources: [source], proposal: null }));
+  assert.deepEqual(await asked.gateway.askChat("Synthetic question", live()),
+    { answer: "Synthetic answer.", sources: [source], proposal: undefined });
+  assert.deepEqual(status.calls, [["GET", chatUrl, undefined]]);
+  assert.deepEqual(asked.calls, [["POST", chatUrl, JSON.stringify({ question: "Synthetic question" })]]);
+});
+
+test("a Gateway without the chat route means chat is off, while asking it reports the failure", async () => {
+  const { gateway } = phone(() => new Response(null, { status: 404 }));
+  assert.deepEqual(await gateway.chatStatus(live()), { enabled: false, problem: undefined });
+  await assert.rejects(gateway.askChat("Synthetic question", live()), /HTTP 404/);
+});
+
+test("the phone rejects a refused, incomplete or unreadable chat answer and names the next step", async () => {
+  for (const [reply, pattern] of [
+    [() => problem(502, "The synthetic model server is stopped. Start it."), /model server is stopped/],
+    [() => Response.json({ answer: " ", sources: [] }), /incomplete chat answer\. Retry/],
+    [() => Response.json({ answer: "Synthetic answer." }), /incomplete chat answer\. Retry/],
+    [() => Response.json({ answer: "Synthetic answer.", sources: [{ tool: "list_pets" }] }), /unreadable chat source\. Retry/],
+    [() => Response.json({ answer: "Synthetic answer.", sources: [], proposal: { action: "set_goal_state" } }),
+      /invalid or expired proposal\. Ask again/],
+  ]) {
+    const { gateway, ended } = phone(reply);
+    await assert.rejects(gateway.askChat("Synthetic question", live()), pattern);
+    assert.deepEqual(ended, []);
+  }
+});
+
+test("aborting a chat request cancels what was sent", async () => {
+  for (const request of [(gateway, signal) => gateway.chatStatus(signal), (gateway, signal) => gateway.askChat("Synthetic question", signal)]) {
+    let sent;
+    const started = new Promise((resolve) => { sent = resolve; });
+    let cancelled = false;
+    const { gateway } = phone((options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => { cancelled = true; reject(new Error("aborted")); });
+      sent();
+    }));
+    const stop = new AbortController();
+    const pending = assert.rejects(request(gateway, stop.signal), /timed out or was cancelled/);
+    await started;
+    stop.abort();
+    await pending;
+    assert.equal(cancelled, true);
+  }
+});
+
+test("a 401 on either chat request ends the phone session", async () => {
+  for (const request of [(gateway) => gateway.chatStatus(live()), (gateway) => gateway.askChat("Synthetic question", live())]) {
+    const { gateway, ended } = phone(() => new Response(null, { status: 401 }));
+    await assert.rejects(request(gateway), SessionError);
+    assert.equal(ended.length, 1);
+    assert.equal(gateway.closed, true);
   }
 });

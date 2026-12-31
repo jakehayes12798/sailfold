@@ -5,10 +5,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
+using Sailfold.Data;
 using Sailfold.Gateway;
 using Sailfold.Lens.Health.Tools;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -548,6 +550,63 @@ public sealed class LocalChatTests
 
     private static StringContent JsonContent(string question) =>
         new(JsonSerializer.Serialize(new { question }), Encoding.UTF8, "application/json");
+}
+
+/// <summary>The phone chat route behind the Gateway's real sign-in and phone session checks.</summary>
+public sealed class LocalChatPhoneSessionTests(DbFixture fx) : IClassFixture<DbFixture>
+{
+    private const string Route = "/api/v1/mobile/chat";
+
+    /// <summary>A current phone session passes; a missing, unlinked or revoked one gets 401 with a reference.</summary>
+    [DbFact]
+    public async Task Only_a_current_phone_session_reaches_phone_chat()
+    {
+        var member = InboundWebhookAccessTests.NewMember(fx);
+        var unlinked = new InboundWebhookAccessTests.Member("google-oauth2|svc-unlinked", "https://idp.test/|google-oauth2|svc-unlinked");
+        GatewayOptions options = null!;
+        await using var host = await WebAppTests.Host.StartAsync(
+            configure: o =>
+            {
+                options = o;
+                o.MobileClientIds = ["synthetic-phone"];
+                o.MobileSessionClaim = "synthetic_sid";
+                o.Users.Add(new() { Subject = member.Login, Name = "Member", Access = "read" });
+                o.Users.Add(new() { Subject = unlinked.Login, Name = "Unlinked", Access = "read" });
+            },
+            services: services =>
+            {
+                services.AddSingleton(fx.Get<IDbContextFactory<CoreDbContext>>());
+                services.AddLocalChat(new ConfigurationBuilder().Build());
+                InboundWebhookAccessTests.TrustPhoneTokens(services);
+            },
+            map: app =>
+            {
+                app.UseMemberSessions(options);
+                app.MapLocalChat();
+            });
+        var current = InboundWebhookAccessTests.Bearer(member, "synthetic-phone", "session-chat");
+        async Task Refused(params (string, string)[] headers)
+        {
+            foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post })
+            {
+                using var response = await host.Request(
+                    method, Route, method == HttpMethod.Post ? new { question = "Anything?" } : null, null, headers);
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+                Assert.True(response.Headers.Contains("Sailfold-Session-Reference"));
+                Assert.Contains("current mobile session", await response.Content.ReadAsStringAsync());
+            }
+        }
+
+        using (var allowed = await host.Request(HttpMethod.Get, Route, null, null, current))
+            Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        await Refused(InboundWebhookAccessTests.Bearer(member, "synthetic-phone", session: null));
+        await Refused(InboundWebhookAccessTests.Bearer(unlinked, "synthetic-phone", "session-unlinked"));
+
+        await using (var core = fx.Core())
+            await core.Database.ExecuteSqlAsync(
+                $"""UPDATE mobile.session SET revoked_at=now() WHERE account_id IN (SELECT id FROM core.person_account WHERE login={member.Login})""");
+        await Refused(current);
+    }
 }
 
 /// <summary>Chat over the real health tools and a scratch database: it reaches only what its member may see.</summary>

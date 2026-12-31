@@ -82,11 +82,7 @@ export const capabilities: readonly Capability[] = [
     id: "local-chat",
     title: "Free-form chat with the household's own model, when turned on",
     tools: [],
-    support: {
-      web: yes,
-      android: planned(18, "Mobile chat is left to stage 2 of local chat."),
-      ios: planned(18, "Mobile chat is left to stage 2 of local chat."),
-    },
+    support: both(yes),
     needsReview: true,
   },
   {
