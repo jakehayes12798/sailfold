@@ -28,6 +28,7 @@ export function Approval({
   onSettled,
   hints,
   prepared,
+  settled,
 }: {
   gateway: GatewayClient;
   action: string;
@@ -41,6 +42,8 @@ export function Approval({
   hints?: { prepare: string; confirm: string };
   /** A proposal the Gateway already prepared and the member has yet to review. */
   prepared?: Proposal;
+  /** The outcome of a proposal already decided, shown instead of asking again. */
+  settled?: string;
 }) {
   const [state, setState] = useState<State>(() => prepared ? { step: 'review', proposal: prepared } : { step: 'idle' });
   // Each step shows its own failure, so only the one-send-at-a-time guard is used.
@@ -99,6 +102,15 @@ export function Approval({
       onSettled?.();
     });
 
+  if (state.step === 'done' || settled !== undefined) {
+    const [kind, words] = approvalStatus(state.step === 'done' ? state.outcome : settled!);
+    return (
+      <div role="status">
+        <Chip tone={kind === 'completed' ? 'success' : kind === 'denied' ? 'neutral' : 'attention'}>{words}</Chip>
+      </div>
+    );
+  }
+
   if (state.step === 'idle' || state.step === 'preparing')
     return (
       <>
@@ -108,15 +120,6 @@ export function Approval({
         {state.step === 'idle' && state.problem && <Note tone="danger">{state.problem}</Note>}
       </>
     );
-
-  if (state.step === 'done') {
-    const [kind, words] = approvalStatus(state.outcome);
-    return (
-      <div role="status">
-        <Chip tone={kind === 'completed' ? 'success' : kind === 'denied' ? 'neutral' : 'attention'}>{words}</Chip>
-      </div>
-    );
-  }
 
   if (state.step === 'unknown')
     return (

@@ -152,6 +152,54 @@ public sealed class ChatActionProposalTests(DbFixture fx) : IClassFixture<DbFixt
         Assert.Equal(4, updated.History.Count);
     }
 
+    /// <summary>Reopening is refused, at review and at approval, when the same commitment is already open again.</summary>
+    [DbFact]
+    public async Task Reopening_a_commitment_that_has_an_open_twin_changes_nothing()
+    {
+        var owner = fx.NewPerson();
+        var clock = Clock();
+        var commitments = new CommitmentService(fx.Get<IDbContextFactory<CoreDbContext>>(), clock);
+        using var identity = DbFixture.As(owner.Login);
+        var app = await SignIn(owner.Id, owner.Login, clock);
+        var closed = (await commitments.AddAsync("Synthetic repeat")).Commitment;
+        await commitments.SetStatusAsync(closed.Id, "done");
+        var details = new { commitmentId = closed.Id, status = "open" };
+        var stale = await app.Review(ChatActionProposals.CommitmentStatus, details);
+        Assert.True((await commitments.AddAsync("Synthetic repeat")).Created);
+
+        Outcome("resource-changed", await app.Confirm(stale));
+        var refused = await app.Ask(ChatActionProposals.CommitmentStatus, details);
+        Assert.Null(refused.Proposal);
+        Assert.Contains("already has an open commitment with that title and due date", refused.Answer);
+        Assert.Equal("done", (await commitments.GetAsync(closed.Id)).Commitment.Status);
+    }
+
+    /// <summary>A goal change is reviewed and approved only by the goal's owner, not by another member or a guardian.</summary>
+    [DbFact]
+    public async Task Another_member_cannot_review_or_confirm_a_goal_change()
+    {
+        var guardian = fx.NewPerson();
+        var child = fx.NewPerson();
+        var other = fx.NewPerson();
+        fx.AddGuardianship(guardian.Id, child.Id);
+        var clock = Clock();
+        var goals = new GoalService(fx.Get<IDbContextFactory<CoreDbContext>>(), clock);
+        using var identity = DbFixture.As(child.Login);
+        var (goal, _) = await goals.CreateAsync(new NewGoal("Synthetic practice", 5, "minutes", "daily", "Etc/UTC"));
+        var app = await SignIn(child.Id, child.Login, clock);
+        var details = new { goalId = goal.Id, state = "archive" };
+        var pending = await app.Review(ChatActionProposals.GoalState, details);
+        foreach (var someone in new[] { guardian, other })
+        {
+            using var theirs = DbFixture.As(someone.Login);
+            var theirApp = await SignIn(someone.Id, someone.Login, clock);
+            Assert.Null((await theirApp.Ask(ChatActionProposals.GoalState, details)).Proposal);
+            await Assert.ThrowsAsync<McpException>(() => theirApp.Confirm(pending));
+        }
+        await using var db = fx.Core();
+        Assert.Null((await db.Goals.AsNoTracking().SingleAsync(row => row.Id == goal.Id)).ArchivedOn);
+    }
+
     /// <summary>Shared-list review distinguishes a new title, a filled-in year and an unchanged entry.</summary>
     [DbFact]
     public async Task An_added_title_is_shared_once_and_an_unreviewed_list_change_stops_approval()
