@@ -121,6 +121,7 @@ if ($Action -eq 'Install') {
     Assert-SailfoldTrustedOwner -Path $dataRoot -InteractiveAccount $owner
     Set-SailfoldPrivateFolderAcl -Path $dataRoot -InteractiveAccount $owner -ServiceAccount $localService -ServiceAccess M
 
+    $previousTask = if ($task) { Export-ScheduledTask -TaskPath '\' -TaskName $taskName }
     Stop-OllamaTask
     Wait-OllamaStopped
     $encoded = New-SailfoldOllamaCommand -Executable $program -ModelDirectory $modelDirectory -KeepAliveSeconds $KeepAliveSeconds
@@ -130,9 +131,8 @@ if ($Action -eq 'Install') {
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
         -ExecutionTimeLimit ([timespan]::Zero)
-    $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $taskAction -Principal $principal -Trigger $trigger -Settings $settings -Force
-    # A runtime that failed a startup check must not be left to start unattended at the next boot.
     try {
+        $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $taskAction -Principal $principal -Trigger $trigger -Settings $settings -Force
         $reported = Start-OllamaTask
         if ($reported -ne $version) {
             throw "The standalone directory is named '$version', but Ollama reported '$reported'. Remove '$bin' and use the archive for release $version."
@@ -140,8 +140,28 @@ if ($Action -eq 'Install') {
     } catch {
         $cause = $_.Exception.Message
         try { Stop-OllamaTask } catch { $cause = "$cause Stopping the runtime also failed: $($_.Exception.Message)" }
-        Unregister-ScheduledTask -TaskPath '\' -TaskName $taskName -Confirm:$false
-        throw "Install failed, so the boot task was removed. $cause Then run Install again, or run Install for the previous version to restore it."
+        try {
+            if ($previousTask) {
+                $null = Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Xml $previousTask -Force
+                if ($task.State -eq 'Running') { $null = Start-OllamaTask }
+                $recovery = 'The previous boot task was restored.'
+            } else {
+                if (Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue) {
+                    Unregister-ScheduledTask -TaskPath '\' -TaskName $taskName -Confirm:$false
+                }
+                $recovery = 'The failed boot task was removed.'
+            }
+        } catch {
+            $recovery = "Automatic recovery failed: $($_.Exception.Message) Check the boot task in Task Scheduler and reinstall the previous verified version if available."
+        }
+        $log = Join-Path $dataRoot "install-failure-$([guid]::NewGuid().ToString('N')).log"
+        try {
+            Set-Content -LiteralPath $log -Encoding UTF8 -Value @([datetime]::UtcNow.ToString('o'), "Ollama $version", $cause, $recovery)
+            $diagnostics = "Startup diagnostics: '$log'."
+        } catch {
+            $diagnostics = "Could not save startup diagnostics to '$log': $($_.Exception.Message)"
+        }
+        throw "Install failed. $cause $recovery $diagnostics Fix the startup cause and run Install again."
     }
     [pscustomobject]@{ State = 'Started'; RuntimeVersion = $reported; Endpoint = "http://$script:SailfoldOllamaAddress"; CloudDisabled = $true; KeepAliveSeconds = $KeepAliveSeconds }
     return

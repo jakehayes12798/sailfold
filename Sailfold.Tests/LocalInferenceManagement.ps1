@@ -61,7 +61,12 @@ function New-ScheduledTaskSettingsSet {
     param([switch]$StartWhenAvailable, [switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, $MultipleInstances, $ExecutionTimeLimit)
     'settings'
 }
-function Register-ScheduledTask { param($TaskPath, $TaskName, $Action, $Principal, $Trigger, $Settings, [switch]$Force) $stub.task = 'Ready' }
+function Export-ScheduledTask { param($TaskPath, $TaskName) '<Task>synthetic previous task</Task>' }
+function Register-ScheduledTask {
+    param($TaskPath, $TaskName, $Action, $Principal, $Trigger, $Settings, $Xml, [switch]$Force)
+    $stub.restored = $Xml
+    $stub.task = 'Ready'
+}
 function Unregister-ScheduledTask { [CmdletBinding(SupportsShouldProcess)] param($TaskPath, $TaskName) $stub.task = $null }
 function Get-Process {
     param($Id, $ErrorAction)
@@ -122,11 +127,17 @@ try {
 
     Reset-Stub
     $mislabeled = @{ Action = 'Install'; RuntimeVersion = '0.18.0'; Archive = $zip; ChecksumFile = "$work/sha256sum.txt" }
-    Assert-ManageFailure $mislabeled "reported '0.17.0'" 'previous version'
-    Assert-That ($null -eq $stub.task) 'A mislabeled release leaves no boot task behind.'
+    Assert-ManageFailure $mislabeled "reported '0.17.0'" 'Startup diagnostics'
+    Assert-That ($null -eq $stub.task) 'A mislabeled first install leaves no boot task behind.'
+    $log = Get-ChildItem -LiteralPath "$work/data/SailfoldOllama" -Filter 'install-failure-*.log' | Select-Object -First 1
+    Assert-That ((Get-Content -LiteralPath $log.FullName -Raw) -like "*reported '0.17.0'*") 'Startup diagnostics retain the specific failure.'
+
+    Reset-Stub; $stub.task = 'Running'; $stub.orphan = $true
+    Assert-ManageFailure @{ Action = 'Install'; RuntimeVersion = '0.18.0' } "reported '0.17.0'" 'previous boot task was restored'
+    Assert-That ($stub.restored -eq '<Task>synthetic previous task</Task>' -and $stub.task -eq 'Running') 'A failed upgrade restores and starts the previously running task.'
 
     Reset-Stub; $stub.cloudDisabled = $false
-    Assert-ManageFailure @{ Action = 'Install'; RuntimeVersion = '0.17.0' } 'cloud features are disabled' 'boot task was removed'
+    Assert-ManageFailure @{ Action = 'Install'; RuntimeVersion = '0.17.0' } 'cloud features are disabled' 'failed boot task was removed'
     Assert-That ($null -eq $stub.task -and -not $stub.orphan) 'A runtime that fails startup checks is stopped and leaves no boot task.'
 
     Reset-Stub; $stub.task = 'Running'; $stub.foreign = $true
