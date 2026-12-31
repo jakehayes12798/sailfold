@@ -69,8 +69,6 @@ public sealed class HouseholdLocationTools(
         Func<HouseholdLocationService, HouseholdCaller, Task<T>> action, CancellationToken ct)
     {
         var context = http.HttpContext;
-        if (context is not null)
-            context.Response.Headers.CacheControl = "no-store";
         var session = appOnly ? MemberSession.Require(context) : null;
         await using var db = await factory.CreateDbContextAsync(ct);
         var caller = await HouseholdAccess.ResolveMemberAsync(db, "Household Location", ct);

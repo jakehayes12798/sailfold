@@ -1,7 +1,7 @@
 # Authenticated request lifecycle
 
 - **Status:** Implemented
-- **Purpose / scope:** one representative JSON API request, the phone's app usage upload (`POST /api/v1/wellness/usage/import`). Web app sessions use a cookie with CSRF checks, and MCP tool calls add a per-tool access check; neither is drawn.
+- **Purpose / scope:** the phone's app usage upload (`POST /api/v1/wellness/usage/import`) and the MCP response cache policy. Web app sessions use a cookie with CSRF checks, and MCP tool calls add a per-tool access check.
 - **Source of truth:** [pipeline order](../../Sailfold.Gateway/WebHosting.cs), [endpoint mapping](../../Sailfold.Gateway/Program.cs), [versioned routes](../../Sailfold.Gateway/ApiRoutes.cs), [access claim](../../Sailfold.Gateway/GatewayOptions.cs), [session check](../../Sailfold.Gateway/MemberSession.cs), [upload checks](../../Sailfold.Gateway/PhoneUpload.cs), [importer](../../Sailfold.Lens.Wellness/Services/UsageImporter.cs), [HTTP API decision](../adr/0008-versioned-http-api.md)
 
 ```mermaid
@@ -58,3 +58,5 @@ sequenceDiagram
 ```
 
 The person comes from the signed-in session, never from the request body. The unversioned path `/wellness/usage/import` runs the same handler for older app builds. Sending the same batch again adds nothing.
+
+The Gateway sets `Cache-Control: no-store` on MCP responses before the transport starts writing. An MCP event stream can start before the requested tool runs.
