@@ -363,7 +363,7 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
     [DbFact]
     public async Task Household_changes_stay_within_the_rules()
     {
-        var guardian = fx.NewPerson();
+        var guardian = fx.NewPerson("guardian");
         var child = fx.NewPerson();
         await using var core = fx.Core();
         var people = new HouseholdPeople(core, TimeProvider.System);
