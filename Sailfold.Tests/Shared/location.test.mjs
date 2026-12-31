@@ -19,6 +19,11 @@ test("a delayed or paused report cannot acquire a current map pin on either clie
   assert.throws(() => readLocation({ ...share, sharing: { mode: "mystery" } }), /invalid Household Location/);
 });
 
+test("a response without a collection policy asks for no minimum distance", () => {
+  const view = readLocation({ sharing: { mode: "off" }, members: [], places: [], shareWith: [], grants: [] });
+  assert.deepEqual(view.collectionPolicy, { intervalSeconds: 300, distanceMeters: 0 });
+});
+
 test("saved places remain mapped when sharing is off and antimeridian pins stay close", () => {
   const view = readLocation({
     sharing: { mode: "off" }, members: [], shareWith: [], grants: [],

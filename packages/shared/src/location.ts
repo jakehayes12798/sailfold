@@ -78,7 +78,7 @@ export function readLocation(value: unknown): HouseholdLocation {
   return {
     collectionPolicy: {
       intervalSeconds: typeof policy.intervalSeconds === "number" ? policy.intervalSeconds : 300,
-      distanceMeters: typeof policy.distanceMeters === "number" ? policy.distanceMeters : 75,
+      distanceMeters: typeof policy.distanceMeters === "number" ? policy.distanceMeters : 0,
     },
     sharing: { mode: mode as SharingMode, revision: typeof sharing.revision === "string" ? sharing.revision : undefined },
     members: data.members.map((item: unknown) => {

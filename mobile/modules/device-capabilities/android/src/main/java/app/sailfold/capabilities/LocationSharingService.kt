@@ -50,12 +50,14 @@ internal object LocationCollection {
     val collector = Collector(context.applicationContext, mode, revision, uri, authorization,
       intervalSeconds.coerceIn(120, 1800) * 1000L, minimumDistanceMeters.coerceIn(0, 1000).toFloat())
     active = collector
+    // Checked outside the try below, which would replace this cause with its general message.
+    if (mode == "background" && collector.hasPermission() &&
+      !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+      stop(context)
+      error("Background location needs visible notifications. Enable Sailfold notifications in Android settings and try again.")
+    }
     try {
       if (mode == "background" && collector.hasPermission()) {
-        val notification = context.getSystemService(NotificationManager::class.java)
-        check(notification.areNotificationsEnabled()) {
-          "Background location needs visible notifications. Enable Sailfold notifications in Android settings and try again."
-        }
         val intent = Intent(context, LocationSharingService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
         else context.startService(intent)
@@ -130,6 +132,8 @@ internal object LocationCollection {
         manager.removeUpdates(this)
         providerRecovery.registrationFailed()
       }
+      // Has a default only from API 30; Android 8 to 10 calls it and throws AbstractMethodError without this.
+      override fun onProviderEnabled(provider: String) = Unit
       @Deprecated("Deprecated by Android")
       override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
     }

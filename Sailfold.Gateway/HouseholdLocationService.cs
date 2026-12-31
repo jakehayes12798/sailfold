@@ -15,12 +15,12 @@ internal sealed record LocationReport(
 internal sealed record LocationMember(Guid Id, string Name);
 internal sealed record LocationPlace(Guid Id, string Name, double Latitude, double Longitude, bool Owned);
 internal sealed record LocationGrant(Guid Id, string Member, string Purpose, string? Place, DateTimeOffset? ExpiresAt);
-internal sealed record LocationCollectionPolicy(int IntervalSeconds = 300, int DistanceMeters = 75)
+internal sealed record LocationCollectionPolicy(int IntervalSeconds = 300, int DistanceMeters = 0)
 {
     internal static LocationCollectionPolicy From(IConfiguration? configuration)
     {
         var interval = configuration?.GetValue<int?>("Gateway:Location:IntervalSeconds") ?? 300;
-        var distance = configuration?.GetValue<int?>("Gateway:Location:DistanceMeters") ?? 75;
+        var distance = configuration?.GetValue<int?>("Gateway:Location:DistanceMeters") ?? 0;
         if (interval is < 120 or > 1800 || distance is < 0 or > 1000)
             throw new ToolException("Location update settings are outside the permitted ranges. Ask the server operator to set Gateway:Location:IntervalSeconds to 120–1800 and Gateway:Location:DistanceMeters to 0–1000.");
         return new(interval, distance);
@@ -80,7 +80,8 @@ internal sealed class HouseholdLocationService(CoreDbContext db, TimeProvider cl
             || allowed.Contains(r.PersonId) && r.Mode != null && r.Mode != Off)
             .OrderBy(r => r.Name).ToListAsync(ct);
         var members = readings.Select(r => ToReading(r, now)).ToArray();
-        foreach (var reading in members)
+        // Looking at your own point is not a disclosure, and clients read every minute.
+        foreach (var reading in members.Where(m => m.PersonId != owner))
             await HouseholdAccess.WriteAccessLogAsync(db, caller, reading.PersonId, Domain,
                 HouseholdLocationTools.ReadTool, "allowed", reading.Point is null ? 0 : 1);
 

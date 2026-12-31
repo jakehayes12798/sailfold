@@ -31,7 +31,7 @@ export async function checkLocationPermission(background: boolean) {
 }
 
 export async function startLocationCollection(gateway: Gateway, mode: SharingMode, revision: string,
-  interval = 300, distance = 75) {
+  interval = 300, distance = 0) {
   if (!native) throw new Error("This build cannot collect location. Use an up-to-date Sailfold Android app.");
   const { uri, headers } = await gateway.locationReportTarget();
   await native.startLocationCollection(mode, revision, uri, headers.Authorization, interval, distance);

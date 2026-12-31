@@ -49,6 +49,32 @@ public sealed class HouseholdLocationTests(DbFixture fx) : IClassFixture<DbFixtu
         }
     }
 
+    /// <summary>No minimum distance by default, so a stationary phone keeps reporting at the interval.</summary>
+    [Fact]
+    public void Collection_has_no_minimum_distance_by_default()
+    {
+        Assert.Equal(0, new LocationCollectionPolicy().DistanceMeters);
+        Assert.Equal(0, LocationCollectionPolicy.From(null).DistanceMeters);
+    }
+
+    /// <summary>A read logs each other member it returns and nothing for the caller's own observation.</summary>
+    [DbFact]
+    public async Task Reads_are_logged_for_other_members_only()
+    {
+        var owner = NewMember();
+        var viewer = NewMember();
+        await using var db = fx.Core();
+        var service = new HouseholdLocationService(db, new Clock());
+        await service.SetModeAsync(owner, Move, null, Ct);
+        await service.GrantAsync(owner, viewer.PersonId!.Value, "map", null, Ct);
+
+        await service.ReadAsync(viewer, Ct);
+
+        var reads = await db.AccessLog.Where(l => l.Tool == HouseholdLocationTools.ReadTool
+            && (l.SubjectId == owner.PersonId || l.SubjectId == viewer.PersonId)).ToListAsync();
+        Assert.Equal(owner.PersonId, Assert.Single(reads).SubjectId);
+    }
+
     /// <summary>Freshness thresholds and accuracy boundaries produce conservative states.</summary>
     [Fact]
     public void Observed_time_and_accuracy_control_freshness_and_proximity()
@@ -192,7 +218,7 @@ public sealed class HouseholdLocationTests(DbFixture fx) : IClassFixture<DbFixtu
         return new(record.Login, record.Id, null);
     }
 
-    private static async Task<MobileSession> Register(CoreDbContext db, HouseholdCaller member, string sid = "synthetic")
+    internal static async Task<MobileSession> Register(CoreDbContext db, HouseholdCaller member, string sid = "synthetic")
     {
         var login = member.Login.Split('|', 2);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
