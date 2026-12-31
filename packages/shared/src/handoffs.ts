@@ -5,10 +5,14 @@ export function connections(
   data: unknown,
   bank: boolean,
   canReconnectBank = false,
+  // Whether this sign-in can approve changes. Without it the apps show no Disconnect button to name.
+  approves = true,
 ) {
   return rows(object(data).connections).map((row) => {
+    // The bank list keeps disconnected banks. Its server clears the error once nothing is left to clean up.
+    const removed = bank && row.status === "disconnected";
     const needsAuth =
-      row.status === "needs-reconnect" || row.needsSignIn === true;
+      !removed && (row.status === "needs-reconnect" || row.needsSignIn === true);
     const partial =
       !bank &&
       (row.partialSync === true ||
@@ -18,9 +22,16 @@ export function connections(
           )));
     const reconnect =
       bank && needsAuth && canReconnectBank ? field(row.itemId) : "";
-    // Only the server knows who may disconnect: the person or their active guardian, never someone with a share.
-    const disconnect =
-      !bank && row.canDisconnect === true ? field(row.connectionId) : "";
+    // A bank row is only ever read for the signed-in person. For Health, only the server knows who may disconnect:
+    // the person or their active guardian, never someone with a share.
+    const disconnect = bank
+      ? removed && !row.lastError ? "" : field(row.itemId)
+      : row.canDisconnect === true
+        ? field(row.connectionId)
+        : "";
+    const finish = approves
+      ? "Choose Disconnect to finish."
+      : "To finish, sign in with an account that can approve changes, then choose Disconnect.";
     const lastSync = timestamp(row.lastSyncedAt);
     const lastAttempt = timestamp(row.lastAttemptedAt);
     const syncAge = Date.now() - Date.parse(field(row.lastSyncedAt));
@@ -29,9 +40,13 @@ export function connections(
         ? field(row.institution, "Bank")
         : parts(row.person, row.provider),
       value: parts(
-        row.status === "disconnecting"
+        removed
+          ? row.lastError
+            ? "Disconnected, but the saved bank credential is not cleaned up yet. " + finish
+            : "Disconnected. Saved accounts stay as history."
+          : row.status === "disconnecting" || row.status === "disconnect-pending"
           ? "Disconnecting did not finish, so this connection no longer syncs. " +
-              (disconnect ? "Choose Disconnect to finish." : "Ask the person or their guardian to disconnect it again.")
+              (disconnect ? finish : "Ask the person or their guardian to disconnect it again.")
           : needsAuth
           ? reconnect
             ? "Sign-in needed. Use Reconnect to sign in again."

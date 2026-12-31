@@ -37,7 +37,7 @@ async function open({ outcome = "applied", has = () => true, fail = {} } = {}) {
   };
   const Integrations = screen("Integrations", {
     "./Handoff": { Handoff: "Handoff" },
-    "./HealthDisconnect": mobileModule("HealthDisconnect.tsx"),
+    "./Disconnect": mobileModule("Disconnect.tsx"),
   });
   const view = await mount(Integrations, { gateway });
   const health = () => view.find("Results").find((r) => r.tool === "list_health_providers");

@@ -77,9 +77,11 @@ test("filtering offers only what the platform supports and the Gateway listed", 
     "credit-report-import",
     "browser-notifications",
     "call-recording-playback",
+    "data-explorer",
   ]);
-  // The chat is not a Gateway tool; the web app asks the Gateway whether the household turned it on.
-  assert.deepEqual(ids("web", nothing), ["guided-questions", "local-chat"]);
+  // Neither the chat nor the explorer is a Gateway tool; the web app asks the Gateway whether the household turned chat
+  // on, and whether this member is a named administrator.
+  assert.deepEqual(ids("web", nothing), ["guided-questions", "local-chat", "data-explorer"]);
 });
 
 test("the matrix marks a difference the owner has not reviewed", () => {

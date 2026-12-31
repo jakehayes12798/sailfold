@@ -1,4 +1,4 @@
-import { dayName, needsYou, urgentRow } from '@sailfold/shared/attention';
+import { dayName, needsHeading, needsYou, urgentRow } from '@sailfold/shared/attention';
 import { message } from '@sailfold/shared/client';
 import type { View } from '@sailfold/shared/lensViews';
 import type { Snapshot } from '@sailfold/shared/query';
@@ -57,7 +57,7 @@ export function Attention({
   if (!due.length)
     return (
       <>
-        <h2>Nothing needs you today</h2>
+        <h2>{needsHeading(due.length)}</h2>
         <p className="muted">
           {next
             ? `Next: ${String(next.item || 'Care reminder')}, ${dayName(String(next.dueOn).slice(0, 10))}.`
@@ -68,7 +68,7 @@ export function Attention({
     );
   return (
     <>
-      <h2>{due.length === 1 ? '1 needs you' : `${due.length} need you`}</h2>
+      <h2>{needsHeading(due.length)}</h2>
       <p className="muted">{from}.</p>
       <Needs items={due.slice(0, shortList)} />
       {due.length > shortList && <p className="muted">and {due.length - shortList} more</p>}
