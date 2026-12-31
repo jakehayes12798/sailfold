@@ -56,7 +56,7 @@ public sealed class AdminExplorerGateTests
         var csrf = await host.SignIn("google-oauth2|alex");
         foreach (var path in new[] { "/web/admin/tables", "/web/admin/status", "/WEB/ADMIN/tables", "/api/v1/web/admin/tables", "/API/V1/Web/Admin/status" })
             Assert.Equal(HttpStatusCode.NotFound, (await host.Send(HttpMethod.Get, path, csrf)).StatusCode);
-        foreach (var path in new[] { "/api/v1/web/admin/rows", "/api/v1/web/admin/rows" })
+        foreach (var path in new[] { "/web/admin/rows", "/api/v1/web/admin/rows" })
             Assert.Equal(HttpStatusCode.NotFound, (await host.Send(HttpMethod.Post, path, csrf)).StatusCode);
     }
 
@@ -122,7 +122,7 @@ public sealed class AdminExplorerGateTests
     internal static List<(HttpMethod Method, string Path)> AdminEndpoints(WebAppTests.Host host)
     {
         var endpoints = host.Endpoints
-            .Where(e => e.RoutePattern.RawText!.StartsWithSegments(ApiRoutes.Prefix + "/web/admin"))
+            .Where(e => e.RoutePattern.RawText!.StartsWith(ApiRoutes.Prefix + "/web/admin", StringComparison.Ordinal))
             .SelectMany(e => e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Select(m => (new HttpMethod(m), e.RoutePattern.RawText!)))
             .ToList();
         // Exactly four endpoints are exposed, all under the versioned API.
