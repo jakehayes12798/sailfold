@@ -255,6 +255,8 @@ internal static partial class ChatToolSelector
         && tool.Annotations?.ReadOnlyHint == true
         && GatewayMutationPolicy.Classify(tool.Name) is null
         && !HostStatusTools.IsOperatorTool(tool.Name)
+        // Location grants apply to the map or an explicit feature purpose, never to chat.
+        && tool.Name is not (HouseholdLocationTools.ReadTool or HouseholdLocationTools.ProximityTool)
         // The Lenses refuse these whole tools to other members.
         && (member.IsAdult || tool.Name != "list_bill_history")
         && (member.IsSmartHomeOwner || tool.Name != "list_home_assistant_entities")
