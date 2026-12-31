@@ -372,7 +372,7 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         await people.AddGuardianAsync(guardian.Name, child.Name);
 
         Assert.Equal(1, await core.Guardianships.CountAsync(g => g.ChildId == child.Id));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => people.AddPersonAsync(guardian.Name.ToUpperInvariant()));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => people.AddPersonAsync(guardian.Name.ToLowerInvariant()));
         Assert.Contains("different letter case", error.Message);
     }
 
