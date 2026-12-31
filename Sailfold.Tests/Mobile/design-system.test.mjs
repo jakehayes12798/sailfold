@@ -25,7 +25,7 @@ test("a working button shows a spinner and its words, takes no press and keeps i
     assert.equal(view.find("Text")[0].children, "Saving…");
     assert.equal(button.disabled, true);
     assert.equal(button.accessibilityState.busy, true);
-    assert.equal(button.accessibilityLabel, "Saving…");
+    assert.equal(button.accessibilityLabel, "Confirm, Saving…");
     assert.equal(button.style({ pressed: false }).borderStyle, "solid");
 
     await view.update({ ...props, busy: false });

@@ -119,7 +119,7 @@ export function Action({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={busy ? [accessibilityLabel, busy].filter(Boolean).join(", ") : accessibilityLabel}
+      accessibilityLabel={busy ? `${accessibilityLabel ?? title}, ${busy}` : accessibilityLabel}
       accessibilityState={{ disabled: disabled || !!busy, busy: !!busy, selected, expanded }}
       disabled={disabled || !!busy}
       onPress={onPress}
