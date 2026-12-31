@@ -116,7 +116,7 @@ internal static class AttachmentEndpoint
 
     private static IResult Page(HttpContext http, string what, string media)
     {
-        SmallPage.NoStore(http);
+        SmallPage.NoStoreAndNoReferrer(http);
         return Results.Content(
             $"""{SmallPage.Head($"Sailfold {what}")}<body style="font-family:sans-serif;margin:1rem">{media}<p><a href="/">Sign in to Sailfold</a>, then reload this page, if the {what} does not show.</p>""",
             "text/html; charset=utf-8"

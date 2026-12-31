@@ -30,7 +30,7 @@ public static class SmartHomeConfirmPage
         var exempt = new CsrfExemptMetadata();
         app.MapGet(Route, async (HttpContext c, SmartHomeControl control) =>
             {
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 var state = c.Request.Query["state"].FirstOrDefault();
                 return await control.PendingAsync(state) is { } pending
                     ? SmallPage.Html(Form(state!, pending), 200)
@@ -41,7 +41,7 @@ public static class SmartHomeConfirmPage
             .RequireRateLimiting(Limit);
         app.MapPost(Route, async (HttpContext c, SmartHomeControl control) =>
             {
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 if (!c.Request.HasFormContentType)
                     return SmallPage.Html(
                         "<p>Open the link from your assistant and use the buttons on that page.</p>",
