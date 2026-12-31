@@ -66,11 +66,11 @@ internal static class AdminWeb
         if (!options.Admin.Enabled)
             return;
         var routes = app.MapGroup(ApiRoutes.Prefix + "/web/admin")
-                .RequireAuthorization(GatewayPolicy.KnownUser)
-                .RequireRateLimiting(Limit)
-                // Internal only: it answers on the tailnet admin listener, never the public API (ADR-0006).
-                .ExcludeFromDescription();
-            routes.AddEndpointFilter(
+            .RequireAuthorization(GatewayPolicy.KnownUser)
+            .RequireRateLimiting(Limit)
+            // Internal only: it answers on the tailnet admin listener, never the public API (ADR-0006).
+            .ExcludeFromDescription();
+        routes.AddEndpointFilter(
                 async (invocation, next) =>
                 {
                     var context = invocation.HttpContext;
@@ -108,10 +108,10 @@ internal static class AdminWeb
                     }
                 }
             );
-            routes.MapGet("/tables", (AdminExplorer explorer, CancellationToken ct) => explorer.CatalogAsync(ct));
-            routes.MapGet("/status", (AdminExplorer explorer, CancellationToken ct) => explorer.StatusAsync(ct));
+        routes.MapGet("/tables", (AdminExplorer explorer, CancellationToken ct) => explorer.CatalogAsync(ct));
+        routes.MapGet("/status", (AdminExplorer explorer, CancellationToken ct) => explorer.StatusAsync(ct));
             // Values travel in the body, never the address, so they stay out of history and proxy logs.
-            routes.MapPost("/rows", (AdminRowsQuery query, HttpContext context, AdminExplorer explorer, CancellationToken ct) =>
+        routes.MapPost("/rows", (AdminRowsQuery query, HttpContext context, AdminExplorer explorer, CancellationToken ct) =>
                 explorer.PageAsync(query, WebSignIn.LoginOf(context.User), ct));
             routes.MapPost("/find", (AdminFindRequest request, AdminExplorer explorer, CancellationToken ct) => explorer.FindAsync(request.Id, ct));
     }
