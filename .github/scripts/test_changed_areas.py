@@ -35,7 +35,8 @@ class AreaTests(unittest.TestCase):
 
     def test_script_and_workflow_changes_also_run_the_windows_job(self):
         for path in ("scripts/set-private-folder-acl.ps1", "scripts/sql/gateway-role.sql", ".github/workflows/ci.yml",
-                     "Sailfold.Tests/HostAlwaysOn.Tests.ps1"):
+                     "Sailfold.Tests/HostAlwaysOn.Tests.ps1", "Sailfold.Tests/LocalInferenceWindows.Tests.ps1",
+                     "Sailfold.Tests/LocalInferenceManagement.ps1"):
             with self.subTest(path=path):
                 self.assertEqual(EVERYTHING, areas(["README.md", path]))
 

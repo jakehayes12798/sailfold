@@ -687,7 +687,7 @@ public sealed class PetDocumentExtraction(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new ToolException(
-                $"The record {recordId} was saved, but its sourced fact claim could not be recorded ({ex.Message}). Approve the same candidate again to finish recording it.",
+                $"The record {recordId} was saved, but its sourced fact claim could not be recorded. {ToolErrors.CallerText("Recording the fact claim", ex, "Approve the same candidate again to finish recording it.")}",
                 ex
             );
         }

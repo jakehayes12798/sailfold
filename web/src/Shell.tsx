@@ -3,6 +3,7 @@ import type { ReactNode, Ref } from 'react';
 import { Button, ButtonLink, Icon, Lockup, Offline, PrivacyFooter, closeOnLeave, followLink } from './components.tsx';
 import { sections, type SectionId } from './routes.ts';
 import { ServicesMenu } from './ServicesMenu.tsx';
+import { useFocusKeptClear } from './useFocusKeptClear.ts';
 import type { Caller } from './useToolQuery.ts';
 
 const icons: Record<SectionId, LucideIcon> = {
@@ -40,6 +41,7 @@ export function Shell({
   mainRef?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
+  useFocusKeptClear();
   return (
     <>
       <a className="skip" href="#main">

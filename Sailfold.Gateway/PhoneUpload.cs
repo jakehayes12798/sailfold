@@ -105,7 +105,7 @@ internal static class PhoneUpload
         {
             return ApiProblem.Result(413, tooLarge);
         }
-        catch (UnauthorizedAccessException e)
+        catch (UnauthorizedAccessException e) when (ToolErrors.IsCallerFacing(e))
         {
             return ApiProblem.Result(403, e.Message);
         }
