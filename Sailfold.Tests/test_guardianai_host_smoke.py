@@ -50,6 +50,9 @@ class HostSmokeTests(unittest.TestCase):
         with patch.object(runtime.Ollama, "request", side_effect=replies) as call:
             self.assertEqual(host_smoke.load_model(self.args)["vram_bytes"], 60)
             self.assertEqual(2048, call.call_args_list[2].args[1]["options"]["num_predict"])
+        loaded["name"] = "synthetic:original"
+        with patch.object(runtime.Ollama, "request", side_effect=replies):
+            self.assertEqual(host_smoke.load_model(self.args)["vram_bytes"], 60)
         loaded["context_length"] = 2048
         with patch.object(runtime.Ollama, "request", side_effect=replies), self.assertRaisesRegex(ValueError, "context 2048"):
             host_smoke.load_model(self.args)

@@ -120,18 +120,19 @@ class Ollama(LocalService):
         }
 
     def running(self, model):
-        """Find placement for the measured tag and verify its digest still matches."""
-        for entry in self.models("/api/ps"):
-            if entry.get("name") != model["tag"]:
-                continue
-            if entry.get("digest") != model["digest"]:
-                raise EvaluationError(f"Model {model['tag']} changed digest during evaluation. Pin the tag and rerun.")
-            size, gpu = entry.get("size"), entry.get("size_vram")
-            return {
-                "model_bytes": size, "gpu_bytes": gpu, "context": entry.get("context_length"),
-                "cpu_bytes": size - gpu if isinstance(size, int) and isinstance(gpu, int) else None,
-            }
-        return None
+        """Find the resident model, including when Ollama reports its original tag."""
+        entries = self.models("/api/ps")
+        named = next((entry for entry in entries if entry.get("name") == model["tag"]), None)
+        if named is not None and named.get("digest") != model["digest"]:
+            raise EvaluationError(f"Model {model['tag']} changed digest during evaluation. Pin the tag and rerun.")
+        loaded = named or next((entry for entry in entries if entry.get("digest") == model["digest"]), None)
+        if loaded is None:
+            return None
+        size, gpu = loaded.get("size"), loaded.get("size_vram")
+        return {
+            "model_bytes": size, "gpu_bytes": gpu, "context": loaded.get("context_length"),
+            "cpu_bytes": size - gpu if isinstance(size, int) and isinstance(gpu, int) else None,
+        }
 
 
 def nvidia_smi(fields):
