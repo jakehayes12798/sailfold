@@ -91,6 +91,46 @@ const checked = () => [
   service('6', 'Elsewhere', 'https://other.example.test/watch'),
   service('7', 'Below Find', `${origin}/find/to-read/`),
 ];
+test('consumes the Home Stack services contract by path or port and ignores uncheckable entries', async () => {
+  const { checkServices } = await load('/src/services/health.ts');
+  const apps = [
+    { name: 'Watch', does: 'Films and shows', logo: 'apps/watch.svg', path: '/watch', health: 'watch' },
+    { name: 'Read', does: 'Books', logo: 'apps/read.svg', path: '/read', health: 'read' },
+    { name: 'Find', does: 'Requests', logo: 'apps/find.svg', path: '/find', health: 'find' },
+    { name: 'Cook', does: 'Recipes', logo: 'apps/cook.svg', port: 10000, health: 'cook' },
+    { name: 'Play', does: 'Games', logo: 'apps/play.svg' },
+  ];
+  const asked: string[] = [];
+  const reported: [string, boolean][] = [];
+  const addresses = [
+    `${origin}/watch/`,
+    `${origin}/read`,
+    `${origin}/find`,
+    `${origin}:10000/`,
+    `${origin}/play`,
+    'https://elsewhere.example/watch',
+  ];
+  await checkServices(
+    addresses,
+    { hostname: 'sailfold.example', port: '', origin },
+    async (url: string) => {
+      asked.push(url);
+      return url === '/_ge/services.json'
+        ? { ok: true, status: 200, json: async () => apps }
+        : { ok: true, status: 204, json: async () => null };
+    },
+    (address: string, down: boolean) => reported.push([address, down]),
+  );
+  assert.deepEqual(asked, [
+    '/_ge/services.json',
+    '/_ge/health/watch',
+    '/_ge/health/read',
+    '/_ge/health/find',
+    '/_ge/health/cook',
+  ]);
+  assert.deepEqual(reported, addresses.slice(0, 4).map((address) => [address, false]));
+});
+
 const marked = () =>
   [...window.document.querySelectorAll('.service-down')].map((e) => {
     assert.equal(e.textContent, 'Not responding');
