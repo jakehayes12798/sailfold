@@ -141,30 +141,36 @@ def run(args):
             collect("load")
             stop.wait(args.interval)
 
-    baseline_seconds = args.baseline_only
-    baseline_end = time.monotonic() + (baseline_seconds or 0)
-    collect("baseline")
-    if baseline_seconds is not None:
-        while not report["failures"] and (remaining := baseline_end - time.monotonic()) > 0:
-            time.sleep(min(remaining, args.interval))
-            collect("baseline")
-        return report
-    if report["failures"]:
-        return report
-    monitor = threading.Thread(target=during_load)
-    monitor.start()
     try:
-        report["runtime"] = Ollama(args.ollama).request("/api/version", timeout=args.timeout)["version"]
-        for _ in range(args.replies):
-            if report["failures"]:
-                break
-            report["inference"].append(load_model(args))
-    except Exception as error:
-        report["failures"].append(f"Model readiness or load failed ({cause(error)}). Check local Ollama, context and GPU memory.")
-    finally:
-        stop.set()
-        monitor.join()
-    collect("after")
+        baseline_seconds = args.baseline_only
+        baseline_end = time.monotonic() + (baseline_seconds or 0)
+        collect("baseline")
+        if baseline_seconds is not None:
+            while not report["failures"] and (remaining := baseline_end - time.monotonic()) > 0:
+                time.sleep(min(remaining, args.interval))
+                collect("baseline")
+            return report
+        if report["failures"]:
+            return report
+        monitor = threading.Thread(target=during_load)
+        monitor.start()
+        try:
+            report["runtime"] = Ollama(args.ollama).request("/api/version", timeout=args.timeout)["version"]
+            for _ in range(args.replies):
+                if report["failures"]:
+                    break
+                report["inference"].append(load_model(args))
+        except Exception as error:
+            report["failures"].append(f"Model readiness or load failed ({cause(error)}). Check local Ollama, context and GPU memory.")
+        finally:
+            stop.set()
+            monitor.join()
+        collect("after")
+    except KeyboardInterrupt:
+        report["failures"].append(
+            "The operator cancelled the smoke test. Follow Recover and sign off in "
+            "docs/guardianai-hardware-verification.md before restarting the synthetic load."
+        )
     return report
 
 

@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import io
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -86,6 +87,27 @@ class HostSmokeTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(0, host_smoke.main())
             self.assertTrue(out.is_file())
+
+    def test_interrupt_writes_partial_measurements_and_exits_unsuccessfully(self):
+        base = ["host_smoke.py", "--gateway", "http://127.0.0.1:5100", "--ram-floor", "1",
+                "--vram-floor", "1", "--gpu-temp-limit", "80", "--gateway-limit", "1"]
+        inference = ["--model", "synthetic:local", "--digest", "synthetic", "--context", "4096", "--replies", "2"]
+        for phase, flags in (("baseline", ["--baseline-only", "60"]), ("load", inference)):
+            with self.subTest(phase=phase), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / "partial.json"
+                with (
+                    patch.object(sys, "argv", [*base, *flags, "--out", str(out)]),
+                    patch.object(host_smoke, "sample", return_value={"failures": [], "host": {"ram_available_mib": 4096}}),
+                    patch.object(host_smoke.time, "sleep", side_effect=KeyboardInterrupt),
+                    patch.object(runtime.Ollama, "request", return_value={"version": "test"}),
+                    patch.object(host_smoke, "load_model", side_effect=[{"seconds": 2}, KeyboardInterrupt]),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(1, host_smoke.main())
+                report = json.loads(out.read_text(encoding="utf-8"))
+                self.assertEqual(4096, report["samples"][0]["host"]["ram_available_mib"])
+                self.assertIn("operator cancelled", report["failures"][-1])
+                self.assertEqual([{"seconds": 2}] if phase == "load" else [], report["inference"])
 
     def test_ram_vram_and_temperature_pressure_are_distinct_failures(self):
         readings = {"ram_available_mib": 100, "gpus": [{"index": "0", "temperature.gpu": "90",
