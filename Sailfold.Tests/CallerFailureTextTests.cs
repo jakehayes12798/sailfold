@@ -69,10 +69,13 @@ public class CallerFailureTextTests
             new HashSet<string> { "patient/Condition.read" }
         );
 
-        var note = Assert.Single(fetched.Notes);
-        Assert.Contains("HTTP 403", note);
-        Assert.Contains("under reference", note);
-        Assert.DoesNotContain("synthetic-upstream-detail", note);
+        Assert.Equal(2, fetched.Notes.Count);
+        Assert.All(fetched.Notes, note =>
+        {
+            Assert.Contains("HTTP 403", note);
+            Assert.Contains("under reference", note);
+            Assert.DoesNotContain("synthetic-upstream-detail", note);
+        });
     }
 
     /// <summary>A document download that fails while connecting or reading is noted the same way.</summary>
