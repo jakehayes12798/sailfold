@@ -60,14 +60,12 @@ internal static class AdminWeb
             }
         );
 
-    /// <summary>Maps <c>/web/admin/*</c> when an administrator and the admin listener are configured.</summary>
+    /// <summary>Maps the versioned admin API when an administrator and the admin listener are configured.</summary>
     internal static void MapAdminExplorer(this WebApplication app, GatewayOptions options)
     {
         if (!options.Admin.Enabled)
             return;
-        foreach (var prefix in ApiRoutes.Prefixes)
-        {
-            var routes = app.MapGroup(prefix + "/web/admin")
+        var routes = app.MapGroup(ApiRoutes.Prefix + "/web/admin")
                 .RequireAuthorization(GatewayPolicy.KnownUser)
                 .RequireRateLimiting(Limit)
                 // Internal only: it answers on the tailnet admin listener, never the public API (ADR-0006).
@@ -113,13 +111,9 @@ internal static class AdminWeb
             routes.MapGet("/tables", (AdminExplorer explorer, CancellationToken ct) => explorer.CatalogAsync(ct));
             routes.MapGet("/status", (AdminExplorer explorer, CancellationToken ct) => explorer.StatusAsync(ct));
             // Values travel in the body, never the address, so they stay out of history and proxy logs.
-            if (prefix.Length == 0)
-                routes.MapPost("/rows", (AdminRowsRequest request, AdminExplorer explorer, CancellationToken ct) => explorer.RowsAsync(request, ct));
-            else
-                routes.MapPost("/rows", (AdminRowsQuery query, HttpContext context, AdminExplorer explorer, CancellationToken ct) =>
-                    explorer.PageAsync(query, WebSignIn.LoginOf(context.User), ct));
+            routes.MapPost("/rows", (AdminRowsQuery query, HttpContext context, AdminExplorer explorer, CancellationToken ct) =>
+                explorer.PageAsync(query, WebSignIn.LoginOf(context.User), ct));
             routes.MapPost("/find", (AdminFindRequest request, AdminExplorer explorer, CancellationToken ct) => explorer.FindAsync(request.Id, ct));
-        }
     }
 
     private static IResult Refuse(string error, int status) => ApiProblem.Result(status, error);
