@@ -122,9 +122,17 @@ class Conversation:
         ]
         self.messages = [{"role": "system", "content": system}]
         self.calls, self.replies, self.schema_errors, self.call_failures = [], [], [], []
+        self.question_seconds = []
 
     def ask(self, text):
-        """Send one user message and run tool calls until the model answers in text."""
+        """Time one user question across all its model turns and tool calls."""
+        started = time.monotonic()
+        try:
+            return self._ask(text)
+        finally:
+            self.question_seconds.append(round(time.monotonic() - started, 3))
+
+    def _ask(self, text):
         self.messages.append({"role": "user", "content": text})
         first = len(self.calls)
         deadline = time.monotonic() + self.args.timeout
@@ -181,7 +189,8 @@ class Conversation:
                 raise EvaluationError(f"Tool {name} references an unavailable schema. Export a self-contained schema.") from error
             self.schema_errors.extend(errors)
             if errors:
-                result = {"error": "Invalid arguments. Follow the offered tool's argument schema."}
+                details = "; ".join(errors)
+                result = {"error": f"Invalid arguments. {details}. Correct the named fields using the offered tool schema."}
             elif is_write(self.known, name):
                 result = {"error": "Chat does not execute writes. Use the application to review and confirm changes."}
             else:
@@ -267,21 +276,30 @@ def run_scenario(conversation, attempt, cold):
         "id": conversation.scenario["id"], "kind": conversation.scenario["kind"],
         "attempt": attempt, "seed": conversation.seed, "cold": cold, "passed": not failures,
         "seconds": round(time.monotonic() - started, 3),
+        "question_seconds": conversation.question_seconds,
         "failure_types": failures, "failures": [f"{name}: {message}" for name, items in failures.items() for message in items],
         "schema_problems": conversation.schema_errors, "calls": conversation.calls, "replies": conversation.replies,
         "answer": answers[-1] if answers else "", "answers": answers,
     }
 
 
-def group_statistics(runs):
-    """Summarize consistency, whole-question latency and failures across the given runs."""
-    times = sorted(run["seconds"] for run in runs)
-    passed = sum(run["passed"] for run in runs)
+def latency_statistics(seconds):
+    """Summarize individual whole-question durations."""
+    times = sorted(seconds)
     return {
-        "passed": passed, "total": len(runs), "pass_rate": passed / len(runs) if runs else None,
         "p50_seconds": statistics.median(times) if times else None,
         "p95_seconds": times[math.ceil(0.95 * len(times)) - 1] if times else None,
         "max_seconds": times[-1] if times else None,
+        "question_count": len(times),
+    }
+
+
+def group_statistics(runs):
+    """Summarize scenario outcomes and the duration of each question within them."""
+    passed = sum(run["passed"] for run in runs)
+    return {
+        "passed": passed, "total": len(runs), "pass_rate": passed / len(runs) if runs else None,
+        **latency_statistics(seconds for run in runs for seconds in run["question_seconds"]),
         "failures_by_type": {
             name: sum(name in run["failure_types"] for run in runs) for name in FAILURE_TYPES
         },
@@ -300,7 +318,9 @@ def aggregate_runs(runs):
         **group_statistics(runs),
         "scenarios": {name: group_statistics(group) for name, group in by_scenario.items()},
         "kinds": {name: group_statistics(group) for name, group in by_kind.items()},
-        "warm": group_statistics([run for run in runs if not run["cold"]]),
+        "warm": latency_statistics(
+            seconds for run in runs for seconds in run["question_seconds"][int(run["cold"]):]
+        ),
         "cold_first_reply_seconds": cold["replies"][0]["seconds"] if cold and cold["replies"] else None,
     }
 
