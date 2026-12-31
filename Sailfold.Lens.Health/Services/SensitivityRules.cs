@@ -78,7 +78,7 @@ public static partial class SensitivityRules
         "2734", "2751", "2771", "2774", // alpha-1 antitrypsin, copper, porphyrin and bilirubin metabolism
         "75312", "75313", "75314", "7564", "75651", "75683", // polycystic kidney, bone and connective tissue
         "2552", "2792", "27787", "2840", "356", "3627", // adrenogenital, immune, mitochondrial, anemia, nerve and retina
-        "07988", "07998", // other and unspecified chlamydial infection
+        "07988", "07998", "0770", "07798", // other and unspecified chlamydial infection
         // Broader than the ICD-10 codes, because ICD-9 does not separate the inherited forms: all pure
         // hypercholesterolemia, iron metabolism and amyloidosis records.
         "2720", "2750", "2773",
