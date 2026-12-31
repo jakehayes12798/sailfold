@@ -57,6 +57,7 @@ public static class GatewayRateLimit
         [AttachmentEndpoint.Limit] = (120, 600),
         [HealthConnectImporter.ImportName] = (10, 120),
         [UsageImporter.ImportName] = (30, 120),
+        [LocationEndpoint.Limit] = (12, 120),
         [WebSignIn.SignInLimit] = (10, 120),
         [WebSignIn.SessionLimit] = (120, 600),
         [Admin.AdminWeb.Limit] = (120, 600),

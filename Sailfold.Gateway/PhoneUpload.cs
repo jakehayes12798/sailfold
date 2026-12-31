@@ -25,6 +25,7 @@ internal static class PhoneUpload
         {
             HealthConnectImporter.ImportName => "Health Connect",
             UsageImporter.ImportName => "App usage",
+            LocationEndpoint.Limit => "Household Location",
             _ => null,
         };
 

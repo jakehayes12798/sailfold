@@ -347,6 +347,8 @@ public static class GatewayPolicy
         HostStatusTools.FileCheckToolName,
         SignedInPersonTools.ToolName,
         "list_mobile_devices",
+        HouseholdLocationTools.ReadTool,
+        HouseholdLocationTools.ProximityTool,
         ActivityTools.ListTool,
         ActivityTools.GetPreferencesTool,
         TimelineTools.ListTool,

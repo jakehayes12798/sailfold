@@ -129,7 +129,11 @@ try {
     New-Item -ItemType Directory -Force $LocalDir | Out-Null
     $dump = Join-Path $LocalDir "sailfold-$stamp.dump"
     . "$PSScriptRoot\sailfold-backup-dump.ps1"
-    Invoke-SailfoldDump (Join-Path $PgBin "pg_dump$exeSuffix") @('-h', $dbHost, '-p', $dbPort, '-U', $dbUser, '-d', $dbName, '-Fc', '-f', $dump)
+    Invoke-SailfoldDump (Join-Path $PgBin "pg_dump$exeSuffix") @(
+        '-h', $dbHost, '-p', $dbPort, '-U', $dbUser, '-d', $dbName, '-Fc',
+        '--exclude-table-data=core.location_observation', '--exclude-table-data=core.location_sharing',
+        '-f', $dump
+    )
     & (Join-Path $PgBin "pg_restore$exeSuffix") --list $dump | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'The dump was written but pg_restore cannot read it.' }
     $size = [math]::Round((Get-Item $dump).Length / 1KB)

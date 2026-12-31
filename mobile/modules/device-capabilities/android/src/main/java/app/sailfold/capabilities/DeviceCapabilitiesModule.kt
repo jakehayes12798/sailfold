@@ -35,6 +35,17 @@ class DeviceCapabilitiesModule : Module() {
     }
     Events("recordingSharesChanged")
 
+    AsyncFunction("startLocationCollection") {
+      mode: String, revision: String, url: String, authorization: String, interval: Int, distance: Int ->
+      LocationCollection.start(reactContext, mode, revision, url, authorization, interval, distance)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("getLocationCollection") { LocationCollection.mode() }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("stopLocationCollection") { foregroundOnly: Boolean ->
+      LocationCollection.stop(reactContext, foregroundOnly)
+    }.runOnQueue(Queues.MAIN)
+
     OnNewIntent { intent ->
       if (captureRecordingShare(intent)) sendEvent("recordingSharesChanged")
     }

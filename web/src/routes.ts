@@ -9,6 +9,7 @@ export const sections = [
 
 export const recordingsPath = '/dashboard/recordings';
 export const servicesPath = '/dashboard/services';
+export const householdLocationPath = '/dashboard/household/location';
 
 export type Section = (typeof sections)[number];
 export type SectionId = Section['id'];

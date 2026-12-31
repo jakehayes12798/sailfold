@@ -29,6 +29,9 @@ public static class IntegrityRules
         ["ex_resource_one_current"] = "Another change made a version of this health record current at the same time." + Reload,
         ["ux_transaction_one_current"] = "Another sync made a version of this transaction current at the same time." + Reload,
         ["owner_is_person"] = "Only a person can own this record, and a pet or the household was given. Next step: name a household member. Nothing was changed.",
+        ["ck_location_sharing_mode"] = "The requested location collection mode is invalid. Refresh Household Location and choose an available mode.",
+        ["ck_location_observation_state"] = "The submitted location status is unknown. Update Sailfold and collect a new observation.",
+        ["ck_location_observation_point"] = "The point or accuracy does not match the location status. Collect a fresh observation or submit the status without a point.",
         ["ex_guardianship_overlap"] = "These two already have a guardianship covering some of those days. Next step: change the existing one, or choose days outside it. Nothing was changed.",
         ["ex_pause_overlap"] = "This goal already has a pause covering some of those days. Next step: resume the goal first, or choose days outside that pause. Nothing was changed.",
     };
