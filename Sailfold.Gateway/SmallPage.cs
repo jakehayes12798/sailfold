@@ -5,7 +5,7 @@ internal static class SmallPage
 {
     /// <summary>Keeps the reply out of caches and its address out of the next request.</summary>
     /// <param name="context">The request.</param>
-    internal static void NoStore(HttpContext context)
+    internal static void NoStoreAndNoReferrer(HttpContext context)
     {
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers["Referrer-Policy"] = "no-referrer";

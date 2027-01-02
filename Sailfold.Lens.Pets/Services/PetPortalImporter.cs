@@ -466,7 +466,7 @@ public static class PetPortalImporter
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new ToolException(
-                $"The portal records were saved, but not all of their sourced fact claims could be recorded ({ex.Message}). Import the same records again to finish recording them.",
+                $"The portal records were saved, but not all of their sourced fact claims could be recorded. {ToolErrors.CallerText("Recording the fact claims", ex, "Import the same records again to finish recording them.")}",
                 ex
             );
         }

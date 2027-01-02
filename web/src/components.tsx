@@ -1,4 +1,5 @@
 import { dayName } from '@sailfold/shared/attention';
+import { careWords } from '@sailfold/shared/petCare';
 import { privacyNotice } from '@sailfold/shared/privacy';
 import { Calendar, CircleAlert, CircleCheck, Clock, Info, Lock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useSyncExternalStore, type ComponentProps, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
@@ -193,10 +194,6 @@ export function Band({
   );
 }
 
-/** The words for a reminder that is due: how late, or today. */
-export const dueWords = (daysOverdue: number) =>
-  daysOverdue > 0 ? `Overdue by ${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'}` : 'Due today';
-
 /** Reminders as rows on a sail header. Each says in words how soon it is due. */
 export function Needs({
   items,
@@ -212,7 +209,7 @@ export function Needs({
           <li key={row.key ?? index}>
             <Chip tone={ahead ? 'neutral' : 'attention'}>
               <Icon of={ahead ? Calendar : row.daysOverdue ? CircleAlert : Clock} />
-              {ahead ? `Due ${dayName(row.dueOn)}` : dueWords(row.daysOverdue)}
+              {careWords(-row.daysOverdue, dayName(row.dueOn))}
             </Chip>
             <div className="row-text">
               <h3>{row.item}</h3>

@@ -22,6 +22,7 @@ public sealed partial class GatewayRoleGrantTests(DbFixture fx) : IClassFixture<
     private static readonly string[] Deletable =
     [
         "calls.recording", "core.access_grant", "core.attachment", "core.care_reminder", "core.fact_claim", "core.fact_conflict",
+        "core.location_observation",
         "core.source_document", "finance.credit_report", "finance.liability", "health.connection", "health.ingest_run",
         "health.provider", "health.resource", "mail.mailbox", "media.watch_list_entry", "notifications.host_alert_delivery",
         "notifications.push_delivery", "notifications.push_registration", "pets.pet_alias", "vehicles.vehicle_driver",

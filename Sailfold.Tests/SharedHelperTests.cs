@@ -126,7 +126,7 @@ public class SharedHelperTests
     {
         var context = new DefaultHttpContext();
 
-        SmallPage.NoStore(context);
+        SmallPage.NoStoreAndNoReferrer(context);
 
         Assert.Equal("no-store", context.Response.Headers.CacheControl);
         Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"]);

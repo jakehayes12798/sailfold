@@ -4,6 +4,7 @@ import { Action, Card, DecisionModal, Field, Label } from "./ui";
 import { useScreenSession } from "./workspaceState";
 
 export const hostedPetTool = "ask_hosted_about_pet";
+const localPetTool = "ask_local_about_pet";
 const maxQuestion = 600;
 /** Earlier turns re-sent with each follow-up; matches the Gateway limits. */
 export const maxThreadTurns = 6;
@@ -35,6 +36,8 @@ export function HostedPetAsk({
   const [status, setStatus] = useState<{ revision: number; answer?: string; error?: string }>();
   const version = useRef(0);
   const pending = useRef(false);
+  const local = gateway.has(localPetTool);
+  const tool = local ? localPetTool : hostedPetTool;
 
   useEffect(() => {
     setQuestion("");
@@ -50,18 +53,18 @@ export function HostedPetAsk({
 
   async function send() {
     const prompt = question.trim();
-    if (!ready || !review || pending.current || !prompt || !gateway.has(hostedPetTool)) return;
+    if (!ready || (!local && !review) || pending.current || !prompt || !gateway.has(tool)) return;
     const generation = version.current;
     pending.current = true;
     setBusy(true);
     setStatus(undefined);
     try {
-      const result = object(await gateway.call(hostedPetTool, {
+      const result = object(await gateway.call(tool, {
         petId,
         question: prompt,
-        shareWithHostedModel: true,
+        ...(local ? {} : { shareWithHostedModel: true }),
         history: threadHistory(turns),
-      }));
+      }, local ? { timeoutMs: 610000 } : undefined));
       if (generation !== version.current) return;
       if (result.petId !== petId || typeof result.answer !== "string" || !result.answer.trim() ||
           result.answer.length > 4000 || result.source !== "Selected pet record") {
@@ -84,12 +87,13 @@ export function HostedPetAsk({
     }
   }
 
-  if (!ready || !gateway.has(hostedPetTool)) return null;
+  if (!ready || !gateway.has(tool)) return null;
   const current = status?.revision === revision ? status : undefined;
   return (
     <Card>
       <Label kind="heading">Ask about this pet</Label>
-      <Label>Your home server can send one question and selected care facts to its configured AI provider.</Label>
+      <Label>{local ? "The model on your home server answers using selected pet care facts."
+        : "Your home server can send one question and selected care facts to its configured AI provider."}</Label>
       <Field
         label="Question about this pet"
         maxLength={maxQuestion}
@@ -98,7 +102,9 @@ export function HostedPetAsk({
         onChangeText={setQuestion}
         value={question}
       />
-      {review ? (
+      {local ? (
+        <Action title="Ask local model" primary disabled={busy || !question.trim()} onPress={send} />
+      ) : review ? (
         <DecisionModal title="Send to the hosted AI provider?" busy={busy} dismiss={() => setReview(false)}>
           <Label>Send the question and selected pet facts to the hosted AI provider?</Label>
           <Label>{question.trim()}</Label>
@@ -109,7 +115,7 @@ export function HostedPetAsk({
       ) : (
         <Action title="Review hosted sharing" disabled={!question.trim()} onPress={() => setReview(true)} />
       )}
-      {busy && <Label kind="status">Waiting for the hosted answer…</Label>}
+      {busy && <Label kind="status">{local ? "Waiting for your home server…" : "Waiting for the hosted answer…"}</Label>}
       {!!current?.error && <Label kind="alert">{current.error}</Label>}
       {turns.length > 1 && (
         <>

@@ -4,15 +4,17 @@ import { Ask } from './ask.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApp } from './admin/AdminApp.tsx';
 import { ExplorerElsewhere, ExplorerSite } from './admin/ExplorerPages.tsx';
-import { Failed, Loading, Note } from './components.tsx';
+import { Failed, Loading, Note, followLink } from './components.tsx';
+import { locationRead } from '@sailfold/shared/location';
 import { webGateway } from './gateway.ts';
 import { Home } from './dashboard/Home.tsx';
 import { Lenses } from './lenses/LensPages.tsx';
 import { Connected } from './connected.tsx';
 import { NotBuilt, type Connection } from './pages.tsx';
 import { People } from './photos/People.tsx';
+import { HouseholdLocationPage } from './HouseholdLocation.tsx';
 import { forgetPush, syncPush } from './push.ts';
-import { recordingsPath, sectionAt, servicesPath } from './routes.ts';
+import { householdLocationPath, recordingsPath, sectionAt, servicesPath } from './routes.ts';
 import { Recordings } from './recordings/Recordings.tsx';
 import { ServiceSettings } from './services/ServiceSettings.tsx';
 import { loadSession, signInProblem, signInUrl, signOut, type Session } from './session.ts';
@@ -114,6 +116,7 @@ export function App() {
   const atExplorer = path.startsWith('/dashboard/admin');
   const atRecordings = path.replace(/\/+$/, '') === recordingsPath;
   const atServices = path.replace(/\/+$/, '') === servicesPath;
+  const atLocation = path.replace(/\/+$/, '') === householdLocationPath;
   const title = session?.signedIn
     ? adminSite || atExplorer
       ? 'Data explorer'
@@ -121,7 +124,7 @@ export function App() {
         ? 'Recordings'
         : atServices
           ? 'Services'
-          : (section?.label ?? 'Page not found')
+          : atLocation ? 'Household Location' : (section?.label ?? 'Page not found')
     : undefined;
 
   useEffect(() => {
@@ -203,9 +206,17 @@ export function App() {
               )
             }
           </Connected>
+        ) : atLocation ? (
+          <Connected connection={connection} onReconnect={() => void reconnect()}>
+            {(gateway) => <HouseholdLocationPage gateway={gateway} />}
+          </Connected>
         ) : section?.id === 'household' ? (
           <Connected connection={connection} onReconnect={() => void reconnect()}>
-            {(gateway) => <People gateway={gateway} />}
+            {(gateway) => <>
+              {gateway.has(locationRead) && <a href={householdLocationPath}
+                onClick={(event) => followLink(event, householdLocationPath, navigate)}>Household Location</a>}
+              <People gateway={gateway} />
+            </>}
           </Connected>
         ) : (
           <NotBuilt section={section} />

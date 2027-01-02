@@ -347,6 +347,8 @@ public static class GatewayPolicy
         HostStatusTools.FileCheckToolName,
         SignedInPersonTools.ToolName,
         "list_mobile_devices",
+        HouseholdLocationTools.ReadTool,
+        HouseholdLocationTools.ProximityTool,
         ActivityTools.ListTool,
         ActivityTools.GetPreferencesTool,
         TimelineTools.ListTool,
@@ -371,6 +373,7 @@ public static class GatewayPolicy
         "get_weather_forecast",
         "get_weather_alerts",
         HostedPetAskTools.ToolName,
+        LocalPetAskTools.ToolName,
     ];
 
     // start_health_connection is remote by design (ADR-0014): it only hands back a sign-in link, for a person the caller may connect.

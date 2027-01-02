@@ -3,12 +3,41 @@ import { type Gateway } from "./gateway";
 import { connections, healthPortals } from "@sailfold/shared/handoffs";
 import { Handoff, type HandoffTarget } from "./Handoff";
 import { canApprove } from "@sailfold/shared/actions";
-import { HealthDisconnect } from "./HealthDisconnect";
+import {
+  bankConfirmHint,
+  bankDisconnectText,
+  bankPrepareHint,
+  confirmBankDisconnect,
+  prepareBankDisconnect,
+} from "@sailfold/shared/bankConnections";
+import {
+  confirmHealthDisconnect,
+  healthConfirmHint,
+  healthDisconnectText,
+  healthPrepareHint,
+  prepareHealthDisconnect,
+} from "@sailfold/shared/healthConnections";
+import { Disconnect, type Disconnection } from "./Disconnect";
 import { Results } from "./Results";
 import { AppEventSetup } from "./AppEventSetup";
 import { Action, Label } from "./ui";
 
 type Flow = HandoffTarget & { title: string };
+
+const bankDisconnection: Disconnection = {
+  prepare: prepareBankDisconnect,
+  confirm: confirmBankDisconnect,
+  text: bankDisconnectText,
+  prepareHint: bankPrepareHint,
+  confirmHint: bankConfirmHint,
+};
+const healthDisconnection: Disconnection = {
+  prepare: prepareHealthDisconnect,
+  confirm: confirmHealthDisconnect,
+  text: healthDisconnectText,
+  prepareHint: healthPrepareHint,
+  confirmHint: healthConfirmHint,
+};
 
 export function Integrations({
   gateway,
@@ -19,7 +48,7 @@ export function Integrations({
 }) {
   const [flow, setFlow] = useState<Flow>();
   const [checked, setChecked] = useState(0);
-  const [removing, setRemoving] = useState<{ connectionId: string; name: string }>();
+  const [removing, setRemoving] = useState<{ kind: Disconnection; target: string; name: string }>();
   const [result, setResult] = useState("");
   const canStartBank = gateway.has("start_plaid_link");
   const canReadBank = gateway.has("list_plaid_connections");
@@ -32,6 +61,20 @@ export function Integrations({
   function start(next: Flow) {
     setFlow(next);
     scrollToTop?.();
+  }
+
+  // One Disconnect button for either kind of connection, offered only to an account that can approve.
+  function disconnectAction(kind: Disconnection, row: { disconnect: string; title: string }) {
+    return row.disconnect && canApprove(gateway) && !flow ? (
+      <Action
+        title={"Disconnect " + row.title}
+        onPress={() => {
+          setResult("");
+          setRemoving({ kind, target: row.disconnect, name: row.title });
+          scrollToTop?.();
+        }}
+      />
+    ) : null;
   }
 
   return (
@@ -47,8 +90,8 @@ export function Integrations({
         />
       )}
       {removing && (
-        <HealthDisconnect
-          key={removing.connectionId}
+        <Disconnect
+          key={removing.target}
           gateway={gateway}
           {...removing}
           finish={(outcome) => {
@@ -81,21 +124,25 @@ export function Integrations({
         refreshToken={checked}
         emptyMessage="No banks are connected for this account."
         project={(data) =>
-          connections(data, true, canStartBank).map((row) => ({
+          connections(data, true, canStartBank, canApprove(gateway)).map((row) => ({
             ...row,
-            action:
-              row.reconnect && !flow ? (
-                <Action
-                  title={"Reconnect " + row.title}
-                  onPress={() =>
-                    start({
-                      kind: "bank",
-                      item: row.reconnect,
-                      title: "Reconnect " + row.title,
-                    })
-                  }
-                />
-              ) : null,
+            action: (
+              <>
+                {row.reconnect && !flow ? (
+                  <Action
+                    title={"Reconnect " + row.title}
+                    onPress={() =>
+                      start({
+                        kind: "bank",
+                        item: row.reconnect,
+                        title: "Reconnect " + row.title,
+                      })
+                    }
+                  />
+                ) : null}
+                {disconnectAction(bankDisconnection, row)}
+              </>
+            ),
           }))
         }
       />
@@ -106,19 +153,9 @@ export function Integrations({
         refreshToken={checked}
         emptyMessage="No Health connections are visible with your current access."
         project={(data) =>
-          connections(data, false).map((row) => ({
+          connections(data, false, false, canApprove(gateway)).map((row) => ({
             ...row,
-            action:
-              row.disconnect && canApprove(gateway) && !flow ? (
-                <Action
-                  title={"Disconnect " + row.title}
-                  onPress={() => {
-                    setResult("");
-                    setRemoving({ connectionId: row.disconnect, name: row.title });
-                    scrollToTop?.();
-                  }}
-                />
-              ) : null,
+            action: disconnectAction(healthDisconnection, row),
           }))
         }
       />

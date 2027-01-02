@@ -22,7 +22,9 @@ A share leaves out sensitive records unless it says otherwise ([ADR-0006](adr/00
 - It is a medication record that gives a medicine only as a code, with no name.
 - It carries a restricted FHIR `meta.security` or `securityLabel` code.
 
-A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT and LOINC codes match only as listed, vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
+Before applying expanded rules to existing records, run the Health Lens with `--preview-reflag-sensitive`. It shows an aggregate count that includes affected versions and source documents, without saving changes. Review the count before running `--reflag-sensitive`, which only raises sensitivity. Broad inherited-condition ICD families such as G12 and E74 are intentionally conservative and need clinical review.
+
+A file that holds a sensitive entry has its document entry classed sensitive too. These rules can miss records: SNOMED CT and LOINC codes match only as listed (the lists do not hold every code in a category), vaccine codes are not read, and text inside a PDF or other attachment is not read. Review before sharing, and mark what they miss with `sensitive` on `import_health_file`, `import_lab_results` or a self-reported entry. A level is never lowered by these tools.
 
 Importing a file as sensitive, or a C-CDA document that is restricted or has a sensitive type or title, covers every entry read from it, including entries already stored. Marking or correcting a record also raises its earlier versions.
 

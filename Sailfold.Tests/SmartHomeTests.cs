@@ -26,12 +26,16 @@ public sealed partial class SmartHomeTests(DbFixture fx) : IClassFixture<DbFixtu
 
         public Task<string> CreateAsync(string name, string value, CancellationToken ct)
         {
+            if (FailCreate is not null)
+                return Task.FromException<string>(FailCreate);
             var id = "synthetic-secret-" + Guid.NewGuid().ToString("N");
             Values[id] = value;
             return Task.FromResult(id);
         }
 
         public Exception? FailRead { get; set; }
+
+        public Exception? FailCreate { get; set; }
 
         public Action? BeforeRead { get; set; }
 

@@ -72,6 +72,7 @@ internal static class GatewayToolSurface
             typeof(SignedInPersonTools),
             typeof(CallRecordingTools),
             typeof(MobileDevices),
+            typeof(HouseholdLocationTools),
             typeof(ActivityTools),
             typeof(TimelineTools),
             typeof(ConnectedServiceTools),

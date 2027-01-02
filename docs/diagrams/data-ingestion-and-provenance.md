@@ -1,7 +1,7 @@
 # Data ingestion and provenance
 
 - **Status:** Implemented
-- **Purpose / scope:** a health record file imported on the host, from the Pending folder to stored facts, their source and any disagreement. Connected health system sync and lab result entry reach the same importer, and the second diagram shows the states of a health system connection, which decide whether it is synced. There is no review or approval step on this path; reviewed extraction from pet clinic PDFs is a [separate path](../adr/0016-pet-records.md) and is not drawn.
+- **Purpose / scope:** a health record file imported on the host, health system connection states, and the latest authorized report from an Android location collector. Connected health system sync and lab result entry reach the same health importer. Reviewed extraction from pet clinic PDFs is a [separate path](../adr/0016-pet-records.md).
 - **Source of truth:** [import tool](../../Sailfold.Lens.Health/Tools/HealthTools.cs), [importer](../../Sailfold.Lens.Health/Services/HealthImporter.cs), [Pending folder](../../Sailfold.Core/Import/PendingFolder.cs), [claims and conflicts](../../Sailfold.Data/FactClaims.cs), [provenance decision](../adr/0010-facts-keep-their-provenance.md), [connector](../../Sailfold.Lens.Health/Services/HealthSystemConnector.cs), [disconnection](../../Sailfold.Lens.Health/Services/HealthConnectionDisconnectService.cs), [health import guide](../health-import.md)
 
 ```mermaid
@@ -45,3 +45,19 @@ stateDiagram-v2
 ```
 
 Disconnecting also cancels pending sign-in links for that person and provider, and is refused while a sync runs. Imported records, documents, reminders, the provider and history are kept.
+
+## Household Location reports
+
+The [Android collector](../../mobile/modules/device-capabilities/android/src/main/java/app/sailfold/capabilities/LocationSharingService.kt) keeps one pending report. The [upload endpoint](../../Sailfold.Gateway/LocationEndpoint.cs) and [location service](../../Sailfold.Gateway/HouseholdLocationService.cs) accept it only from the registered source and with current consent.
+
+```mermaid
+flowchart LR
+  OS["Android position or permission state"] --> Queue["Latest pending report in memory"]
+  Queue --> Gateway["HTTPS Gateway"]
+  Gateway --> Check{"Registered session and current collection revision?"}
+  Check -->|No| Refused["Refused"]
+  Check -->|Yes| Newer{"Newer than stored report?"}
+  Newer -->|Yes| Current[("One report per person")]
+  Newer -->|Retry or older| Same["Keep the current report"]
+  Current -->|Pause, turn off or expiry| Delete["Clear the report"]
+```

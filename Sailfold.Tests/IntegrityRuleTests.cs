@@ -29,6 +29,8 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
             { "core.attachment", "record_kind" },
             { "core.fact_claim", "source_kind" },
             { "core.fact_claim", "claim_status" },
+            { "core.location_sharing", "mode" },
+            { "core.location_observation", "state" },
             { "commitments.commitment", "status" },
             { "media.watch_list_entry", "kind" },
             { "mobile.confirmed_action_proposal", "outcome" },
@@ -91,9 +93,34 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
             while (await reader.ReadAsync())
                 found.Add(reader.GetString(0));
 
-        var tried = ValueLists.Select(row => $"ck_{row.Data.Item1.Split('.')[1]}_{row.Data.Item2}");
+        var tried = ValueLists.Select(row => $"ck_{row.Data.Item1.Split('.')[1]}_{row.Data.Item2}")
+            .Append("ck_location_observation_point");
         // Two tables are named ingest_run and two connection, so names are compared as sets.
         Assert.Equal(tried.Distinct().Order(StringComparer.Ordinal), found.Distinct().Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Permission and availability states cannot retain any part of a location point.</summary>
+    [DbFact]
+    public async Task An_observation_point_requires_a_valid_state_and_accuracy()
+    {
+        await using var connection = new NpgsqlConnection(fx.ConnectionString);
+        await connection.OpenAsync();
+        await Execute(connection, """
+            CREATE TEMP TABLE location_probe (LIKE core.location_observation INCLUDING CONSTRAINTS);
+            ALTER TABLE location_probe
+                ALTER COLUMN owner_person_id DROP NOT NULL,
+                ALTER COLUMN session_id DROP NOT NULL,
+                ALTER COLUMN observed_at DROP NOT NULL,
+                ALTER COLUMN received_at DROP NOT NULL,
+                ALTER COLUMN created_at DROP NOT NULL,
+                ALTER COLUMN updated_at DROP NOT NULL;
+            """);
+        foreach (var values in new[] { "('permission-denied', 0, 0, 30)", "('observed', 0, 0, NULL)" })
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() =>
+                Execute(connection, $"INSERT INTO location_probe (state, latitude, longitude, accuracy_meters) VALUES {values}"));
+            Assert.Equal("ck_location_observation_point", error.ConstraintName);
+        }
     }
 
     /// <summary>Names that differ only in letter case or surrounding space are one name.</summary>
@@ -372,7 +399,7 @@ public sealed class IntegrityRuleTests(DbFixture fx) : IClassFixture<DbFixture>
         await people.AddGuardianAsync(guardian.Name, child.Name);
 
         Assert.Equal(1, await core.Guardianships.CountAsync(g => g.ChildId == child.Id));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => people.AddPersonAsync(guardian.Name.ToUpperInvariant()));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => people.AddPersonAsync(guardian.Name.ToLowerInvariant()));
         Assert.Contains("different letter case", error.Message);
     }
 

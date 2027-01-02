@@ -230,14 +230,14 @@ Forecasts and alerts use the US National Weather Service: free, no key, US only.
 
 The web app's Ask page answers free-text questions with a model on the Gateway's own computer. It is read only and stores no conversation.
 
-1. Install [Ollama](https://ollama.com), keep it listening on this computer only, disable its hosted models (`OLLAMA_NO_CLOUD=1`), and download a model that supports tools (tested choice: `qwen3.5:4b`).
+1. On the household Windows host, follow the [local inference runbook](local-inference-windows.md) to install Ollama, disable its cloud features and verify a local model with tool support.
 2. Set `Sailfold:LocalChat:Endpoint` to `http://127.0.0.1:11434` and `Sailfold:LocalChat:Model`, then reinstall.
 
 Only loopback endpoints are accepted and hosted models are refused. Optional: `ContextLength` (12288 to 262144, default 16384), `TimeoutSeconds` (5 to 600, default 120), `Think` (default `true`). The model is offered at most 40 read tools the member may call, with the normal permission checks and audit. Some questions reach the service the data comes from, such as email search or weather.
 
 ## Hosted questions about a pet
 
-Off unless configured. It sends a selected pet's question and a limited projection of its care facts to a Chat Completions compatible provider. Check the provider's data terms, then set `Sailfold:HostedPetAsk:Endpoint` (HTTPS, ending `/chat/completions`), `Model` and `ApiKeySecretId`, and test with a synthetic pet. The member reviews each disclosure in the mobile app before sending.
+The phone's selected-pet questions use the configured local chat model. If local chat is off, the operator can explicitly opt into a hosted provider by setting `Sailfold:HostedPetAsk:Enabled` to `true`, then setting `Endpoint` (HTTPS, ending `/chat/completions`), `Model` and `ApiKeySecretId` after reviewing the provider's terms. Existing provider settings alone leave hosted Ask off. Each member reviews the disclosure before sending. See [AI consumers and outbound data](ai-consumers.md).
 
 ## Pet care share
 

@@ -60,7 +60,13 @@ Use synthetic data. Database-backed tests use `[DbFact]`; `scripts/create-test-d
 
 **Running tests.** You do not need to run the automated tests before opening a pull request: CI runs them. Run them locally only when it helps you build or debug. Check the pull request's CI results and fix any failure, and do not report a test as passing before it has run.
 
-**Shared logic.** Do not copy logic. When a second place needs what a first place already does (path safety, hashing, deduplication, audit, mapping), extract it into one shared member at the lowest level both can reach and call it from both. Do this in the same PR that would otherwise duplicate it.
+**Shared logic.** Prefer one implementation when behavior, ownership, and lifecycle are genuinely shared, and when the dependency is appropriate. Keep implementations separate when they serve different products, deployment units, trust boundaries, or independently evolving responsibilities. Do not create a shared library or service merely to eliminate superficial duplication. Explain non-obvious duplication. Within this repository, when a second caller needs the same behavior and the existing owner is an appropriate dependency, extract one shared member in the same PR rather than copying it.
+
+**Composition roots.** Keep application entry points focused on startup order, dependency composition, middleware, and application lifetime. Put substantial feature handlers and operational command workflows in named, cohesive modules. Do not introduce a generic registration or command framework unless multiple real consumers need it. Preserve security-sensitive ordering explicitly and test it.
+
+**Cross-repository contracts.** For a file, endpoint, or configuration value consumed across repositories, identify one owning repository and the consumers. Preserve the existing shape and semantics unless a coordinated contract change is approved. Test the contract at the consumer boundary; do not create a shared package for a small static contract.
+
+**Obsolete paths.** Before retaining a compatibility shim or obsolete path, identify a current consumer or a documented migration requirement. If none exists, prefer removal. Before deleting a public or operational entry point, search repository callers, scripts, documentation, and known external integrations, then record any required migration.
 
 **XML doc comments.** Every public type and member in C# gets an XML doc comment with `<summary>`, plus `<param>`, `<returns>` and `<exception>` where they help. Use the `<see cref="Foo">Foo</see>` form, not the self-closing `<see cref="Foo"/>`.
 

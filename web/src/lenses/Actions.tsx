@@ -1,4 +1,9 @@
-import { approvalStatus } from '@sailfold/shared/activity';
+import {
+  bankConfirmHint,
+  bankDisconnectText,
+  bankPrepareHint,
+  disconnectBankAction,
+} from '@sailfold/shared/bankConnections';
 import { message, type GatewayClient } from '@sailfold/shared/client';
 import {
   disconnectHealthAction,
@@ -158,7 +163,7 @@ function BankConnections({ gateway }: { gateway: GatewayClient }) {
 
   function settled(outcome?: string) {
     if (outcome === undefined) return;
-    setResult(approvalStatus(outcome)[1]);
+    setResult(bankDisconnectText(outcome));
     reload();
   }
 
@@ -172,7 +177,7 @@ function BankConnections({ gateway }: { gateway: GatewayClient }) {
         </div>
       )}
       {panel}
-      {result && <Note>Last approval: {result}.</Note>}
+      {result && <Note>{result}</Note>}
       {gateway.has('list_plaid_connections') && (
         <Results
           gateway={gateway}
@@ -181,37 +186,34 @@ function BankConnections({ gateway }: { gateway: GatewayClient }) {
           what="bank connections"
           empty="No banks are connected for your account."
           refresh={refresh}
-          project={(data) => {
-            const raw = connectionRows(data);
-            return connections(data, true, canStart).map((row, index) => {
-              const item = typeof raw[index].itemId === 'string' ? (raw[index].itemId as string) : '';
-              return {
-                id: item || undefined,
-                title: row.title,
-                value: row.value,
-                detail: row.detail,
-                action: (
-                  <>
-                    {row.reconnect && !open && (
-                      <Button onClick={() => start({ kind: 'bank', item: row.reconnect, title: `Reconnect ${row.title}` })}>
-                        Reconnect
-                      </Button>
-                    )}
-                    {item && canApprove(gateway) && (
-                      <Approval
-                        gateway={gateway}
-                        action="disconnect_bank_connection"
-                        target={item}
-                        label="Disconnect"
-                        name={row.title}
-                        onSettled={settled}
-                      />
-                    )}
-                  </>
-                ),
-              };
-            });
-          }}
+          project={(data) =>
+            connections(data, true, canStart, canApprove(gateway)).map((row) => ({
+              id: row.disconnect || undefined,
+              title: row.title,
+              value: row.value,
+              detail: row.detail,
+              action: (
+                <>
+                  {row.reconnect && !open && (
+                    <Button onClick={() => start({ kind: 'bank', item: row.reconnect, title: `Reconnect ${row.title}` })}>
+                      Reconnect
+                    </Button>
+                  )}
+                  {row.disconnect && canApprove(gateway) && (
+                    <Approval
+                      gateway={gateway}
+                      action={disconnectBankAction}
+                      hints={{ prepare: bankPrepareHint, confirm: bankConfirmHint }}
+                      target={row.disconnect}
+                      label="Disconnect"
+                      name={row.title}
+                      onSettled={settled}
+                    />
+                  )}
+                </>
+              ),
+            }))
+          }
         />
       )}
     </Section>
@@ -260,7 +262,7 @@ function PortalConnections({ gateway }: { gateway: GatewayClient }) {
         empty="No Health connections are visible with your current access."
         refresh={refresh}
         project={(data) =>
-          connections(data, false).map(({ title, value, detail, disconnect }) => ({
+          connections(data, false, false, canApprove(gateway)).map(({ title, value, detail, disconnect }) => ({
             id: disconnect || undefined,
             title,
             value,

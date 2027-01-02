@@ -140,6 +140,9 @@ public static class HealthDataDeletionCoverage
             "The person's name, which the other Lenses and sign-in use."
         ),
         new("core.person_account", DeletionTreatment.Kept, "Sign-in link, not health data."),
+        new("core.location_sharing", DeletionTreatment.Kept, "Consent controlled by the owner in Household Location."),
+        new("core.location_observation", DeletionTreatment.Kept, "The latest device observation is controlled by Household Location."),
+        new("core.location_grant_place", DeletionTreatment.Kept, "Saved-place scopes for Household Location grants."),
         new(
             "core.guardianship",
             DeletionTreatment.Kept,
