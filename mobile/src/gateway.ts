@@ -1,4 +1,5 @@
 import { isUuid } from "@sailfold/shared/validation";
+import { readActionProposal } from "@sailfold/shared/actions";
 import {
   GatewayClient,
   GatewayError,
@@ -20,6 +21,17 @@ function recordingPath(id: string) {
   return "/api/v1/mobile/recordings/" + id;
 }
 
+const chatPath = "/api/v1/mobile/chat";
+export const chatQuestionLimit = 600;
+
+export type MobileChatSource = {
+  tool: string;
+  arguments: string;
+  records: string;
+  truncated: boolean;
+  failed: boolean;
+};
+
 /** The shared client signed in with the phone's access token, plus the routes only the phone app calls. */
 export class Gateway extends GatewayClient {
   private readonly accessToken: () => Promise<string>;
@@ -35,6 +47,40 @@ export class Gateway extends GatewayClient {
       version: "0.1.0",
     });
     this.accessToken = token;
+  }
+
+  /** Reports whether chat is configured, including on older Gateways that have no chat route. */
+  async chatStatus(signal: AbortSignal) {
+    const status = object(await this.request(chatPath, "GET", undefined, jsonBody, undefined, {
+      missing: { enabled: false },
+      signal,
+    }));
+    return {
+      enabled: status.enabled === true,
+      problem: typeof status.problem === "string" ? status.problem : undefined,
+    };
+  }
+
+  /** Asks one question and decodes the answer with the source information the Gateway returned. */
+  async askChat(question: string, signal: AbortSignal) {
+    const result = object(await this.request(chatPath, "POST", JSON.stringify({ question }), jsonBody, undefined, {
+      timeoutMs: 610000,
+      signal,
+    }));
+    const answer = result.answer;
+    if (typeof answer !== "string" || !answer.trim() || !Array.isArray(result.sources))
+      throw new GatewayError("The home server sent an incomplete chat answer. Retry the question.");
+    const sources = result.sources.map((source: unknown): MobileChatSource => {
+      const { tool, records, arguments: args, truncated, failed } = object(source);
+      if (typeof tool !== "string" || typeof records !== "string" || typeof args !== "string" ||
+          typeof truncated !== "boolean" || typeof failed !== "boolean")
+        throw new GatewayError("The home server sent an unreadable chat source. Retry the question.");
+      return { tool, records, arguments: args, truncated, failed };
+    });
+    const proposal = result.proposal == null ? undefined : readActionProposal(
+      result.proposal, "The home server sent an invalid or expired proposal. Ask again to review a fresh request.",
+    );
+    return { answer, sources, proposal };
   }
 
   importHealthSummaries(batch: HealthBatch, beforeSend: () => Promise<void>) {

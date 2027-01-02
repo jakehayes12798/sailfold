@@ -332,6 +332,7 @@ test("guided Ask acknowledges the chosen answer and suppresses repeated requests
   const changes = [];
   const Ask = screen("Ask", {
     "./HostedPetAsk": { HostedPetAsk: "HostedPetAsk" },
+    "./LocalChatPanel": { LocalChatPanel: "LocalChatPanel" },
     "./ui": ui,
     "react-native": {
       Keyboard: { dismiss: () => changes.push("dismiss") },

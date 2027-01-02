@@ -1,5 +1,7 @@
 # MCP tool surface
 
+The phone's GuardianAI chat dispatches permitted reads under the member's session. Chat itself duplicates an assistant, so the phone question and status are app API operations.
+
 Every MCP tool in the repository and where it can be called. The descriptions are the first sentence of each tool's own `[Description]`; the full text is what a client receives. When you add, remove or move a tool, update this file.
 
 - **Remote** tools are served by the gateway over HTTPS. A read account sees only read tools; a write account also sees write tools. A native mobile token, and any other token when `Gateway:EnforceConnectorScopes` is on, also needs `guardianeye:read` for read tools and `guardianeye:write` for write tools ([setup](configuration.md#require-oauth-scopes-from-connectors)). The rules are `GatewayPolicy` in `Sailfold.Gateway/GatewayOptions.cs`, and the registered types are listed in `Sailfold.Gateway/GatewayToolSurface.cs`.

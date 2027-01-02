@@ -492,10 +492,10 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
 
     private static readonly SecurityKey TokenKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "synthetic-bearer" };
 
-    private sealed record Member(string Subject, string Login);
+    internal sealed record Member(string Subject, string Login);
 
     // A person of this household whose login the Gateway also knows, with the given access.
-    private Member NewMember()
+    internal static Member NewMember(DbFixture fx)
     {
         var subject = "google-oauth2|svc-" + Guid.NewGuid().ToString("N")[..8];
         var member = new Member(subject, $"{Issuer}|{subject}");
@@ -531,13 +531,7 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
                     sp.GetRequiredService<IDbContextFactory<CoreDbContext>>(),
                     new DocumentFiles(null),
                     TimeProvider.System));
-                services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
-                {
-                    o.MapInboundClaims = false;
-                    o.TokenValidationParameters.ValidIssuer = Issuer;
-                    o.TokenValidationParameters.ValidAudience = Audience;
-                    o.TokenValidationParameters.IssuerSigningKey = TokenKey;
-                });
+                TrustPhoneTokens(services);
             },
             map: app =>
             {
@@ -546,7 +540,17 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
             });
     }
 
-    private static (string, string) Bearer(Member member, string client, string? session = "session-1", string scope = "guardianeye:read guardianeye:write")
+    /// <summary>Makes the host accept the tokens <see cref="Bearer">Bearer</see> signs.</summary>
+    internal static void TrustPhoneTokens(IServiceCollection services) =>
+        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
+        {
+            o.MapInboundClaims = false;
+            o.TokenValidationParameters.ValidIssuer = Issuer;
+            o.TokenValidationParameters.ValidAudience = Audience;
+            o.TokenValidationParameters.IssuerSigningKey = TokenKey;
+        });
+
+    internal static (string, string) Bearer(Member member, string client, string? session = "session-1", string scope = "guardianeye:read guardianeye:write")
     {
         var claims = new Dictionary<string, object> { ["sub"] = member.Subject, ["azp"] = client, ["scope"] = scope };
         if (session is not null)
@@ -576,7 +580,7 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
     [DbFact]
     public async Task A_current_member_session_issues_and_replaces()
     {
-        var (writer, reader) = (NewMember(), NewMember());
+        var (writer, reader) = (NewMember(fx), NewMember(fx));
         await using var host = await StartAsync(writer, reader);
 
         var csrf = await host.SignIn(writer.Subject);
@@ -597,7 +601,7 @@ public sealed class InboundWebhookAccessTests(DbFixture fx) : IClassFixture<DbFi
     [InlineData(true)]
     public async Task Other_callers_cannot_issue_or_replace(bool issued)
     {
-        var (writer, reader) = (NewMember(), NewMember());
+        var (writer, reader) = (NewMember(fx), NewMember(fx));
         await using var host = await StartAsync(writer, reader);
         if (issued)
             Assert.Equal(HttpStatusCode.OK, await Issue(host, false, null, Bearer(writer, "synthetic-phone")));
