@@ -318,6 +318,27 @@ internal static class GatewayCommands
             }
         }
 
+        if (args.Contains(BankLinkCommand.ExportVerb) || args.Contains(BankLinkCommand.ImportVerb))
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration.AddUserSecrets<GatewayOptions>(optional: true);
+            LoadServiceConfiguration(builder.Configuration);
+            SerilogSetup.Configure(
+                includeConsoleSink: true,
+                path: builder.Configuration["Sailfold:Logging:FilePath"] ?? SerilogSetup.DefaultGatewayLogPath
+            );
+            builder.Logging.ClearProviders();
+            try
+            {
+                Environment.ExitCode = await BankLinkCommand.RunAsync(args, builder, Console.Out);
+            }
+            finally
+            {
+                await Log.CloseAndFlushAsync();
+            }
+            return true;
+        }
+
         return false;
     }
 

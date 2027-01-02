@@ -9,7 +9,7 @@ This is for a host installed under the old name, GuardianEye, that starts again 
 1. From the old checkout, run `.\scripts\backup-guardianeye.ps1`, then `.\scripts\restore-test.ps1`. Continue only after `Off-site OK` and `RESTORE TEST PASSED`.
 2. Note the commit that checkout is on. A backup from before the rename can only be run by that release.
 3. Copy the User Secrets folder (`%APPDATA%\Microsoft\UserSecrets`) to a private, encrypted place.
-4. While the old installation still runs, disconnect every linked bank: ask an AI client to run `disconnect_bank_connection` for each one. A connection that is only abandoned with the old database keeps billing at Plaid. Disconnecting does not free a slot on a Plaid plan that limits the number of connections, so check how many you have left first. Note which health systems are connected.
+4. If the old database can be exported, carry your linked banks over instead: see step 1 of [the PostgreSQL move](postgresql-upgrade.md). Otherwise, while the old installation still runs, disconnect every linked bank: ask an AI client to run `disconnect_bank_connection` for each one. A connection that is only abandoned with the old database keeps billing at Plaid. Disconnecting does not free a slot on a Plaid plan that limits the number of connections, so check how many you have left first. Note which health systems are connected.
 
 ## Stop and remove the old installation
 
@@ -93,7 +93,7 @@ Folders now default to `C:\Dev\sailfold`, `C:\Dev\sailfold-documents` and `D:\Sa
 ## Enter the records again
 
 1. Add each household member and pair their phones ([quickstart](quickstart.md)).
-2. Reconnect each bank and each health system.
+2. If you exported your linked banks, import them (step 4 of [the PostgreSQL move](postgresql-upgrade.md)) before linking any bank, and do not link those banks again: that uses another Plaid slot and leaves two connections to one bank. Link only the banks that were not carried over, and reconnect each health system.
 3. Import your files again.
 
 ## Backups
