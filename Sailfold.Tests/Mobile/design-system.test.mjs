@@ -1,6 +1,7 @@
 // The parts of docs/design/web-design-system.md that the phone app draws itself (Issue #293).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createRequire } from "node:module";
 import { act, mobileModule, mount, screen } from "./screen.mjs";
 
 const palette = {
@@ -82,6 +83,36 @@ test("a working button keeps the row it names in its accessibility label", async
   const view = await mount(Action, { title: "Mark read", accessibilityLabel: "Mark Synthetic as read", busy: "Marking as read…", onPress() {} });
   try {
     assert.equal(view.find("Pressable")[0].accessibilityLabel, "Mark Synthetic as read, Marking as read…");
+  } finally {
+    await view.close();
+  }
+});
+
+test("confirming a reminder pause marks only the confirmation button as working", async () => {
+  const React = createRequire(new URL("../../mobile/package.json", import.meta.url))("react");
+  let finish;
+  const receipt = new Promise((resolve) => { finish = resolve; });
+  const Authority = screen("Authority", {
+    "./Results": { Results: ({ project }) => React.createElement("View", null, project({})[0].action) },
+    "@sailfold/shared/monitor": {
+      authority: () => ({ state: "active", choices: ["pause"], version: "synthetic-version", history: [] }),
+      preparePause: async () => ({ effect: "Pause synthetic reminders." }),
+      confirmPause: () => receipt,
+      label: (operation) => operation === "pause" ? "Pause reminders" : operation,
+    },
+  });
+  const view = await mount(Authority, { gateway: { has: () => true } });
+  try {
+    await view.press("Pause reminders");
+    const confirm = view.find("Action").find(({ title }) => title === "Confirm pause");
+    let confirmation;
+    await act(() => { confirmation = confirm.onPress(); });
+    const working = view.find("Action").filter(({ busy }) => busy);
+    assert.deepEqual(working.map(({ title }) => title), ["Confirm pause"]);
+    await act(async () => {
+      finish({ applied: true, message: "Paused." });
+      await confirmation;
+    });
   } finally {
     await view.close();
   }

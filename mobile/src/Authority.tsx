@@ -153,7 +153,7 @@ export function Authority({ gateway }: Props) {
                 key={op}
                 title={label(op)}
                 disabled={!!operation || !!pause}
-                busy={operation === op && "Working…"}
+                busy={!pause && operation === op && "Working…"}
                 destructive={op === "revoke"}
                 primary={op === "approve"}
                 onPress={() => op === "pause" && supportsPauseReview
