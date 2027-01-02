@@ -301,6 +301,42 @@ test("refresh retains the card and filter until a denied read withdraws the reco
   }
 });
 
+test("Refresh shows that it is working only for a load the member asked for", async () => {
+  const replies = [];
+  const Results = screen("Results", { "react-native": { View: "View" }, "./ui": ui });
+  const props = {
+    gateway: {
+      has: () => true,
+      call: () => {
+        const reply = Promise.withResolvers();
+        replies.push(reply);
+        return reply.promise;
+      },
+    },
+    tool: "list_example",
+    title: "Example balances",
+    project: (data) => data,
+    refreshToken: 0,
+  };
+  const view = await mount(Results, props);
+  const button = () => view.find("Action").find((action) => action.title === "Refresh");
+  const answer = () => act(async () => replies.at(-1).resolve([]));
+  try {
+    assert.equal(button().disabled, true);
+    assert.equal(button().busy, false);
+    await answer();
+    await view.press("Refresh");
+    assert.equal(button().busy, "Refreshing…");
+    await answer();
+    assert.equal(button().busy, false);
+    await view.update({ ...props, refreshToken: 1 });
+    assert.equal(button().disabled, true);
+    assert.equal(button().busy, false);
+  } finally {
+    await view.close();
+  }
+});
+
 test("Activity denial toggle changes a loaded view without refreshing the query", async () => {
   const Activity = screen("Activity", {
     "react-native": { View: "View" },
@@ -492,6 +528,35 @@ test("Home reports a read diagnostic and still lets a member choose a new pin", 
       ],
     );
     assert.doesNotMatch(labels(view), /synthetic private/);
+  } finally {
+    await view.close();
+  }
+});
+
+test("saving a pin shows only the pressed card's button as working", async () => {
+  let finish;
+  const Home = screen("Home", {
+    "./Authority": { MonitorSignal: "MonitorSignal" },
+    "./preferences": {
+      loadPin: async () => "",
+      storePin: () => new Promise((resolve) => (finish = resolve)),
+      pinFailure: () => "",
+    },
+    "react-native": { View: "View" },
+  });
+  const view = await mount(Home, {
+    gateway: { has: () => true, call: async () => ({ firstName: null }) },
+    member: "fixture-member",
+    open() {},
+  });
+  const pins = () => view.find("Action").filter((action) => /^(Pin to top|Unpin this card)$/.test(action.title));
+  try {
+    assert.ok(pins().length > 1, "the fixture needs more than one card");
+    await act(async () => void pins()[1].onPress());
+    assert.deepEqual(pins().map((action) => !!action.busy), pins().map((_, index) => index === 1));
+    assert.ok(pins().every((action) => action.disabled), "no second pin can start while one is saving");
+    await act(async () => finish());
+    assert.ok(pins().every((action) => !action.busy && !action.disabled));
   } finally {
     await view.close();
   }

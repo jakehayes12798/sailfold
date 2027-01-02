@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { disablePush, followToken, retryWithdrawal, syncPush } from "../../mobile/src/pushState.ts";
 import { eventFromRoute, notificationRoute } from "../../mobile/src/notificationRoute.ts";
 import { destination, follow, initial } from "../../mobile/src/navigation.ts";
-import { mobileModule, mount, screen } from "./screen.mjs";
+import { act, mobileModule, mount, screen } from "./screen.mjs";
 
 const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -280,4 +280,51 @@ test("Firebase configuration is optional and a wrong path names the fix", () => 
     () => read({ GOOGLE_SERVICES_JSON: "missing-synthetic.json" }),
     /GOOGLE_SERVICES_JSON.*google-services\.json/,
   );
+});
+
+test("the card says it is turning on only after a press, not while it checks on its own", async () => {
+  let finish;
+  const PushCard = screen("PushCard", {
+    "./push": { pushDevice: null },
+    "./pushState": {
+      syncPush: (_gateway, _device, ask) => (ask ? new Promise(() => {}) : new Promise((resolve) => (finish = resolve))),
+    },
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: finish ? 1 : 0 }) },
+  });
+  const props = { gateway: gateway() };
+  const view = await mount(PushCard, props);
+  try {
+    await act(async () => finish("ask"));
+    const turnOn = () => view.find("Action").find((action) => action.title === "Turn on notifications");
+    // A new session makes the card check again while the button is showing.
+    await view.update({ gateway: gateway() });
+    assert.equal(turnOn().disabled, true);
+    assert.equal(turnOn().busy, false);
+    await act(async () => finish("ask"));
+    await act(async () => void turnOn().onPress());
+    assert.equal(turnOn().busy, "Turning on…");
+  } finally {
+    await view.close();
+  }
+});
+
+test("the retry button stays and says it is retrying until the new attempt finishes", async () => {
+  let attempt;
+  const PushCard = screen("PushCard", {
+    "./push": { pushDevice: null },
+    "./pushState": { syncPush: () => (attempt = Promise.withResolvers()).promise },
+    "./workspaceState": { useScreenSession: () => ({ ready: true, revision: 0 }) },
+  });
+  const view = await mount(PushCard, { gateway: gateway() });
+  const retry = () => view.find("Action").find((action) => action.title === "Retry notification setup");
+  try {
+    await act(async () => attempt.reject(new Error("synthetic offline")));
+    assert.equal(retry().busy, false);
+    await act(async () => void retry().onPress());
+    assert.equal(retry()?.busy, "Retrying…");
+    await act(async () => attempt.resolve("ask"));
+    assert.equal(retry(), undefined);
+  } finally {
+    await view.close();
+  }
 });

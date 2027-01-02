@@ -109,6 +109,7 @@ export function Authority({ gateway }: Props) {
               title={label("emergency")}
               destructive
               disabled={!!operation}
+              busy={operation === "emergency" && "Pausing…"}
               onPress={() => change("emergency", emergencyVersion)}
             />
             <Label>
@@ -133,7 +134,7 @@ export function Authority({ gateway }: Props) {
           <Label>{pause.effect}</Label>
           {!!operation && <Label kind="status">{label(operation)} is in progress…</Label>}
           {!!error && <Label kind="alert">{error}</Label>}
-          <Action title="Confirm pause" primary disabled={!!operation} onPress={finishPause} />
+          <Action title="Confirm pause" primary disabled={!!operation} busy={operation === "pause" && "Pausing…"} onPress={finishPause} />
           <Action title="Cancel" disabled={!!operation} onPress={() => setPause(undefined)} />
         </DecisionModal>
       )}
@@ -152,6 +153,7 @@ export function Authority({ gateway }: Props) {
                 key={op}
                 title={label(op)}
                 disabled={!!operation || !!pause}
+                busy={!pause && operation === op && "Working…"}
                 destructive={op === "revoke"}
                 primary={op === "approve"}
                 onPress={() => op === "pause" && supportsPauseReview

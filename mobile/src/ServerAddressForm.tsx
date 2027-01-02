@@ -54,7 +54,8 @@ export function ServerAddressForm({
           />
           {!!error && <Label kind="alert">{error}</Label>}
           <Action
-            title={busy ? "Checking…" : "Use this address"}
+            title="Use this address"
+            busy={busy && "Checking…"}
             disabled={busy}
             secondary
             onPress={save}

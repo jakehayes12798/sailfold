@@ -80,6 +80,10 @@ function Query({
   const writes = useCareWrites();
   // Only the pet care list changes when care is marked done on another screen.
   const care = tool === "get_upcoming_due" ? writes : 0;
+  // The load a press asked for, so an automatic one does not show the button as working.
+  const [pressed, setPressed] = useState<{
+    revision: number; refresh: number; token: number; care: number; gateway: Gateway;
+  }>();
   const completed = useRef<
     | { revision: number; refresh: number; token: number; care: number; gateway: Gateway }
     | undefined
@@ -258,7 +262,19 @@ function Query({
             (error ? " again" : "")
           }
           disabled={!!loading}
-          onPress={() => setRefresh((value) => value + 1)}
+          busy={
+            !!loading &&
+            pressed?.revision === revision &&
+            pressed.refresh === refresh &&
+            pressed.token === refreshToken &&
+            pressed.care === care &&
+            pressed.gateway === gateway &&
+            (items ? "Refreshing…" : "Loading…")
+          }
+          onPress={() => {
+            setPressed({ revision, refresh: refresh + 1, token: refreshToken, care, gateway });
+            setRefresh(refresh + 1);
+          }}
         />
       </Card>
     </View>

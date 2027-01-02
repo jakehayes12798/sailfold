@@ -282,9 +282,7 @@ export function Workspace({
           >
             <Mark size={32} />
           </Pressable>
-          <View style={{ flexGrow: 1, flexShrink: 1 }}>
-            {settingsOpen && <Label kind="title">Settings</Label>}
-          </View>
+          <View style={{ flexGrow: 1, flexShrink: 1 }} />
           {gateway.has("list_connected_services") && (
             <Action
               title="Services"

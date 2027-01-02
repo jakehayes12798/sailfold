@@ -60,6 +60,8 @@ export function Services({ gateway, scrollToTop }: { gateway: Gateway; scrollToT
   const [saved, setSaved] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  // The button whose write is in progress, so only it shows that it is working.
+  const [writing, setWriting] = useState("");
   // State alone lets a second press in before the first redraw.
   const sending = useRef(false);
   const written = useRef(false);
@@ -84,9 +86,10 @@ export function Services({ gateway, scrollToTop }: { gateway: Gateway; scrollToT
     setBusy(false);
   }
 
-  async function send(write: ServiceWrite) {
+  async function send(write: ServiceWrite, from: string) {
     if (sending.current) return false;
     sending.current = true;
+    setWriting(from);
     setBusy(true);
     setProblem("");
     setSaved("");
@@ -108,7 +111,7 @@ export function Services({ gateway, scrollToTop }: { gateway: Gateway; scrollToT
       setProblem("The service has no name. Enter the name to show in the launcher, then save again.");
       return;
     }
-    if (await send(saveService(draft))) setDraft(blankService);
+    if (await send(saveService(draft), "save")) setDraft(blankService);
   }
 
   async function launch(service: ConnectedService, address: string) {
@@ -169,13 +172,15 @@ export function Services({ gateway, scrollToTop }: { gateway: Gateway; scrollToT
                 title="Up"
                 accessibilityLabel={`Move ${service.name} up`}
                 disabled={busy || index === 0}
-                onPress={() => void send(moveService(services, index, -1))}
+                busy={busy && writing === "up" + service.id && "Moving…"}
+                onPress={() => void send(moveService(services, index, -1), "up" + service.id)}
               />
               <Action
                 title="Down"
                 accessibilityLabel={`Move ${service.name} down`}
                 disabled={busy || index === services.length - 1}
-                onPress={() => void send(moveService(services, index, 1))}
+                busy={busy && writing === "down" + service.id && "Moving…"}
+                onPress={() => void send(moveService(services, index, 1), "down" + service.id)}
               />
             </>
           )}
@@ -197,7 +202,8 @@ export function Services({ gateway, scrollToTop }: { gateway: Gateway; scrollToT
                 title={service.enabled ? "Disable" : "Enable"}
                 accessibilityLabel={`${service.enabled ? "Disable" : "Enable"} ${service.name}`}
                 disabled={busy}
-                onPress={() => void send(toggleService(service))}
+                busy={busy && writing === "toggle" + service.id && "Saving…"}
+                onPress={() => void send(toggleService(service), "toggle" + service.id)}
               />
             </>
           )}
@@ -272,7 +278,7 @@ export function Services({ gateway, scrollToTop }: { gateway: Gateway; scrollToT
               />
             ))}
           </View>
-          <Action title={draft.id ? "Save changes" : "Add service"} primary disabled={busy} onPress={() => void save()} />
+          <Action title={draft.id ? "Save changes" : "Add service"} primary disabled={busy} busy={busy && writing === "save" && "Saving…"} onPress={() => void save()} />
           {!!draft.id && <Action title="Cancel" onPress={() => setDraft(blankService)} />}
         </Card>
       )}

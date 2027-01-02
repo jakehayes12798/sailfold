@@ -168,7 +168,7 @@ function Sharing({ gateway, open, scrollToTop }: Screen) {
     if (needsCheck) setRefresh((value) => value + 1);
   }
   const needsCheck =
-    phase === "unknown" || (!!selected && selected.revision !== revision);
+    phase === "unknown" || phase === "checking" || (!!selected && selected.revision !== revision);
   return (
     <>
       {selected && (
@@ -196,6 +196,7 @@ function Sharing({ gateway, open, scrollToTop }: Screen) {
               title="Check whether access was removed"
               primary
               disabled={busy || !gateway.has("list_health_shares")}
+              busy={phase === "checking" && "Checking…"}
               onPress={() => submit(true)}
             />
           ) : (
@@ -205,6 +206,7 @@ function Sharing({ gateway, open, scrollToTop }: Screen) {
               }
               destructive
               disabled={busy || !canRevoke}
+              busy={phase === "revoking" && "Revoking…"}
               onPress={() => submit(false)}
             />
           )}

@@ -62,7 +62,8 @@ export function Home({ gateway, member, open }: Screen) {
     Partial<Record<"personal" | "household", string>>
   >({});
   const [warning, setWarning] = useState("");
-  const [saving, setSaving] = useState(false);
+  // The card whose pin is being saved, so only its button shows as working.
+  const [saving, setSaving] = useState<string>();
   const pending = useRef(false);
   const perspective = household ? "household" : "personal";
   const first = pins[perspective];
@@ -101,7 +102,7 @@ export function Home({ gateway, member, open }: Screen) {
     if (!member || pending.current) return;
     const next = first === tool ? "" : tool;
     pending.current = true;
-    setSaving(true);
+    setSaving(tool);
     setWarning("");
     try {
       await storePin(member, household, next);
@@ -110,7 +111,7 @@ export function Home({ gateway, member, open }: Screen) {
       setWarning(pinFailure(error, "save"));
     } finally {
       pending.current = false;
-      setSaving(false);
+      setSaving(undefined);
     }
   }
 
@@ -190,17 +191,12 @@ export function Home({ gateway, member, open }: Screen) {
           />
           {!!member && (cards.length > 1 || first === card.tool) && (
             <Action
-              title={
-                saving
-                  ? "Saving pin…"
-                  : first === card.tool
-                    ? "Unpin this card"
-                    : "Pin to top"
-              }
+              title={first === card.tool ? "Unpin this card" : "Pin to top"}
+              busy={saving === card.tool && "Saving pin…"}
               accessibilityLabel={
                 (first === card.tool ? "Unpin " : "Pin ") + card.title
               }
-              disabled={saving || first === undefined}
+              disabled={saving !== undefined || first === undefined}
               onPress={() => pin(card.tool)}
             />
           )}

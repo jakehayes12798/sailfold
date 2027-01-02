@@ -13,6 +13,8 @@ export function Capabilities() {
   const [status, setStatus] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [checking, setChecking] = useState(true);
+  // The check a press asked for, so an automatic one does not show the button as working.
+  const [pressed, setPressed] = useState<{ refresh: number; revision: number }>();
   useEffect(() => {
     if (!ready) return;
     let active = true;
@@ -44,7 +46,11 @@ export function Capabilities() {
       <Action
         title="Check phone permissions again"
         disabled={checking}
-        onPress={() => setRefresh((value) => value + 1)}
+        busy={checking && pressed?.refresh === refresh && pressed.revision === revision && "Checking…"}
+        onPress={() => {
+          setPressed({ refresh: refresh + 1, revision });
+          setRefresh(refresh + 1);
+        }}
       />
     </Card>
   );

@@ -28,6 +28,10 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
   const [failure, setFailure] = useState("");
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Only a press says "Turning on…"; the check on opening the screen or returning to it does not.
+  const [asking, setAsking] = useState(false);
+  // The retry button stays through its own attempt, which clears the failure that showed it.
+  const [retrying, setRetrying] = useState(false);
   const pending = useRef(false);
   const { ready, revision } = useScreenSession();
 
@@ -35,6 +39,7 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
     if (!ready || pending.current) return;
     pending.current = true;
     setBusy(true);
+    setAsking(ask);
     setFailure("");
     try {
       setState(await syncPush(gateway, pushDevice, ask));
@@ -42,6 +47,7 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
       setFailure(setupFailure(error));
     } finally {
       setBusy(false);
+      setRetrying(false);
       pending.current = false;
     }
   }
@@ -67,6 +73,7 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
           title="Turn on notifications"
           primary
           disabled={busy}
+          busy={busy && asking && "Turning on…"}
           onPress={() => sync(true)}
         />
       )}
@@ -81,11 +88,15 @@ export function PushCard({ gateway }: { gateway: Gateway }) {
           }
         />
       )}
-      {!!failure && (
+      {(!!failure || retrying) && (
         <Action
           title="Retry notification setup"
           disabled={busy}
-          onPress={() => setRetry(retry + 1)}
+          busy={retrying && "Retrying…"}
+          onPress={() => {
+            setRetrying(true);
+            setRetry(retry + 1);
+          }}
         />
       )}
     </Card>

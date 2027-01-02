@@ -19,6 +19,8 @@ export function CareActivity({
   const [unread, setUnread] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  // The write in progress, so only the button that started it shows that it is working.
+  const [writing, setWriting] = useState("");
   const [failure, setFailure] = useState("");
   const pending = useRef(false);
   const { ready } = useScreenSession();
@@ -29,6 +31,7 @@ export function CareActivity({
     if (!ready || pending.current) return;
     pending.current = true;
     setBusy(true);
+    setWriting(tool + String(args.eventId));
     setFailure("");
     try {
       await gateway.call(tool, args);
@@ -97,6 +100,7 @@ export function CareActivity({
                         title="Mark as read"
                         accessibilityLabel={"Mark " + title + " as read"}
                         disabled={busy}
+                        busy={busy && writing === "mark_activity_event_read" + id && "Marking as read…"}
                         onPress={() =>
                           change("mark_activity_event_read", {
                             eventId: id,
@@ -113,6 +117,7 @@ export function CareActivity({
                           title
                         }
                         disabled={busy}
+                        busy={busy && writing === "snooze_activity_event" + id && "Saving…"}
                         onPress={() =>
                           change("snooze_activity_event", {
                             eventId: id,
