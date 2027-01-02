@@ -21,6 +21,9 @@ public sealed class ConfirmedActionProposal
     /// <summary>The version of the resource included in the review. For an action on one stored record (a bank connection) it is that record's id.</summary>
     public Guid ResourceVersion { get; set; }
 
+    /// <summary>Canonical typed inputs and the reviewed resource state for a chat action.</summary>
+    public string? ReviewPayload { get; set; }
+
     /// <summary>The SHA-256 digest of the immutable review details.</summary>
     public string Hash { get; set; } = "";
 

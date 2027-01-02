@@ -1,4 +1,5 @@
 import { GatewayClient, jsonBody, object, rows, type Send } from '@sailfold/shared/client';
+import { readActionProposal, type ReviewedAction } from '@sailfold/shared/actions';
 import { uploadReceipt } from '@sailfold/shared/photos';
 import { isVideo } from './photos/model.ts';
 import { csrfHeader } from './session.ts';
@@ -18,6 +19,7 @@ export type ChatState = { enabled: boolean; problem?: string };
 export type ChatAnswer = {
   answer: string;
   sources: Array<{ tool: string; arguments: string; records: string; truncated: boolean; failed: boolean }>;
+  proposal?: ReviewedAction;
 };
 
 export const chatQuestionLimit = 600;
@@ -32,7 +34,7 @@ export class WebGateway extends GatewayClient {
     return { enabled: answer.enabled === true, problem: typeof answer.problem === 'string' ? answer.problem : undefined };
   }
 
-  /** Asks one question. Nothing is stored, and the model behind it can only read. */
+  /** Asks one question. The Gateway can return a pending action for the member to review. */
   async ask(question: string): Promise<ChatAnswer> {
     const answer = object(
       await this.request('/api/v1/web/chat', 'POST', JSON.stringify({ question }), jsonBody, undefined, {
@@ -48,6 +50,9 @@ export class WebGateway extends GatewayClient {
         truncated: source.truncated === true,
         failed: source.failed === true,
       })),
+      ...(answer.proposal == null ? {} : {
+        proposal: readActionProposal(answer.proposal, 'The home server returned an invalid or expired proposal. Ask again to review a fresh request.'),
+      }),
     };
   }
 

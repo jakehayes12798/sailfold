@@ -13,7 +13,8 @@ internal sealed class LocalChatException(string message, Exception? inner = null
 /// <summary>One tool the model asked for.</summary>
 /// <param name="Name">The tool's name.</param>
 /// <param name="Arguments">Its arguments as the model wrote them.</param>
-internal sealed record LocalToolRequest(string Name, JsonObject Arguments);
+/// <param name="HasObjectArguments">Whether the model supplied a JSON object rather than an absent or invalid value.</param>
+internal sealed record LocalToolRequest(string Name, JsonObject Arguments, bool HasObjectArguments = true);
 
 /// <summary>One reply from the model: text, tool requests or both.</summary>
 /// <param name="Message">The reply as received, to be sent back in the next request.</param>
@@ -89,7 +90,8 @@ internal sealed class LocalChatModel(HttpClient http, LocalChatOptions options)
                         tool,
                         function["arguments"] is JsonObject arguments
                             ? (JsonObject)arguments.DeepClone()
-                            : []
+                            : [],
+                        function["arguments"] is JsonObject
                     )
                 );
             }

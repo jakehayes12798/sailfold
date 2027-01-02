@@ -1,5 +1,7 @@
 using Sailfold.Core.Text;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Sailfold.Core.Auditing;
 using Sailfold.Core.Tools;
 using Sailfold.Data;
@@ -542,76 +544,164 @@ public sealed class GoalService(
         string? until
     )
     {
-        var wanted = action?.Trim().ToLowerInvariant();
-        if (wanted is not ("pause" or "resume" or "archive" or "restore"))
-            throw new ToolException(
-                $"'{action}' is not an action. Use pause, resume, archive or restore."
-            );
+        var wanted = StateAction(action);
         await using var core = await coreFactory.CreateDbContextAsync();
+        await using var transaction = await core.Database.BeginTransactionAsync();
+        await LockStateAsync(core, goalId, CancellationToken.None);
         var (caller, goal) = await GoalAsync(core, goalId, "set_goal_state", edit: true);
         var today = Today(Zone(goal.TimeZone));
-        var changed = false;
-        if (wanted == "archive")
-        {
-            changed = goal.ArchivedOn is null;
-            goal.ArchivedOn ??= today;
-        }
-        else if (wanted == "restore")
-        {
-            if (goal.ArchivedOn is { } archived)
-            {
-                if (
-                    await core.Goals.AnyAsync(g =>
-                        g.OwnerPersonId == goal.OwnerPersonId
-                        && g.TitleKey == goal.TitleKey
-                        && g.ArchivedOn == null
-                    )
-                )
-                    throw new ToolException(
-                        $"Another goal named '{goal.Title}' is active. Archive that one before restoring this one."
-                    );
-                // The archived days become a pause, so they are not counted as missed.
-                if (archived < today)
-                    AddPause(core, await core.GoalPauses.Where(p => p.GoalId == goal.Id).ToListAsync(), goal, archived, today.AddDays(-1));
-                goal.ArchivedOn = null;
-                changed = true;
-            }
-        }
-        else
-        {
-            RequireNotArchived(goal);
-            var pauses = await core.GoalPauses.Where(p => p.GoalId == goal.Id).ToListAsync();
-            if (wanted == "pause")
-            {
-                var start = Date(from, "from") ?? today;
-                var end = Date(until, "until");
-                if (start < goal.StartsOn || start > today.AddYears(1) || end < start)
-                    throw new ToolException(
-                        $"The pause from {Iso(start)} is not valid. Start it on or after {Iso(goal.StartsOn)}, at most a year ahead, and end it on or after its start."
-                    );
-                var covered = pauses.Any(p =>
-                    p.StartsOn <= start && (p.EndsOn is null || end is not null && p.EndsOn >= end)
-                );
-                if (!covered)
-                {
-                    AddPause(core, pauses, goal, start, end);
-                    changed = true;
-                }
-            }
-            else
-            {
-                // Resuming ends every pause that reaches today or later; a pause not yet started ends before it begins.
-                foreach (var pause in pauses.Where(p => p.EndsOn is null || p.EndsOn >= today))
-                {
-                    pause.EndsOn = today.AddDays(-1);
-                    changed = true;
-                }
-            }
-        }
+        var pauses = await StatePausesAsync(core, goal.Id, CancellationToken.None);
+        var (_, changed) = await ChangeStateAsync(core, goal, pauses, wanted, from, until, today, stage: true, CancellationToken.None);
         if (changed)
             await core.SaveChangesAsync();
-        return (await ViewAsync(core, caller.Person, goal), changed);
+        var view = await ViewAsync(core, caller.Person, goal);
+        await transaction.CommitAsync();
+        return (view, changed);
     }
+
+    /// <summary>Describes the exact change to a goal owned by the signed-in member.</summary>
+    /// <param name="core">The existing proposal transaction's context.</param>
+    /// <param name="personId">The verified member.</param>
+    /// <param name="goalId">The selected goal.</param>
+    /// <param name="action">Pause, resume, archive or restore.</param>
+    /// <param name="from">Optional first pause date.</param>
+    /// <param name="until">Optional last pause date.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The exact effect and fingerprint of the reviewed goal and pause state.</returns>
+    public async Task<(string Effect, string Version)> ReviewOwnedStateAsync(
+        CoreDbContext core, Guid personId, Guid goalId, string action, string? from, string? until, CancellationToken ct)
+    {
+        var wanted = StateAction(action);
+        await LockStateAsync(core, goalId, ct);
+        var goal = await OwnedStateGoalAsync(core, personId, goalId, ct)
+            ?? throw new ToolException("No goal with that id belongs to your account. Open your goals and select one you own.");
+        var pauses = await StatePausesAsync(core, goal.Id, ct);
+        var today = Today(Zone(goal.TimeZone));
+        var (effect, _) = await ChangeStateAsync(core, goal, pauses, wanted, from, until, today, stage: false, ct);
+        return (effect, StateVersion(goal, pauses, today));
+    }
+
+    /// <summary>Stages an approved goal change when its owner and reviewed state still match.</summary>
+    /// <param name="core">The existing confirmation transaction's context.</param>
+    /// <param name="personId">The verified member.</param>
+    /// <param name="goalId">The selected goal.</param>
+    /// <param name="action">The reviewed action.</param>
+    /// <param name="from">The reviewed first pause date, if supplied.</param>
+    /// <param name="until">The reviewed last pause date, if supplied.</param>
+    /// <param name="version">Fingerprint of the reviewed goal and pause state.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The receipt outcome. The caller saves the change and receipt together.</returns>
+    public async Task<string> StageReviewedStateAsync(
+        CoreDbContext core, Guid personId, Guid goalId, string action, string? from, string? until, string version, CancellationToken ct)
+    {
+        var wanted = StateAction(action);
+        await LockStateAsync(core, goalId, ct);
+        var goal = await OwnedStateGoalAsync(core, personId, goalId, ct);
+        if (goal is null)
+            return "resource-changed";
+        var pauses = await StatePausesAsync(core, goal.Id, ct);
+        var today = Today(Zone(goal.TimeZone));
+        if (StateVersion(goal, pauses, today) != version)
+            return "resource-changed";
+        // A separate goal with the same name may have been restored or created since review.
+        if (wanted == "restore" && goal.ArchivedOn is not null && await HasActiveTwinAsync(core, goal, ct))
+            return "resource-changed";
+        var (_, changed) = await ChangeStateAsync(core, goal, pauses, wanted, from, until, today, stage: true, ct);
+        return changed ? "applied" : "unchanged";
+    }
+
+    // Direct changes and confirmed changes share the same lock, including when only a pause row changes.
+    private static Task LockStateAsync(CoreDbContext core, Guid id, CancellationToken ct) =>
+        core.Database.ExecuteSqlAsync($"SELECT id FROM goals.goal WHERE id = {id} FOR UPDATE", ct);
+
+    private static Task<Goal?> OwnedStateGoalAsync(CoreDbContext core, Guid personId, Guid id, CancellationToken ct) =>
+        core.Goals.SingleOrDefaultAsync(goal => goal.Id == id && goal.OwnerPersonId == personId, ct);
+
+    private static Task<List<GoalPause>> StatePausesAsync(CoreDbContext core, Guid id, CancellationToken ct) =>
+        core.GoalPauses.Where(pause => pause.GoalId == id).OrderBy(pause => pause.StartsOn).ThenBy(pause => pause.Id).ToListAsync(ct);
+
+    private static string StateVersion(Goal goal, List<GoalPause> pauses, DateOnly today) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            goal.Title, goal.TimeZone, goal.StartsOn, goal.ArchivedOn, today,
+            Pauses = pauses.Select(pause => new { pause.Id, pause.StartsOn, pause.EndsOn }),
+        })));
+
+    private static string StateAction(string? action) =>
+        action?.Trim().ToLowerInvariant() is ("pause" or "resume" or "archive" or "restore") and var wanted
+            ? wanted
+            : throw new ToolException($"'{action}' is not an action. Use pause, resume, archive or restore.");
+
+    private static Task<bool> HasActiveTwinAsync(CoreDbContext core, Goal goal, CancellationToken ct) =>
+        core.Goals.AnyAsync(other => other.OwnerPersonId == goal.OwnerPersonId
+            && other.TitleKey == goal.TitleKey && other.ArchivedOn == null, ct);
+
+    private static async Task<(string Effect, bool Changed)> ChangeStateAsync(
+        CoreDbContext core, Goal goal, List<GoalPause> pauses, string wanted, string? from, string? until,
+        DateOnly today, bool stage, CancellationToken ct)
+    {
+        var state = goal.ArchivedOn is not null ? "archived"
+            : pauses.Any(p => p.StartsOn <= today && (p.EndsOn == null || p.EndsOn >= today)) ? "paused" : "active";
+        var subject = $"Your goal “{goal.Title}” is {state}.";
+        if (wanted == "archive")
+        {
+            if (goal.ArchivedOn is not null)
+                return ($"{subject} Its archive date stays {Iso(goal.ArchivedOn.Value)}.", false);
+            if (stage)
+                goal.ArchivedOn = today;
+            return ($"{subject} Archive it on {Iso(today)} in {goal.TimeZone}.", true);
+        }
+        if (wanted == "restore")
+        {
+            if (goal.ArchivedOn is not { } archived)
+                return ($"{subject} It is already available without restoring it.", false);
+            if (await HasActiveTwinAsync(core, goal, ct))
+                throw new ToolException(
+                    $"Another goal named '{goal.Title}' is active. Archive that one before restoring this one."
+                );
+            var restore = $"{subject} Remove its archive status on {Iso(today)} in {goal.TimeZone}.";
+            if (archived < today)
+            {
+                var end = today.AddDays(-1);
+                var combined = CombinedPause(pauses, archived, end);
+                restore += $" Keep the archived days out of missed-goal totals. The resulting pause {PauseDates(combined.From, combined.Until)}.";
+                if (stage)
+                    AddPause(core, goal, combined);
+            }
+            if (stage)
+                goal.ArchivedOn = null;
+            return (restore, true);
+        }
+
+        RequireNotArchived(goal);
+        if (wanted == "pause")
+        {
+            var start = Date(from, "from") ?? today;
+            var end = Date(until, "until");
+            if (start < goal.StartsOn || start > today.AddYears(1) || end < start)
+                throw new ToolException(
+                    $"The pause from {Iso(start)} is not valid. Start it on or after {Iso(goal.StartsOn)}, at most a year ahead, and end it on or after its start."
+                );
+            if (pauses.Any(p => p.StartsOn <= start && (p.EndsOn is null || end is not null && p.EndsOn >= end)))
+                return ($"{subject} The existing schedule already covers the requested pause in {goal.TimeZone}.", false);
+            var combined = CombinedPause(pauses, start, end);
+            if (stage)
+                AddPause(core, goal, combined);
+            return ($"{subject} Its resulting pause {PauseDates(combined.From, combined.Until)} in {goal.TimeZone}.", true);
+        }
+
+        // Resuming ends every pause that reaches today or later; a future pause ends before it begins.
+        var resumed = pauses.Where(pause => pause.EndsOn is null || pause.EndsOn >= today).ToList();
+        if (resumed.Count == 0)
+            return ($"{subject} It has no current or scheduled pause to end.", false);
+        if (stage)
+            foreach (var pause in resumed)
+                pause.EndsOn = today.AddDays(-1);
+        return ($"{subject} Resume it on {Iso(today)} in {goal.TimeZone}, ending its {resumed.Count} current or scheduled pauses.", true);
+    }
+
+    private static string PauseDates(DateOnly from, DateOnly? until) =>
+        until is { } end ? $"runs from {Iso(from)} through {Iso(end)}" : $"starts on {Iso(from)} with no end date";
 
     /// <summary>Lets one other household member read one goal, without its notes.</summary>
     /// <param name="goalId">The goal.</param>
@@ -848,7 +938,8 @@ public sealed class GoalService(
         };
 
     // A goal's pauses may not overlap (the database refuses it), so a pause that meets earlier ones becomes one range with them.
-    private static void AddPause(CoreDbContext core, IEnumerable<GoalPause> pauses, Goal goal, DateOnly from, DateOnly? until)
+    private static (DateOnly From, DateOnly? Until, List<GoalPause> Overlapping) CombinedPause(
+        IEnumerable<GoalPause> pauses, DateOnly from, DateOnly? until)
     {
         var overlapping = pauses
             .Where(p => p.EndsOn is null || p.EndsOn >= p.StartsOn)
@@ -859,8 +950,13 @@ public sealed class GoalService(
             from = pause.StartsOn < from ? pause.StartsOn : from;
             until = until is null || pause.EndsOn is null ? null : pause.EndsOn > until ? pause.EndsOn : until;
         }
-        core.GoalPauses.RemoveRange(overlapping);
-        core.GoalPauses.Add(Pause(goal, from, until));
+        return (from, until, overlapping);
+    }
+
+    private static void AddPause(CoreDbContext core, Goal goal, (DateOnly From, DateOnly? Until, List<GoalPause> Overlapping) combined)
+    {
+        core.GoalPauses.RemoveRange(combined.Overlapping);
+        core.GoalPauses.Add(Pause(goal, combined.From, combined.Until));
     }
 
     private static GoalPause Pause(Goal goal, DateOnly from, DateOnly? until) =>

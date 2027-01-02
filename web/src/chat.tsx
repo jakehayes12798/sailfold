@@ -1,10 +1,13 @@
 import { message } from '@sailfold/shared/client';
+import { approvalName } from '@sailfold/shared/activity';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { formatJson } from './json.ts';
 import { Button, Failed, Loading } from './components.tsx';
+import { Approval } from './approval.tsx';
 import { chatQuestionLimit, type ChatAnswer, type ChatState, type WebGateway } from './gateway.ts';
 
-type Exchange = { id: number; question: string; answer?: ChatAnswer; error?: string };
+/** `decided` is the outcome of the answer's proposal, once the member has approved or denied it. */
+type Exchange = { id: number; question: string; answer?: ChatAnswer; error?: string; decided?: string };
 
 // Kept in the page's memory only, for this connection, so an answer still arrives after the member looks at another page.
 function conversation() {
@@ -21,6 +24,8 @@ function conversation() {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    decide: (id: number, decided: string) =>
+      set((before) => before.map((item) => (item.id === id ? { ...item, decided } : item))),
     clear: () => set((before) => before.filter((item) => !item.answer && !item.error)),
     async ask(gateway: WebGateway, question: string) {
       const id = next++;
@@ -44,13 +49,23 @@ function conversationOf(gateway: WebGateway) {
   return found;
 }
 
-function Answer({ answer }: { answer: ChatAnswer }) {
+function Answer({ answer, gateway, decided, onDecided }: {
+  answer: ChatAnswer;
+  gateway: WebGateway;
+  decided?: string;
+  onDecided: (outcome: string) => void;
+}) {
   return (
     <>
       <p className="chat-text">{answer.answer}</p>
-      {answer.sources.length === 0 ? (
+      {answer.proposal && (
+        <Approval key={answer.proposal.proposalId} gateway={gateway} action={answer.proposal.action}
+          prepared={answer.proposal} name={approvalName(answer.proposal.action)} label="Review proposed change" settled={decided}
+          onSettled={(outcome) => outcome !== undefined && onDecided(outcome)} />
+      )}
+      {answer.sources.length === 0 && !answer.proposal ? (
         <p className="muted small">No records were read for this answer, so do not rely on it for facts about your household.</p>
-      ) : (
+      ) : answer.sources.length > 0 && (
         <details>
           <summary>Records this came from ({answer.sources.length})</summary>
           {answer.sources.map((source, index) => (
@@ -116,7 +131,8 @@ export function Chat({ gateway }: { gateway: WebGateway }) {
     <section aria-label="Your own questions">
       <h2>Ask in your own words</h2>
       <p className="muted small">
-        A model on your home server reads records you have access to and cannot change them. It can be wrong, so check the records.
+        A model on your home server reads records you have access to. For supported changes, review the exact effect
+        before approving it. Check the records behind answers.
         Each question is answered on its own. Email questions search your mail provider, film and show questions search your media
         server, and weather comes from the National Weather Service.
       </p>
@@ -146,7 +162,8 @@ export function Chat({ gateway }: { gateway: WebGateway }) {
         <article className="answer" key={item.id} aria-live="polite">
           <h2>{item.question}</h2>
           {item.answer ? (
-            <Answer answer={item.answer} />
+            <Answer answer={item.answer} gateway={gateway} decided={item.decided}
+              onDecided={(outcome) => store.decide(item.id, outcome)} />
           ) : item.error ? (
             <Failed
               message={`This question could not be answered. ${item.error}`}

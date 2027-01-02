@@ -76,6 +76,8 @@ public sealed class CommitmentService(
     private const int MaxTitle = 200;
     private const string NotFound =
         "No commitment with that id is available to you. Next step: call list_commitments and use an id from it.";
+    private const string OpenTwin =
+        "The same owner already has an open commitment with that title and due date, so nothing was changed. Next step: use that one, or choose a different title or date.";
 
     private sealed record Me(HouseholdCaller Caller, Guid Id, HashSet<Guid> Manages);
 
@@ -211,7 +213,7 @@ public sealed class CommitmentService(
             CreatedAt = clock.GetUtcNow(),
         };
         core.Commitments.Add(row);
-        Record(core, me, row, "created");
+        Record(core, me.Id, row, "created");
         try
         {
             await core.SaveChangesAsync(ct);
@@ -328,6 +330,68 @@ public sealed class CommitmentService(
         CancellationToken ct = default
     )
     {
+        var wanted = WantedStatus(status);
+        return ChangeAsync(
+            id,
+            "set_commitment_status",
+            (_, row) => Task.FromResult(ApplyStatus(row, wanted)),
+            ct
+        );
+    }
+
+    /// <summary>Describes an owned commitment's exact status change and returns its current row version.</summary>
+    /// <param name="core">The proposal transaction's database context.</param>
+    /// <param name="personId">The signed-in person, verified by the Gateway.</param>
+    /// <param name="id">The selected commitment.</param>
+    /// <param name="status">The requested status.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The normalized status, reviewed version and effect to show.</returns>
+    public async Task<(string Status, uint Version, string Effect)> ReviewOwnedStatusAsync(
+        CoreDbContext core, Guid personId, Guid id, string? status, CancellationToken ct)
+    {
+        var wanted = WantedStatus(status);
+        var row = await core.Commitments.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == id && item.OwnerPersonId == personId, ct);
+        if (row is null)
+            throw new ToolException("No commitment with that id belongs to your account. Open your commitments and select one you own.");
+        var action = StatusEvent(row.Status, wanted);
+        if (await ReopenClashesAsync(core, row, wanted, ct))
+            throw new ToolException(OpenTwin);
+        var effect = action is null
+            ? $"Keep your commitment “{row.Title}” at {wanted}. Its status is already {wanted}."
+            : $"Change your commitment “{row.Title}” from {row.Status} to {wanted}.";
+        return (wanted, row.Version, effect);
+    }
+
+    /// <summary>Stages an approved status and its history only if the reviewed row still belongs to the member and matches.</summary>
+    /// <param name="core">The confirmation transaction's database context.</param>
+    /// <param name="personId">The signed-in person, verified by the Gateway.</param>
+    /// <param name="id">The selected commitment.</param>
+    /// <param name="status">The normalized reviewed status.</param>
+    /// <param name="version">The reviewed row version.</param>
+    /// <param name="ct">Request cancellation.</param>
+    /// <returns>The receipt outcome. The caller saves it in the same transaction as the change.</returns>
+    public async Task<string> StageReviewedStatusAsync(
+        CoreDbContext core, Guid personId, Guid id, string status, uint version, CancellationToken ct)
+    {
+        await core.Database.ExecuteSqlAsync(
+            $"SELECT id FROM commitments.commitment WHERE id = {id} AND owner_person_id = {personId} FOR UPDATE", ct);
+        var row = await core.Commitments.SingleOrDefaultAsync(
+            item => item.Id == id && item.OwnerPersonId == personId && item.Version == version, ct);
+        if (row is null)
+            return "resource-changed";
+        var wanted = WantedStatus(status);
+        // A matching open commitment may have been added since review.
+        if (await ReopenClashesAsync(core, row, wanted, ct))
+            return "resource-changed";
+        if (ApplyStatus(row, wanted) is not { } action)
+            return "unchanged";
+        Record(core, personId, row, action);
+        return "applied";
+    }
+
+    private static string WantedStatus(string? status)
+    {
         var wanted = status?.Trim().ToLowerInvariant();
         if (
             wanted
@@ -336,29 +400,31 @@ public sealed class CommitmentService(
             throw new ToolException(
                 $"Status '{status}' is not supported. Retry with done, cancelled, or open to reopen."
             );
-        return ChangeAsync(
-            id,
-            "set_commitment_status",
-            (_, row) =>
-            {
-                if (row.Status == wanted)
-                    return Task.FromResult<string?>(null);
-                if (wanted != CommitmentStatus.Open && row.Status != CommitmentStatus.Open)
-                    throw new ToolException(
-                        $"The commitment is {row.Status}, so it cannot be marked {wanted}. Next step: reopen it with status open first."
-                    );
-                row.Status = wanted;
-                return Task.FromResult<string?>(
-                    wanted switch
-                    {
-                        CommitmentStatus.Done => "completed",
-                        CommitmentStatus.Cancelled => "cancelled",
-                        _ => "reopened",
-                    }
-                );
-            },
-            ct
-        );
+        return wanted;
+    }
+
+    private static string? ApplyStatus(Commitment row, string wanted)
+    {
+        var action = StatusEvent(row.Status, wanted);
+        if (action is not null)
+            row.Status = wanted;
+        return action;
+    }
+
+    private static string? StatusEvent(string current, string wanted)
+    {
+        if (current == wanted)
+            return null;
+        if (wanted != CommitmentStatus.Open && current != CommitmentStatus.Open)
+            throw new ToolException(
+                $"The commitment is {current}, so it cannot be marked {wanted}. Next step: reopen it with status open first."
+            );
+        return wanted switch
+        {
+            CommitmentStatus.Done => "completed",
+            CommitmentStatus.Cancelled => "cancelled",
+            _ => "reopened",
+        };
     }
 
     /// <summary>Applies one change and its history entry in a single save.</summary>
@@ -381,7 +447,7 @@ public sealed class CommitmentService(
         }
         if (await apply(core, row) is { } action)
         {
-            Record(core, me, row, action);
+            Record(core, me.Id, row, action);
             try
             {
                 await core.SaveChangesAsync(ct);
@@ -401,10 +467,7 @@ public sealed class CommitmentService(
                         }
                 )
             {
-                throw new ToolException(
-                    "The same owner already has an open commitment with that title and due date, so nothing was changed. Next step: use that one, or choose a different title or date.",
-                    ex
-                );
+                throw new ToolException(OpenTwin, ex);
             }
             if (row.OwnerPersonId != me.Id)
                 await LogAsync(core, me, row.OwnerPersonId, tool, "allowed", 1);
@@ -412,12 +475,12 @@ public sealed class CommitmentService(
         return (await ViewsAsync(core, me, [row], ct))[0];
     }
 
-    private void Record(CoreDbContext core, Me me, Commitment row, string action) =>
+    private void Record(CoreDbContext core, Guid personId, Commitment row, string action) =>
         core.CommitmentEvents.Add(
             new CommitmentEvent
             {
                 CommitmentId = row.Id,
-                ActorPersonId = me.Id,
+                ActorPersonId = personId,
                 Action = action,
                 DueOn = row.DueOn,
                 Visibility = row.Visibility,
@@ -470,6 +533,17 @@ public sealed class CommitmentService(
                     && c.Status == CommitmentStatus.Open,
                 ct
             );
+
+    // Only one open commitment may have an owner, title and due date, so reopening can clash with a newer one.
+    private static async Task<bool> ReopenClashesAsync(
+        CoreDbContext core,
+        Commitment row,
+        string wanted,
+        CancellationToken ct
+    ) =>
+        wanted == CommitmentStatus.Open
+        && row.Status != CommitmentStatus.Open
+        && await OpenDuplicateAsync(core, row.OwnerPersonId, row.TitleKey, row.DueOn, ct) is not null;
 
     private async Task<List<CommitmentView>> ViewsAsync(
         CoreDbContext core,

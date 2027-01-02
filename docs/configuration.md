@@ -228,7 +228,7 @@ Forecasts and alerts use the US National Weather Service: free, no key, US only.
 
 ## Local chat
 
-The web app's Ask page answers free-text questions with a model on the Gateway's own computer. It is read only and stores no conversation.
+The web app's Ask page answers free-text questions with a model on the Gateway's own computer. It reads records directly and stores no conversation. It can also propose four changes (pausing your reminder monitor, changing the state of your own goal, updating the status of your own commitment, and adding a title to the household watch list), and each is applied only after you approve it in the app.
 
 1. On the household Windows host, follow the [local inference runbook](local-inference-windows.md) to install Ollama, disable its cloud features and verify a local model with tool support.
 2. Set `Sailfold:LocalChat:Endpoint` to `http://127.0.0.1:11434` and `Sailfold:LocalChat:Model`, then reinstall.
