@@ -45,9 +45,9 @@ jobs:
             python3 .github/scripts/changed_areas.py --all | tee -a "$GITHUB_OUTPUT"
           fi
 
-      - name: Install the YAML and checklist parsers
+      - name: Install the YAML, checklist and JSON Schema validators
         run: |
-          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-ci.txt -r .github/scripts/requirements-staged-testing.txt
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-ci.txt -r .github/scripts/requirements-staged-testing.txt -r .github/scripts/requirements-jsonschema.txt
 
       - name: Test the CI helper scripts
         run: python3 -m unittest discover -s .github/scripts
@@ -55,7 +55,7 @@ jobs:
       - name: Check discussion and issue form templates
         run: python3 .github/scripts/check_github_forms.py
 
-      - name: Test staged testing transitions, repository settings and release decisions
+      - name: Test staged testing, repository settings, releases and offline chat evaluation
         run: python3 -m unittest discover -s Sailfold.Tests -p "test_*.py"
 
   mobile:
@@ -183,7 +183,7 @@ jobs:
 
       - name: Validate the document against OpenAPI 3.1
         run: |
-          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-openapi.txt
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-openapi.txt -r .github/scripts/requirements-jsonschema.txt
           python3 -m openapi_spec_validator artifacts/openapi/openapi.json
 
       - name: Require documentation on every operation
@@ -308,6 +308,14 @@ jobs:
           set -o pipefail
           filter="$(dotnet test Sailfold.slnx --configuration Release --no-build --list-tests | python3 .github/scripts/shard_filter.py ${{ matrix.shard }} ${{ strategy.job-total }})"
           dotnet test Sailfold.slnx --configuration Release --no-build --filter "$filter" --logger "console;verbosity=normal" --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      - name: Validate model evaluation scenarios against the Gateway tool export
+        if: matrix.shard == 1
+        run: |
+          python3 -m pip install --user --require-hashes --only-binary=:all: -r .github/scripts/requirements-jsonschema.txt
+          export SAILFOLD_EXPORT_TOOLS="$RUNNER_TEMP/sailfold-evaluation-tools.json"
+          dotnet test Sailfold.Tests --configuration Release --no-build --filter FullyQualifiedName~ChatToolExportTests
+          python3 scripts/chat-eval/evaluate.py --tools "$SAILFOLD_EXPORT_TOOLS" --validate-only
 
       - name: Test the backup role can dump every table and write none
         if: matrix.shard == 1
@@ -475,6 +483,14 @@ jobs:
       - name: Test the always-on host settings (Windows PowerShell)
         shell: powershell
         run: ./Sailfold.Tests/HostAlwaysOn.Tests.ps1
+
+      - name: Test local inference provisioning and readiness (PowerShell 7)
+        shell: pwsh
+        run: ./Sailfold.Tests/LocalInferenceWindows.Tests.ps1
+
+      - name: Test local inference provisioning and readiness (Windows PowerShell)
+        shell: powershell
+        run: ./Sailfold.Tests/LocalInferenceWindows.Tests.ps1
 
   # The one check to require on main is named build-and-test, so this job reports the result of every other job. A job
   # may be skipped only when the change cannot affect it.

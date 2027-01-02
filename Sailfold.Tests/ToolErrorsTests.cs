@@ -64,6 +64,20 @@ public class ToolErrorsTests
     }
 
     [Fact]
+    public void Saved_failure_text_keeps_caller_messages_and_drops_the_rest()
+    {
+        var written = new ToolException("No provider matches 'x'. Next step: retry with an id.");
+        Assert.Equal(written.Message, ToolErrors.CallerText("Syncing", written));
+
+        var text = ToolErrors.CallerText("Syncing", new IOException("synthetic-runtime-text"));
+
+        Assert.StartsWith("Syncing failed", text);
+        Assert.Contains("IOException", text);
+        Assert.Contains("under reference", text);
+        Assert.DoesNotContain("synthetic-runtime-text", text);
+    }
+
+    [Fact]
     public async Task A_successful_tool_returns_its_result()
     {
         Assert.Equal("done", await ToolErrors.RunAsync("a_tool", () => Task.FromResult("done")));

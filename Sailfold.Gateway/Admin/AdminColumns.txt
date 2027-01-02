@@ -29,6 +29,10 @@ goals.share id goal_id grantee_person_id created_at created_by revoked_at revoke
 core.grant_event id created_at grant_id action subject_id grantee_id domain includes_sensitive actor_person_id actor origin request_id note
 core.guardianship id guardian_id child_id starts_on ends_on created_at updated_at
 core.household id name created_at updated_at
+# Member location access goes through the consent and grant checks in Household Location.
+core.location_grant_place !grant_id !place_id !created_at !updated_at
+core.location_observation !owner_person_id !session_id !state !observed_at !received_at !latitude !longitude !accuracy_meters !created_at !updated_at
+core.location_sharing !owner_person_id !mode !revision !created_at !updated_at
 mobile.session id person_id account_id !session_hash platform label last_seen revoked_at !login_hash created_at updated_at
 mobile.monitor_event sequence version person_id account_id session_id state operation interval_days created_at last_check
 integrations.connected_service id name name_key subtitle url icon_key sort_order is_enabled created_at updated_at

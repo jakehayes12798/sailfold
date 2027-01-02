@@ -96,8 +96,9 @@ public class HealthImporter(
     /// already stored, then raises the document entry of each file that holds a sensitive record. Only ever raises,
     /// never lowers; each change is written to the append-only health change log.
     /// </summary>
-    /// <returns>How many records were moved to the sensitive tier.</returns>
-    public async Task<int> ReflagSensitiveAsync()
+    /// <param name="preview">When true, counts the proposed changes without saving records or audit entries.</param>
+    /// <returns>How many records were moved or would move to the sensitive tier.</returns>
+    public async Task<int> ReflagSensitiveAsync(bool preview = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var sensitiveProviders = (
@@ -109,7 +110,6 @@ public class HealthImporter(
         var rows = await db
             .Resources.Where(r => r.Sensitivity == Sensitivity.Standard)
             .ToListAsync();
-        var changed = 0;
         foreach (var r in rows)
         {
             using var parsed = JsonDocument.Parse(r.Resource);
@@ -120,19 +120,16 @@ public class HealthImporter(
             )
                 continue;
             Raise(db, r);
-            changed++;
         }
-        await db.SaveChangesAsync();
 
         var sensitiveRows = await db
             .Resources.Where(r =>
                 r.Sensitivity == Sensitivity.Sensitive && r.ResourceType != "Provenance"
             )
             .ToListAsync();
-        foreach (var r in sensitiveRows)
+        var newlySensitive = rows.Where(r => r.Sensitivity == Sensitivity.Sensitive && r.ResourceType != "Provenance").ToArray();
+        foreach (var r in sensitiveRows.Concat(newlySensitive))
             await RaiseAllVersionsAsync(db, r);
-        changed += db.ChangeTracker.Entries<HealthResource>().Count(e => e.State == EntityState.Modified);
-        await db.SaveChangesAsync();
 
         var documents = await db
             .Resources.Where(r =>
@@ -141,7 +138,13 @@ public class HealthImporter(
             .Select(r => r.SourceDocumentId!.Value)
             .Distinct()
             .ToListAsync();
-        var fileIds = documents.Select(d => d.ToString()).ToList();
+        var fileIds = documents
+            .Concat(db.ChangeTracker.Entries<HealthResource>()
+                .Where(e => e.State == EntityState.Modified && e.Entity.SourceDocumentId != null)
+                .Select(e => e.Entity.SourceDocumentId!.Value))
+            .Distinct()
+            .Select(d => d.ToString())
+            .ToList();
         foreach (
             var r in await db
                 .Resources.Where(r =>
@@ -151,11 +154,10 @@ public class HealthImporter(
                 )
                 .ToListAsync()
         )
-        {
             Raise(db, r);
-            changed++;
-        }
-        await db.SaveChangesAsync();
+        var changed = db.ChangeTracker.Entries<HealthResource>().Count(e => e.State == EntityState.Modified);
+        if (!preview)
+            await db.SaveChangesAsync();
         return changed;
     }
 

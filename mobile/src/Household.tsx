@@ -12,12 +12,15 @@ import { recordingShares } from "./recordingShares";
 import { AccessError, message } from "./gateway";
 import { canRevokeShares, grants, revoke, shareActive } from "@sailfold/shared/grants";
 import { SharingOverview } from "./SharingOverview";
+import { HouseholdLocationScreen } from "./HouseholdLocation";
+import { locationRead } from "@sailfold/shared/location";
 import { Action, Card, DecisionModal, Label } from "./ui";
 import { Results } from "./Results";
 import { useScreenSession } from "./workspaceState";
 import type { Screen } from "./Workspace";
 
 const sections = [
+  { title: "Household Location", detail: "See the household map and manage your location sharing." },
   { title: "Services", detail: "Open and manage your household’s other apps." },
   { title: "Connections", detail: "Check linked banks, patient portals and app events." },
   {
@@ -42,6 +45,7 @@ export function Household(screen: Screen) {
   const { gateway, detail, open, scrollToTop, signOut } = screen;
   // Releasing the phone forgets its app usage registration, so that card reads it again.
   const [releases, setReleases] = useState(0);
+  if (detail === "Household Location") return <HouseholdLocationScreen gateway={gateway} />;
   if (detail === "Services")
     return <Services gateway={gateway} scrollToTop={scrollToTop} />;
   if (detail === "Connections")
@@ -87,7 +91,7 @@ export function Household(screen: Screen) {
           <Label>Review audio shared from Phone.</Label>
         </Card>
       )}
-      {sections.map((section) => (
+      {sections.filter((section) => section.title !== "Household Location" || gateway.has(locationRead)).map((section) => (
         <Card key={section.title}>
           <Action
             title={section.title}

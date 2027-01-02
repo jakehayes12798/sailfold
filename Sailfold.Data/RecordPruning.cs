@@ -31,6 +31,7 @@ public sealed class RecordPruning(IDbContextFactory<CoreDbContext> coreFactory)
         "integrations.inbound_event",
         "core.access_log",
         "mobile.monitor_event",
+        "core.location_observation",
     ];
 
     /// <summary>Prunes every table, each in its own transaction, so one failure does not hold back the others.</summary>
@@ -45,7 +46,18 @@ public sealed class RecordPruning(IDbContextFactory<CoreDbContext> coreFactory)
             try
             {
                 await using var db = await coreFactory.CreateDbContextAsync(cancellationToken);
-                removed[table] = await db
+                removed[table] = table == "core.location_observation"
+                    ? await db.Database.ExecuteSqlAsync(
+                        $"""
+                        DELETE FROM core.location_observation o
+                        WHERE o.observed_at < now() - interval '24 hours'
+                            OR NOT EXISTS (
+                                SELECT 1 FROM mobile.session s
+                                JOIN core.person_account a ON a.id = s.account_id AND a.person_id = s.person_id
+                                WHERE s.id = o.session_id AND s.revoked_at IS NULL
+                            )
+                        """, cancellationToken)
+                    : await db
                     .Database.SqlQuery<long>($"""SELECT core.prune_old_records({table}) AS "Value" """)
                     .SingleAsync(cancellationToken);
             }

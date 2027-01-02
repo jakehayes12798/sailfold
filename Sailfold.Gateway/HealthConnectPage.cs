@@ -68,7 +68,7 @@ internal static class HealthConnectPage
                 );
                 if (result.Kind == HealthCallbackKind.NotOurs)
                     return Results.Redirect("http://localhost:8765/callback" + c.Request.QueryString.Value);
-                SmallPage.NoStore(c);
+                SmallPage.NoStoreAndNoReferrer(c);
                 return Results.Content(
                     $"{SmallPage.Head()}<p style=\"font-family:sans-serif;font-size:1.1rem;margin:2rem\">{WebUtility.HtmlEncode(result.Message)}</p>",
                     "text/html; charset=utf-8",

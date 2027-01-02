@@ -57,11 +57,12 @@ public sealed class SailfoldMigrationsTests(DbFixture fx) : IClassFixture<DbFixt
     public async Task Migrating_a_current_database_again_changes_nothing()
     {
         await using var db = fx.Core();
-        var before = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
-        Assert.Equal(db.Database.GetMigrations(), before);
+        var appliedBefore = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+        Assert.NotEmpty(appliedBefore);
+        Assert.Equal(db.Database.GetMigrations(), appliedBefore);
 
         await db.Database.MigrateSailfoldAsync();
 
-        Assert.Equal(before, await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(appliedBefore, await db.Database.GetAppliedMigrationsAsync());
     }
 }

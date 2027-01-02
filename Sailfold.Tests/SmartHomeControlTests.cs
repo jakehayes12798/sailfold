@@ -77,6 +77,62 @@ public sealed partial class SmartHomeTests
         Assert.Contains("not turned on for you", tool.Message);
     }
 
+    /// <summary>An access error the runtime throws is neither shown to the caller nor left out of the history.</summary>
+    [DbFact]
+    public async Task A_runtime_access_error_is_logged_not_quoted_by_control_and_sync()
+    {
+        var light = await SharedLightAsync();
+        await EnableAsync(light, "me");
+        var link = await RequestAsync(_owner.Login, light);
+        var failure = Record.Exception(() => File.ReadAllBytes(Path.TrimEndingDirectorySeparator(Path.GetTempPath())));
+        Assert.IsType<UnauthorizedAccessException>(failure);
+        _secrets.FailRead = failure;
+
+        var confirmed = await Control.ConfirmAsync(StateOf(link), true);
+        var synced = await SyncAsync();
+
+        Assert.False(confirmed.Done);
+        foreach (var text in new[] { confirmed.Message, synced.Message })
+        {
+            Assert.Contains("reference", text);
+            Assert.DoesNotContain(failure.Message, text);
+        }
+        Assert.Contains(await EventsAsync(light), e => e.Outcome == "refused");
+    }
+
+    /// <summary>A runtime access error while saving a connection is named by a log reference, not its own message.</summary>
+    [DbFact]
+    public async Task A_runtime_access_error_is_not_quoted_by_connect()
+    {
+        var failure = Record.Exception(() => File.ReadAllBytes(Path.TrimEndingDirectorySeparator(Path.GetTempPath())));
+        _secrets.FailCreate = failure;
+        using var _ = DbFixture.As(_owner.Login);
+        var (url, _, _) = await Get<SmartHomeConnections>().StartAsync(null);
+
+        var result = await Get<SmartHomeConnections>().CompleteAsync(url.Split("state=")[1], FakeHomeAssistant.Token);
+
+        Assert.False(result.Connected);
+        Assert.Contains("reference", result.Message);
+        Assert.DoesNotContain(failure!.Message, result.Message);
+    }
+
+    /// <summary>A runtime error that stops a control request is recorded in the history without its message.</summary>
+    [DbFact]
+    public async Task A_runtime_error_refusing_a_request_is_not_recorded_verbatim()
+    {
+        var light = await SharedLightAsync();
+        await EnableAsync(light, "me");
+        var failure = Record.Exception(() => new string('a', -1));
+        _secrets.FailRead = failure;
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => RequestAsync(_owner.Login, light));
+
+        var refused = Assert.Single(await EventsAsync(light), e => e.Outcome == "refused");
+        Assert.Contains("unexpected server error", refused.Detail);
+        Assert.Contains("reference", refused.Detail);
+        Assert.DoesNotContain(failure!.Message, refused.Detail);
+    }
+
     [DbFact]
     public async Task Nothing_changes_until_a_person_confirms_and_each_link_works_once()
     {

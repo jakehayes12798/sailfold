@@ -1,7 +1,7 @@
 # Authenticated request lifecycle
 
 - **Status:** Implemented
-- **Purpose / scope:** the phone's app usage upload, local chat requests and decisions on chat proposals. Browser sessions use cookies with a CSRF check.
+- **Purpose / scope:** the phone's app usage upload, local chat requests, decisions on chat proposals and the MCP response cache policy. Browser sessions use cookies with a CSRF check, and MCP tools add a per-tool access check.
 - **Source of truth:** [pipeline order](../../Sailfold.Gateway/WebHosting.cs), [endpoint mapping](../../Sailfold.Gateway/Program.cs), [versioned routes](../../Sailfold.Gateway/ApiRoutes.cs), [access claim](../../Sailfold.Gateway/GatewayOptions.cs), [session check](../../Sailfold.Gateway/MemberSession.cs), [phone and web session linking](../../Sailfold.Gateway/MemberSessionChecks.cs), [chat routes](../../Sailfold.Gateway/LocalChatEndpoint.cs), [local chat](../../Sailfold.Gateway/LocalChat.cs), [confirmed actions](../../Sailfold.Gateway/ConfirmedActionTools.cs), [upload checks](../../Sailfold.Gateway/PhoneUpload.cs), [importer](../../Sailfold.Lens.Wellness/Services/UsageImporter.cs), [HTTP API decision](../adr/0008-versioned-http-api.md)
 
 ```mermaid
@@ -58,6 +58,8 @@ sequenceDiagram
 ```
 
 The person comes from the signed-in session, never from the request body. The unversioned path `/wellness/usage/import` runs the same handler for older app builds. Sending the same batch again adds nothing.
+
+The Gateway sets `Cache-Control: no-store` on MCP responses before the transport starts writing. An MCP event stream can start before the requested tool runs.
 
 ## Phone chat
 

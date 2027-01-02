@@ -94,11 +94,15 @@ try {
     foreach ($r in $live) {
         $p = $r -split '\|'
         $rc = if ($map.ContainsKey($p[0])) { $map[$p[0]] } else { 'MISSING' }
-        $flag = if ($rc -ne $p[1]) { '  <-- differs'; $diff++ } else { '' }
+        $flag = switch (Get-SailfoldRestoreVerdict $p[0] $p[1] $rc) {
+            'differs' { '  <-- differs'; $diff++ }
+            'excluded' { '  (expected: not backed up)' }
+            default { '' }
+        }
         Write-SailfoldHost ('{0,-34} {1,8} {2,8}{3}' -f $p[0], $p[1], $rc, $flag)
     }
     Write-SailfoldHost ''
-    if ($diff -eq 0) { Write-SailfoldHost 'RESTORE TEST PASSED: every table matches the live database.' -ForegroundColor Green }
+    if ($diff -eq 0) { Write-SailfoldHost 'RESTORE TEST PASSED: every table matches the live database, apart from any marked as not backed up.' -ForegroundColor Green }
     else { Write-SailfoldHost "$diff table(s) differ. Rows written since the dump was taken are expected to differ; anything else is not." -ForegroundColor Yellow }
 }
 finally {

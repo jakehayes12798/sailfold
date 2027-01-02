@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  AppState,
   BackHandler,
   Pressable,
   ScrollView,
@@ -33,6 +34,7 @@ import { Home } from "./Home";
 import { Lenses } from "./Lenses";
 import { Settings, type SettingsProps } from "./Settings";
 import { Sail } from "./Sail";
+import { stopLocationCollection } from "./locationCollector";
 
 const icons: Record<Tab, typeof House> = {
   Home: House,
@@ -186,6 +188,15 @@ export function Workspace({
   const groups = wrapped ? [tabs.slice(0, 3), tabs.slice(3)] : [tabs];
 
   useEffect(() => onNavigationChange?.(state), [onNavigationChange, state]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") void stopLocationCollection(true).catch(() => undefined);
+    });
+    return () => {
+      subscription.remove();
+      void stopLocationCollection().catch(() => undefined);
+    };
+  }, [gateway, member]);
 
   useEffect(() => {
     setVisited((routes) =>

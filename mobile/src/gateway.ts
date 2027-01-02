@@ -168,6 +168,11 @@ export class Gateway extends GatewayClient {
     return { url: uri, headers };
   }
 
+  /** Gives the explicit Android collector the signed upload target for this session. */
+  locationReportTarget() {
+    return this.signedSource("/api/v1/mobile/location");
+  }
+
   private async signedSource(path: string) {
     const uri = this.origin + path;
     if (this.closed) throw new SessionError();

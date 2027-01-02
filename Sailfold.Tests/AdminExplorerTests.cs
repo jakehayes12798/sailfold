@@ -66,7 +66,7 @@ public sealed class AdminExplorerGateTests
     {
         await using var host = await StartAsync();
         var csrf = await host.SignIn("google-oauth2|alex");
-        foreach (var path in new[] { "/", "/dashboard/admin", "/web/session", "/web/admin/tables" })
+        foreach (var path in new[] { "/", "/dashboard/admin", "/web/session", "/api/v1/web/admin/tables" })
             Assert.Equal(
                 HttpStatusCode.NotFound,
                 (await host.Admin(HttpMethod.Get, path, csrf, null, (AdminWeb.FunnelHeader, "?1"))).StatusCode
@@ -86,7 +86,7 @@ public sealed class AdminExplorerGateTests
             "https://sailfold.example.ts.net",
             (await signedOut.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signInAt").GetString()
         );
-        foreach (var path in new[] { "/web/admin/tables", "/web/admin/status" })
+        foreach (var path in new[] { "/api/v1/web/admin/tables", "/api/v1/web/admin/status" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await host.Admin(HttpMethod.Get, path)).StatusCode);
 
         var csrf = await host.SignIn("google-oauth2|sam");
@@ -95,7 +95,7 @@ public sealed class AdminExplorerGateTests
         Assert.True((await onAdmin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("adminSite").GetBoolean());
         Assert.False((await host.Session()).GetProperty("adminSite").GetBoolean());
         Assert.Equal(JsonValueKind.Null, (await host.Session()).GetProperty("admin").ValueKind);
-        foreach (var path in new[] { "/web/admin/tables", "/web/admin/status" })
+        foreach (var path in new[] { "/api/v1/web/admin/tables", "/api/v1/web/admin/status" })
         {
             // Refused either way: 403, or 500 when the refusal cannot be written to the access log. Never data.
             var refused = await host.Admin(HttpMethod.Get, path, csrf);
@@ -111,8 +111,8 @@ public sealed class AdminExplorerGateTests
         await using var host = await StartAsync();
         var csrf = await host.SignIn("google-oauth2|alex");
         Assert.EndsWith(":8443/dashboard/admin", (await host.Session()).GetProperty("admin").GetProperty("url").GetString());
-        Assert.Equal(HttpStatusCode.Forbidden, (await host.Admin(HttpMethod.Get, "/web/admin/tables")).StatusCode);
-        var failed = await host.Admin(HttpMethod.Get, "/web/admin/tables", csrf);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Admin(HttpMethod.Get, "/api/v1/web/admin/tables")).StatusCode);
+        var failed = await host.Admin(HttpMethod.Get, "/api/v1/web/admin/tables", csrf);
         Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
         Assert.Contains("reference", await failed.Content.ReadAsStringAsync());
         Assert.Equal("no-store", failed.Headers.CacheControl!.ToString());
@@ -122,11 +122,12 @@ public sealed class AdminExplorerGateTests
     internal static List<(HttpMethod Method, string Path)> AdminEndpoints(WebAppTests.Host host)
     {
         var endpoints = host.Endpoints
-            .Where(e => ApiRoutes.Unversioned(e.RoutePattern.RawText!).StartsWithSegments("/web/admin"))
+            .Where(e => e.RoutePattern.RawText!.StartsWith(ApiRoutes.Prefix + "/web/admin", StringComparison.Ordinal))
             .SelectMany(e => e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Select(m => (new HttpMethod(m), e.RoutePattern.RawText!)))
             .ToList();
-        // The explorer's first four at both addresses; an empty or partial list would make the tests below pass for nothing.
-        Assert.True(endpoints.Count >= 8, $"Expected at least 8 admin endpoints, found {endpoints.Count}.");
+        // Exactly four endpoints are exposed, all under the versioned API.
+        Assert.Equal(4, endpoints.Count);
+        Assert.All(endpoints, endpoint => Assert.True(endpoint.Item2.StartsWith(ApiRoutes.Prefix + "/web/admin", StringComparison.Ordinal)));
         return endpoints;
     }
 
@@ -292,18 +293,18 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         }
         using var caller = DbFixture.As(login);
 
-        var rows = Json(await Explorer().RowsAsync(new("mail.mailbox", Full: true, Filters: [new("owner_person_id", "eq", person.ToString())]), default));
+        var rows = Json(await Explorer().PageAsync(new("mail.mailbox", Full: true, Filters: [new("owner_person_id", "eq", person.ToString())]), login, default));
         Assert.Equal(1, rows.GetProperty("total").GetInt64());
         Assert.DoesNotContain(secret, rows.GetRawText());
         Assert.Contains("token_secret_id", rows.GetProperty("hidden").EnumerateArray().Select(h => h.GetString()));
 
-        Assert.Equal(0, Json(await Explorer().RowsAsync(new("mail.mailbox", Search: secret), default)).GetProperty("total").GetInt64());
-        foreach (var request in new AdminRowsRequest[]
+        Assert.Equal(0, Json(await Explorer().PageAsync(new("mail.mailbox", Search: secret), login, default)).GetProperty("total").GetInt64());
+        foreach (var request in new AdminRowsQuery[]
         {
             new("mail.mailbox", Sort: "token_secret_id"),
             new("mail.mailbox", Filters: [new("token_secret_id", "contains", "synthetic")]),
         })
-            await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().RowsAsync(request, default));
+            await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().PageAsync(request, login, default));
     }
 
     /// <summary>Text the explorer redacts takes no part in filtering, search or sorting.</summary>
@@ -320,7 +321,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         }
         using var caller = DbFixture.As(login);
         AdminFilter mine = new("owner_person_id", "eq", person.ToString());
-        async Task<long> Total(AdminRowsRequest request) => Json(await Explorer().RowsAsync(request, default)).GetProperty("total").GetInt64();
+        async Task<long> Total(AdminRowsQuery request) => Json(await Explorer().PageAsync(request, login, default)).GetProperty("total").GetInt64();
 
         foreach (var (op, value) in new[] { ("contains", "token=zz"), ("eq", $"a-{tail}?token=zz{tail}"), ("gt", "a"), ("lt", "b") })
             Assert.Equal(op == "gt" ? 1 : 0, await Total(new("mail.mailbox", Filters: [mine, new("alias", op, value)])));
@@ -340,24 +341,25 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
     [DbFact]
     public async Task Bad_requests_are_refused_and_writes_are_impossible()
     {
-        using var caller = DbFixture.As(fx.NewPerson("Owner").Login);
-        foreach (var request in new AdminRowsRequest[]
+        var (_, login, _) = fx.NewPerson("Owner");
+        using var caller = DbFixture.As(login);
+        foreach (var request in new AdminRowsQuery[]
         {
             new("core.data_subject; DROP TABLE core.household"),
             new("pg_catalog.pg_authid"),
             new("core.__ef_migrations_history"),
-            new("core.data_subject", Size: 1000),
-            new("core.data_subject", Page: 1_000_000, Size: 100),
+            new("core.data_subject", Limit: 1000),
+            new AdminRowsQuery("core.data_subject") { Unknown = new() { ["page"] = JsonSerializer.SerializeToElement(1) } },
             new("core.data_subject", Sort: "Id\" DESC; --"),
             new("core.data_subject", Filters: [new("id", "like", "x")]),
             new("core.data_subject", Filters: [new("id", "eq", "not-a-uuid")]),
             new("core.data_subject", Search: new string('x', 500)),
         })
         {
-            var refused = await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().RowsAsync(request, default));
+            var refused = await Assert.ThrowsAsync<AdminRequestException>(() => Explorer().PageAsync(request, login, default));
             Assert.NotEmpty(refused.Message);
         }
-        var injected = Json(await Explorer().RowsAsync(new("core.data_subject", Search: "'; DROP TABLE core.household; --"), default));
+        var injected = Json(await Explorer().PageAsync(new("core.data_subject", Search: "'; DROP TABLE core.household; --"), login, default));
         Assert.Equal(0, injected.GetProperty("total").GetInt64());
 
         await using var db = fx.Core();
@@ -385,7 +387,7 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             await core.SaveChangesAsync();
         }
         using (DbFixture.As(admin.Login))
-            await Explorer().RowsAsync(new("mail.mailbox", Filters: [new("id", "eq", mailbox.ToString())]), default);
+            await Explorer().PageAsync(new("mail.mailbox", Filters: [new("id", "eq", mailbox.ToString())]), admin.Login, default);
 
         await using var log = fx.Core();
         var entry = await log.AccessLog.SingleAsync(l => l.SubjectId == member.Id);
@@ -425,17 +427,17 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
             // What each endpoint does with the member's record. The catalog answers with structure only, so it names nobody.
             var reads = new Dictionary<string, Func<AdminExplorer, Task<object>>?>
             {
-                ["/web/admin/tables"] = null,
-                ["/web/admin/rows"] = e => e.RowsAsync(new("finance.plaid_item", Filters: [new("id", "eq", item.Id.ToString())]), default),
-                ["/web/admin/find"] = e => e.FindAsync(item.Id.ToString(), default),
-                ["/web/admin/status"] = e => e.StatusAsync(default),
+                ["/api/v1/web/admin/tables"] = null,
+                ["/api/v1/web/admin/rows"] = e => e.PageAsync(new("finance.plaid_item", Filters: [new("id", "eq", item.Id.ToString())]), admin.Login, default),
+                ["/api/v1/web/admin/find"] = e => e.FindAsync(item.Id.ToString(), default),
+                ["/api/v1/web/admin/status"] = e => e.StatusAsync(default),
             };
             await using (var host = await WebAppTests.Host.StartAsync(
                 configure: AdminExplorerGateTests.WithAdmin(),
                 services: s => s.AddSingleton<AdminExplorer>()))
                 Assert.Equal(
                     reads.Keys.Order(),
-                    AdminExplorerGateTests.AdminEndpoints(host).Select(e => ApiRoutes.Unversioned(e.Path).Value!).Distinct().Order()
+                    AdminExplorerGateTests.AdminEndpoints(host).Select(e => e.Path).Distinct().Order()
                 );
 
             foreach (var (path, read) in reads)
@@ -497,15 +499,15 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
         // What each endpoint is asked, and the name its read is logged under. A new endpoint fails here until it is added.
         var reads = new Dictionary<string, (object? Body, string Domain)>
         {
-            ["/web/admin/tables"] = (null, "catalog"),
-            ["/web/admin/status"] = (null, "status"),
-            ["/web/admin/rows"] = (new { table = "core.data_subject" }, "core.data_subject"),
-            ["/web/admin/find"] = (new { id = Guid.NewGuid().ToString() }, "find"),
+            ["/api/v1/web/admin/tables"] = (null, "catalog"),
+            ["/api/v1/web/admin/status"] = (null, "status"),
+            ["/api/v1/web/admin/rows"] = (new { table = "core.data_subject" }, "core.data_subject"),
+            ["/api/v1/web/admin/find"] = (new { id = Guid.NewGuid().ToString() }, "find"),
         };
 
         foreach (var (method, path) in AdminExplorerGateTests.AdminEndpoints(host))
         {
-            var (body, domain) = reads[ApiRoutes.Unversioned(path).Value!];
+            var (body, domain) = reads[path];
             await using var log = fx.Core();
             var own = log.AccessLog.Where(l => l.Actor == login && l.SubjectId == null);
             var before = await own.CountAsync();
@@ -664,8 +666,8 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
 
         using (DbFixture.As(admin.Login))
         {
-            var past = Json(await Explorer().RowsAsync(new("mail.mailbox", Page: 50, Search: alias), default));
-            Assert.Equal((2, 0), (past.GetProperty("total").GetInt32(), past.GetProperty("rows").GetArrayLength()));
+            var firstPage = Json(await Explorer().PageAsync(new("mail.mailbox", Limit: 1, Search: alias), admin.Login, default));
+            Assert.Equal((2, 1), (firstPage.GetProperty("total").GetInt32(), firstPage.GetProperty("items").GetArrayLength()));
         }
 
         await using var log = fx.Core();
@@ -677,12 +679,13 @@ public sealed class AdminExplorerDatabaseTests(DbFixture fx) : IClassFixture<DbF
     [DbFact]
     public async Task Every_listed_table_can_be_read()
     {
-        using var caller = DbFixture.As(fx.NewPerson("Owner").Login);
+        var (_, login, _) = fx.NewPerson("Owner");
+        using var caller = DbFixture.As(login);
         var catalog = Json(await Explorer().CatalogAsync(default));
         Assert.Contains(catalog.GetProperty("tables").EnumerateArray(), t => t.GetProperty("name").GetString() == "health.resource");
         var status = Json(await Explorer().StatusAsync(default));
         Assert.Contains(status.GetProperty("migrations").EnumerateArray(), m => m.GetProperty("schema").GetString() == "core");
         foreach (var table in catalog.GetProperty("tables").EnumerateArray())
-            await Explorer().RowsAsync(new(table.GetProperty("name").GetString(), Size: 1, Search: "a"), default);
+            await Explorer().PageAsync(new(table.GetProperty("name").GetString(), Limit: 1, Search: "a"), login, default);
     }
 }

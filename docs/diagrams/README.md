@@ -4,10 +4,10 @@ Focused views of how Sailfold works, kept in step with the code by [ADR-0028](..
 
 | Diagram | Answers | Status | Format |
 |---|---|---|---|
-| [System context](system-context.md) | Where do the household, local model and optional external-service boundaries run? | Implemented | Mermaid |
-| [Request lifecycle](request-lifecycle.md) | What do an authenticated phone upload, chat question and chat approval pass through? | Implemented | Mermaid |
-| [Authorization and sharing](authorization-and-sharing.md) | Who may read whose records, and how does GuardianAI hold an eligible change for review? | Implemented | Mermaid |
-| [Data ingestion and provenance](data-ingestion-and-provenance.md) | How does a health file become facts with a known source, and what states does a health system connection have? | Implemented | Mermaid |
+| [System context](system-context.md) | Where do the household, local model and optional external-service boundaries run, and how does local inference start? | Implemented | Mermaid |
+| [Request lifecycle](request-lifecycle.md) | What do authenticated phone uploads, chat questions and approvals pass through, and when does the Gateway set the MCP cache policy? | Implemented | Mermaid |
+| [Authorization and sharing](authorization-and-sharing.md) | Who may read whose records and location, who may disconnect a health system, and how does GuardianAI select read tools and hold changes for approval? | Implemented | Mermaid |
+| [Data ingestion and provenance](data-ingestion-and-provenance.md) | How do health records and phone location reports reach the database, and what states does a health system connection have? | Implemented | Mermaid |
 | [Database schema](../database-schema.md) | What tables and relationships exist? | Generated | Mermaid ERD |
 | [Database schema, DBML](../database-schema.dbml) | The same schema for dbdiagram | Generated | DBML |
 

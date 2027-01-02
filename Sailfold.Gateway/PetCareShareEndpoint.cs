@@ -58,7 +58,7 @@ internal static class PetCareShareEndpoint
 
     private static void SetPrivacyHeaders(HttpContext http)
     {
-        SmallPage.NoStore(http);
+        SmallPage.NoStoreAndNoReferrer(http);
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
     }
 

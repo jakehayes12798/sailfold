@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Json;
+using Sailfold.Core.Tools;
 using Sailfold.Lens.Health.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -479,8 +481,32 @@ public sealed class HealthSystemConnector(
         } // a timeout is an ordinary failure of this connection
         catch (Exception ex)
         {
-            await Record(HealthConnection.Active, ex.Message, synced: false);
-            return new SmartFhirSyncResult(id, person, providerName, false, ex.Message);
+            var why = SyncFailure(providerName, ex);
+            await Record(HealthConnection.Active, why, synced: false);
+            return new SmartFhirSyncResult(id, person, providerName, false, why);
         }
+    }
+
+    // The log operation names no provider, which could say something about a person's care.
+    private static string SyncFailure(string providerName, Exception ex)
+    {
+        const string Operation = "Syncing a health system";
+        // Sailfold also words its portal refusals and HTTP failures with these two types.
+        if (ex is InvalidOperationException or HttpRequestException && ToolErrors.IsThrownBySailfold(ex))
+            return ex.Message;
+        const string CheckConnection = "check the home server's internet connection and sync again later.";
+        var (problem, nextStep) = ex switch
+        {
+            HttpRequestException http => ($"{providerName} could not be reached ({http.HttpRequestError}).", CheckConnection),
+            OperationCanceledException => ($"{providerName} did not answer in time.", CheckConnection),
+            JsonException => (
+                $"{providerName} sent a reply that could not be read.",
+                "sync again later; if it keeps failing, give the household administrator this reference so they can check the health system's address and status."
+            ),
+            _ => (null, null),
+        };
+        return problem is null
+            ? ToolErrors.CallerText(Operation, ex)
+            : $"{ToolErrors.LoggedText(problem, Operation, ex)} Next step: {nextStep}";
     }
 }

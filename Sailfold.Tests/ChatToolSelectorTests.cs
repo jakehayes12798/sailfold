@@ -234,6 +234,19 @@ public class ChatToolSelectorTests
         }
     }
 
+    /// <summary>Location grants cannot give GuardianAI a view of member observations or proximity.</summary>
+    [Fact]
+    public void Household_location_reads_are_for_direct_calls()
+    {
+        var browser = Member("write");
+        foreach (var name in new[] { HouseholdLocationTools.ReadTool, HouseholdLocationTools.ProximityTool })
+        {
+            var tool = Assert.Single(Registered, candidate => candidate.Name == name);
+            Assert.True(GatewayPolicy.MayCall(Config, browser, name));
+            Assert.False(ChatToolSelector.MayOffer(tool, Config, browser, Everything));
+        }
+    }
+
     /// <summary>
     /// The held-out questions were written without sight of the selector. Do not tune the selector to the ones it misses: that
     /// makes the figure meaningless. Write a new set instead.

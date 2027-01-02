@@ -18,26 +18,6 @@ namespace Sailfold.Gateway.Admin;
 /// <param name="Value">The value compared with, not used by <c>null</c> and <c>notnull</c>.</param>
 public sealed record AdminFilter(string? Column, string? Op, string? Value);
 
-/// <summary>A request for rows of one table. It names columns and values only; it carries no SQL.</summary>
-/// <param name="Table">The table as <c>schema.table</c>.</param>
-/// <param name="Page">The page, from 0.</param>
-/// <param name="Size">Rows per page, 1 to 100.</param>
-/// <param name="Sort">The column to sort by.</param>
-/// <param name="Descending">Sort direction.</param>
-/// <param name="Search">Text looked for in every searchable column.</param>
-/// <param name="Filters">Conditions that all have to hold.</param>
-/// <param name="Full">Whether to return long values whole, for a single record's view.</param>
-public sealed record AdminRowsRequest(
-    string? Table,
-    int Page = 0,
-    int Size = 25,
-    string? Sort = null,
-    bool Descending = false,
-    string? Search = null,
-    AdminFilter[]? Filters = null,
-    bool Full = false
-);
-
 /// <summary>
 /// A request for a page of one table's rows, continued by cursor. It names columns and values only; it carries no SQL.
 /// </summary>
@@ -83,6 +63,17 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
     private const int PreviewLength = 200;
     private const int FullLength = 200_000;
     private const int MaxSubjectHops = 3;
+
+    /// <summary>The validated query options used internally after a cursor request is authenticated.</summary>
+    private sealed record RowsOptions(
+        string? Table,
+        int Limit,
+        string? Sort,
+        bool Descending,
+        string? Search,
+        AdminFilter[]? Filters,
+        bool Full
+    );
 
     /// <summary>The structure of every explorable table.</summary>
     public Task<object> CatalogAsync(CancellationToken ct) =>
@@ -130,9 +121,6 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
             targetColumns = key.TargetColumns,
         };
 
-    /// <summary>A page of rows by page number, for the older <c>/web/admin/rows</c> address.</summary>
-    public Task<object> RowsAsync(AdminRowsRequest request, CancellationToken ct) => RowsAsync(request, null, ct);
-
     /// <summary>A page of rows continued by cursor.</summary>
     /// <param name="query">The request.</param>
     /// <param name="account">The signed-in account, which the cursor is bound to.</param>
@@ -151,7 +139,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
         var sort = descending ? query.Sort![1..] : query.Sort;
         // The page size and the preview length may change between pages; what is matched and its order may not.
         var scope = new { account, query.Table, sort, descending, search = query.Search?.Trim(), filters = query.Filters ?? [] };
-        var request = new AdminRowsRequest(query.Table, 0, query.Limit, sort, descending, query.Search, query.Filters, query.Full);
+        var request = new RowsOptions(query.Table, query.Limit, sort, descending, query.Search, query.Filters, query.Full);
         return RowsAsync(request, new Keyset(scope, query.Cursor), ct);
     }
 
@@ -164,7 +152,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
     /// </summary>
     private sealed record Position(string?[]? After, int Offset);
 
-    private Task<object> RowsAsync(AdminRowsRequest request, Keyset? keyset, CancellationToken ct) =>
+    private Task<object> RowsAsync(RowsOptions request, Keyset keyset, CancellationToken ct) =>
         ReadAsync(
             request.Table ?? "",
             async (connection, subjects) =>
@@ -175,11 +163,6 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                         "That table is not available to the explorer. Choose one from the table list.",
                         StatusCodes.Status404NotFound
                     );
-                if (request.Size is < 1 or > MaxSize)
-                    throw new AdminRequestException($"size is {request.Size}. Ask for 1 to {MaxSize} rows a page.");
-                if (request.Page < 0 || (long)request.Page * request.Size > MaxOffset)
-                    throw new AdminRequestException($"page {request.Page} is out of range. Paging stops after {MaxOffset} rows; narrow the filters instead.");
-
                 var parameters = new List<NpgsqlParameter>();
                 var where = Where(table, request, parameters);
                 var shown = table.Columns.Where(c => c.Visible).ToList();
@@ -217,24 +200,20 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                 ordering.AddRange(ties.Where(c => c.Name != request.Sort).Select(c => (c, false)));
                 var order = ordering.Select(o => $"{Ordered(o.Column)} {(o.Descending ? "DESC" : "ASC")}").ToList();
 
-                var offset = request.Page * request.Size;
+                var offset = 0;
                 var condition = where;
-                if (keyset is not null)
+                if (keyset.Cursor is { } cursor)
                 {
-                    offset = 0;
-                    if (keyset.Cursor is { } cursor)
-                    {
-                        var position = ApiCursor.Read<Position>(protection, keyset.Scope, cursor)
-                            ?? throw new AdminRequestException(
-                                "The cursor is not one this account was given for this table, search, filters and sort, or it has expired. Ask for the first page again, without a cursor."
-                            );
-                        if (position.After is { } after)
-                            condition += (where.Length == 0 ? " WHERE " : " AND ") + After(ordering, after, parameters);
-                        else
-                            offset = position.Offset;
-                        if (offset > MaxOffset)
-                            throw new AdminRequestException($"Paging this table stops after {MaxOffset} rows; narrow the filters instead.");
-                    }
+                    var position = ApiCursor.Read<Position>(protection, keyset.Scope, cursor)
+                        ?? throw new AdminRequestException(
+                            "The cursor is not one this account was given for this table, search, filters and sort, or it has expired. Ask for the first page again, without a cursor."
+                        );
+                    if (position.After is { } after)
+                        condition += (where.Length == 0 ? " WHERE " : " AND ") + After(ordering, after, parameters);
+                    else
+                        offset = position.Offset;
+                    if (offset > MaxOffset)
+                        throw new AdminRequestException($"Paging this table stops after {MaxOffset} rows; narrow the filters instead.");
                 }
 
                 var select = shown
@@ -245,12 +224,12 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                     .ToList();
                 // The ordering values are read whole and unshortened; they only ever leave inside the encrypted cursor.
                 var positionColumn = select.Count;
-                if (keyset is not null && unique)
+                if (unique)
                     select.AddRange(ordering.Select(o => $"({Ordered(o.Column)})::text"));
                 // A cursor page reads one row more than it returns, to say whether another page follows.
                 var sql = $"SELECT {(select.Count == 0 ? "NULL" : string.Join(", ", select))} FROM {table.Sql} t{condition}"
                     + (order.Count == 0 ? "" : " ORDER BY " + string.Join(", ", order))
-                    + $" LIMIT {request.Size + (keyset is null ? 0 : 1)} OFFSET {offset}";
+                    + $" LIMIT {request.Limit + 1} OFFSET {offset}";
 
                 var rows = new List<Dictionary<string, object?>>();
                 var hasMore = false;
@@ -261,12 +240,12 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                     await using var reader = await command.ExecuteReaderAsync(ct);
                     while (await reader.ReadAsync(ct))
                     {
-                        if (rows.Count == request.Size)
+                        if (rows.Count == request.Limit)
                         {
                             hasMore = true;
                             break;
                         }
-                        if (keyset is not null && unique)
+                        if (unique)
                             last = Enumerable.Range(positionColumn, ordering.Count)
                                 .Select(i => reader.IsDBNull(i) ? null : reader.GetString(i))
                                 .ToArray();
@@ -279,11 +258,6 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
                     }
                 }
                 var hidden = table.Columns.Where(c => !c.Visible).Select(c => c.Name);
-                if (keyset is null)
-                    return (
-                        (object)new { table = table.FullName, total, page = request.Page, size = request.Size, hidden, rows },
-                        rows.Count
-                    );
                 var next = hasMore
                     ? ApiCursor.Write(protection, keyset.Scope, new Position(last, unique ? 0 : offset + rows.Count))
                     : null;
@@ -403,7 +377,7 @@ internal sealed class AdminExplorer(IDbContextFactory<CoreDbContext> factory, ID
             : throw new AdminRequestException($"You cannot {use} that column of {table.FullName}: it does not exist, is hidden, or holds a raw payload. Choose another column.");
     }
 
-    private static string Where(AdminTable table, AdminRowsRequest request, List<NpgsqlParameter> parameters)
+    private static string Where(AdminTable table, RowsOptions request, List<NpgsqlParameter> parameters)
     {
         var conditions = new List<string>();
         var filters = request.Filters ?? [];

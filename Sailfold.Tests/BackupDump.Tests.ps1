@@ -25,6 +25,15 @@ try {
         $picked = Select-SailfoldDump @($case.Names)
         if ($picked -ne $case.Newest) { throw "With $($case.Why), expected '$($case.Newest)' but picked '$picked'." }
     }
+    foreach ($table in 'core.location_observation', 'core.location_sharing') {
+        if ($SailfoldBackupExcludedData -notcontains $table) { throw "$table must be left out of the backup." }
+        if ((Get-SailfoldRestoreVerdict $table '3' '0') -ne 'excluded') { throw "An empty restored $table is expected." }
+        foreach ($restored in '2', 'MISSING') {
+            if ((Get-SailfoldRestoreVerdict $table '2' $restored) -ne 'differs') { throw "$table restored as '$restored' must be reported." }
+        }
+    }
+    if ((Get-SailfoldRestoreVerdict 'core.access_log' '3' '3') -ne 'same') { throw 'Equal counts must match.' }
+    if ((Get-SailfoldRestoreVerdict 'core.access_log' '3' '0') -ne 'differs') { throw 'Lost rows in a backed up table must be reported.' }
     . (Join-Path $PSScriptRoot '../scripts/sailfold-backup-remote.ps1')
     function Get-RemoteRefusal([string]$Body, [string]$Remote) {
         Set-Content -LiteralPath $stub -Value $Body

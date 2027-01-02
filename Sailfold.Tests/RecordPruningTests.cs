@@ -1,4 +1,5 @@
 using Sailfold.Data;
+using Sailfold.Gateway;
 using Sailfold.Lens.Finance.Models;
 using Sailfold.Lens.Health.Models;
 using Sailfold.Lens.Health.Services;
@@ -315,6 +316,40 @@ public sealed class RecordPruningTests(DbFixture fx) : IClassFixture<DbFixture>
 
         Assert.Equal((0, 1), (again.Added, again.Skipped));
         Assert.Equal((0, 1), (onceMore.Added, onceMore.Skipped));
+    }
+
+    /// <summary>A location report goes after 24 hours or when its device is revoked or unlinked; a current one stays.</summary>
+    [DbFact]
+    public async Task Location_reports_are_removed_when_expired_revoked_or_unlinked()
+    {
+        await using var core = fx.Core();
+        var location = new HouseholdLocationService(core, TimeProvider.System);
+        async Task<(Guid Owner, MobileSession Phone)> ReportedAsync()
+        {
+            var record = fx.NewPerson();
+            var member = new HouseholdCaller(record.Login, record.Id, null);
+            var phone = await HouseholdLocationTests.Register(core, member);
+            var sharing = await location.SetModeAsync(member, HouseholdLocationService.Foreground, null, CancellationToken.None);
+            Assert.True(await location.ReportAsync(phone, new(sharing.Revision!.Value, sharing.Mode,
+                HouseholdLocationService.Observed, DateTimeOffset.UtcNow, 21.13679, -141.78326, 18), CancellationToken.None));
+            return (record.Id, phone);
+        }
+        var expired = await ReportedAsync();
+        var revoked = await ReportedAsync();
+        var unlinked = await ReportedAsync();
+        var current = await ReportedAsync();
+        await core.Database.ExecuteSqlAsync(
+            $"UPDATE core.location_observation SET observed_at = now() - interval '25 hours' WHERE owner_person_id = {expired.Owner}");
+        await core.Database.ExecuteSqlAsync($"UPDATE mobile.session SET revoked_at = now() WHERE id = {revoked.Phone.Id}");
+        await core.PersonAccounts.Where(a => a.Id == unlinked.Phone.AccountId).ExecuteDeleteAsync();
+
+        await PruneAsync();
+
+        Guid[] owners = [expired.Owner, revoked.Owner, unlinked.Owner, current.Owner];
+        var left = await core.Database.SqlQuery<Guid>(
+            $"SELECT owner_person_id AS \"Value\" FROM core.location_observation WHERE owner_person_id = ANY({owners})"
+        ).ToListAsync();
+        Assert.Equal(current.Owner, Assert.Single(left));
     }
 
     private async Task<Guid> AddMonitorEventAsync(Guid personId, DateTimeOffset at)

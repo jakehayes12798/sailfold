@@ -48,6 +48,7 @@ The source is [capabilities.ts](../packages/shared/src/capabilities.ts). Change 
 | Save a call recording shared from the phone | No | Yes | No | web: Recordings arrive through the Android share sheet. ios: No iOS share extension is built. |
 | Play saved call recordings | Yes | Yes | No | ios: No iOS player is built. |
 | Appearance and pinned Home card | Planned (#121) | Yes | Yes | web: The web app pins Home cards but has no appearance setting yet. |
+| Database explorer for named administrators | Yes | No | No | android, ios: A dense, read-only desktop view, served only from the home server or a tailnet device. Needs owner review. |
 | Restore the session with the device unlock | No | Yes | No | web: The web app signs in with a home server session cookie, not a stored phone credential. ios: The unlock restore is built for Android only. |
 | Block screenshots of private screens | No | Yes | Yes | web: A browser cannot block screenshots or screen recording. |
 

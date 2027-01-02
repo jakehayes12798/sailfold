@@ -45,7 +45,7 @@ internal static class WebHosting
         app.UseAuthorization();
     }
 
-    /// <summary>Adds HSTS to every response of an HTTPS deployment and the browser protections to every page.</summary>
+    /// <summary>Adds HSTS for HTTPS deployments, browser protections for pages, and a cache policy for MCP responses.</summary>
     private static void UseGatewayResponseHeaders(
         this IApplicationBuilder app,
         GatewayOptions options
@@ -62,6 +62,8 @@ internal static class WebHosting
                     var headers = context.Response.Headers;
                     if (https)
                         headers["Strict-Transport-Security"] = "max-age=31536000";
+                    if (GatewayRateLimit.RouteName(context) == GatewayRateLimit.McpLimit)
+                        headers.CacheControl = "no-store";
                     if (
                         context.Response.ContentType?.StartsWith(
                             "text/html",

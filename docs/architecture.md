@@ -28,6 +28,8 @@ Lenses run in the Gateway process, so the process and its authorization are one 
 
 External services, each optional except sign-in: an OIDC provider, Tailscale Funnel, Secrets Manager, Plaid, health systems (SMART on FHIR), Gmail, the US National Weather Service, Home Assistant, push services, a local model server and an off-host backup target.
 
+Home Stack is a separate deployment and ownership boundary. Its Caddy proxy serves the small `/_ge/services.json` and `/_ge/health/{name}` HTTP contract consumed by the web Services menu; Home Stack owns that contract and its route configuration. Sailfold does not depend on Home Stack implementation code or its database. See the Home Stack [integration contract](https://github.com/jakehayes12798/home-stack/blob/main/docs/integration-contracts.md).
+
 ## Request path
 
 - MCP over Streamable HTTP (stateless) at `/mcp`, bound to loopback only, published through Funnel. The web app and JSON API (`/api/v1`) are served by the same process; see [HTTP API decision](adr/0008-versioned-http-api.md).
