@@ -78,7 +78,7 @@ function ChatPanel({ gateway }: { gateway: Gateway }) {
       <Label kind="heading">GuardianAI</Label>
       {!!status?.problem && <Label kind="alert">{status.problem}</Label>}
       {!!error && <Label kind="alert">{error}</Label>}
-      {!status && <Action title="Check chat availability again" onPress={() => setRetryStatus((n) => n + 1)} />}
+      {(!status || (!status.enabled && !!status.problem)) && <Action title="Check chat availability again" onPress={() => setRetryStatus((n) => n + 1)} />}
       {status?.enabled && (
         <>
           <Field label="Ask about your household" value={question} onChangeText={setQuestion}

@@ -30,6 +30,28 @@ test("phone chat shows source failures and partial records after asking", async 
   }
 });
 
+test("chat status can be checked again after the Gateway configuration is corrected", async () => {
+  const LocalChatPanel = screen("LocalChatPanel");
+  let checks = 0;
+  const gateway = {
+    async chatStatus() {
+      return ++checks === 1
+        ? { enabled: false, problem: "The synthetic chat model setting is invalid." }
+        : { enabled: true };
+    },
+  };
+  const view = await mount(LocalChatPanel, { gateway });
+  try {
+    assert.ok(view.find("Label").some((label) => label.kind === "alert"));
+    await view.press("Check chat availability again");
+    assert.equal(checks, 2);
+    assert.equal(view.find("Label").some((label) => label.kind === "alert"), false);
+    assert.equal(view.find("Field").length, 1);
+  } finally {
+    await view.close();
+  }
+});
+
 test("a cancelled question cannot publish a late answer", async () => {
   const LocalChatPanel = screen("LocalChatPanel");
   let complete;
