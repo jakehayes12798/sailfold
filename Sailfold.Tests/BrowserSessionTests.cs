@@ -7,6 +7,7 @@ using Sailfold.Lens.Health.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -171,6 +172,60 @@ public sealed class BrowserSessionTests(DbFixture fx) : IClassFixture<DbFixture>
     }
 
     private sealed record Decision(Guid PersonId, Guid AccountId, Guid SessionId, DateTimeOffset At);
+
+    /// <summary>Chat stores a reminder pause for this session, and explicit app approval applies it once.</summary>
+    [DbFact]
+    public async Task Chat_pause_waits_for_its_members_explicit_confirmation()
+    {
+        var person = fx.NewPerson();
+        var other = fx.NewPerson();
+        await using var db = fx.Core();
+        var account = (await db.PersonAccounts.SingleAsync(a => a.PersonId == person.Id)).Id;
+        var otherAccount = (await db.PersonAccounts.SingleAsync(a => a.PersonId == other.Id)).Id;
+        var login = person.Login.Split('|', 2);
+        var browser = LocalChatTests.Member("write", login[0], login[1]);
+        browser.Features.Set(new BrowserSession(account, person.Id, Guid.NewGuid()));
+        var http = new HttpContextAccessor { HttpContext = browser };
+        var monitor = Monitor(http);
+        var actions = Actions(http);
+        using var audit = DbFixture.As(person.Login);
+        var schedule = Version(await monitor.Change("daily", Guid.Empty, default));
+        await monitor.Change("approve", schedule, default);
+
+        Task<LocalChatAnswer> AskPause() => LocalChatTests.Ask(
+            new LocalChatTests.FakeModel().Calls((LocalChat.ProposeAction, new { action = ConfirmedActionTools.Pause })),
+            browser, "Pause my reminders.", tools: (services, server) =>
+            {
+                services.AddSingleton(fx.Get<IDbContextFactory<CoreDbContext>>());
+                services.AddSingleton(TimeProvider.System);
+                server.WithTools<ConfirmedActionTools>();
+            });
+
+        var pending = Assert.IsType<LocalChatProposal>((await AskPause()).Proposal);
+        // The synthetic chat installs its own accessor; restore this test's signed-in request afterwards.
+        http.HttpContext = browser;
+        Assert.Contains("\"state\":\"active\"", await monitor.Inspect(default));
+        http.HttpContext = Browser(otherAccount, other.Id);
+        using (DbFixture.As(other.Login))
+            await Assert.ThrowsAsync<McpException>(() => actions.Confirm(
+                pending.ProposalId, pending.Hash, pending.IdempotencyKey, default));
+        http.HttpContext = browser;
+        var changedProof = new string(pending.Hash[0] == 'a' ? 'b' : 'a', 64);
+        await Assert.ThrowsAsync<McpException>(() => actions.Confirm(
+            pending.ProposalId, changedProof, pending.IdempotencyKey, default));
+
+        await actions.Deny(pending.ProposalId, default);
+        Assert.Contains("\"outcome\":\"denied\"", await actions.Confirm(
+            pending.ProposalId, pending.Hash, pending.IdempotencyKey, default));
+        Assert.Contains("\"state\":\"active\"", await monitor.Inspect(default));
+
+        var approved = Assert.IsType<LocalChatProposal>((await AskPause()).Proposal);
+        http.HttpContext = browser;
+        var receipt = await actions.Confirm(approved.ProposalId, approved.Hash, approved.IdempotencyKey, default);
+        Assert.Contains("\"outcome\":\"applied\"", receipt);
+        Assert.Equal(receipt, await actions.Confirm(approved.ProposalId, approved.Hash, approved.IdempotencyKey, default));
+        Assert.Contains("\"state\":\"paused\"", await monitor.Inspect(default));
+    }
 
     private MonitorTools Monitor(IHttpContextAccessor http) =>
         new(
