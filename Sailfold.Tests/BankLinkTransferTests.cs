@@ -248,6 +248,20 @@ public sealed class BankLinkTransferTests(DbFixture fx) : IClassFixture<DbFixtur
     }
 
     [Theory]
+    [InlineData("investments")]
+    [InlineData("Investments")]
+    public void Conflicting_investments_fields_are_refused(string duplicate)
+    {
+        var text = BankLinkTransfer.Serialize([new CarriedBankLink("item", "secret", "Bank", "Owner", PlaidItem.Active, true, DateTimeOffset.UnixEpoch)]);
+        text = text.Replace("\"investments\": true", $"\"investments\": true, \"{duplicate}\": false", StringComparison.Ordinal);
+
+        var error = Assert.Throws<InvalidOperationException>(() => BankLinkTransfer.Parse(text));
+
+        Assert.Contains("investments", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Next step: export it again, or undo your edit.", error.Message);
+    }
+
+    [Theory]
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("[null]")]
